@@ -1,11 +1,8 @@
 %{
 /* C declarations */
 
-typedef struct yystype;
-{
-    int foo;
-} yystype;
-#define YYSTYPE yystype;
+#define YYDEBUG 1
+#define YYERROR_VERBOSE 1
 
 %}
 /* BISON declarations */
@@ -29,23 +26,33 @@ typedef struct yystype;
 %right NEGATIONPRIORITY
 %right '^'
 
-%token CRLF ':'
+%token CRLF COLONCHAR
 
 %token IF THEN ELSE ELSEIF ENDIF
 
 %token SELECT CASE ENDSELECT IS
 
 %token WEND DO LOOP UNTIL WHILE EXITDO
+%token DOWHILE DOUNTIL LOOPWHILE LOOPUNTIL
 
-%token SUB ENDSUB EXITSUB FUNCTION ENDFUNCTION EXITFUNCTION
+%token SUB ENDSUB EXITSUB DECLARESUB
+%token FUNCTION ENDFUNCTION EXITFUNCTION DECLAREFUNCTION
+%token CALL
 
 %token FOR TO STEP NEXT EXITFOR
 %token GOTO GOSUB RETURN
 %token END
-%token IDENTIFIER NUMBER STRING
 %token LET
 
+%token NUMBER STRING
+%token IDENTIFIER FUNCTIONNAME SUBNAME CONSTNAME
+
 %token PRINT USING FILENUM LPRINT
+
+%token DEFINT DEFSNG DEFDBL DEFSTR DEFLNG
+%token INTEGER SINGLE DOUBLE STRING LONG AS
+%token TYPE ENDTYPE
+%token DIM SHARED CONST
 
 %%
 /* Grammar rules */
@@ -60,58 +67,168 @@ definitionlist:
 ;
 
 definition:
-		subdeclaration
-	|	functiondeclaration
+		sub
+	|	function
+	|	declaresub
+	|	declarefunction
+	|	typedef
+	|	deftypedef
+	|	constdef
 	|	longstatement
-	|	CRLF
+	|	CRLF /* empty line is ok in main program */
 ;
 
-subdeclaration:
-		SUB var CRLF longstatements ENDSUB CRLF
+functionparamlistdeclaration:
+		'(' paramlistdeclaration ')'
+	|	'(' ')'
+	|	/* empty */
 ;
-functiondeclaration:
-		FUNCTION var CRLF longstatements ENDFUNCTION CRLF
+sub:
+		SUB SUBNAME functionparamlistdeclaration CRLF longstatements ENDSUB CRLF
+;
+function:
+		FUNCTION FUNCTIONNAME functionparamlistdeclaration CRLF longstatements ENDFUNCTION CRLF
+;
+declaresub:
+		DECLARESUB newsubname functionparamlistdeclaration CRLF
+;
+declarefunction:
+		DECLAREFUNCTION newfunctionname functionparamlistdeclaration CRLF
+;
+paramlistdeclaration:
+		paramlistdeclaration ',' paramdeclaration
+	|	paramdeclaration
+;
+paramdeclaration:
+		IDENTIFIER AS type
+	|	IDENTIFIER
+;
+
+
+typedef:
+		TYPE IDENTIFIER CRLF typeelements ENDTYPE CRLF
+;
+typeelements:
+		typeelements typeelement
+	|	typeelement
+;
+typeelement:
+		typeelementdef CRLF
+	|	CRLF /* empty line is ok in typedef */
+;
+typeelementdef:
+		typeelementdef ',' IDENTIFIER AS type /* extension */
+	|	IDENTIFIER AS type
+;
+
+deftypedef:
+		DEFINT characterranges CRLF
+	|	DEFSNG characterranges CRLF
+	|	DEFDBL characterranges CRLF
+	|	DEFSTR characterranges CRLF
+	|	DEFLNG characterranges CRLF
+;
+characterranges:
+		characterranges ',' characterrange
+	|	characterrange
+;
+characterrange:
+		onechar '-' onechar
+	|	onechar
+;
+
+constdef:
+		CONST IDENTIFIER '=' expr CRLF
 ;
 
 /* This does not terminate with anything */
+shortstatementonly:
+		simplestatement
+	|	shortif
+	|	shortwhile
+	|	shortdoloop
+	|	shortfornext
+	|	shortselect
+;
+shortstatementsnotempty:
+		shortstatementsnotempty COLONCHAR shortstatementonly
+	|	shortstatementonly
+;
 shortstatements:
 		shortstatementsnotempty
 	|	/* empty */
 ;
-shortstatementsnotempty:
-		shortstatement
-	|	shortstatementsnotempty ':' shortstatement
-;
 
-/* This does not terminate with anything */
-shortstatement:
-		shortstructure
-	|	simplestatement
+shortif:
+		IF boolexpr THEN shortifblock ELSE shortifblock
+	|	IF boolexpr THEN              ELSE shortifblock
+	|	IF boolexpr THEN shortifblock ELSE 
+	|	IF boolexpr THEN shortifblock
 ;
-
-/* This does not terminate with anything */
-shortstructure:
-		IF boolexpr THEN shortstatements shortelselist
-	|	WHILE boolexpr ':' shortstatementsnotempty WEND
-	|	WHILE boolexpr ':' WEND
-	|	DO doexpr ':' shortstatementsnotempty LOOP doexpr
-	|	DO doexpr ':' LOOP doexpr
-	|	FOR var '=' numexpr TO numexpr forstep ':' shortstatementsnotempty NEXT
-	|	FOR var '=' numexpr TO numexpr forstep ':' NEXT
+shortifblock:
+		NUMBER
+	|	shortstatementsnotempty
 ;
-
-forstep:
-		STEP numexpr
+shortdoloop:
+		DO COLONCHAR shortstatements LOOP
+	|	DOWHILE boolexpr COLONCHAR shortstatements LOOP
+	|	DOUNTIL boolexpr COLONCHAR shortstatements LOOP
+	|	DO COLONCHAR shortstatements LOOPWHILE boolexpr
+	|	DO COLONCHAR shortstatements LOOPUNTIL boolexpr
+;
+shortwhile:
+		WHILE boolexpr COLONCHAR shortstatements WEND
+;
+shortfornext:
+		FOR target '=' numexpr TO numexpr forstep COLONCHAR shortstatements NEXT
+;
+shortselect:
+		SELECT CASE expr COLONCHAR shortcaselist ENDSELECT
+;
+shortcaselist:
+		shortcaselist CASE casevalues COLONCHAR shortstatements
 	|	/* empty */
 ;
 
-shortelseiflist:
-		shortelseiflist ELSEIF boolexpr THEN shortstatements
+longstatement:
+		longstructure separatorsnotempty
+	|	simplestatement separatorsnotempty
+	|	shortif separatorsnotempty
+;
+longstructure:
+		longif
+	|	longwhile
+	|	longdoloop
+	|	longfornext
+	|	longselect
+;
+longif:
+		IF boolexpr THEN CRLF longstatements longelselist ENDIF
+;
+longelselist:
+		ELSEIF boolexpr THEN separatorsnotempty longstatements longelselist
+	|	ELSE separatorsnotempty longstatements
 	|	/* empty */
 ;
-shortelselist:
-		shortelseiflist ELSE shortstatements
-	|	shortelseiflist
+longdoloop:
+		DO separatorsnotempty longstatements LOOP
+	|	DOWHILE boolexpr separatorsnotempty longstatements LOOP
+	|	DOUNTIL boolexpr separatorsnotempty longstatements LOOP
+	|	DO separatorsnotempty longstatements LOOPWHILE boolexpr
+	|	DO separatorsnotempty longstatements LOOPUNTIL boolexpr
+;
+longwhile:
+		WHILE boolexpr separatorsnotempty longstatements WEND
+;
+longfornext:
+		FOR target '=' numexpr TO numexpr forstep separatorsnotempty longstatements NEXT
+;
+longselect:
+		SELECT CASE expr separatorsnotempty longcaselist ENDSELECT
+;
+longcaselist:
+		longcaselist CASE casevalues separatorsnotempty longstatements
+	|	/* empty */
 ;
 
 longstatements:
@@ -119,21 +236,14 @@ longstatements:
 	|	/* empty */
 ;
 longstatementsnotempty:
-		longstatement separator
-	|	longstatementsnotempty longstatement separator
-;
-longstatement:
-		longstructure
-	|	shortstatementsnotempty
-;
-longstructure:
-		IF boolexpr THEN CRLF longstatements longelselist ENDIF
-	|	WHILE boolexpr separator longstatements WEND
-	|	DO doexpr separator longstatements LOOP doexpr
-	|	FOR var '=' numexpr TO numexpr forstep separator longstatements NEXT
-	|	SELECT CASE expr separator caselist ENDSELECT
+		longstatementsnotempty longstatement
+	|	longstatement
 ;
 
+forstep:
+		STEP numexpr
+	|	/* empty */
+;
 casevalue:
 		ELSE
 	|	IS '>' expr
@@ -146,37 +256,24 @@ casevalue:
 	|	expr
 ;
 casevalues:
-	|	casevalues ',' casevalue
+		casevalues ',' casevalue
 	|	casevalue
 ;
 
-caselist:
-		caselist CASE casevalues separator longstatements
-	|	/* empty */
+separatorsnotempty:
+		separatorsnotempty separator
+	|	separator
 ;
-
 separator:
-		':'
-	|	newline
+		COLONCHAR
+	|	CRLF
 ;
 
-newline:
-	|	CRLF NUMBER
-	|	CRLF label ':'
-	|	CRLF /* shift-reduce conflict, I know */
+anylabel:
+		NUMBER
+	|	label COLONCHAR
 ;
 
-longelselist:
-		ELSEIF boolexpr THEN separator longstatements longelselist
-	|	ELSE separator longstatements
-	|	/* empty */
-;
-
-doexpr:
-		WHILE boolexpr
-	|	UNTIL boolexpr
-	|	/* empty */
-;
 
 /* Something that is not a control structure */
 /* This does not terminate with anything */
@@ -192,12 +289,28 @@ simplestatement:
 	|	EXITFOR
 	|	EXITSUB
 	|	EXITFUNCTION
-	|	print
 	|	END
+	|	subcall		/* This causes 1 shift/reduce conflict */
+	|	print		/* This causes 6 shift/reduce conflicts */
+	|	dim
 ;
 
 assignment:
-		var '=' expr
+		target '=' expr
+;
+
+subcall:
+		SUBNAME subcallparamlist
+	|	CALL SUBNAME '(' subcallparamlist ')'
+	|	CALL SUBNAME
+;
+subcallparamlist:
+		subcallparams
+	|	/* empty */
+;
+subcallparams:
+		subcallparams ',' expr
+	|	expr
 ;
 
 print:
@@ -211,11 +324,34 @@ printspec:
 ;
 printparams:
 		printparams ';' expr  /* list; expr */
-	|	printparams ',' expr  /* list, expr */
 	|	printparams ';'       /* list;  */
+	|	printparams ',' expr  /* list, expr */
 	|	printparams ','       /* list,  */
 	|	expr                  /* expr */
 	|	/* empty */
+;
+
+dim:
+		DIM SHARED dimdefs
+	|	DIM dimdefs
+;
+dimdefs:
+		dimdefs ',' dimdef
+	|	dimdef
+;
+dimdef:
+		IDENTIFIER '(' dimindexdefs ')' AS type
+	|	IDENTIFIER '(' dimindexdefs ')'
+	|	IDENTIFIER AS type
+	|	IDENTIFIER
+;
+dimindexdefs:
+		dimindexdefs ',' dimindexdef
+	|	dimindexdef
+;
+dimindexdef:
+		numexpr TO numexpr
+	|	numexpr
 ;
 
 numexpr:
@@ -255,21 +391,65 @@ expr:
 
 	|	'(' expr ')'
 	|	var
+	|	functioncall
 	|	NUMBER
 	|	STRING
+	|	CONSTNAME
+;
+
+onechar:
+		IDENTIFIER /* FIXME: add length check */
+;
+label:
+		IDENTIFIER
+;
+
+functioncall:
+		FUNCTIONNAME '(' subcallparams ')'
+	|	FUNCTIONNAME
 ;
 
 indexlist:
 		indexlist ',' numexpr
 	|	numexpr
 ;
-label:
-		IDENTIFIER
-;
 var:
-		IDENTIFIER
-	|	IDENTIFIER '(' indexlist ')' /* array indexing */
+		IDENTIFIER '(' indexlist ')'
+	|	IDENTIFIER
 ;
+
+target:
+		var
+;
+
+type:
+		INTEGER
+	|	SINGLE
+	|	DOUBLE
+	|	STRING
+	|	LONG
+	|	usertype
+;
+usertype:
+		IDENTIFIER
+;
+newsubname:
+		IDENTIFIER
+		{/* fprintf(stderr, "Got new sub name: '%s'\n", yytext); */}
+;
+newfunctionname:
+		IDENTIFIER
+;
+
+	
 
 %%
 /* Additional C code */
+
+
+int main(void)
+{
+    yydebug=1;
+    yyparse();
+    return 0;
+}
