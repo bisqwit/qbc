@@ -8,11 +8,9 @@ CPPFLAGS=-DVERSION=\"$(VERSION)\" -pipe -g
 #         -fmessage-length=0
 
 WARNINGS=-Wall -W -pedantic \
-    -Wundef -Wbad-function-cast \
-    -Wcast-qual -Wpointer-arith -Wstrict-prototypes -Wconversion \
-    -Wmissing-prototypes -Wmissing-declarations -Wwrite-strings \
-    -Wnested-externs -Wcast-align -Wsign-compare \
-    -Wredundant-decls
+    -Wundef -Wcast-qual -Wpointer-arith -Wstrict-prototypes \
+    -Wconversion -Wmissing-prototypes -Wwrite-strings \
+    -Wcast-align -Wsign-compare -Wredundant-decls
 #   -Wtraditional
 
 # C specific warnings

@@ -11,8 +11,21 @@ function usagetext($prog)
   return $k;
 }
 
+?><h2>
+ <font color=red>NOTE: THERE IS NO WORKING QUICKBASIC COMPILER HERE.<br>
+ &#12371;&#12428;&#12399;QuickBASIC&#x7121;&#12356;&#12391;&#12377;<br>
+ No hay recopilador de trabajo de QuickBasic aquí.<br>
+ Tällä sivulla ei ole QuickBASICia.<br>
+ <small>This stuff is under development.</small>
+ </font>
+</h2>
+<?
+
 $text = array(
    '1. Purpose' => "
+
+<p>&nbsp;<p>
+
 
 Tokenizes and parses QuickBasic code.
 This is under development.<p>
