@@ -6,28 +6,38 @@
 %option 8bit
 %option never-interactive
 
-%s STATE_DEFCMD
+%x STATE_DEFCMD
 %x STATE_COMMENT
 %x STATE_INCLUDE
 %x STATE_DATA
 
 %{
 /* C declarations */
+#include <ctype.h>
 
 #include "qb.tab.h"
 
-static int line=1,col=0;
+typedef struct saved_yy_context
+{
+	int line;
+	int col;
+	struct saved_yy_context *next;
+	YY_BUFFER_STATE state;
+	FILE *fp;
+} saved_yy_context;
+static saved_yy_context *contexts = NULL;
+static saved_yy_context current_context = { 1, 0, NULL, NULL, NULL };
 #define YY_INPUT(buf,result,max_size) \
-    { \
-        int c; do c = fgetc(yyin); while(c == '\r'); \
-        if(c == EOF) result=YY_NULL; \
-        else { \
-            if(c == '\n') { ++line; col=0; } \
-            else if(c == '\t') { col=(col+7)&~7; } \
-            else ++col; \
-            buf[0]=c; result=1; \
-        } \
-    }
+  { \
+    int c; do c = fgetc(yyin); while(c == '\r'); \
+    if(c == EOF) result=YY_NULL; \
+    else { \
+      if(c == '\n')      { ++current_context.line; current_context.col=0; } \
+      else if(c == '\t') { current_context.col=(current_context.col+7)&~7; } \
+      else { ++current_context.col; } \
+      buf[0]=c; result=1; \
+    } \
+  }
 
 void yyerror(const char *msg);
 void yyerror(const char *msg)
@@ -36,10 +46,13 @@ void yyerror(const char *msg)
         "\n\n"
         "At line %d column %d\n"
         "\t%s\n",
-        line, col,
+        current_context.line,
+        current_context.col,
         msg
     );
 }
+
+static int cur_deftype;
 
 %}
 /* Flex declarations */
@@ -51,18 +64,26 @@ blank [ \t]
 	/* Grammar begins: */
 
 	/* Exception: DEFTYPE commands */
-<STATE_DEFCMD>[A-Z] {
-    fprintf(stderr, "DEF character is '%s'\n", yytext);
-    return ONECHAR;
-  }
-<STATE_DEFCMD>[-,]  { return *yytext; }
-<STATE_DEFCMD>\     { /* ignore space */ }
+DEFINT     { BEGIN(STATE_DEFCMD); cur_deftype = '%'; }
+DEFSNG     { BEGIN(STATE_DEFCMD); cur_deftype = '!'; }
+DEFDBL     { BEGIN(STATE_DEFCMD); cur_deftype = '#'; }
+DEFSTR     { BEGIN(STATE_DEFCMD); cur_deftype = '$'; }
+DEFLNG     { BEGIN(STATE_DEFCMD); cur_deftype = '&'; }
 
-DEFINT     { BEGIN(STATE_DEFCMD); return DEFINT; }
-DEFSNG     { BEGIN(STATE_DEFCMD); return DEFSNG; }
-DEFDBL     { BEGIN(STATE_DEFCMD); return DEFDBL; }
-DEFSTR     { BEGIN(STATE_DEFCMD); return DEFSTR; }
-DEFLNG     { BEGIN(STATE_DEFCMD); return DEFLNG; }
+<STATE_DEFCMD>[A-Z]-[A-Z] {
+    int begin = toupper(yytext[0]), end = toupper(yytext[2]);
+    fprintf(stderr, "DEF-%c character range %c-%c\n", cur_deftype, begin, end);
+  }
+<STATE_DEFCMD>[A-Z] {
+    int pick = toupper(yytext[0]);
+    fprintf(stderr, "DEF-%c character %c\n", cur_deftype, pick);
+  }
+<STATE_DEFCMD>[, \t]  { /* ignore comma and space */ }
+<STATE_DEFCMD>:       { BEGIN(INITIAL); return COLONCHAR; /* end of def */ }
+<STATE_DEFCMD>\n      { BEGIN(INITIAL); return CRLF;      /* end of def */ }
+<STATE_DEFCMD>\'      { BEGIN(STATE_COMMENT); }
+<STATE_DEFCMD>.       { BEGIN(INITIAL); return UNKNOWN_CHARACTER; }
+
 
         /* Exception: DATA */
 DATA       { BEGIN(STATE_DATA); return DATA; }
@@ -77,6 +98,10 @@ DATA       { BEGIN(STATE_DATA); return DATA; }
     return STRING;
   }
 <STATE_DATA>,    { return *yytext; }
+<STATE_DATA>:    { BEGIN(INITIAL); return COLONCHAR; /* end of data */ }
+<STATE_DATA>\n   { BEGIN(INITIAL); return CRLF;      /* end of data */ }
+
+
 
 	/* Exception: Comments */
 REM\       { BEGIN(STATE_COMMENT); }
@@ -98,10 +123,19 @@ REM\       { BEGIN(STATE_COMMENT); }
 <STATE_INCLUDE>[^']* {
     fprintf(stderr, "Meta $INCLUDE: '%s'\n", yytext);
     {
+      current_context.state = YY_CURRENT_BUFFER;
+      current_context.fp    = yyin;
+      current_context.next  = contexts;
+      contexts = (saved_yy_context *)malloc(sizeof(*contexts));
+      *contexts = current_context;
+      
       yyin = fopen(yytext, "rt");
       if(!yyin) { YY_FATAL_ERROR("unable to open include file"); }
       /*setbuf(yyin, NULL);*/
-      yypush_buffer_state(yy_create_buffer(yyin, YY_BUF_SIZE));
+      
+      yy_switch_to_buffer(yy_create_buffer(yyin, YY_BUF_SIZE));
+      current_context.line = 1;
+      current_context.col  = 0;
       BEGIN(INITIAL);
     }
   }
@@ -215,6 +249,8 @@ SPACE\$    return SPACE_S;
 POS        return POS;
 LEN        return LEN;
 
+"DEF SEG"  return DEFSEG;
+
 [a-z][a-z0-9]*[!#%$&]? {
     fprintf(stderr, "Identifier: '%s' (%u)\n", yytext, yyleng);
     return IDENTIFIER;
@@ -222,6 +258,11 @@ LEN        return LEN;
 
 -?{digit}+[%&] {
     fprintf(stderr, "Integer: '%s'\n", yytext);
+    return NUMBER;
+  }
+
+&H[0-9A-F]+[%&]? {
+    fprintf(stderr, "Hex integer: '%s'\n", yytext);
     return NUMBER;
   }
 
@@ -236,11 +277,11 @@ LEN        return LEN;
     return FILENUM;
   }
 
-<INITIAL,STATE_DATA,STATE_DEFCMD>:       { BEGIN(INITIAL); return COLONCHAR; }
-<INITIAL,STATE_DATA,STATE_DEFCMD>\n      { BEGIN(INITIAL); return CRLF; }
+:       { BEGIN(INITIAL); return COLONCHAR; }
+\n      { BEGIN(INITIAL); return CRLF; }
 
 "<="    return LESSOREQUAL;
-">="    return LESSOREQUAL;
+">="    return GREATEROREQUAL;
 "<>"    return NOTEQUAL;
 "><"    return NOTEQUAL;
 "!="    return NOTEQUAL;
@@ -256,15 +297,22 @@ LEN        return LEN;
 
 <<EOF>> {
     fclose(yyin);
-    yypop_buffer_state();
-    if(!YY_CURRENT_BUFFER)
+    if(contexts)
+    {
+      current_context = *contexts;
+      yyin = current_context.fp;
+      free(contexts);
+      contexts = current_context.next;
+      
+      yy_delete_buffer(YY_CURRENT_BUFFER);
+      yy_switch_to_buffer(current_context.state);
+    }
+    else
     {
       yyterminate();
     }
   }
 
-. { BEGIN(INITIAL);
-    fprintf(stderr, "Unrecognized char: '%s'\n", yytext);
-  }
+. { BEGIN(INITIAL); return UNKNOWN_CHARACTER; }
 
 %%

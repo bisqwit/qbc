@@ -67,15 +67,17 @@
 %token OUTPUT INPUT APPEND RANDOM BINARY WRITE ACCESS LOCK CLOSE
 
 %token ON PLAY STOP OFF POKE SYSTEM LOCATE ERROR RESUME
+%token DEFSEG
 
 %token INKEY_S CSRLIN SPACE_S POS LEN FREEFILE
 
-%token DEFINT DEFSNG DEFDBL DEFSTR DEFLNG
-%token ONECHAR DATA READ
+%token DATA READ
 
 %token INTEGER SINGLE DOUBLE STRING LONG AS
 %token TYPE ENDTYPE
 %token DIM REDIM SHARED CONST
+
+%token UNKNOWN_CHARACTER
 
 %%
 /* Grammar rules */
@@ -95,23 +97,19 @@ definition1:
 	|	declaresub
 	|	declarefunction
 	|	typedef
-	|	deftypedef
 	|	constdef
 	|	longstatement1 separator1
 	|	anylabeldef
 	|	separator1
 ;
 
-sub_params_decl:
-		'(' paramdeclarations2 ')'
-	|	'(' ')'
-	|	/* empty */
-;
 sub:
-		SUB autosubname sub_params_decl CRLF longstatements0 ENDSUB CRLF
+		SUB autosubname sub_params_decl separator1
+		    longstatements0 ENDSUB CRLF
 ;
 function:
-		FUNCTION autofunctionname sub_params_decl CRLF longstatements0 ENDFUNCTION CRLF
+		FUNCTION autofunctionname sub_params_decl separator1
+		         longstatements0 ENDFUNCTION CRLF
 ;
 declaresub:
 		DECLARESUB autosubname sub_params_decl CRLF
@@ -119,47 +117,11 @@ declaresub:
 declarefunction:
 		DECLAREFUNCTION autofunctionname sub_params_decl CRLF
 ;
-paramdeclaration1:
-		autovarname AS type
-	|	autovarname
-;
-paramdeclarations2:
-		paramdeclarations2 ',' paramdeclaration1
-	|	paramdeclaration1
-;
-
 
 typedef:
 		TYPE autousertype CRLF typeelements2 ENDTYPE CRLF
 ;
-typeelements2:
-		typeelements2 typeelement1
-	|	typeelement1
-;
-typeelement1:
-		typeelementdef CRLF
-	|	CRLF /* empty line is ok in typedef */
-;
-typeelementdef:
-		typeelementdef ',' autovarname AS type /* extension */
-	|	autovarname AS type
-;
 
-deftypedef:
-		DEFINT characterranges2 CRLF
-	|	DEFSNG characterranges2 CRLF
-	|	DEFDBL characterranges2 CRLF
-	|	DEFSTR characterranges2 CRLF
-	|	DEFLNG characterranges2 CRLF
-;
-characterranges2:
-		characterranges2 ',' characterrange1
-	|	characterrange1
-;
-characterrange1:
-		ONECHAR '-' ONECHAR
-	|	ONECHAR
-;
 
 constdef:
 		CONST autoconstname '=' expr CRLF
@@ -175,7 +137,8 @@ shortstatement1:
 	|	shortselect
 ;
 shortstatements0: /* Used where short statements are required */
-		shortstatements2 COLONCHAR
+		shortstatements0 shortstatement1 COLONCHAR
+	|	shortstatements0 COLONCHAR
 	|	/* empty */
 ;
 shortstatements2: /* Used in IF */
@@ -210,11 +173,15 @@ shortfornext:
 		FOR target '=' numexpr TO numexpr forstep COLONCHAR shortstatements0 NEXT
 ;
 shortselect:
-		SELECT CASE expr COLONCHAR shortcaselist ENDSELECT
+		SELECT CASE expr colonchar2 shortcaselist ENDSELECT
 ;
 shortcaselist:
 		shortcaselist CASE casevalues2 COLONCHAR shortstatements0
 	|	/* empty */
+;
+colonchar2:
+		colonchar2 COLONCHAR
+	|	COLONCHAR
 ;
 
 longstatement1:
@@ -478,6 +445,38 @@ subcallparams2:
 		subcallparams2 ',' expr
 	|	expr
 ;
+
+
+sub_params_decl:
+		'(' paramdeclarations2 ')'
+	|	'(' ')'
+	|	/* empty */
+;
+paramdeclaration1:
+		autovarname AS type
+	|	autovarname
+;
+paramdeclarations2:
+		paramdeclarations2 ',' paramdeclaration1
+	|	paramdeclaration1
+;
+
+
+typeelements2:
+		typeelements2 typeelement1
+	|	typeelement1
+;
+typeelement1:
+		typeelementdef CRLF
+	|	CRLF /* empty line is ok in typedef */
+;
+typeelementdef:
+		typeelementdef ',' autovarname AS type /* extension */
+	|	autovarname AS type
+;
+
+
+
 
 printspec:
 		USING stringexpr ';' printparams0
