@@ -11,6 +11,7 @@ function usagetext($prog)
   return $k;
 }
 
+if(0){
 ?><h2 style="color:red;font-size:15px;background:#411">
  NOTE: THERE IS NO WORKING QUICKBASIC COMPILER HERE.<br>
  &#12371;&#12428;&#12399;QuickBASIC&#x7121;&#12356;&#12391;&#12377;<br>
@@ -18,7 +19,7 @@ function usagetext($prog)
  Tällä sivulla ei ole QuickBASICia.<br>
  <small>This stuff is under development.</small>
 </h2>
-<?
+<?}
 
 $text = array(
    '1. Purpose' => "
@@ -26,8 +27,8 @@ $text = array(
 Tokenizes and parses QuickBasic code.
 This is under development.<p>
 Latest snapshots of the lexer and parser are available:
-<br><a href=\"/WWW/diary/bd-2002-04-08-qb.l.txt\">qb.l // 2002-04-08 (3 kB)</a>
-<br><a href=\"/WWW/diary/bd-2002-04-08-qb.y.txt\">qb.y // 2002-04-08 (8 kB)</a>
+<br><a href=\"/diary/bd-2002-04-08-qb.l.txt\">qb.l // 2002-04-08 (3 kB)</a>
+<br><a href=\"/diary/bd-2002-04-08-qb.y.txt\">qb.y // 2002-04-08 (8 kB)</a>
 <p>
 If you are interested in joining the development,
 please <a href=\"mailto:bisqwit@iki.fi\">contact me</a>.
@@ -125,7 +126,7 @@ mean.
 ", '1. Copying' => "
 
 qbc has been written by Joel Yliluoma, a.k.a.
-<a href=\"http://bisqwit.iki.fi/\">Bisqwit</a>,<br>
+<a href=\"http://iki.fi/bisqwit/\">Bisqwit</a>,<br>
 and is distributed under the terms of the
 <a href=\"http://www.gnu.org/licenses/licenses.html#GPL\">General Public License</a> (GPL).
 
