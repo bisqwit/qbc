@@ -1,5 +1,5 @@
 <?php
-//TITLE=QuickBasic compiler clone
+//TITLE=QuickBasic compiler clone (incomplete)
 
 $title = 'QuickBasic compiler clone';
 $progname = 'qbc';
@@ -11,21 +11,17 @@ function usagetext($prog)
   return $k;
 }
 
-?><h2>
- <font color=red>NOTE: THERE IS NO WORKING QUICKBASIC COMPILER HERE.<br>
+?><h2 style="color:red;font-size:15px;background:#411">
+ NOTE: THERE IS NO WORKING QUICKBASIC COMPILER HERE.<br>
  &#12371;&#12428;&#12399;QuickBASIC&#x7121;&#12356;&#12391;&#12377;<br>
  No hay recopilador de trabajo de QuickBasic aquí.<br>
  Tällä sivulla ei ole QuickBASICia.<br>
  <small>This stuff is under development.</small>
- </font>
 </h2>
 <?
 
 $text = array(
    '1. Purpose' => "
-
-<p>&nbsp;<p>
-
 
 Tokenizes and parses QuickBasic code.
 This is under development.<p>
@@ -83,10 +79,48 @@ will not be supported (unless somebody has too much time).
  <li><code>FIELD</code> and other obscure file features (some of which were new in QB 7.0)</li>
 </ul>
 
+", '1.1. Features which are gained for free' => "
+
+", '1.1.1. Memory allocation' => "
+
+In modern operating systems, the memory allocation is designed so
+that the user doesn't have to care about it. We don't have to meddle
+with EMS/XMS or any other kind of perverse system the hardware requires
+for memory allocation.<br>
+So if you want to say <code>DIM area(1048576) AS INTEGER</code>,
+it's fine!<br>
+Things like <code>VARPTR\$</code> and <code>SADD()</code>
+will have to be adjusted a bit though.
+
+", '1.1.1. Hardware services' => "
+
+In *nix systems, all the devices have been designed so that you
+can use them by just opening the appropiate file from <code>/dev</code>
+directory. For example, if you wanted to record and play with your soundcard,
+you could do <code>OPEN \"/dev/dsp\" FOR BINARY AS #1</code>,
+and that's fine. You read there (record), you write there (play).<br>
+Of course this won't work in Windows systems.<br>
+Other examples could be floppy disks, frame buffer consoles etc.<br>
+<small>This isn't the whole truth. Some devices require you to do
+ ioctls before you can do anything useful. This will be considered.</small>
+
 ", '1.1. Extra features' => "
 
 There are no plans for extra features yet, but internationalizations
 like UTF-8 support would be nice.
+
+", '1.1.1. Multitasking' => "
+
+QuickBasic programs are usually designed to take 100% of the CPU time
+all the time. This badly fits to multitasking environments we nowadays
+have in modern operating systems.<br>
+But history is history, and we have to support it.<br>
+But we don't have to limit ourselves to it. Even if we couldn't
+detect and convert <code>Ti#=TIMER:WHILE TIMER&lt;Ti#+1:WEND</code>
+style loops to <code>USLEEP 1000000</code>, we could support things
+like <code>USLEEP</code> and <code>FORK</code>. Just maybe.<br>
+See your favourite POSIX manual if you don't know what those functions
+mean.
 
 ", '1. Copying' => "
 
@@ -98,6 +132,14 @@ and is distributed under the terms of the
 ", '1. Requirements' => "
 
 At least these GNU tools are required: flex, bison, gcc, make.<br>
+
+", '1. I want to start programming' => "
+
+Then learn programming. It's a slow journey which
+requires patience and eagerness to learn new things.
+<p>
+If you want to start programming with BASIC,
+go and see <a href=\"http://www.darkbasic.com/\">DarkBasic</a>.
 
 ");
 include '/WWW/progdesc.php';

@@ -1,10 +1,9 @@
-<h2>
- <font color=red>NOTE: THERE IS NO WORKING QUICKBASIC COMPILER HERE.<br>
+<h2 style="color:red;font-size:15px;background:#411">
+ NOTE: THERE IS NO WORKING QUICKBASIC COMPILER HERE.<br>
  &#12371;&#12428;&#12399;QuickBASIC&#x7121;&#12356;&#12391;&#12377;<br>
  No hay recopilador de trabajo de QuickBasic aquí.<br>
  Tällä sivulla ei ole QuickBASICia.<br>
  <small>This stuff is under development.</small>
- </font>
 </h2>
 <html><head><meta http-equiv="Content-type" content="text/html; charset=iso-8859-1">
  <title>QuickBasic compiler clone</title>
@@ -29,13 +28,10 @@ SMALL    {font-size:70%}
   <h1>QuickBasic compiler clone</h1>
   <h2 class=level2> 0. Contents </h2>
   
-  This is the documentation of qbc-0.1.1.4.
-<table cellspacing=0 cellpadding=0 class=toc><tr><td width="50%" valign=middle align=left nowrap class=toc>&nbsp;&nbsp;&nbsp;1. <a href="#h0">Purpose</a><br>&nbsp;&nbsp;&nbsp;2. <a href="#h1">Goals</a><br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;2.1. <a href="#h2">Features not omitted</a><br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;2.2. <a href="#h3">Features supported if possible</a><br></td>
-<td width="50%" valign=middle align=left nowrap class=toc>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;2.3. <a href="#h4">Features not considered to be supported</a><br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;2.4. <a href="#h5">Extra features</a><br>&nbsp;&nbsp;&nbsp;3. <a href="#h6">Copying</a><br>&nbsp;&nbsp;&nbsp;4. <a href="#h7">Requirements</a><br>&nbsp;&nbsp;&nbsp;5. <a href="#download">Downloading</a><br></td>
+  This is the documentation of qbc-0.1.1.5.
+<table cellspacing=0 cellpadding=0 class=toc><tr><td width="50%" valign=middle align=left nowrap class=toc>&nbsp;&nbsp;&nbsp;1. <a href="#h0">Purpose</a><br>&nbsp;&nbsp;&nbsp;2. <a href="#h1">Goals</a><br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;2.1. <a href="#h2">Features not omitted</a><br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;2.2. <a href="#h3">Features supported if possible</a><br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;2.3. <a href="#h4">Features not considered to be supported</a><br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;2.4. <a href="#h5">Features which are gained for free</a><br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;2.4.1. <a href="#h6">Memory allocation</a><br></td>
+<td width="50%" valign=middle align=left nowrap class=toc>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;2.4.2. <a href="#h7">Hardware services</a><br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;2.5. <a href="#h8">Extra features</a><br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;2.5.1. <a href="#h9">Multitasking</a><br>&nbsp;&nbsp;&nbsp;3. <a href="#h10">Copying</a><br>&nbsp;&nbsp;&nbsp;4. <a href="#h11">Requirements</a><br>&nbsp;&nbsp;&nbsp;5. <a href="#h12">I want to start programming</a><br>&nbsp;&nbsp;&nbsp;6. <a href="#download">Downloading</a><br></td>
 </tr></table><H2 class="level2"><a name="h0"></a>1. Purpose</H2><div class="level2">
-
-<p>&nbsp;<p>
-
 
 Tokenizes and parses QuickBasic code.
 This is under development.<p>
@@ -93,30 +89,76 @@ will not be supported (unless somebody has too much time).
  <li><code>FIELD</code> and other obscure file features (some of which were new in QB 7.0)</li>
 </ul>
 
-</div><H3 class="level3"><a name="h5"></a>2.4. Extra features</H3><div class="level3">
+</div><H3 class="level3"><a name="h5"></a>2.4. Features which are gained for free</H3><div class="level3">
+
+</div><H4 class="level4"><a name="h6"></a>2.4.1. Memory allocation</H4><div class="level4">
+
+In modern operating systems, the memory allocation is designed so
+that the user doesn't have to care about it. We don't have to meddle
+with EMS/XMS or any other kind of perverse system the hardware requires
+for memory allocation.<br>
+So if you want to say <code>DIM area(1048576) AS INTEGER</code>,
+it's fine!<br>
+Things like <code>VARPTR$</code> and <code>SADD()</code>
+will have to be adjusted a bit though.
+
+</div><H4 class="level4"><a name="h7"></a>2.4.2. Hardware services</H4><div class="level4">
+
+In *nix systems, all the devices have been designed so that you
+can use them by just opening the appropiate file from <code>/dev</code>
+directory. For example, if you wanted to record and play with your soundcard,
+you could do <code>OPEN "/dev/dsp" FOR BINARY AS #1</code>,
+and that's fine. You read there (record), you write there (play).<br>
+Of course this won't work in Windows systems.<br>
+Other examples could be floppy disks, frame buffer consoles etc.<br>
+<small>This isn't the whole truth. Some devices require you to do
+ ioctls before you can do anything useful. This will be considered.</small>
+
+</div><H3 class="level3"><a name="h8"></a>2.5. Extra features</H3><div class="level3">
 
 There are no plans for extra features yet, but internationalizations
 like UTF-8 support would be nice.
 
-</div><H2 class="level2"><a name="h6"></a>3. Copying</H2><div class="level2">
+</div><H4 class="level4"><a name="h9"></a>2.5.1. Multitasking</H4><div class="level4">
+
+QuickBasic programs are usually designed to take 100% of the CPU time
+all the time. This badly fits to multitasking environments we nowadays
+have in modern operating systems.<br>
+But history is history, and we have to support it.<br>
+But we don't have to limit ourselves to it. Even if we couldn't
+detect and convert <code>Ti#=TIMER:WHILE TIMER&lt;Ti#+1:WEND</code>
+style loops to <code>USLEEP 1000000</code>, we could support things
+like <code>USLEEP</code> and <code>FORK</code>. Just maybe.<br>
+See your favourite POSIX manual if you don't know what those functions
+mean.
+
+</div><H2 class="level2"><a name="h10"></a>3. Copying</H2><div class="level2">
 
 qbc has been written by Joel Yliluoma, a.k.a.
 <a href="http://bisqwit.iki.fi/">Bisqwit</a>,<br>
 and is distributed under the terms of the
 <a href="http://www.gnu.org/licenses/licenses.html#GPL">General Public License</a> (GPL).
 
-</div><H2 class="level2"><a name="h7"></a>4. Requirements</H2><div class="level2">
+</div><H2 class="level2"><a name="h11"></a>4. Requirements</H2><div class="level2">
 
 At least these GNU tools are required: flex, bison, gcc, make.<br>
 
-</div><H2 class="level2"><a name="download"></a>5. Downloading</H2><div class="level2">
+</div><H2 class="level2"><a name="h12"></a>5. I want to start programming</H2><div class="level2">
+
+Then learn programming. It's a slow journey which
+requires patience and eagerness to learn new things.
+<p>
+If you want to start programming with BASIC,
+go and see <a href="http://www.darkbasic.com/">DarkBasic</a>.
+
+</div><H2 class="level2"><a name="download"></a>6. Downloading</H2><div class="level2">
    The official home page of qbc
    is at <a href="http://oktober.stc.cx/source/qbc.html">http://oktober.stc.cx/source/qbc.html</a>.<br>
    Check there for new versions.
 </div> <p align=right><small>Generated from
-       <code>progdesc.php</code> (last updated: Fri, 19 Jul 2002 16:32:29 +0300)<br>
+       <code>progdesc.php</code> (last updated: Sat, 14 Dec 2002 16:44:09 +0200)<br>
   with <code>docmaker.php</code> (last updated: Tue, 13 Aug 2002 14:17:29 +0300)<br>
-  at Sun, 20 Oct 2002 12:57:26 +0300</small>
+  at Sat, 14 Dec 2002 16:44:18 +0200</small>
  </p>
 </body>
 </html>
