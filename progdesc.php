@@ -27,8 +27,8 @@ $text = array(
 Tokenizes and parses QuickBasic code.
 This is under development.<p>
 Latest snapshots of the lexer and parser are available:
-<br><a href=\"/diary/bd-2002-04-08-qb.l.txt\">qb.l // 2002-04-08 (3 kB)</a>
-<br><a href=\"/diary/bd-2002-04-08-qb.y.txt\">qb.y // 2002-04-08 (8 kB)</a>
+<br><a href=\"/diary/bd-2003-11-17-qb.l.txt\">qb.l // 2003-11-17 (6 kB)</a>
+<br><a href=\"/diary/bd-2003-11-17-qb.y.txt\">qb.y // 2003-11-17 (11 kB)</a>
 <p>
 If you are interested in joining the development,
 please <a href=\"http://bisqwit.iki.fi/#contact\">contact me</a>.
@@ -83,6 +83,7 @@ Several ideas are, what this should become.
            Cons:
             <ul>
              <li>Ruby isn't yet very well-spread</li>
+             <li>Certainly not so fast</li>
             </ul>
        </blockquote></li>
      </ul>
@@ -96,11 +97,11 @@ because they are difficult to implement or not seemed as important.
 
 <ul>
  <li><code>ON n GOTO</code>/<code>GOSUB</code></li>
- <li><code>READ/<code>DATA/<code>RESTORE</code></li>
+ <li><code>READ</code>/<code>DATA</code>/<code>RESTORE</code></li>
  <li>Fully compatible <code>INKEY\$</code></li>
  <li><code>TIMER</code> function</li>
  <li>Type compatibility (<code>INTEGER</code> must still be 16-bit signed integer etc)</li>
- <li><code>PLAY/<code>ON PLAY</code></li>
+ <li><code>PLAY</code>/<code>ON PLAY</code></li>
  <li><code>DEF FN</code></li>
  <li>Number printing and stringifying (<code>PRINT</code>, <code>STR\$</code>) compatibility</li>
  <li><code>OPEN</code>: Both syntaxes</li>

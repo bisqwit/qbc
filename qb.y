@@ -7,6 +7,22 @@
 %}
 /* BISON declarations */
 
+/* Expect 2 shift/reduce conflicts. */
+%expect 2
+/*   IF rule1 THEN IF rule2 THEN st1 ELSE st2
+ * can be translated as:
+ *   - st2 if not rule1
+ *   - st2 if not rule2
+ */
+/*   IF rule THEN command1: command2
+ * can be translated as:
+ *   - command2 regardless
+ *   - command2 only if command1 too
+ */
+
+
+
+
 /* Operator precedence - least precedence group */
 %left IMP EQV   /* 1101, 1001 */
 %left XOR OR    /* 0110, 0111 */
@@ -32,7 +48,7 @@
 
 %token SELECT CASE ENDSELECT IS
 
-%token WEND DO LOOP UNTIL WHILE EXITDO
+%token WEND DO LOOP WHILE EXITDO
 %token DOWHILE DOUNTIL LOOPWHILE LOOPUNTIL
 
 %token SUB ENDSUB EXITSUB DECLARESUB
@@ -40,33 +56,40 @@
 %token CALL
 
 %token FOR TO STEP NEXT EXITFOR
-%token GOTO GOSUB RETURN
+%token GOTO GOSUB RETURN RESTORE
 %token END
 %token LET
 
 %token NUMBER STRING
 %token IDENTIFIER FUNCTIONNAME SUBNAME CONSTNAME
 
-%token PRINT USING FILENUM LPRINT
+%token PRINT USING FILENUM LPRINT OPEN
+%token OUTPUT INPUT APPEND RANDOM BINARY WRITE ACCESS LOCK CLOSE
+
+%token ON PLAY STOP OFF POKE SYSTEM LOCATE ERROR RESUME
+
+%token INKEY_S CSRLIN SPACE_S POS LEN FREEFILE
 
 %token DEFINT DEFSNG DEFDBL DEFSTR DEFLNG
+%token ONECHAR DATA READ
+
 %token INTEGER SINGLE DOUBLE STRING LONG AS
 %token TYPE ENDTYPE
-%token DIM SHARED CONST
+%token DIM REDIM SHARED CONST
 
 %%
 /* Grammar rules */
 
 program:
-		definitionlist
+		definitions0
 ;
 
-definitionlist:
-		definitionlist definition
+definitions0:
+		definitions0 definition1
 	|	/* empty */
 ;
 
-definition:
+definition1:
 		sub
 	|	function
 	|	declaresub
@@ -74,76 +97,76 @@ definition:
 	|	typedef
 	|	deftypedef
 	|	constdef
-	|	longstatement
-	|	CRLF /* empty line is ok in main program */
+	|	longstatement1 separator1
+	|	anylabeldef
+	|	separator1
 ;
 
-functionparamlistdeclaration:
-		'(' paramlistdeclaration ')'
+sub_params_decl:
+		'(' paramdeclarations2 ')'
 	|	'(' ')'
 	|	/* empty */
 ;
 sub:
-		SUB SUBNAME functionparamlistdeclaration CRLF longstatements ENDSUB CRLF
-			${3}
+		SUB autosubname sub_params_decl CRLF longstatements0 ENDSUB CRLF
 ;
 function:
-		FUNCTION FUNCTIONNAME functionparamlistdeclaration CRLF longstatements ENDFUNCTION CRLF
+		FUNCTION autofunctionname sub_params_decl CRLF longstatements0 ENDFUNCTION CRLF
 ;
 declaresub:
-		DECLARESUB newsubname functionparamlistdeclaration CRLF
+		DECLARESUB autosubname sub_params_decl CRLF
 ;
 declarefunction:
-		DECLAREFUNCTION newfunctionname functionparamlistdeclaration CRLF
+		DECLAREFUNCTION autofunctionname sub_params_decl CRLF
 ;
-paramlistdeclaration:
-		paramlistdeclaration ',' paramdeclaration
-	|	paramdeclaration
+paramdeclaration1:
+		autovarname AS type
+	|	autovarname
 ;
-paramdeclaration:
-		IDENTIFIER AS type
-	|	IDENTIFIER
+paramdeclarations2:
+		paramdeclarations2 ',' paramdeclaration1
+	|	paramdeclaration1
 ;
 
 
 typedef:
-		TYPE IDENTIFIER CRLF typeelements ENDTYPE CRLF
+		TYPE autousertype CRLF typeelements2 ENDTYPE CRLF
 ;
-typeelements:
-		typeelements typeelement
-	|	typeelement
+typeelements2:
+		typeelements2 typeelement1
+	|	typeelement1
 ;
-typeelement:
+typeelement1:
 		typeelementdef CRLF
 	|	CRLF /* empty line is ok in typedef */
 ;
 typeelementdef:
-		typeelementdef ',' IDENTIFIER AS type /* extension */
-	|	IDENTIFIER AS type
+		typeelementdef ',' autovarname AS type /* extension */
+	|	autovarname AS type
 ;
 
 deftypedef:
-		DEFINT characterranges CRLF
-	|	DEFSNG characterranges CRLF
-	|	DEFDBL characterranges CRLF
-	|	DEFSTR characterranges CRLF
-	|	DEFLNG characterranges CRLF
+		DEFINT characterranges2 CRLF
+	|	DEFSNG characterranges2 CRLF
+	|	DEFDBL characterranges2 CRLF
+	|	DEFSTR characterranges2 CRLF
+	|	DEFLNG characterranges2 CRLF
 ;
-characterranges:
-		characterranges ',' characterrange
-	|	characterrange
+characterranges2:
+		characterranges2 ',' characterrange1
+	|	characterrange1
 ;
-characterrange:
-		onechar '-' onechar
-	|	onechar
+characterrange1:
+		ONECHAR '-' ONECHAR
+	|	ONECHAR
 ;
 
 constdef:
-		CONST IDENTIFIER '=' expr CRLF
+		CONST autoconstname '=' expr CRLF
 ;
 
 /* This does not terminate with anything */
-shortstatementonly:
+shortstatement1:
 		simplestatement
 	|	shortif
 	|	shortwhile
@@ -151,51 +174,61 @@ shortstatementonly:
 	|	shortfornext
 	|	shortselect
 ;
-shortstatementsnotempty:
-		shortstatementsnotempty COLONCHAR shortstatementonly
-	|	shortstatementonly
-;
-shortstatements:
-		shortstatementsnotempty
+shortstatements0: /* Used where short statements are required */
+		shortstatements2 COLONCHAR
 	|	/* empty */
+;
+shortstatements2: /* Used in IF */
+		shortstatements2 COLONCHAR shortstatement1
+	|	shortstatement1
 ;
 
 shortif:
-		IF boolexpr THEN shortifblock ELSE shortifblock
-	|	IF boolexpr THEN              ELSE shortifblock
-	|	IF boolexpr THEN shortifblock ELSE 
-	|	IF boolexpr THEN shortifblock
+	/* No shortifblock0 rules here. Would cause reduce/reduce conflicts. */
+		IF boolexpr THEN shortifblock2 ELSE shortifblock2
+	|	IF boolexpr THEN               ELSE shortifblock2
+	|	IF boolexpr THEN shortifblock2 ELSE
+	|	IF boolexpr THEN               ELSE
+	|	IF boolexpr THEN shortifblock2
 ;
-shortifblock:
-		NUMBER
-	|	shortstatementsnotempty
+shortifblock2:
+		NUMBER /* gotolabel */
+	|	shortstatements2
 ;
+
 shortdoloop:
-		DO COLONCHAR shortstatements LOOP
-	|	DOWHILE boolexpr COLONCHAR shortstatements LOOP
-	|	DOUNTIL boolexpr COLONCHAR shortstatements LOOP
-	|	DO COLONCHAR shortstatements LOOPWHILE boolexpr
-	|	DO COLONCHAR shortstatements LOOPUNTIL boolexpr
+		DO COLONCHAR shortstatements0 LOOP
+	|	DOWHILE boolexpr COLONCHAR shortstatements0 LOOP
+	|	DOUNTIL boolexpr COLONCHAR shortstatements0 LOOP
+	|	DO COLONCHAR shortstatements0 LOOPWHILE boolexpr
+	|	DO COLONCHAR shortstatements0 LOOPUNTIL boolexpr
 ;
 shortwhile:
-		WHILE boolexpr COLONCHAR shortstatements WEND
+		WHILE boolexpr COLONCHAR shortstatements0 WEND
 ;
 shortfornext:
-		FOR target '=' numexpr TO numexpr forstep COLONCHAR shortstatements NEXT
+		FOR target '=' numexpr TO numexpr forstep COLONCHAR shortstatements0 NEXT
 ;
 shortselect:
 		SELECT CASE expr COLONCHAR shortcaselist ENDSELECT
 ;
 shortcaselist:
-		shortcaselist CASE casevalues COLONCHAR shortstatements
+		shortcaselist CASE casevalues2 COLONCHAR shortstatements0
 	|	/* empty */
 ;
 
-longstatement:
-		longstructure separatorsnotempty
-	|	simplestatement separatorsnotempty
-	|	shortif separatorsnotempty
+longstatement1:
+		longstructure
+	|	simplestatement
+	|	shortif
 ;
+longstatements0:
+		longstatements0 longstatement1 separator1
+	|	longstatements0 anylabeldef
+	|	longstatements0 separator1
+	|	/* empty */
+;
+
 longstructure:
 		longif
 	|	longwhile
@@ -204,48 +237,40 @@ longstructure:
 	|	longselect
 ;
 longif:
-		IF boolexpr THEN CRLF longstatements longelselist ENDIF
+		IF boolexpr THEN CRLF longstatements0 longelselist ENDIF
 ;
 longelselist:
-		ELSEIF boolexpr THEN separatorsnotempty longstatements longelselist
-	|	ELSE separatorsnotempty longstatements
+		ELSEIF boolexpr THEN longstatements0 longelselist
+	|	ELSE longstatements0
 	|	/* empty */
 ;
 longdoloop:
-		DO separatorsnotempty longstatements LOOP
-	|	DOWHILE boolexpr separatorsnotempty longstatements LOOP
-	|	DOUNTIL boolexpr separatorsnotempty longstatements LOOP
-	|	DO separatorsnotempty longstatements LOOPWHILE boolexpr
-	|	DO separatorsnotempty longstatements LOOPUNTIL boolexpr
+		DO separator1 longstatements0 LOOP
+	|	DOWHILE boolexpr separator1 longstatements0 LOOP
+	|	DOUNTIL boolexpr separator1 longstatements0 LOOP
+	|	DO separator1 longstatements0 LOOPWHILE boolexpr
+	|	DO separator1 longstatements0 LOOPUNTIL boolexpr
 ;
 longwhile:
-		WHILE boolexpr separatorsnotempty longstatements WEND
+		WHILE boolexpr separator1 longstatements0 WEND
 ;
 longfornext:
-		FOR target '=' numexpr TO numexpr forstep separatorsnotempty longstatements NEXT
+		FOR target '=' numexpr TO numexpr forstep separator1 longstatements0 NEXT
 ;
 longselect:
-		SELECT CASE expr separatorsnotempty longcaselist ENDSELECT
+		SELECT CASE expr separators2 longcaselist ENDSELECT
 ;
 longcaselist:
-		longcaselist CASE casevalues separatorsnotempty longstatements
+		longcaselist CASE casevalues2 separator1 longstatements0
 	|	/* empty */
 ;
 
-longstatements:
-		longstatementsnotempty
-	|	/* empty */
-;
-longstatementsnotempty:
-		longstatementsnotempty longstatement
-	|	longstatement
-;
 
 forstep:
 		STEP numexpr
 	|	/* empty */
 ;
-casevalue:
+casevalue1:
 		ELSE
 	|	IS '>' expr
 	|	IS '<' expr
@@ -256,23 +281,37 @@ casevalue:
 	|	expr TO expr
 	|	expr
 ;
-casevalues:
-		casevalues ',' casevalue
-	|	casevalue
+casevalues2:
+		casevalues2 ',' casevalue1
+	|	casevalue1
 ;
 
-separatorsnotempty:
-		separatorsnotempty separator
-	|	separator
-;
-separator:
+separator1:
 		COLONCHAR
 	|	CRLF
 ;
+/* unused
+separators0:
+		separators2
+	|	-empty-
+;
+*/
+separators2:
+		separators2 separator1
+	|	separator1
+;
 
-anylabel:
+anylabeldef:
 		NUMBER
-	|	label COLONCHAR
+	|	autolabelname COLONCHAR
+;
+anylabel1:
+		autolabelname
+	|	NUMBER
+;
+anylabel2:
+		anylabel2 ',' anylabel1
+	|	anylabel1
 ;
 
 
@@ -281,19 +320,108 @@ anylabel:
 simplestatement:
 		LET assignment
 	|	assignment
-	|	GOTO label
-	|	GOSUB label
-	|	GOTO NUMBER
-	|	GOSUB NUMBER
+	|	RETURN anylabel1
 	|	RETURN
 	|	EXITDO
 	|	EXITFOR
 	|	EXITSUB
 	|	EXITFUNCTION
-	|	END
-	|	subcall		/* This causes 1 shift/reduce conflict */
-	|	print		/* This causes 6 shift/reduce conflicts */
+	|	subcall
 	|	dim
+	|	GOTO anylabel1
+	|	GOSUB anylabel1
+	|	RESTORE anylabel1
+	|	RESTORE
+	|	ON PLAY '(' expr ')' GOSUB anylabel1
+	|	ON numexpr GOSUB anylabel2
+	|	ON ERROR GOTO anylabel1
+	|	RESUME anylabel1
+	|	RESUME NEXT
+	|	RESUME
+	|	PRINT FILENUM ',' printspec
+	|	PRINT printspec
+	|	LPRINT printspec
+	|	PLAY STOP
+	|	PLAY OFF
+	|	PLAY ON
+	|	PLAY stringexpr
+	|	POKE numexpr ',' numexpr
+	|	DATA dataparams0
+	|	SYSTEM stringexpr
+	|	READ readparams2
+	|	SYSTEM
+	|	END
+	|	locate
+	|	open
+	|	CLOSE closeparams0
+;
+
+dataparams0:
+		dataparams0 ',' STRING
+	|	dataparams0 ','
+	|	STRING
+	|	/* empty */
+;
+readparams2:
+		readparams2 ',' target
+	|	target
+;
+
+closeparams0:
+		closeparams0 ',' autofilenum
+	|	autofilenum
+	|	/* empty */
+;
+
+locate:
+		LOCATE optional_numexpr ',' optional_numexpr ',' optional_numexpr ',' numexpr ',' numexpr
+	                 /* row, col, cursor_visible, cursor_start, cursor_end */
+	|	LOCATE optional_numexpr ',' optional_numexpr ',' optional_numexpr
+	                 /* row, col, cursor_visible */
+	|	LOCATE optional_numexpr ',' optional_numexpr
+	                 /* row, col */
+	|	LOCATE optional_numexpr
+	                 /* row */
+;
+
+open:		OPEN stringexpr /* filename */
+                     open_formode open_accessmode open_lockmode
+                     AS autofilenum
+                     open_lenmode
+        |	OPEN stringexpr /* mode */
+                     ',' autofilenum
+                     ',' stringexpr /* filename */
+                     open_reclenmode
+;
+
+open_formode:
+		FOR OUTPUT
+	|	FOR INPUT
+	|	FOR APPEND
+	|	FOR RANDOM
+	|	FOR BINARY
+	|	/* empty - RANDOM assumed */
+;
+open_accessmode:
+		ACCESS READ WRITE
+	|	ACCESS READ
+	|	ACCESS WRITE
+	|	/* empty */
+;
+open_lockmode:
+		SHARED
+	|	LOCK READ WRITE
+	|	LOCK READ
+	|	LOCK WRITE
+	|	/* empty */
+;
+open_lenmode:
+		LEN '=' numexpr
+	|	/* empty */
+;
+open_reclenmode:
+		',' numexpr
+	|	/* empty */
 ;
 
 assignment:
@@ -301,68 +429,99 @@ assignment:
 ;
 
 subcall:
-		SUBNAME subcallparamlist
-	|	CALL SUBNAME '(' subcallparamlist ')'
-	|	CALL SUBNAME
+		SUBNAME subcallparams0
+	|	CALL autosubname '(' subcallparams0 ')'
+	|	CALL autosubname
+	|	IDENTIFIER subcallparamlist_no_parenthesis
+		/* Calling an undefined SUB - autodefine! */
+		/* No autosubname here - otherwise it conflicts with the first rule! */
+	/*|	autosubname
+	   - can't be done: It confuses with label
+	 */
 ;
-subcallparamlist:
-		subcallparams
+
+autosubname:
+		SUBNAME
+	|	IDENTIFIER
+;
+autofunctionname:
+		FUNCTIONNAME
+	|	IDENTIFIER
+;
+autolabelname:
+		IDENTIFIER
+;
+autousertype:
+		IDENTIFIER
+;
+autovarname:
+		IDENTIFIER
+;
+autoconstname:
+		IDENTIFIER
+;
+autofilenum:
+		FILENUM
+	|	numexpr
+;
+
+subcallparamlist_no_parenthesis:
+		expr_no_parenthesis
+	|	expr_no_parenthesis ',' subcallparams2
+;
+
+subcallparams0:
+		subcallparams2
 	|	/* empty */
 ;
-subcallparams:
-		subcallparams ',' expr
+subcallparams2:
+		subcallparams2 ',' expr
 	|	expr
 ;
 
-print:
-		PRINT FILENUM ',' printspec
-	|	PRINT printspec
-	|	LPRINT printspec
-;
 printspec:
-		USING stringexpr ';' printparams
-	|	printparams
+		USING stringexpr ';' printparams0
+	|	printparams0
 ;
-printparams:
-		printparams ';' expr  /* list; expr */
-	|	printparams ';'       /* list;  */
-	|	printparams ',' expr  /* list, expr */
-	|	printparams ','       /* list,  */
-	|	expr                  /* expr */
+printparams0:
+		printparams0 ';' expr
+	|	printparams0 ';'
+	|	printparams0 ',' expr
+	|	printparams0 ','
+	|	expr
 	|	/* empty */
 ;
 
 dim:
-		DIM SHARED dimdefs
-	|	DIM dimdefs
+		DIM SHARED dimdefs2
+	|	DIM dimdefs2
+	|	REDIM redimdefs2
 ;
-dimdefs:
-		dimdefs ',' dimdef
-	|	dimdef
+dimdefs2:
+		dimdefs2 ',' dimdef1
+	|	dimdef1
 ;
-dimdef:
-		IDENTIFIER '(' dimindexdefs ')' AS type
-	|	IDENTIFIER '(' dimindexdefs ')'
-	|	IDENTIFIER AS type
-	|	IDENTIFIER
+dimdef1:
+		autovarname '(' dimindexdefs2 ')' AS type
+	|	autovarname '(' dimindexdefs2 ')'
+	|	autovarname AS type
+	|	autovarname
 ;
-dimindexdefs:
-		dimindexdefs ',' dimindexdef
-	|	dimindexdef
+dimindexdefs2:
+		dimindexdefs2 ',' dimindexdef1
+	|	dimindexdef1
 ;
-dimindexdef:
+dimindexdef1:
 		numexpr TO numexpr
 	|	numexpr
 ;
-
-numexpr:
-		expr	/* FIXME - check expression type */
+redimdefs2:
+		redimdefs2 ',' redimdef1
+	|	redimdef1
 ;
-boolexpr:
-		expr	/* FIXME - check expression type */
-;
-stringexpr:
-		expr	/* FIXME - check expression type */
+redimdef1:
+		autovarname '(' dimindexdefs2 ')' AS type
+	|	autovarname '(' dimindexdefs2 ')'
 ;
 
 expr:
@@ -386,27 +545,70 @@ expr:
 	|	expr '\\' expr
 	|	expr '/' expr
 	|	expr '*' expr
-	|	expr '^'expr
+	|	expr '^' expr
 	
 	|       '-' expr %prec NEGATIONPRIORITY
-
+	
 	|	'(' expr ')'
-	|	var
+	
+	|	simple_expr
+;
+
+expr_no_parenthesis:
+		expr_no_parenthesis IMP expr
+	|	expr_no_parenthesis EQV expr
+	|	expr_no_parenthesis XOR expr
+	|	expr_no_parenthesis OR expr
+	|	expr_no_parenthesis AND expr
+	|	NOT expr
+	
+	|	expr_no_parenthesis '>' expr
+	|	expr_no_parenthesis '<' expr
+	|	expr_no_parenthesis '=' expr
+	|	expr_no_parenthesis LESSOREQUAL expr
+	|	expr_no_parenthesis GREATEROREQUAL expr
+	|	expr_no_parenthesis NOTEQUAL expr
+
+	|	expr_no_parenthesis '+' expr
+	|	expr_no_parenthesis '-' expr
+	|	expr_no_parenthesis MOD expr
+	|	expr_no_parenthesis '\\' expr
+	|	expr_no_parenthesis '/' expr
+	|	expr_no_parenthesis '*' expr
+	|	expr_no_parenthesis '^'expr
+	
+	|       '-' expr %prec NEGATIONPRIORITY
+	
+	|	simple_expr
+;
+
+numexpr:
+		expr	/* FIXME - check expression type */
+;
+boolexpr:
+		expr	/* FIXME - check expression type */
+;
+stringexpr:
+		expr	/* FIXME - check expression type */
+;
+
+simple_expr:
+		var
 	|	functioncall
+	|	builtinfunc
 	|	NUMBER
 	|	STRING
 	|	CONSTNAME
 ;
 
-onechar:
-		IDENTIFIER /* FIXME: add length check */
-;
-label:
-		IDENTIFIER
+optional_numexpr:
+		numexpr
+	|	/* empty - assume "-1" */
 ;
 
 functioncall:
-		FUNCTIONNAME '(' subcallparams ')'
+		FUNCTIONNAME '(' subcallparams2 ')'
+		/* autofunctionname not ok here - confuses with array index */
 	|	FUNCTIONNAME
 ;
 
@@ -414,9 +616,14 @@ indexlist:
 		indexlist ',' numexpr
 	|	numexpr
 ;
+
+varname:
+		autovarname '(' indexlist ')'
+	|	autovarname
+;
 var:
-		IDENTIFIER '(' indexlist ')'
-	|	IDENTIFIER
+		var '.' varname
+	|	varname
 ;
 
 target:
@@ -429,20 +636,17 @@ type:
 	|	DOUBLE
 	|	STRING
 	|	LONG
-	|	usertype
-;
-usertype:
-		IDENTIFIER
-;
-newsubname:
-		IDENTIFIER
-		{/* fprintf(stderr, "Got new sub name: '%s'\n", yytext); */}
-;
-newfunctionname:
-		IDENTIFIER
+	|	autousertype
 ;
 
-	
+builtinfunc:
+		INKEY_S
+	|	CSRLIN
+	|	FREEFILE
+	|	SPACE_S '(' numexpr ')'
+	|	POS '(' numexpr ')'
+	|	LEN '(' stringexpr ')'
+;
 
 %%
 /* Additional C code */
@@ -450,6 +654,7 @@ newfunctionname:
 
 int main(void)
 {
+    /*setbuf(stdin,NULL);*/
     yydebug=1;
     yyparse();
     return 0;

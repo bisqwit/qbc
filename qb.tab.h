@@ -1,7 +1,7 @@
-/* A Bison parser, made from qb.y, by GNU bison 1.75.  */
+/* A Bison parser, made by GNU Bison 1.875a.  */
 
 /* Skeleton parser for Yacc-like parsing with Bison,
-   Copyright (C) 1984, 1989, 1990, 2000, 2001, 2002 Free Software Foundation, Inc.
+   Copyright (C) 1984, 1989, 1990, 2000, 2001, 2002, 2003 Free Software Foundation, Inc.
 
    This program is free software; you can redistribute it and/or modify
    it under the terms of the GNU General Public License as published by
@@ -22,9 +22,6 @@
    Bison output file, you may use that output file without restriction.
    This special exception was added by the Free Software Foundation
    in version 1.24 of Bison.  */
-
-#ifndef BISON_QB_TAB_H
-# define BISON_QB_TAB_H
 
 /* Tokens.  */
 #ifndef YYTOKENTYPE
@@ -57,30 +54,30 @@
      WEND = 280,
      DO = 281,
      LOOP = 282,
-     UNTIL = 283,
-     WHILE = 284,
-     EXITDO = 285,
-     DOWHILE = 286,
-     DOUNTIL = 287,
-     LOOPWHILE = 288,
-     LOOPUNTIL = 289,
-     SUB = 290,
-     ENDSUB = 291,
-     EXITSUB = 292,
-     DECLARESUB = 293,
-     FUNCTION = 294,
-     ENDFUNCTION = 295,
-     EXITFUNCTION = 296,
-     DECLAREFUNCTION = 297,
-     CALL = 298,
-     FOR = 299,
-     TO = 300,
-     STEP = 301,
-     NEXT = 302,
-     EXITFOR = 303,
-     GOTO = 304,
-     GOSUB = 305,
-     RETURN = 306,
+     WHILE = 283,
+     EXITDO = 284,
+     DOWHILE = 285,
+     DOUNTIL = 286,
+     LOOPWHILE = 287,
+     LOOPUNTIL = 288,
+     SUB = 289,
+     ENDSUB = 290,
+     EXITSUB = 291,
+     DECLARESUB = 292,
+     FUNCTION = 293,
+     ENDFUNCTION = 294,
+     EXITFUNCTION = 295,
+     DECLAREFUNCTION = 296,
+     CALL = 297,
+     FOR = 298,
+     TO = 299,
+     STEP = 300,
+     NEXT = 301,
+     EXITFOR = 302,
+     GOTO = 303,
+     GOSUB = 304,
+     RETURN = 305,
+     RESTORE = 306,
      END = 307,
      LET = 308,
      NUMBER = 309,
@@ -93,21 +90,50 @@
      USING = 316,
      FILENUM = 317,
      LPRINT = 318,
-     DEFINT = 319,
-     DEFSNG = 320,
-     DEFDBL = 321,
-     DEFSTR = 322,
-     DEFLNG = 323,
-     INTEGER = 324,
-     SINGLE = 325,
-     DOUBLE = 326,
-     LONG = 327,
-     AS = 328,
-     TYPE = 329,
-     ENDTYPE = 330,
-     DIM = 331,
-     SHARED = 332,
-     CONST = 333
+     OPEN = 319,
+     OUTPUT = 320,
+     INPUT = 321,
+     APPEND = 322,
+     RANDOM = 323,
+     BINARY = 324,
+     WRITE = 325,
+     ACCESS = 326,
+     LOCK = 327,
+     CLOSE = 328,
+     ON = 329,
+     PLAY = 330,
+     STOP = 331,
+     OFF = 332,
+     POKE = 333,
+     SYSTEM = 334,
+     LOCATE = 335,
+     ERROR = 336,
+     RESUME = 337,
+     INKEY_S = 338,
+     CSRLIN = 339,
+     SPACE_S = 340,
+     POS = 341,
+     LEN = 342,
+     FREEFILE = 343,
+     DEFINT = 344,
+     DEFSNG = 345,
+     DEFDBL = 346,
+     DEFSTR = 347,
+     DEFLNG = 348,
+     ONECHAR = 349,
+     DATA = 350,
+     READ = 351,
+     INTEGER = 352,
+     SINGLE = 353,
+     DOUBLE = 354,
+     LONG = 355,
+     AS = 356,
+     TYPE = 357,
+     ENDTYPE = 358,
+     DIM = 359,
+     REDIM = 360,
+     SHARED = 361,
+     CONST = 362
    };
 #endif
 #define EQV 258
@@ -135,30 +161,30 @@
 #define WEND 280
 #define DO 281
 #define LOOP 282
-#define UNTIL 283
-#define WHILE 284
-#define EXITDO 285
-#define DOWHILE 286
-#define DOUNTIL 287
-#define LOOPWHILE 288
-#define LOOPUNTIL 289
-#define SUB 290
-#define ENDSUB 291
-#define EXITSUB 292
-#define DECLARESUB 293
-#define FUNCTION 294
-#define ENDFUNCTION 295
-#define EXITFUNCTION 296
-#define DECLAREFUNCTION 297
-#define CALL 298
-#define FOR 299
-#define TO 300
-#define STEP 301
-#define NEXT 302
-#define EXITFOR 303
-#define GOTO 304
-#define GOSUB 305
-#define RETURN 306
+#define WHILE 283
+#define EXITDO 284
+#define DOWHILE 285
+#define DOUNTIL 286
+#define LOOPWHILE 287
+#define LOOPUNTIL 288
+#define SUB 289
+#define ENDSUB 290
+#define EXITSUB 291
+#define DECLARESUB 292
+#define FUNCTION 293
+#define ENDFUNCTION 294
+#define EXITFUNCTION 295
+#define DECLAREFUNCTION 296
+#define CALL 297
+#define FOR 298
+#define TO 299
+#define STEP 300
+#define NEXT 301
+#define EXITFOR 302
+#define GOTO 303
+#define GOSUB 304
+#define RETURN 305
+#define RESTORE 306
 #define END 307
 #define LET 308
 #define NUMBER 309
@@ -171,32 +197,62 @@
 #define USING 316
 #define FILENUM 317
 #define LPRINT 318
-#define DEFINT 319
-#define DEFSNG 320
-#define DEFDBL 321
-#define DEFSTR 322
-#define DEFLNG 323
-#define INTEGER 324
-#define SINGLE 325
-#define DOUBLE 326
-#define LONG 327
-#define AS 328
-#define TYPE 329
-#define ENDTYPE 330
-#define DIM 331
-#define SHARED 332
-#define CONST 333
+#define OPEN 319
+#define OUTPUT 320
+#define INPUT 321
+#define APPEND 322
+#define RANDOM 323
+#define BINARY 324
+#define WRITE 325
+#define ACCESS 326
+#define LOCK 327
+#define CLOSE 328
+#define ON 329
+#define PLAY 330
+#define STOP 331
+#define OFF 332
+#define POKE 333
+#define SYSTEM 334
+#define LOCATE 335
+#define ERROR 336
+#define RESUME 337
+#define INKEY_S 338
+#define CSRLIN 339
+#define SPACE_S 340
+#define POS 341
+#define LEN 342
+#define FREEFILE 343
+#define DEFINT 344
+#define DEFSNG 345
+#define DEFDBL 346
+#define DEFSTR 347
+#define DEFLNG 348
+#define ONECHAR 349
+#define DATA 350
+#define READ 351
+#define INTEGER 352
+#define SINGLE 353
+#define DOUBLE 354
+#define LONG 355
+#define AS 356
+#define TYPE 357
+#define ENDTYPE 358
+#define DIM 359
+#define REDIM 360
+#define SHARED 361
+#define CONST 362
 
 
 
 
-#ifndef YYSTYPE
-typedef int yystype;
-# define YYSTYPE yystype
+#if ! defined (YYSTYPE) && ! defined (YYSTYPE_IS_DECLARED)
+typedef int YYSTYPE;
+# define yystype YYSTYPE /* obsolescent; will be withdrawn */
+# define YYSTYPE_IS_DECLARED 1
+# define YYSTYPE_IS_TRIVIAL 1
 #endif
 
 extern YYSTYPE yylval;
 
 
-#endif /* not BISON_QB_TAB_H */
 

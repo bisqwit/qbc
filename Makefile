@@ -1,4 +1,4 @@
-VERSION=0.1.1.8
+VERSION=0.2.0
 
 include Makefile.sets
 
@@ -17,8 +17,9 @@ qb: $(OBJS)
 
 qb.tab.c qb.tab.h qb.output: qb.y
 	bison -dv $<
+	@echo $@ created
 qb.lex.c: qb.l
-	flex -sB -CFe -o$@ $<
+	flex -s -Cm -o$@ $<
 	#flex -o$@ $<
 
 qb.lex: qb.lex.o qb.tab.o
@@ -29,7 +30,9 @@ bisqdiary: qb.y qb.l
 	cp -fp qb.l /WWW/diary/bd-`date +%Y-%m-%d`-qb.l.txt
 
 clean:
-	rm -f $(OBJS) qb
+	rm -f qb.tab.o qb.lex.o qb.lex
+	rm -f qb.tab.c qb.tah.h qb.output
+	rm -f qb.lex.c
 distclean: clean
 	rm -f *~ core
 realclean: distclean
