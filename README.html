@@ -21,9 +21,9 @@ SMALL    {font-size:70%}
   <h1>QuickBasic compiler clone</h1>
   <h2 class=level2> 0. Contents </h2>
   
-  This is the documentation of qbc-0.1.1.6.
+  This is the documentation of qbc-0.1.1.7.
 <table cellspacing=0 cellpadding=0 class=toc><tr><td width="50%" valign=middle align=left nowrap class=toc>&nbsp;&nbsp;&nbsp;1. <a href="#h0">Purpose</a><br>&nbsp;&nbsp;&nbsp;2. <a href="#h1">Goals</a><br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;2.1. <a href="#h2">Features not omitted</a><br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;2.2. <a href="#h3">Features supported if possible</a><br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;2.3. <a href="#h4">Features not considered to be supported</a><br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;2.4. <a href="#h5">Features which are gained for free</a><br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;2.4.1. <a href="#h6">Memory allocation</a><br></td>
-<td width="50%" valign=middle align=left nowrap class=toc>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;2.4.2. <a href="#h7">Hardware services</a><br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;2.5. <a href="#h8">Extra features</a><br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;2.5.1. <a href="#h9">Multitasking</a><br>&nbsp;&nbsp;&nbsp;3. <a href="#h10">Copying</a><br>&nbsp;&nbsp;&nbsp;4. <a href="#h11">Requirements</a><br>&nbsp;&nbsp;&nbsp;5. <a href="#h12">I want to start programming</a><br>&nbsp;&nbsp;&nbsp;6. <a href="#download">Downloading</a><br></td>
+<td width="50%" valign=middle align=left nowrap class=toc>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;2.4.2. <a href="#h7">Hardware services</a><br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;2.5. <a href="#h8">Extra features</a><br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;2.5.1. <a href="#h9">Multitasking</a><br>&nbsp;&nbsp;&nbsp;3. <a href="#h10">Copying</a><br>&nbsp;&nbsp;&nbsp;4. <a href="#h11">Requirements</a><br>&nbsp;&nbsp;&nbsp;5. <a href="#h12">&quot;I want to start programming&quot;</a><br>&nbsp;&nbsp;&nbsp;6. <a href="#download">Downloading</a><br></td>
 </tr></table><H2 class="level2"><a name="h0"></a>1. Purpose</H2><div class="level2">
 
 Tokenizes and parses QuickBasic code.
@@ -39,6 +39,54 @@ please <a href="mailto:bisqwit@iki.fi">contact me</a>.
 
 To provide tools for running QuickBASIC programs in
 Linux and other non-MS-DOS -environments.
+<p>
+Several ideas are, what this should become.
+<ul>
+ <li>Interpreter<blockquote>
+        Pros:
+        <ul>
+         <li>Portable</li>
+        </ul>
+        Cons:
+        <ul>
+         <li>No standalone programs</li>
+        </ul>
+  </blockquote></li>
+ <li>Compiler / translator, for:
+     <ul>
+      <li>Assembler<blockquote>
+           Pros:
+            <ul>
+             <li>Should be fast</li>
+            </ul>
+           Cons:
+            <ul>
+             <li>Restricted to a certain architecture</li>
+            </ul>
+       </blockquote></li>
+      <li>To C<blockquote>
+           Pros:
+            <ul>
+             <li>Should become fast</li>
+            </ul>
+           Cons:
+            <ul>
+             <li>Most certainly unmaintainable</li>
+            </ul>         
+       </blockquote></li>
+      <li>To Ruby<blockquote>
+           Pros:
+            <ul>
+             <li>Should be elegant and maintainable</li>
+            </ul>
+           Cons:
+            <ul>
+             <li>Ruby isn't yet very well-spread</li>
+            </ul>
+       </blockquote></li>
+     </ul>
+  </li>
+</ul>
 
 </div><H3 class="level3"><a name="h2"></a>2.1. Features not omitted</H3><div class="level3">
 
@@ -136,7 +184,7 @@ and is distributed under the terms of the
 
 At least these GNU tools are required: flex, bison, gcc, make.<br>
 
-</div><H2 class="level2"><a name="h12"></a>5. I want to start programming</H2><div class="level2">
+</div><H2 class="level2"><a name="h12"></a>5. &quot;I want to start programming&quot;</H2><div class="level2">
 
 Then learn programming. It's a slow journey which
 requires patience and eagerness to learn new things.
@@ -149,9 +197,9 @@ go and see <a href="http://www.darkbasic.com/">DarkBasic</a>.
    is at <a href="http://bisqwit.iki.fi/source/qbc.html">http://bisqwit.iki.fi/source/qbc.html</a>.<br>
    Check there for new versions.
 </div> <p align=right><small>Generated from
-       <code>progdesc.php</code> (last updated: Thu,  6 Feb 2003 20:43:03 +0200)<br>
+       <code>progdesc.php</code> (last updated: Thu,  6 Feb 2003 21:40:12 +0200)<br>
   with <code>docmaker.php</code> (last updated: Fri, 17 Jan 2003 03:15:53 +0200)<br>
-  at Thu,  6 Feb 2003 20:43:05 +0200</small>
+  at Thu,  6 Feb 2003 21:40:49 +0200</small>
  </p>
 </body>
 </html>

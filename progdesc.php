@@ -37,6 +37,54 @@ please <a href=\"mailto:bisqwit@iki.fi\">contact me</a>.
 
 To provide tools for running QuickBASIC programs in
 Linux and other non-MS-DOS -environments.
+<p>
+Several ideas are, what this should become.
+<ul>
+ <li>Interpreter<blockquote>
+        Pros:
+        <ul>
+         <li>Portable</li>
+        </ul>
+        Cons:
+        <ul>
+         <li>No standalone programs</li>
+        </ul>
+  </blockquote></li>
+ <li>Compiler / translator, for:
+     <ul>
+      <li>Assembler<blockquote>
+           Pros:
+            <ul>
+             <li>Should be fast</li>
+            </ul>
+           Cons:
+            <ul>
+             <li>Restricted to a certain architecture</li>
+            </ul>
+       </blockquote></li>
+      <li>To C<blockquote>
+           Pros:
+            <ul>
+             <li>Should become fast</li>
+            </ul>
+           Cons:
+            <ul>
+             <li>Most certainly unmaintainable</li>
+            </ul>         
+       </blockquote></li>
+      <li>To Ruby<blockquote>
+           Pros:
+            <ul>
+             <li>Should be elegant and maintainable</li>
+            </ul>
+           Cons:
+            <ul>
+             <li>Ruby isn't yet very well-spread</li>
+            </ul>
+       </blockquote></li>
+     </ul>
+  </li>
+</ul>
 
 ", '1.1. Features not omitted' => "
 
@@ -134,7 +182,7 @@ and is distributed under the terms of the
 
 At least these GNU tools are required: flex, bison, gcc, make.<br>
 
-", '1. I want to start programming' => "
+", '1. "I want to start programming"' => "
 
 Then learn programming. It's a slow journey which
 requires patience and eagerness to learn new things.
