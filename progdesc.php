@@ -31,7 +31,7 @@ Latest snapshots of the lexer and parser are available:
 <br><a href=\"/diary/bd-2002-04-08-qb.y.txt\">qb.y // 2002-04-08 (8 kB)</a>
 <p>
 If you are interested in joining the development,
-please <a href=\"mailto:bisqwit@iki.fi\">contact me</a>.
+please <a href=\"http://bisqwit.iki.fi/#contact\">contact me</a>.
 
 ", '1. Goals' => "
 
@@ -66,16 +66,19 @@ Several ideas are, what this should become.
            Pros:
             <ul>
              <li>Should become fast</li>
+             <li>Multi-architecture</li>
             </ul>
            Cons:
             <ul>
              <li>Most certainly unmaintainable</li>
+             <li>Requires a C compiler</li>
             </ul>         
        </blockquote></li>
       <li>To Ruby<blockquote>
            Pros:
             <ul>
              <li>Should be elegant and maintainable</li>
+             <li>Multi-architecture</li>
             </ul>
            Cons:
             <ul>

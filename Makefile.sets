@@ -11,8 +11,8 @@ CPPFLAGS=-DVERSION=\"$(VERSION)\" -pipe -g
 WARNINGS=-Wall -W -pedantic \
     -Wundef -Wcast-qual -Wpointer-arith -Wstrict-prototypes \
     -Wconversion -Wmissing-prototypes -Wwrite-strings \
-    -Wcast-align -Wsign-compare -Wredundant-decls
-#   -Wtraditional
+    -Wsign-compare -Wredundant-decls
+#   -Wtraditional -Wcast-align
 
 # C specific warnings
 CCOPTS=$(WARNINGS) -Waggregate-return -Wshadow -Winline

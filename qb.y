@@ -85,6 +85,7 @@ functionparamlistdeclaration:
 ;
 sub:
 		SUB SUBNAME functionparamlistdeclaration CRLF longstatements ENDSUB CRLF
+			${3}
 ;
 function:
 		FUNCTION FUNCTIONNAME functionparamlistdeclaration CRLF longstatements ENDFUNCTION CRLF
