@@ -4,7 +4,7 @@
 # The same program is used in many different projects to create
 # the README.html file from progdesc.php.
 #
-# docmaker.php version 1.0.6
+# docmaker.php version 1.0.7
 
 # Copyright (C) 2000,2002 Bisqwit (http://iki.fi/bisqwit/)
 
@@ -20,10 +20,10 @@ function shellfix($s){return "'".str_replace("'", "'\''", $s)."'";}
 $content_array = file('progdesc.php');
 $content = implode('', $content_array);
 $fw = fopen('docmaker-temp.php', 'w');
-fwrite($fw, preg_replace('/include.*;/U', '', $content));
+fwrite($fw, preg_replace('/include \'.*;/U', '', $content));
 fclose($fw);
 include 'docmaker-temp.php';
-#unlink('docmaker-temp.php');
+unlink('docmaker-temp.php');
 
 if($outset) ob_start();
 
