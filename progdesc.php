@@ -78,7 +78,7 @@ These QuickBASIC features are not seen as important, and
 will not be supported (unless somebody has too much time).
 
 <ul>
- <li>All the excessive <code>ERR</code> codes like \"Syntax error\" etc</li>
+ <li>All the excessive <code>ERR</code> codes like \"String formula too complex\" etc</li>
  <li><code>KEY ON</code>/<code>KEY OFF</code>  (dunno about <code>ON KEY</code>)</li>
  <li><code>FIELD</code> and other obscure file features (some of which were new in QB 7.0)</li>
 </ul>

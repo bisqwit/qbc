@@ -4,7 +4,7 @@
 # The same program is used in many different projects to create
 # the README.html file from progdesc.php.
 #
-# docmaker.php version 1.0.5
+# docmaker.php version 1.0.6
 
 # Copyright (C) 2000,2002 Bisqwit (http://iki.fi/bisqwit/)
 
@@ -83,7 +83,7 @@ if($outset)
   if(file_exists('/usr/local/bin/htmlrecode'))
   {
     /* Try to ensure browser interpretes japanese characters correctly */
-    passthru('echo '.shellfix($s).'|htmlrecode -Iiso-8859-1 -Oeuc-jp 2>/dev/null');
+    passthru('echo '.shellfix($s).'|htmlrecode -Iiso-8859-1 -O'.$outset.' 2>/dev/null');
   }
   else
     print $s;
