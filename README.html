@@ -16,24 +16,27 @@ BODY{background:white;color:black}
 CODE{font-family:lucida console,courier new,courier;color:#105000}
 PRE.smallerpre{font-family:lucida console,courier new,courier;font-size:80%;color:#500010;margin-left:30px}
 SMALL    {font-size:70%}
+.nonmail { visibility:hidden;position:absolute; top:0px;left:0px }
+.ismail  { font-weight:normal }
 --></style></head>
  <body>
   <h1>QuickBasic compiler clone</h1>
   <h2 class=level2> 0. Contents </h2>
   
-  This is the documentation of qbc-0.2.1.
+  This is the documentation of qbc-0.2.2.
 <div class=toc><table cellspacing=0 cellpadding=0 class=toc><tr><td width="50%" valign=middle align=left nowrap class=toc>&nbsp;&nbsp;&nbsp;1. <a href="#h0">Purpose</a><br>&nbsp;&nbsp;&nbsp;2. <a href="#h1">Goals</a><br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;2.1. <a href="#h2">Features not omitted</a><br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;2.2. <a href="#h3">Features supported if possible</a><br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;2.3. <a href="#h4">Features not considered to be supported</a><br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;2.4. <a href="#h5">Features which are gained for free</a><br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;2.4.1. <a href="#h6">Memory allocation</a><br></td>
 <td width="50%" valign=middle align=left nowrap class=toc>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;2.4.2. <a href="#h7">Hardware services</a><br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;2.5. <a href="#h8">Extra features</a><br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;2.5.1. <a href="#h9">Multitasking</a><br>&nbsp;&nbsp;&nbsp;3. <a href="#h10">Copying</a><br>&nbsp;&nbsp;&nbsp;4. <a href="#h11">Requirements</a><br>&nbsp;&nbsp;&nbsp;5. <a href="#h12">&quot;I want to start programming&quot;</a><br>&nbsp;&nbsp;&nbsp;6. <a href="#download">Downloading</a><br></td>
 </tr></table></div><H2 id="h0" class="level2"><a name="h0"></a>1. Purpose</H2><div class="level2" id="divh0">
 
-Tokenizes and parses QuickBasic code.
-This is under development.<p>
-Latest snapshots of the lexer and parser are available:
-<br><a href="/diary/bd-2003-11-17-qb.l.txt">qb.l // 2003-11-17 (6 kB)</a>
-<br><a href="/diary/bd-2003-11-17-qb.y.txt">qb.y // 2003-11-17 (11 kB)</a>
+ This project is not progressing very actively.
 <p>
-If you are interested in joining the development,
-please <a href="http://bisqwit.iki.fi/#contact">contact me</a>.
+ What we have here currently is a tokenizer and a parser
+ for QuickBASIC syntax. Anyone who wants, can download
+ the free QuickBASIC grammar in Yacc here:
+ <ul>
+  <li><a href="/diary/bd-2003-11-27-qb.l.txt">qb.l (tokenizer, for flex) // 2003-11-27 (10 kB)</a></li>
+  <li><a href="/diary/bd-2003-11-27-qb.y.txt">qb.y (grammar, for bison) // 2003-11-27 (24 kB)</a></li>
+ </ul>
 
 </div><H2 id="h1" class="level2"><a name="h1"></a>2. Goals</H2><div class="level2" id="divh1">
 
@@ -201,9 +204,9 @@ go and see <a href="http://www.darkbasic.com/">DarkBasic</a>.
    is at <a href="http://iki.fi/bisqwit/source/qbc.html">http://iki.fi/bisqwit/source/qbc.html</a>.<br>
    Check there for new versions.
 </div> <p align=right><small>Generated from
-       <code>progdesc.php</code> (last updated: Mon, 17 Nov 2003 03:32:42 +0200)<br>
-  with <code>docmaker.php</code> (last updated: Thu, 13 Feb 2003 15:11:29 +0200)<br>
-  at Mon, 17 Nov 2003 04:31:32 +0200</small>
+       <tt>progdesc.php</tt> (last updated: Sat,  9 Oct 2004 19:58:37 +0300)<br>
+  with <tt>docmaker.php</tt> (last updated: Sat, 25 Sep 2004 03:19:11 +0300)<br>
+  at Sat,  9 Oct 2004 20:00:22 +0300</small>
  </p>
 </body>
 </html>

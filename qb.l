@@ -14,19 +14,21 @@
 %{
 /* C declarations */
 #include <ctype.h>
+#include <string.h>
 
 #include "qb.tab.h"
 
 typedef struct saved_yy_context
 {
-	int line;
-	int col;
-	struct saved_yy_context *next;
-	YY_BUFFER_STATE state;
-	FILE *fp;
+    int line;
+    int col;
+    char *filename;
+    struct saved_yy_context *next;
+    YY_BUFFER_STATE state;
+    FILE *fp;
 } saved_yy_context;
 static saved_yy_context *contexts = NULL;
-static saved_yy_context current_context = { 1, 0, NULL, NULL, NULL };
+static saved_yy_context current_context;
 #define YY_INPUT(buf,result,max_size) \
   { \
     int c; do c = fgetc(yyin); while(c == '\r'); \
@@ -39,13 +41,26 @@ static saved_yy_context current_context = { 1, 0, NULL, NULL, NULL };
     } \
   }
 
+void yyStartFile(FILE *fp, const char *name)
+{
+    current_context.line     = 1;
+    current_context.col      = 0;
+    current_context.filename = strdup(name);
+    current_context.fp       = fp;
+    yyin = fp;
+    /* YY_NEW_FILE; */
+}
+void yyEndFile(void)
+{
+    free(current_context.filename);
+}
+
 void yyerror(const char *msg);
 void yyerror(const char *msg)
 {
     fprintf(stderr,
-        "\n\n"
-        "At line %d column %d\n"
-        "\t%s\n",
+        "\n%s:%d:%d: %s\n",
+        current_context.filename,
         current_context.line,
         current_context.col,
         msg
@@ -53,6 +68,14 @@ void yyerror(const char *msg)
 }
 
 static int cur_deftype;
+
+static void DefVarType(int begin, int end)
+{
+    begin = toupper(begin);
+    end   = toupper(end);
+    if(begin > end) { int c=begin;begin=end;end=c; } /* ensure correct order */
+    fprintf(stderr, "DEF-%c characters %c-%c\n", cur_deftype, begin, end);
+}
 
 %}
 /* Flex declarations */
@@ -64,48 +87,45 @@ blank [ \t]
 	/* Grammar begins: */
 
 	/* Exception: DEFTYPE commands */
-DEFINT     { BEGIN(STATE_DEFCMD); cur_deftype = '%'; }
-DEFSNG     { BEGIN(STATE_DEFCMD); cur_deftype = '!'; }
-DEFDBL     { BEGIN(STATE_DEFCMD); cur_deftype = '#'; }
-DEFSTR     { BEGIN(STATE_DEFCMD); cur_deftype = '$'; }
-DEFLNG     { BEGIN(STATE_DEFCMD); cur_deftype = '&'; }
+DEFINT     BEGIN(STATE_DEFCMD); cur_deftype = '%';
+DEFSNG     BEGIN(STATE_DEFCMD); cur_deftype = '!';
+DEFDBL     BEGIN(STATE_DEFCMD); cur_deftype = '#';
+DEFSTR     BEGIN(STATE_DEFCMD); cur_deftype = '$';
+DEFLNG     BEGIN(STATE_DEFCMD); cur_deftype = '&';
 
-<STATE_DEFCMD>[A-Z]-[A-Z] {
-    int begin = toupper(yytext[0]), end = toupper(yytext[2]);
-    fprintf(stderr, "DEF-%c character range %c-%c\n", cur_deftype, begin, end);
-  }
-<STATE_DEFCMD>[A-Z] {
-    int pick = toupper(yytext[0]);
-    fprintf(stderr, "DEF-%c character %c\n", cur_deftype, pick);
-  }
-<STATE_DEFCMD>[, \t]  { /* ignore comma and space */ }
-<STATE_DEFCMD>:       { BEGIN(INITIAL); return COLONCHAR; /* end of def */ }
-<STATE_DEFCMD>\n      { BEGIN(INITIAL); return CRLF;      /* end of def */ }
-<STATE_DEFCMD>\'      { BEGIN(STATE_COMMENT); }
-<STATE_DEFCMD>.       { BEGIN(INITIAL); return UNKNOWN_CHARACTER; }
+<STATE_DEFCMD>[A-Z]-[A-Z] DefVarType(yytext[0], yytext[2]);
+<STATE_DEFCMD>[A-Z]       DefVarType(yytext[0], yytext[0]);
+<STATE_DEFCMD>[, \t]+ /* Ignore comma and space */
+<STATE_DEFCMD>:[ :]*  BEGIN(INITIAL); return COLONCHAR; /* end of def */
+<STATE_DEFCMD>\n+     BEGIN(INITIAL); return CRLF;      /* end of def */
+<STATE_DEFCMD>\'      BEGIN(STATE_COMMENT);
 
 
         /* Exception: DATA */
-DATA       { BEGIN(STATE_DATA); return DATA; }
+DATA       BEGIN(STATE_DATA); return DATA;
 <STATE_DATA>\"[^"\n]*["\n]  {
     fprintf(stderr, "Data string (quoted): '%s'\n", yytext);
     return STRING;
   }
-<STATE_DATA>[ \t] { /* Ignore space in DATA */ }
+<STATE_DATA>[ \t]+    /* Ignore space in DATA */
 <STATE_DATA>[^:,\n]+  {
+    while(yyleng > 0 && (*yytext == '\t' || *yytext == ' '))
+        { --yyleng; ++yytext; }
+    while(yyleng > 0 && (yytext[yyleng-1] == '\t' || yytext[yyleng-1] == ' '))
+        { --yyleng; }
     fprintf(stderr, "Data string (unquoted): '%s'\n", yytext);
     /* FIXME: ltrim and rtrim the string - qb does that too. */
     return STRING;
   }
-<STATE_DATA>,    { return *yytext; }
-<STATE_DATA>:    { BEGIN(INITIAL); return COLONCHAR; /* end of data */ }
-<STATE_DATA>\n   { BEGIN(INITIAL); return CRLF;      /* end of data */ }
+<STATE_DATA>,      return *yytext;
+<STATE_DATA>:[ :]* BEGIN(INITIAL); return COLONCHAR; /* end of data */
+<STATE_DATA>\n+    BEGIN(INITIAL); return CRLF;      /* end of data */
 
 
 
 	/* Exception: Comments */
-REM\       { BEGIN(STATE_COMMENT); }
-\'         { BEGIN(STATE_COMMENT); }
+REM\       BEGIN(STATE_COMMENT);
+\'         BEGIN(STATE_COMMENT);
 
 <STATE_COMMENT>\$DYNAMIC {
     fprintf(stderr, "Meta $DYNAMIC\n");
@@ -115,10 +135,10 @@ REM\       { BEGIN(STATE_COMMENT); }
     fprintf(stderr, "Meta $STATIC\n");
     /* Don't return anything */
   }
-<STATE_COMMENT>\$INCLUDE:\ *\' { BEGIN(STATE_INCLUDE); }
-<STATE_COMMENT>\n        { BEGIN(INITIAL); return CRLF; }
-<STATE_COMMENT>[^$\n]+   { /* Ignore until $ */ }
-<STATE_COMMENT>.         { /* Ignore other   */ }
+<STATE_COMMENT>\$INCLUDE:\ *\' BEGIN(STATE_INCLUDE);
+<STATE_COMMENT>\n+             BEGIN(INITIAL); return CRLF;
+<STATE_COMMENT>[^$\n]+   /* Ignore longest possible blobs until $ */
+<STATE_COMMENT>.         /* Ignore other   */
 
 <STATE_INCLUDE>[^']* {
     fprintf(stderr, "Meta $INCLUDE: '%s'\n", yytext);
@@ -126,6 +146,7 @@ REM\       { BEGIN(STATE_COMMENT); }
       current_context.state = YY_CURRENT_BUFFER;
       current_context.fp    = yyin;
       current_context.next  = contexts;
+      
       contexts = (saved_yy_context *)malloc(sizeof(*contexts));
       *contexts = current_context;
       
@@ -133,13 +154,14 @@ REM\       { BEGIN(STATE_COMMENT); }
       if(!yyin) { YY_FATAL_ERROR("unable to open include file"); }
       /*setbuf(yyin, NULL);*/
       
+      yyStartFile(yyin, yytext);
+      
       yy_switch_to_buffer(yy_create_buffer(yyin, YY_BUF_SIZE));
-      current_context.line = 1;
-      current_context.col  = 0;
+      
       BEGIN(INITIAL);
     }
   }
-<STATE_INCLUDE>\'        { BEGIN(STATE_COMMENT); }
+<STATE_INCLUDE>\'        BEGIN(STATE_COMMENT);
 
 	/* Logical operators */
 IMP        return IMP;
@@ -169,10 +191,10 @@ IS         return IS;
 "DO UNTIL" return DOUNTIL;
 "LOOP WHILE" return LOOPWHILE;
 "LOOP UNTIL" return LOOPUNTIL;
-WEND       return WEND;
 DO         return DO;
 LOOP       return LOOP;
-WHILE      return WHILE;
+WHILE      return DOWHILE;
+WEND       return LOOP;
 "EXIT DO"  return EXITDO;
 
 	/* Sub stuff */
@@ -205,33 +227,25 @@ SHARED     return SHARED;
 DIM        return DIM;
 REDIM      return REDIM;
 CONST      return CONST;
+"OPTION BASE" return OPTION_BASE;
 
-	/* Other */
-GOTO       return GOTO;
+	/* Control stuff */
+ERROR      return ERROR;
+RESUME     return RESUME;
+GOTO       |
+"GO TO"    return GOTO;
 GOSUB      return GOSUB;
 RETURN     return RETURN;
 RESTORE    return RESTORE;
-CALL       return CALL;
-
-END        return END;
-LET        return LET;
-
-PRINT      return PRINT;
-USING      return USING;
-LPRINT     return LPRINT;
-
-ON         return ON;
-OFF        return OFF;
-PLAY       return PLAY;
-STOP       return STOP;
-POKE       return POKE;
-SYSTEM     return SYSTEM;
-LOCATE     return LOCATE;
-ERROR      return ERROR;
-RESUME     return RESUME;
 READ       return READ;
-OPEN       return OPEN;
+CALL       return CALL;
+END        return END;
+	
+	/* Something */
+"DEF SEG"  return DEFSEG;
 
+	/* File stuff */
+OPEN       return OPEN;
 OUTPUT     return OUTPUT;
 INPUT      return INPUT;
 APPEND     return APPEND;
@@ -242,14 +256,111 @@ ACCESS     return ACCESS;
 LOCK       return LOCK;
 CLOSE      return CLOSE;
 
+	/* Other I/O stuff */
+\?\ *\#    |
+PRINT\ +\# return PRINT_F;
+\?         |
+PRINT      return PRINT;
+USING      return USING;
+LPRINT     return LPRINT;
+
+	/* Graphics */
+LOCATE     return LOCATE;
+GET        return GET;
+PUT        return PUT;
+SCREEN     return SCREEN;
+PALETTE    return PALETTE;
+VIEW       return VIEW;
+PSET       return PSET;
+PRESET     return PRESET;
+LINE       return LINE;
+CIRCLE     return CIRCLE;
+PAINT      return PAINT;
+DRAW       return DRAW;
+COLOR      return COLOR;
+CLS        return CLS;
+
+	/* Other */
+LET        return LET;
+ON         return ON;
+OFF        return OFF;
+"ON PLAY"  return ON_PLAY;
+PLAY       return PLAY;
+STOP       return STOP;
+POKE       return POKE;
+SYSTEM     return SYSTEM;
+
+	/* Functions without parameters*/
 INKEY\$    return INKEY_S;
 CSRLIN     return CSRLIN;
 FREEFILE   return FREEFILE;
-SPACE\$    return SPACE_S;
-POS        return POS;
+DATE\$     return DATE_S;
+TIME\$     return TIME_S;
+TIMER      return TIMER;
+ERL        return ERL;
+ERR        return ERR;
+RND        return RND;
+        /* Functions taking strings */
+ASC        return ASC;
 LEN        return LEN;
+CVD        return CVD;
+CVI        return CVI;
+CVL        return CVL;
+CVS        return CVS;
+LTRIM\$    return LTRIM_S;
+RTRIM\$    return RTRIM_S;
+LCASE\$    return LCASE_S;
+UCASE\$    return UCASE_S;
+VAL        return VAL;
+        /* Functions with mixed parameters */
+ENVIRON\$  return ENVIRON_S; /* also takes strings */
+FILEATTR   return FILEATTR; /* two args */
+FRE        return FRE;       /* also takes strings */
+INSTR      return INSTR;
+MID\$      return MID_S;
+LEFT\$     return LEFT_S;
+RIGHT\$    return RIGHT_S;
+        /* Functions taking numbers */
+ABS        return ABS;
+ATN        return ATN;
+CDBL       return CDBL;
+CINT       return CINT;
+CHR\$      return CHR_S;
+CLNG       return CLNG;
+COS        return COS;
+CSNG       return CSNG;
+EXP        return EXP;
+FIX        return FIX;
+HEX\$      return HEX_S;
+INP        return INP;
+INPUT\$    return INPUT_S;
+INT        return INT;
+LOC        return LOC;
+LOF        return LOF;
+LOG        return LOG;
+LPOS       return LPOS;
+MKD\$      return MKD_S;
+MKI\$      return MKI_S;
+MKL\$      return MKL_S;
+MKS\$      return MKS_S;
+OCT\$      return OCT_S;
+POINT      return POINT; /* gfx */
+PEEK       return PEEK;
+POS        return POS;
+SPC        return SPC;
+SQR        return SQR;
+STR\$      return STR_S;
+STRING\$   return STRING_S;
+TAB        return TAB;
+TAN        return TAN;
+SPACE\$    return SPACE_S;
+        /* Meta-functions */
+LBOUND     return LBOUND; /* array */
+UBOUND     return UBOUND; /* array */
+VARPTR     return VARPTR;   /* any */
+VARPTR\$   return VARPTR_S; /* any */
+VARSEG     return VARSEG;   /* any */
 
-"DEF SEG"  return DEFSEG;
 
 [a-z][a-z0-9]*[!#%$&]? {
     fprintf(stderr, "Identifier: '%s' (%u)\n", yytext, yyleng);
@@ -271,27 +382,34 @@ LEN        return LEN;
     return NUMBER;
   }
 
+-?\.{digit}+(e[+-]?{digit}+)?[!#]? {
+    fprintf(stderr, "Float: '%s'\n", yytext);
+    return NUMBER;
+  }
+
 #{digit}* {
+    ++ytext; -yyleng;
     fprintf(stderr, "File number is: '%s'\n", yytext);
     /* FIXME: ignore first character */
     return FILENUM;
   }
 
-:       { BEGIN(INITIAL); return COLONCHAR; }
-\n      { BEGIN(INITIAL); return CRLF; }
+:[ :]*  BEGIN(INITIAL); return COLONCHAR;
+\n+     BEGIN(INITIAL); return CRLF;
 
 "<="    return LESSOREQUAL;
 ">="    return GREATEROREQUAL;
-"<>"    return NOTEQUAL;
-"><"    return NOTEQUAL;
+"<>"    |
+"><"    |
 "!="    return NOTEQUAL;
 
 \"[^"\n]*\"  {
+    ++yytext; yyleng -= 2;
     fprintf(stderr, "String: '%s'\n", yytext);
     return STRING;
   }
 
-[-<>=+*/\\,;().^] { return *yytext; }
+[-<>=+*/\\,;().^]   return *yytext;
 
 {blank}+    /* blank   */
 
@@ -299,6 +417,7 @@ LEN        return LEN;
     fclose(yyin);
     if(contexts)
     {
+      yyEndFile();
       current_context = *contexts;
       yyin = current_context.fp;
       free(contexts);
@@ -313,6 +432,6 @@ LEN        return LEN;
     }
   }
 
-. { BEGIN(INITIAL); return UNKNOWN_CHARACTER; }
+<*>.    BEGIN(INITIAL); return UNKNOWN_CHARACTER;
 
 %%

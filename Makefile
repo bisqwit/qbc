@@ -1,11 +1,10 @@
-VERSION=0.2.1
+VERSION=0.2.2
 
 include Makefile.sets
 
 all: qb.tab.c qb.lex.c qb.lex
 
 ARCHFILES=qb.y qb.l Makefile.sets \
-          qb.tab.c qb.tab.h qb.lex.c \
           progdesc.php COPYING
 ARCHDIR=archives/
 ARCHNAME=qbc-$(VERSION)
@@ -13,7 +12,7 @@ ARCHNAME=qbc-$(VERSION)
 OBJS=
 
 qb: $(OBJS)
-	gcc -o $@ $^
+	g++ -o $@ $^
 
 qb.tab.c qb.tab.h qb.output: qb.y
 	bison -dv $<
@@ -23,7 +22,7 @@ qb.lex.c: qb.l
 	#flex -o$@ $<
 
 qb.lex: qb.lex.o qb.tab.o
-	gcc -o $@ $^
+	g++ -o $@ $^
 
 bisqdiary: qb.y qb.l
 	cp -fp qb.y /WWW/diary/bd-`date +%Y-%m-%d`-qb.y.txt

@@ -24,14 +24,15 @@ if(0){
 $text = array(
    '1. Purpose' => "
 
-Tokenizes and parses QuickBasic code.
-This is under development.<p>
-Latest snapshots of the lexer and parser are available:
-<br><a href=\"/diary/bd-2003-11-17-qb.l.txt\">qb.l // 2003-11-17 (6 kB)</a>
-<br><a href=\"/diary/bd-2003-11-17-qb.y.txt\">qb.y // 2003-11-17 (11 kB)</a>
+ This project is not progressing very actively.
 <p>
-If you are interested in joining the development,
-please <a href=\"http://bisqwit.iki.fi/#contact\">contact me</a>.
+ What we have here currently is a tokenizer and a parser
+ for QuickBASIC syntax. Anyone who wants, can download
+ the free QuickBASIC grammar in Yacc here:
+ <ul>
+  <li><a href=\"/diary/bd-2003-11-27-qb.l.txt\">qb.l (tokenizer, for flex) // 2003-11-27 (10 kB)</a></li>
+  <li><a href=\"/diary/bd-2003-11-27-qb.y.txt\">qb.y (grammar, for bison) // 2003-11-27 (24 kB)</a></li>
+ </ul>
 
 ", '1. Goals' => "
 
