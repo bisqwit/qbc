@@ -21,15 +21,5 @@ extern ssize_t savesourceptr;
 extern int synerr,ok;
 extern long Riveja;
 
-/* Syntaksikuvauksen omat muuttujat */
-extern int RSkip; //REMOVE!!
-extern int EndLab, AutoLabel;
-extern int OkJmp;
-
 #define debug1 printf("** Debug: "
 #define debug2 );__debug();
-
-/*
-#define RSave (__RivSav=Riveja)
-#define RUndo (Riveja=__RivSav)
-*/

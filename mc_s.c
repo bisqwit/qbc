@@ -49,7 +49,6 @@ static void S_sjono(void);
 static void S_tkorvaus(void);
 static void S_tulostin(void);
 static void S_tjono(void);
-static void S_korvaus(void);
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -81,8 +80,8 @@ static ssize_t swap_ptr, table_ptr;
 
 #define source_ptr SourcePtr
 
-static char *sourcename="in";
-static char *destname="out";
+static const char *sourcename="in";
+static const char *destname="out";
 
 static int ok;
 static int synerr;
@@ -143,7 +142,7 @@ static void virhe(const char *string)
     if(table_ptr < table_loppu)
     {
       int i;
-      printf("Taulukossa on %u elementti„, viimeksi lisätty: \"", c);
+      printf("Taulukossa on %u elementtiä, viimeksi lisätty: \"", c);
       haku=table_ptr;
       for(i=0; i<(int)b[haku]; i++)putchar(b[haku+i+1]);
       printf("\" = \"");
@@ -353,11 +352,11 @@ static void load_file(buff nimi, buff *paikka)
     paikka->size = lseek(fh,0,SEEK_END);
     lseek(fh,0,SEEK_SET);
     
-    if(paikka->size > swap_ptr-dest_ptr) virhe("L„hdetiedosto on liian iso.");;
+    if(paikka->size > swap_ptr-dest_ptr) virhe("Lähdetiedosto on liian iso.");;
     paikka->alku = (swap_ptr -= paikka->size);
     result = read(fh, &b[paikka->alku], paikka->size);
-    if(result != paikka->size ) virhe("L„hdetiedosto on liian iso.");
-    if(close(fh)) virhe("L„hdetiedostoa ei saatu suljettua; DOS-vika.");
+    if(result != paikka->size ) virhe("Lähdetiedosto on liian iso.");
+    if(close(fh)) virhe("Lähdetiedostoa ei saatu suljettua; DOS-vika.");
 }
 /******************************************************/
 static void vie(ssize_t paikasta, buff *muisti)
@@ -371,7 +370,7 @@ static void vie(ssize_t paikasta, buff *muisti)
     muisti->size = size;
 }
 /******************************************************/
-/* inline koodissa k„ytett„v„ konversiofunktio        */
+/* inline koodissa käytettävä konversiofunktio        */
 /* generoi annetusta numerosta integerin              */
 /******************************************************/
 static int integer(buff muisti, int radix)
@@ -384,7 +383,7 @@ static int integer(buff muisti, int radix)
 }
 /******************************************************/
 /* inline koodissa käytettävä konversiofunktio        */
-/* generoi annetusta integerist„ merkkijonon          */
+/* generoi annetusta integeristä merkkijonon          */
 /******************************************************/
 static void intstr(int luku)
 {
@@ -402,7 +401,7 @@ static void Text(buff What)
     }
 }
 /******************************************************/
-int main(int argc, char **argv)
+int main(int argc, const char *const *argv)
 {
     if(--argc)
     {
@@ -436,7 +435,7 @@ int main(int argc, char **argv)
   
     Test("\x1A");
     ok=(SourcePtr==SourceEnd);
-    if(!ok)virhe("Raportissa oli virhe, jota ei löydetty.");
+    if(!ok)virhe("Koodissa oli virhe, jota ei löydetty.");
     if(SourcePtr!=SourceEnd) virhe("Sorsaa ei saada lopetettua!");
 
     destout();
@@ -445,7 +444,7 @@ int main(int argc, char **argv)
     return 0;
 }
 /******************************************************/
-/* inline koodissa k„ytett„v„ konversiofunktio        */
+/* inline koodissa käytettävä konversiofunktio        */
 /* generoi annetusta heksakoodista merkin tulokseen   */
 /******************************************************/
 static void genchar(buff muisti)
@@ -486,6 +485,11 @@ static int tuotaint(ssize_t luku)
 	while (*string && dest_ptr != swap_ptr) b[dest_ptr++]=*(string++);
 	if (dest_ptr==swap_ptr) virhe("Out of memory 'tuotaint'");
 	return 0;
+}
+/* Tests for EOF */
+static void S_EOF(void)
+{
+  ok = (SourcePtr >= SourceEnd);
 }
 static int need_endgen,canfail;static void S_syntaksikuvaus(void){buff B[10];ssize_t OSwp=swap_ptr;{ssize_t I=SourcePtr,O=dest_ptr;for(;;){{ssize_t I=SourcePtr,O=dest_ptr;S_tulos();if(!ok)goto j_3;j_3:;if(ok)goto j_2;ok=1,SourcePtr=I,dest_ptr=O;{ssize_t M=SourcePtr;S_tunnus();B[2].alku=M;B[2].size=SourcePtr-M;}if(!ok)goto j_4;space();{ssize_t I=SourcePtr,O=dest_ptr;if(b[SourcePtr]=='=')++SourcePtr;else ok=0;if(!ok)goto j_6;j_6:;if(ok)goto j_5;ok=1,SourcePtr=I,dest_ptr=O;DoVirhe();virhe("Expected: \042=\042");if(!ok)goto j_7;j_7:;if(ok)goto j_5;SourcePtr=I,dest_ptr=O;j_5:;}if(!ok)goto j_4;space();{ssize_t I=SourcePtr,O=dest_ptr;Gen("static void S_");Add(B[2]);Gen("(void){buff B[10];ssize_t OSwp=swap_ptr;");if(!ok)goto j_9;S_rakenne();if(!ok)goto j_9;space();{ssize_t I=SourcePtr,O=dest_ptr;if(b[SourcePtr]=='.')++SourcePtr;else ok=0;if(!ok)goto j_11;j_11:;if(ok)goto j_10;ok=1,SourcePtr=I,dest_ptr=O;DoVirhe();virhe("Expected: \042.\042 or \042;\042");if(!ok)goto j_12;j_12:;if(ok)goto j_10;SourcePtr=I,dest_ptr=O;j_10:;}if(!ok)goto j_9;space();Gen("swap_ptr=OSwp;}\x0A");if(!ok)goto j_9;j_9:;if(ok)goto j_8;ok=1,SourcePtr=I,dest_ptr=O;DoVirhe();virhe("Rakenne puuttuu!");if(!ok)goto j_13;j_13:;if(ok)goto j_8;SourcePtr=I,dest_ptr=O;j_8:;}if(!ok)goto j_4;j_4:;if(ok)goto j_2;SourcePtr=I,dest_ptr=O;j_2:;}if(!ok)break;}ok=1;if(!ok)goto j_1;j_1:;if(ok)goto j_0;SourcePtr=I,dest_ptr=O;j_0:;}swap_ptr=OSwp;}
 static void S_hex(void){buff B[10];ssize_t OSwp=swap_ptr;{ssize_t I=SourcePtr,O=dest_ptr;if(b[SourcePtr]<'0'||b[SourcePtr]>'9')ok=0;else nextin();if(!ok)goto j_15;j_15:;if(ok)goto j_14;ok=1,SourcePtr=I,dest_ptr=O;{char c=toupper(b[SourcePtr]);if(c<toupper('A')||c>toupper('F'))ok=0;else nextin();}if(!ok)goto j_16;j_16:;if(ok)goto j_14;SourcePtr=I,dest_ptr=O;j_14:;}swap_ptr=OSwp;}
@@ -537,5 +541,4 @@ static void S_kommentti(void){buff B[10];ssize_t OSwp=swap_ptr;{ssize_t I=Source
 static void S_sjono(void){buff B[10];ssize_t OSwp=swap_ptr;{ssize_t I=SourcePtr,O=dest_ptr;for(;;){{ssize_t I=SourcePtr,O=dest_ptr;S_tkorvaus();if(!ok)goto j_240;j_240:;if(ok)goto j_239;ok=1,SourcePtr=I,dest_ptr=O;Test("##");if(!ok)goto j_241;Gen("#");if(!ok)goto j_241;j_241:;if(ok)goto j_239;ok=1,SourcePtr=I,dest_ptr=O;if(b[SourcePtr]=='\x0D')++SourcePtr;else ok=0;if(!ok)goto j_242;j_242:;if(ok)goto j_239;ok=1,SourcePtr=I,dest_ptr=O;if(b[SourcePtr]=='#')++SourcePtr;else ok=0;ok=!ok;if(!ok)goto j_243;{ssize_t I=SourcePtr,O=dest_ptr;{ssize_t M=SourcePtr;{ssize_t I=SourcePtr,O=dest_ptr;if(b[SourcePtr]<' ')ok=0;else nextin();if(!ok)goto j_247;j_247:;if(ok)goto j_246;ok=1,SourcePtr=I,dest_ptr=O;if(b[SourcePtr]=='\x0A')++SourcePtr;else ok=0;if(!ok)goto j_248;j_248:;if(ok)goto j_246;SourcePtr=I,dest_ptr=O;j_246:;}B[0].alku=M;B[0].size=SourcePtr-M;}if(!ok)goto j_245;Add(B[0]);if(!ok)goto j_245;j_245:;if(ok)goto j_244;ok=1,SourcePtr=I,dest_ptr=O;DoVirhe();virhe("Laiton merkki lisäyksessä");if(!ok)goto j_249;j_249:;if(ok)goto j_244;SourcePtr=I,dest_ptr=O;j_244:;}if(!ok)goto j_243;j_243:;if(ok)goto j_239;SourcePtr=I,dest_ptr=O;j_239:;}if(!ok)break;}ok=1;if(!ok)goto j_238;j_238:;if(ok)goto j_237;SourcePtr=I,dest_ptr=O;j_237:;}swap_ptr=OSwp;}
 static void S_tkorvaus(void){buff B[10];ssize_t OSwp=swap_ptr;{ssize_t I=SourcePtr,O=dest_ptr;Test("@@");if(!ok)goto j_251;Gen("@");if(!ok)goto j_251;j_251:;if(ok)goto j_250;ok=1,SourcePtr=I,dest_ptr=O;if(b[SourcePtr]=='@')++SourcePtr;else ok=0;if(!ok)goto j_252;{ssize_t M=SourcePtr;S_hex2();B[0].alku=M;B[0].size=SourcePtr-M;}if(!ok)goto j_252;genchar(B[0]);if(!ok)goto j_252;j_252:;if(ok)goto j_250;ok=1,SourcePtr=I,dest_ptr=O;Test("%%");if(!ok)goto j_253;Gen("%");if(!ok)goto j_253;j_253:;if(ok)goto j_250;ok=1,SourcePtr=I,dest_ptr=O;if(b[SourcePtr]=='%')++SourcePtr;else ok=0;if(!ok)goto j_254;{ssize_t R=dest_ptr;S_puskuri();vie(R, &B[0]);}if(!ok)goto j_254;Gen("B[");Add(B[0]);Gen("]");if(!ok)goto j_254;j_254:;if(ok)goto j_250;SourcePtr=I,dest_ptr=O;j_250:;}swap_ptr=OSwp;}
 static void S_tulostin(void){buff B[10];ssize_t OSwp=swap_ptr;{ssize_t I=SourcePtr,O=dest_ptr;if(b[SourcePtr]=='&')++SourcePtr;else ok=0;if(!ok)goto j_256;for(;;){{ssize_t I=SourcePtr,O=dest_ptr;if(b[SourcePtr]=='%')++SourcePtr;else ok=0;if(!ok)goto j_258;{ssize_t R=dest_ptr;S_puskuri();vie(R, &B[0]);}if(!ok)goto j_258;Gen("Add(B[");Add(B[0]);Gen("]);");if(!ok)goto j_258;j_258:;if(ok)goto j_257;SourcePtr=I,dest_ptr=O;j_257:;}if(!ok)break;}ok=1;if(!ok)goto j_256;{ssize_t I=SourcePtr,O=dest_ptr;if(b[SourcePtr]=='&')++SourcePtr;else ok=0;if(!ok)goto j_260;if(b[SourcePtr]=='&')++SourcePtr;else ok=0;ok=!ok;if(!ok)goto j_260;j_260:;if(ok)goto j_259;ok=1,SourcePtr=I,dest_ptr=O;Gen("Gen(\042");if(!ok)goto j_261;need_endgen=1;S_tjono();if(!ok)goto j_261;if(b[SourcePtr]=='&')++SourcePtr;else ok=0;if(!ok)goto j_261;space();{ssize_t I=SourcePtr,O=dest_ptr;ok=(need_endgen);if(!ok)goto j_263;Gen("\042);");if(!ok)goto j_263;j_263:;if(ok)goto j_262;SourcePtr=I,dest_ptr=O;j_262:;}ok=1;j_261:;if(ok)goto j_259;SourcePtr=I,dest_ptr=O;j_259:;}j_256:;if(ok)goto j_255;SourcePtr=I,dest_ptr=O;j_255:;}swap_ptr=OSwp;}
-static void S_tjono(void){buff B[10];ssize_t OSwp=swap_ptr;{ssize_t I=SourcePtr,O=dest_ptr;for(;;){{ssize_t I=SourcePtr,O=dest_ptr;S_korvaus();if(!ok)goto j_267;j_267:;if(ok)goto j_266;ok=1,SourcePtr=I,dest_ptr=O;if(b[SourcePtr]=='\\')++SourcePtr;else ok=0;if(!ok)goto j_268;Gen("\\\\");if(!ok)goto j_268;j_268:;if(ok)goto j_266;ok=1,SourcePtr=I,dest_ptr=O;Test("\042");if(!ok)goto j_269;Gen("\\042");if(!ok)goto j_269;j_269:;if(ok)goto j_266;ok=1,SourcePtr=I,dest_ptr=O;Test("&&");if(!ok)goto j_270;Gen("&");if(!ok)goto j_270;j_270:;if(ok)goto j_266;ok=1,SourcePtr=I,dest_ptr=O;if(b[SourcePtr]=='&')++SourcePtr;else ok=0;ok=!ok;if(!ok)goto j_271;{ssize_t I=SourcePtr,O=dest_ptr;{ssize_t M=SourcePtr;if(b[SourcePtr]<' ')ok=0;else nextin();B[0].alku=M;B[0].size=SourcePtr-M;}if(!ok)goto j_273;Add(B[0]);if(!ok)goto j_273;j_273:;if(ok)goto j_272;ok=1,SourcePtr=I,dest_ptr=O;DoVirhe();virhe("Laiton merkki tulosteessa");if(!ok)goto j_274;j_274:;if(ok)goto j_272;SourcePtr=I,dest_ptr=O;j_272:;}if(!ok)goto j_271;j_271:;if(ok)goto j_266;SourcePtr=I,dest_ptr=O;j_266:;}if(!ok)break;}ok=1;if(!ok)goto j_265;j_265:;if(ok)goto j_264;SourcePtr=I,dest_ptr=O;j_264:;}swap_ptr=OSwp;}
-static void S_korvaus(void){buff B[10];ssize_t OSwp=swap_ptr;{ssize_t I=SourcePtr,O=dest_ptr;Test("@@");if(!ok)goto j_276;Gen("@");if(!ok)goto j_276;j_276:;if(ok)goto j_275;ok=1,SourcePtr=I,dest_ptr=O;if(b[SourcePtr]=='@')++SourcePtr;else ok=0;if(!ok)goto j_277;{ssize_t M=SourcePtr;S_hex2();B[0].alku=M;B[0].size=SourcePtr-M;}if(!ok)goto j_277;Gen("\\x");Add(B[0]);if(!ok)goto j_277;j_277:;if(ok)goto j_275;ok=1,SourcePtr=I,dest_ptr=O;Test("%%");if(!ok)goto j_278;Gen("%");if(!ok)goto j_278;j_278:;if(ok)goto j_275;ok=1,SourcePtr=I,dest_ptr=O;if(b[SourcePtr]=='%')++SourcePtr;else ok=0;if(!ok)goto j_279;{ssize_t R=dest_ptr;S_puskuri();vie(R, &B[0]);}if(!ok)goto j_279;Gen("\042);Add(B[");Add(B[0]);Gen("]);");if(!ok)goto j_279;{ssize_t I=SourcePtr,O=dest_ptr;if(b[SourcePtr]=='&')++SourcePtr;else ok=0;if(!ok)goto j_281;if(b[SourcePtr]=='&')++SourcePtr;else ok=0;ok=!ok;if(!ok)goto j_281;--SourcePtr;need_endgen=0;j_281:;if(ok)goto j_280;ok=1,SourcePtr=I,dest_ptr=O;Gen("Gen(\042");if(!ok)goto j_282;j_282:;if(ok)goto j_280;SourcePtr=I,dest_ptr=O;j_280:;}if(!ok)goto j_279;j_279:;if(ok)goto j_275;SourcePtr=I,dest_ptr=O;j_275:;}swap_ptr=OSwp;}
+static void S_tjono(void){buff B[10];ssize_t OSwp=swap_ptr;{ssize_t I=SourcePtr,O=dest_ptr;for(;;){{ssize_t I=SourcePtr,O=dest_ptr;S_korvaus();if(!ok)goto j_267;j_267:;if(ok)goto j_266;ok=1,SourcePtr=I,dest_ptr=O;if(b[SourcePtr]=='\\')++SourcePtr;else ok=0;if(!ok)goto j_268;Gen("\\\\");if(!ok)goto j_268;j_268:;if(ok)goto j_266;ok=1,SourcePtr=I,dest_ptr=O;Test("\042");if(!ok)goto j_269;Gen("\\042");if(!ok)goto j_269;j_269:;if(ok)goto j_266;ok=1,SourcePtr=I,dest_ptr=O;Test("&&");if(!ok)goto j_270;Gen("&");if(!ok)goto j_270;j_270:;if(ok)goto j_266;ok=1,SourcePtr=I,dest_ptr=O;if(b[SourcePtr]=='\x0D')++SourcePtr;else ok=0;if(!ok)goto j_271;j_271:;if(ok)goto j_266;ok=1,SourcePtr=I,dest_ptr=O;if(b[SourcePtr]=='\x0A')++SourcePtr;else ok=0;if(!ok)goto j_272;Gen("\\n");if(!ok)goto j_272;j_272:;if(ok)goto j_266;ok=1,SourcePtr=I,dest_ptr=O;if(b[SourcePtr]=='&')++SourcePtr;else ok=0;ok=!ok;if(!ok)goto j_273;{ssize_t I=SourcePtr,O=dest_ptr;

@@ -28,8 +28,8 @@ static ssize_t swap_ptr, table_ptr;
 
 #define source_ptr SourcePtr
 
-static char *sourcename="in";
-static char *destname="out";
+static const char *sourcename="in";
+static const char *destname="out";
 
 static int ok;
 static int synerr;
@@ -90,7 +90,7 @@ static void virhe(const char *string)
     if(table_ptr < table_loppu)
     {
       int i;
-      printf("Taulukossa on %u elementti„, viimeksi lisätty: \"", c);
+      printf("Taulukossa on %u elementtiä, viimeksi lisätty: \"", c);
       haku=table_ptr;
       for(i=0; i<(int)b[haku]; i++)putchar(b[haku+i+1]);
       printf("\" = \"");
@@ -300,11 +300,11 @@ static void load_file(buff nimi, buff *paikka)
     paikka->size = lseek(fh,0,SEEK_END);
     lseek(fh,0,SEEK_SET);
     
-    if(paikka->size > swap_ptr-dest_ptr) virhe("L„hdetiedosto on liian iso.");;
+    if(paikka->size > swap_ptr-dest_ptr) virhe("Lähdetiedosto on liian iso.");;
     paikka->alku = (swap_ptr -= paikka->size);
     result = read(fh, &b[paikka->alku], paikka->size);
-    if(result != paikka->size ) virhe("L„hdetiedosto on liian iso.");
-    if(close(fh)) virhe("L„hdetiedostoa ei saatu suljettua; DOS-vika.");
+    if(result != paikka->size ) virhe("Lähdetiedosto on liian iso.");
+    if(close(fh)) virhe("Lähdetiedostoa ei saatu suljettua; DOS-vika.");
 }
 /******************************************************/
 static void vie(ssize_t paikasta, buff *muisti)
@@ -318,7 +318,7 @@ static void vie(ssize_t paikasta, buff *muisti)
     muisti->size = size;
 }
 /******************************************************/
-/* inline koodissa k„ytett„v„ konversiofunktio        */
+/* inline koodissa käytettävä konversiofunktio        */
 /* generoi annetusta numerosta integerin              */
 /******************************************************/
 static int integer(buff muisti, int radix)
@@ -331,7 +331,7 @@ static int integer(buff muisti, int radix)
 }
 /******************************************************/
 /* inline koodissa käytettävä konversiofunktio        */
-/* generoi annetusta integerist„ merkkijonon          */
+/* generoi annetusta integeristä merkkijonon          */
 /******************************************************/
 static void intstr(int luku)
 {
@@ -349,7 +349,7 @@ static void Text(buff What)
     }
 }
 /******************************************************/
-int main(int argc, char **argv)
+int main(int argc, const char *const *argv)
 {
     if(--argc)
     {
@@ -383,7 +383,7 @@ int main(int argc, char **argv)
   
     Test("\x1A");
     ok=(SourcePtr==SourceEnd);
-    if(!ok)virhe("Raportissa oli virhe, jota ei löydetty.");
+    if(!ok)virhe("Koodissa oli virhe, jota ei löydetty.");
     if(SourcePtr!=SourceEnd) virhe("Sorsaa ei saada lopetettua!");
 
     destout();
@@ -392,7 +392,7 @@ int main(int argc, char **argv)
     return 0;
 }
 /******************************************************/
-/* inline koodissa k„ytett„v„ konversiofunktio        */
+/* inline koodissa käytettävä konversiofunktio        */
 /* generoi annetusta heksakoodista merkin tulokseen   */
 /******************************************************/
 static void genchar(buff muisti)
@@ -433,4 +433,9 @@ static int tuotaint(ssize_t luku)
 	while (*string && dest_ptr != swap_ptr) b[dest_ptr++]=*(string++);
 	if (dest_ptr==swap_ptr) virhe("Out of memory 'tuotaint'");
 	return 0;
+}
+/* Tests for EOF */
+static void S_EOF(void)
+{
+  ok = (SourcePtr >= SourceEnd);
 }
