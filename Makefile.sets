@@ -1,0 +1,34 @@
+CC=gcc
+CPP=g++
+CXX=g++
+#CXX=remotegcc -soktober -- g++
+
+# Options for compiling, generally.
+CPPFLAGS=-DVERSION=\"$(VERSION)\" -pipe -g
+#         -fmessage-length=0
+
+WARNINGS=-Wall -W -pedantic \
+    -Wundef -Wbad-function-cast \
+    -Wcast-qual -Wpointer-arith -Wstrict-prototypes -Wconversion \
+    -Wmissing-prototypes -Wmissing-declarations -Wwrite-strings \
+    -Wnested-externs -Wcast-align -Wsign-compare \
+    -Wredundant-decls
+#   -Wtraditional
+
+# C specific warnings
+CCOPTS=$(WARNINGS) -Waggregate-return -Wshadow -Winline
+
+# C++ specific warnings
+CXXOPTS=$(WARNINGS)
+
+# Optimization
+OPTIM=-ffast-math -O
+#-march=pentiumpro
+
+# Flags.
+CFLAGS=$(OPTIM) $(CCOPTS)
+CXXFLAGS=$(OPTIM) $(CXXOPTS) -fno-default-inline
+#-fno-rtti
+
+#LDFLAGS=-pg -ax
+LDFLAGS=-g
