@@ -1,11 +1,12 @@
-VERSION=0.1.1
+VERSION=0.1.1.1
 
 include Makefile.sets
 
 all: qb.tab.c qb.lex.c qb.lex
 
 ARCHFILES=qb.y qb.l Makefile.sets \
-          qb.tab.c qb.tab.h qb.lex.c
+          qb.tab.c qb.tab.h qb.lex.c \
+          progdesc.php COPYING
 ARCHDIR=archives/
 ARCHNAME=qbc-$(VERSION)
 
