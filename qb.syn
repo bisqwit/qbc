@@ -1,0 +1,191 @@
+#
+static char deftype[]="!!!!!!!!!!!!!!!!!!!!!!!!!!"; //26 characters (A-Z)
+static char tyyppi; // jea, globaali muuttuja.
+static void _ERROR(int i) { i=i; }
+static string _MKI_S(int i) { char Buf[3]={i&255,(i>>8)&255,0};return Buf; }
+static string _CHR_S(int i) { if(i<0||i>255)_ERROR(7); char Buf[2]={i,0}; return Buf; }
+static string _MID_S(const string &s,int pos,int l) { return s.substr(pos-1,l); }
+static string _RIGHT_S(const string &s,int l) { return s.substr(s.size()-l-2,l); }
+static void Declare(char type, const buff &varname) { type=type; }
+static int _VAL(const string &s)
+{
+    if(s.substr(0,2)=="&H") return strtol(s.c_str()+2,NULL,16);
+    if(s.substr(0,2)=="&O") return strtol(s.c_str()+2,NULL,8);
+    return strtol(s.c_str(),NULL,0);
+}
+static int _CSRLIN(void) { return 1; }
+#
+
+syntaksikuvaus = {komento}.
+
+komento =
+(
+ 'DEF';
+ (#{char type=0;#;
+  ('INT';#type='%';#_
+  |'SNG';#type='!';#_
+  |'STR';#type='$';#_
+  |'DBL';#type='##';#_
+  |'LNG';#type='&';#_);
+  spacet;
+  (alpha:1; spacea; "-"; spacea; alpha:2; eol | error);
+  #{char t, c1=toupper(b[%1.alku]), c2=toupper(b[%2.alku]);
+    if(c1>c2){t=c1;c1=c2;c2=t;}
+    for(t=c1;t<=c2;t++)deftype[t-'A']=type;}
+   }#)
+|
+ expr
+).
+
+alpha = 'A'..'Z'.
+num   = "0".."9".
+octdigit="0".."7".
+hexdigit='A'..'F' | num.
+symbol = alpha;{alphanum}.
+alphanum = alpha|num.
+
+spacea = {" "}.
+spacet = " ";spacea.
+
+kommentti = {^"@0A"}; "@0A".
+
+eol = spacea;
+      ("'"; kommentti
+      |"@0A").
+
+var =
+  #{char type=0;#_;
+  symbol:1;
+  ["%"; #type='%';#_
+  |"$"; #type='$';#_
+  |"!"; #type='!';#_
+  |"#"; #type='##';#_
+  |"&"; #type='&';#_];
+  #if(!type)type=deftype[toupper(b[%1.alku])-'A'];
+   Declare(type, %1);}#.
+   
+integervakio = #{int luku=0;#;
+( (["-";spacea];num;{num}):1; #luku=integer(%1, 10);#
+| ('&H';hexdigit;{hexdigit}):1;#luku=integer(%1, 16);#
+| ('&O';octdigit;{octdigit}):1;#luku=integer(%1, 8);#
+);
+#intstr(luku);}#.
+  
+reaalivakio =
+  (integervakio;
+  ["."; ^"-"; integervakio];
+  ['E'; ["+"; ^"-"]; integervakio]) : 1;
+  &%1&; #tyyppi=0;#_
+.
+
+merkkivakio =
+(
+  """"; " "..:1; """"
+|
+  'CHR$';spacea;"(";
+  integervakio>1;spacea;")";
+  #{int luku=integer(%1,10);ok=luku>=0&&luku<256;#;
+  #{char Buf[2]={luku,0};Gen(Buf);}}#
+); #tyyppi=1;#_.
+  
+numerovakio = reaalivakio | integervakio; ^"!"; ^"#"; ["&"].
+lukuvakio = numerovakio.
+
+vakio = numerovakio | merkkivakio.
+
+expr =
+ ( expr2>1;#{int type1=tyyppi;#_;^alphanum;spacea;
+   ( 'AND'; &&&&;
+   | 'OR'; &|&;
+   | 'XOR'; &^&;
+   | 'EQV'; &^~&
+   ) >3;
+   ^alphanum;spacea;expr>2;
+   ?!type1&&!tyyppi?; #}#_; &(%1%3%2)&
+ | expr2
+ ).
+ 
+expr2 =
+ ( expr3>1;#{int type1=tyyppi;#_;spacea;
+   ( ">="; &>=&
+   | "=>"; &>=&
+   | "<="; &<=&
+   | "=<"; &<=&
+   | ">";  &>&
+   | "<";  &<&
+   | "<>"; &!=&
+   | "><"; &!=&
+   | "=";  &==&
+   ) >3;
+   spacea; expr>2;
+   ?type1==tyyppi?; #}#_; &(%1%3%2?-1:0)&
+ | expr3
+ ).
+
+expr3 =
+ ( expr4>1;#{int type1=tyyppi;#_;spacea;
+   ( "+" | "-") :3;
+   spacea; expr>2;
+   ?type1==tyyppi?; #}#_; &(%1%3%2)&
+ | expr4
+ ).
+ 
+expr4 =
+ ( expr5>1;#{int type1=tyyppi;#_;spacea;
+   ( 'MOD'; ^alphanum; &%%&
+   | "\";  &\&) >3;
+   spacea; expr>2;
+   ?!type1&&!tyyppi?; #}#_; &((int)%1%3(int)%2)&
+ | expr5
+ ).
+
+expr5 =
+ ( expr6>1;#{int type1=tyyppi;#_;spacea;
+   ( "*" | "/") :3;
+   spacea; expr>2;
+   ?!type1&&tyyppi?; #}#_; &(%1%3(long double)%2)&
+ | expr6
+ ).
+ 
+expr6 =
+ ( expr6>1;#{int type1=tyyppi;#_;spacea;
+   "^"; spacea; expr>2;
+   ?!type1&&!tyyppi?; #}#_;
+   &pow(%1, %2)&
+ | vakio
+ | "(";spacea;&(&;expr;spacea;")";&)&
+ | 'NOT';spacet;expr>1;
+   ?!tyyppi?;
+   &~%1&
+ | "-"; expr;
+   ?!tyyppi?;
+   &-%1&
+ | funktio
+ ).
+
+funktio = lukufunktio | merkkifunktio.
+
+lukufunktio =
+ ( 'SQR'; spacea; '('; expr>1; ?!tyyppi?; spacea; ')'; &sqrt(%1)&
+ | 'SIN'; spacea; '('; expr>1; ?!tyyppi?; spacea; ')'; &sin(%1)&
+ | 'COS'; spacea; '('; expr>1; ?!tyyppi?; spacea; ')'; &cos(%1)&
+ | 'ATN'; spacea; '('; expr>1; ?!tyyppi?; spacea; ')'; &arctan(%1)&
+ | 'LOG'; spacea; '('; expr>1; ?!tyyppi?; spacea; ')'; &log(%1)&
+ | 'LOG'; spacea; '('; expr>1; ?!tyyppi?; spacea; ')'; &log(%1)&
+ | 'MKI$'; spacea;'('; expr>1; ?!tyyppi?; spacea; ')'; #tyyppi=1;#_; &_MKI_S(%1)&
+ | 'CHR$'; spacea;'('; expr>1; ?!tyyppi?; spacea; ')'; #tyyppi=1;#_; &_CHR_S(%1)&
+ | 'CSRLIN'; ^alphanum; #tyyppi=0;#_;&_CSRLIN()&
+ ).
+ 
+merkkifunktio =
+ ( 'LEFT$';  spacea; '('; expr>1; ?tyyppi?;
+             spacea; ','; expr>2; ?!tyyppi?; spacea; ')'; &(%1).substr(0,%2)&
+ | 'RIGHT$'; spacea; '('; expr>1; ?tyyppi?;
+             spacea; ','; expr>2; ?!tyyppi?; spacea; ')'; &_RIGHT_S(%1, %2)&
+ | 'MID$';   spacea; '('; expr>1; ?tyyppi?;
+             spacea; ','; expr>2; ?!tyyppi?; spacea;
+             (','; expr; ?!tyyppi? | &-1&) > 3; spacea; ')'; &_MID_S(%1,%2,%3)&
+ | 'VAL';   spacea; '('; expr>1; ?tyyppi?; spacea; ')'; &_VAL(%1,%2,%3)&
+ ).
+ 
+error = !Syntax error!.

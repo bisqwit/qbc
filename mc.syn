@@ -1,0 +1,372 @@
+#static int need_endgen,canfail;#
+
+syntaksikuvaus =
+  {
+    tulos
+  |
+    tunnus:3, ("=" | !Expected: "="!),
+    (
+      &static void S_%3(void){buff B[10];ssize_t OSwp=swap_ptr;&;
+      rakenne, ("."| !Expected: "." or ";"!),
+      &swap_ptr=OSwp;}@0A&
+    |
+      !Rakenne puuttuu!!!
+    )
+  }.
+
+hex = "0".."9" | 'A'..'F'.
+
+hex2 = (hex;hex | !Ei ole heksaluku!!!).
+
+serial = &j_&; #{static ssize_t N=0; tuotaint(N++);}#;.
+
+puskuri = "0".."9":1;
+          #{char c[2];c[c[1]=0,0]=b[%1.alku]=='0'?'9':b[%1.alku]-1;Gen(c);}#.
+
+tunnus = kirjain; {kirjain | numero}.
+
+kirjain = 'A'..'Z'.
+
+pilkku = {kommentti}, (",", &space();& | ";"), {kommentti}.
+
+numero = "0".."9".
+
+kokonaisluku = numero; {numero}.
+
+rakenne =
+  serial>8;
+  &{ssize_t I=SourcePtr,O=dest_ptr;&;
+  lista,
+  {
+    "|",
+    &if(ok)goto %8;ok=1,SourcePtr=I,dest_ptr=O;&;
+    lista,
+  };
+  &if(ok)goto %8;SourcePtr=I,dest_ptr=O;%8:;}&
+.
+
+lista =
+  serial>8;
+  [pilkku],
+  kompleksi,
+  {
+    (?!canfail?
+    |&if(!ok)goto %8;&);
+    pilkku,
+    kompleksi,
+  };
+  (?!canfail?
+  |&if(!ok)goto %8;&);
+  [pilkku],
+  &%8:;&
+.
+
+kompleksi =
+  #canfail=1;#_;
+(
+  puskuri>1, ">",
+  &{buff V=source;ssize_t P=SourcePtr;&;
+  &source=B[%1];SourcePtr=source.alku;SourceEnd=source.alku+source.size;&;
+  komplementtia;
+  &source=V;SourcePtr=P;SourceEnd=source.alku+source.size;}&
+|
+  komplementtia
+);
+[,"_";#canfail=0;#_].
+
+komplementtia =
+  komplementtib>2,
+  (
+    ":", puskuri>1;
+    &{ssize_t M=SourcePtr;%2B[%1].alku=M;B[%1].size=SourcePtr-M;}&
+  |
+    &%2&
+  ).
+
+komplementtib =
+  objekti>2,
+  (
+    ">", puskuri>1;
+    &{ssize_t R=dest_ptr;%2vie(R, &&B[%1]);}&
+  |
+    &%2&
+  ).
+
+objekti =
+  "^",
+  objektia;
+  &ok=!ok;&
+|
+  objektia.
+
+objektia =
+  kokonaisluku:1, "*",
+  &{int C;for(C=%1;ok&&&&C;C--){&;
+  objektib;
+  &}}&
+|
+  objektib.
+
+objektib =
+  tunnus,"=";
+  !Object terminator is '.', not ';'!
+|
+  semantiikka
+|
+  syntaksi
+.
+
+semantiikka = tulos | tulostin.
+
+syntaksi =
+  (yhdiste | optio | toisto | ehto | suodin | kutsu | virhe):1,
+  ["!";
+   &if(!ok)virhe("Tässä pitäisi olla &;
+   1>{vmerkki};
+   &");&
+  ]
+.
+
+vmerkki =
+  "\"; &\\&
+|
+  """"; &\042&
+|
+  ..:1; &%1&.
+
+suodin = arvoalue | merkkijono | merkkijono2.
+
+arvoalue = aluea | alueb | aluec | alued | aluee.
+
+aluea = """";merkki>1;"""", "..", """";merkki>2;"""",
+    &if(b[SourcePtr]<'%1'||b[SourcePtr]>'%2')ok=0;else nextin();&.
+
+alueb = """";merkki>1;"""", "..",
+    &if(b[SourcePtr]<'%1')ok=0;else nextin();&.
+
+aluec = "..", """";merkki>2;"""",
+    &if(b[SourcePtr]>'%2')ok=0;else nextin();&.
+
+alued = "..", &nextin();&.
+
+aluee = "'";merkki>1;"'", "..", "'";merkki>2;"'",
+    &{char c=toupper(b[SourcePtr]);if(c<toupper('%1')||c>toupper('%2'))ok=0;else nextin();}&.
+
+merkki =
+  "'"; &\'&
+|
+  "\"; &\&
+|
+  "@@@@"; &@@&
+|
+  "@@"; hex2:1; &\x%1&
+|
+  " "..:1; &%1&
+|
+  !Laiton merkki vakiossa!.
+
+merkkijono = """"; (
+  &if(b[SourcePtr]=='&; (mjlaina3 | mjmerkki:1; &%1&); &')++SourcePtr;else ok=0;&;
+  """"; ^""""
+|
+  &Test("&; {mjlaina | mjmerkki:1; &%1& }; &");&;
+  """"
+|
+  !Päättymätön vertailujono!
+).
+
+merkkijono2 = "'"; (
+  &if(toupper(b[SourcePtr])==toupper('&; (mjlaina3 | mjmerkki2:1; &%1&); &'))++SourcePtr;else ok=0;&;
+  "'"; ^"'"
+|
+  &TeSt("&; {mjlaina2 | mjmerkki2:1; &%1& }; &");&;
+  "'"
+|
+  !Päättymätön vertailujono!
+).
+
+mjlaina =
+  """"""; &\042&
+|
+  mjlainagen
+.
+
+mjlaina3 =
+  "'"; &\'&
+| 
+  mjlainagen
+.
+
+mjlaina2 =
+  """"; &\"&
+|
+  "''"; &'&
+|
+  mjlainagen
+.
+
+mjlainagen=
+  "\"; &\\&
+|
+  "@@@@"; &@@&
+|
+  "@@";
+  hex2:1,
+  &\x%1&
+.
+
+mjmerkki =
+  ^"""";
+  (
+    " "..
+  |
+    !Laiton merkki vertailujonossa!
+  ).
+
+mjmerkki2 =
+  ^"'";
+  (
+    " "..
+  |
+    !Laiton merkki vertailujonossa!
+  ).
+
+yhdiste = "(", rakenne, (")" | !Expected: ")" or ";"!).
+
+optio = "[", rakenne, ("]" | !Expected: "]" or ";"!); #canfail=0;#_; &ok=1;&.
+
+toisto =
+  "{", &for(;;){&;
+  rakenne,
+  (
+    "}"
+  |
+    !Expected: "}"!
+  ),
+  &if(!ok)break;}ok=1;&
+.
+
+kutsu = tunnus:1, &S_%1();&.
+
+virhe =
+    "!";
+    &DoVirhe();virhe("&;
+    vjono;
+    "!",
+    &");&
+.
+
+vjono =
+  {
+    "\"; &\\&
+  |
+    """"; &\042&
+  |
+    "!!"; &!&
+  |
+    ^"!";
+    (
+      " "..:1;
+      &%1&
+    |
+      !Laiton merkki virheilmoituksessa!
+    )
+  }.
+
+ehto =
+  "?"; &ok=(&; ejono; "?", &);&
+.
+
+ejono =
+  {
+    tkorvaus
+  |
+    "\"; &\\&
+  |
+    """"; &\042&
+  |
+    "??"; &?&
+  |
+    ^"?";
+    (
+      " "..:1;
+      &%1&
+    |
+      !Laiton merkki ehtolausekkeessa!
+    )
+  }.
+
+tulos = "#";sjono;"#",.
+
+kommentti = "/*";{^"*/";..};"*/",.
+
+sjono =
+  {
+    tkorvaus
+  |
+    "##"; &#&
+  |
+    "@0D"
+  |
+    ^"#";
+    (
+      (" "..|"@0A"):1;
+      &%1&
+    |
+      !Laiton merkki lisäyksessä!
+    )
+  }.
+
+tkorvaus =
+  "@@@@"; &@@&
+|
+  "@@";hex2:1; #genchar(%1);#
+|
+  "%%"; &%%&
+|
+  "%";
+  puskuri>1;
+  &B[%1]&
+.
+
+tulostin =
+  "&";
+
+  {"%"; puskuri>1;
+   &Add(B[%1]);&};
+  
+  ( "&"; ^"&";
+  | &Gen("&; #need_endgen=1;#_; tjono; "&", [?need_endgen?;&");&]
+  )
+.
+
+tjono =
+  {
+    korvaus
+  |
+    "\"; &\\&
+  |
+    """"; &\042&
+  |
+    "&&"; &&&&
+  |
+    ^"&";
+    (
+      " "..:1;
+      &%1&
+    | !Laiton merkki tulosteessa!
+    )
+  }.
+
+korvaus =
+  "@@@@"; &@@&
+|
+  "@@"; hex2:1; &\x%1&
+|
+  "%%"; &%%&
+|
+  "%"; puskuri>1;
+  &");Add(B[%1]);&;
+  ("&";^"&";#--SourcePtr;need_endgen=0;#_ |
+  &Gen("&;)
+.
