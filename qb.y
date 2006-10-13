@@ -6,50 +6,75 @@
 
 #include <stdio.h>
 extern void yyStartFile(FILE *fp, const char *name);
+extern void yyerror(const char *msg);
+extern int yylex();
 
-#include "eatfun.hh"
 #include "expr.hh"
+#include "dimdef.hh"
 #include "casevalue.hh"
+#include "binding.hh"
 
 %}
 /* BISON declarations */
 
-/* Expect 3 shift/reduce conflicts. */
-%expect 3
+/* Expect 5 shift/reduce conflicts. */
+%expect 5
 /* The conflicts come from:
+ *     "anylabeldef :"  vs "subcall_implicit :" (MAKES 2?)
+ *        xx: y   can be interpreted as that xx is a label or a subname
+ *                qbasic takes xx as a label, we'll obey
+ *
  *     shortifblock
-/*   IF rule1 THEN IF rule2 THEN st1 ELSE st2
- * can be translated as:
- *   - st2 if not rule1
- *   - st2 if not rule2
+ *          IF rule1 THEN IF rule2 THEN st1 ELSE st2
+ *             can be translated as:
+ *                   - st2 if not rule1
+ *                   - st2 if not rule2
+ *             it makes up three shift/reduce conflicts:
+ *                   what are they? todo.
+ *                    
  */
+
+%expect-rr 0
 
 %start program
 
 %union {
-    expr         *expr;
-    casevalues   *casevalues;
-    expressions  *exprlist;
-    std::string  *string;
-    dimindexdef  *dimindexdef;
+    /* non-POD objects are not allowed in union, thus a pointer must be used */
+    class expr           *expr;
+    class casevalues     *casevalues;
+    class expressions    *exprlist;
+    std::string          *string;
+    class dimindexdef    *dimindexdef;
+    class statementchain *function;
+    struct {} token;
 }
 
-%type<expr>        expr expr_no_parenthesis other_expr
-%type<expr>        functioncall builtinfunc varname var
+%type<expr>        expr expr_source builtinfunc
 %type<expr>        numexpr boolexpr stringexpr string_or_num_expr dummy_expr 
-%type<expr>        target
+%type<expr>        var_target_name var_target forstep
+%type<expr>        var_or_const_or_function_name var_or_const_or_functioncall
+
+%type<expr>        NUMBER FILENUM autofilenum
 
 %type<casevalues>  casevalue1 casevalues2
 
 %type<exprlist>    subcallparams0 subcallparams2 indexlist
 
-%type<string>      IDENTIFIER SUBNAME FUNCTIONNAME
-%type<string>      autosubname autofunctionname autolabelname
-%type<string>      autovarname autoconstname
-%type<string>      NUMBER FILENUM autofilenum
+%type<string>      IDENTIFIER
+%type<string>      STRINGCONST
 
 %type<dimindexdef> dimindexdef1 dimindexdefs2
 
+%type<function>    shortstatement1 shortstatements0 shortif shortifblock
+%type<function>    shortelseblock shortelseblockB shortdoloop
+%type<function>    shortfornext shortselect shortcaselist
+%type<function>    longstatement1 longstatements0 longstructure longif
+%type<function>    longelseiflist longelse longdoloop longfornext
+%type<function>    longselect longcaselist anylabeldef
+%type<function>    simplestatement
+%type<function>    subcall subcall_explicit subcall_implicit
+
+%type<string>      anylabeltarget anylabellist
 
 /* This doesn't work */
 /*%left ELSE
@@ -92,8 +117,8 @@ extern void yyStartFile(FILE *fp, const char *name);
 %token END
 %token LET
 
-%token NUMBER STRING
-%token IDENTIFIER FUNCTIONNAME SUBNAME CONSTNAME
+%token NUMBER STRINGCONST
+%token IDENTIFIER
 
 %token PRINT PRINT_F USING FILENUM LPRINT OPEN
 %token OUTPUT INPUT APPEND RANDOM BINARY WRITE ACCESS LOCK CLOSE
@@ -101,7 +126,7 @@ extern void yyStartFile(FILE *fp, const char *name);
 %token PUT GET SCREEN VIEW PALETTE PSET PRESET
 %token LINE CIRCLE PAINT DRAW COLOR CLS
 
-%token ON_PLAY ON PLAY STOP OFF POKE SYSTEM LOCATE ERROR RESUME
+%token ON_PLAY ON PLAY STOP OFF POKE SYSTEM LOCATE ERROR RESUME OUT WAIT
 %token DEFSEG
 
 	/* Functions without parameters*/
@@ -179,7 +204,7 @@ extern void yyStartFile(FILE *fp, const char *name);
 
 %token INTEGER SINGLE DOUBLE STRING LONG AS
 %token TYPE ENDTYPE
-%token DIM REDIM SHARED CONST OPTION_BASE
+%token DIM REDIM SHARED CONST OPTION_BASE STATIC
 
 %token UNKNOWN_CHARACTER
 
@@ -203,7 +228,8 @@ definition1:
 	|	typedef
 	|	constdef
 	|	OPTION_BASE int_const separator1
-		{ SetOptionBase($2); }
+		{
+		}
 	|	longstatement1 separator1
 	|	shortif CRLF
 	|	anylabeldef
@@ -211,28 +237,59 @@ definition1:
 ;
 
 sub:
-		SUB autosubname sub_params_decl separator1
+		SUB IDENTIFIER sub_params_decl sub_static_flag separator1
 		    longstatements0 ENDSUB CRLF
+		{
+			/* define identifier as a sub name */
+			if(IsDefinedAsNonSub(*$2)) { YYABORT; }
+			
+			/* define the given global sub */
+		}
 ;
 function:
-		FUNCTION autofunctionname sub_params_decl separator1
+		FUNCTION IDENTIFIER sub_params_decl sub_static_flag separator1
 		         longstatements0 ENDFUNCTION CRLF
+		{
+			/* define identifier as a function name */
+			if(IsDefinedAsNonFunc(*$2)) { YYABORT; }
+			
+			/* define the given global function */
+		}
 ;
 declaresub:
-		DECLARESUB autosubname sub_params_decl CRLF
+		DECLARESUB IDENTIFIER sub_params_decl CRLF
+		{
+			/* define identifier as a sub name */
+			if(IsDefinedAsSubFuncVarConst(*$2)) { YYABORT; }
+			
+			/* introduce the given global sub to namespace */
+		}
 ;
 declarefunction:
-		DECLAREFUNCTION autofunctionname sub_params_decl CRLF
+		DECLAREFUNCTION IDENTIFIER sub_params_decl CRLF
+		{
+			/* define identifier as a function name */
+			if(IsDefinedAsSubFuncVarConst(*$2)) { YYABORT; }
+			
+			/* introduce the given global function to namespace */
+		}
 ;
 
 typedef:
-		TYPE autousertype CRLF typeelements2 ENDTYPE CRLF
+		TYPE IDENTIFIER CRLF typeelements2 ENDTYPE CRLF
+		{
+			/* define identifier as a type */
+			if(IsType(*$2)) { YYABORT; }
+		}
 ;
 
 
 constdef:
-		CONST autoconstname '=' expr CRLF
-		/* TODO: define the const as an "expr" */
+		CONST IDENTIFIER '=' expr CRLF
+		{
+			if(IsDefinedAsSubFuncVarConst(*$2)) { YYABORT; }
+			/* TODO: define the const as an "expr" */
+		}
 ;
 
 /* This does not terminate with anything */
@@ -241,17 +298,18 @@ shortstatement1:
 	|	shortdoloop
 	|	shortfornext
 	|	shortselect
+	|	error
 ;
 shortstatements0: /* Used where short statements are required */
                   /* May not contain shortifs */
                   /* Ends with COLONCHARs */
 		shortstatements0 shortstatement1 COLONCHAR
 	|	shortstatements0 COLONCHAR { $$ = $1 }
-	|	/* empty */
+	|	/* empty */ { }
 ;
 
 shortif:
-		IF boolexpr THEN shortifblock
+		IF boolexpr THEN shortifblock { }
 ;
 
 /* shortifblock doesn't end with COLONCHAR */
@@ -262,15 +320,15 @@ shortifblock:
 	|	shortif ELSE shortelseblock /* conflict 3 */
 	|	shortif
 	|	COLONCHAR shortifblock { $$ = $2 }
-	|	ELSE shortelseblock /* no conflict?? */
-	|	int_const ELSE shortelseblock /* conflict 1 */
-	|	int_const
+	|	ELSE shortelseblock /* no conflict?? */ { }
+	|	int_const ELSE shortelseblock /* conflict 1 */ { }
+	|	int_const { }
 ;
 
 shortelseblock:
 		int_const
 	|	shortelseblockB
-	|	/* empty */
+	|	/* empty */ { }
 ;
 shortelseblockB:
 		shortstatement1 COLONCHAR shortelseblockB
@@ -286,19 +344,20 @@ shortdoloop:
 	|	DO COLONCHAR shortstatements0 LOOPUNTIL boolexpr
 ;
 shortfornext:
-		FOR target '=' numexpr TO numexpr forstep COLONCHAR shortstatements0 NEXT
+		FOR var_target '=' numexpr TO numexpr forstep COLONCHAR shortstatements0 NEXT
 ;
 shortselect:
 		SELECT CASE expr COLONCHAR shortcaselist ENDSELECT
 ;
 shortcaselist:
 		shortcaselist CASE casevalues2 COLONCHAR shortstatements0
-	|	/* empty */
+	|	/* empty */ { }
 ;
 
 longstatement1:
 		longstructure
 	|	simplestatement
+	|	error
 ;
 longstatements0:
                 /* Ends with any separator */
@@ -306,7 +365,7 @@ longstatements0:
 	|	longstatements0 shortif CRLF
 	|	longstatements0 anylabeldef
 	|	longstatements0 separator1 { $$ = $1 }
-	|	/* empty */
+	|	/* empty */ { }
 ;
 
 longstructure: /* None of these is expected to be terminated with CRLF */
@@ -320,11 +379,11 @@ longif:
 ;
 longelseiflist:
 		longelseiflist ELSEIF boolexpr THEN longstatements0
-	|	/* empty */
+	|	/* empty */ { }
 ;
 longelse:
 		ELSE longstatements0
-	|	/* empty */
+	|	/* empty */ { }
 ;
 longdoloop:
 		DO separator1 longstatements0 LOOP
@@ -334,20 +393,20 @@ longdoloop:
 	|	DO separator1 longstatements0 LOOPUNTIL boolexpr
 ;
 longfornext:
-		FOR target '=' numexpr TO numexpr forstep separator1 longstatements0 NEXT
+		FOR var_target '=' numexpr TO numexpr forstep separator1 longstatements0 NEXT
 ;
 longselect:
 		SELECT CASE expr separators2 longcaselist ENDSELECT
 ;
 longcaselist:
 		longcaselist CASE casevalues2 separator1 longstatements0
-	|	/* empty */
+	|	/* empty */ { }
 ;
 
 
 forstep:
 		STEP numexpr
-	|	/* empty */
+	|	/* empty */ { }
 ;
 casevalue1:
 		ELSE                    { $$ = new casevalues(ELSE);   }
@@ -361,7 +420,7 @@ casevalue1:
 	|	expr TO expr            { $$ = new casevalues($1, $3) }
 ;
 casevalues2:
-		casevalues2 ',' casevalue1  { $1->eat($3); $$ = $1 }
+		casevalues2 ',' casevalue1  { $1->set_as($3); $3=0; $$ = $1 }
 	|	casevalue1                  { $$ = $1 }
 ;
 
@@ -380,17 +439,26 @@ separators2:
 	|	separator1
 ;
 
+/* a label statement */
 anylabeldef:
 		int_const
-	|	autolabelname COLONCHAR
+	|	IDENTIFIER COLONCHAR
+		{
+			/* automatically define as label */
+		}
 ;
-anylabel1:
-		autolabelname
+
+
+anylabeltarget:
+		IDENTIFIER
+		{
+			/* automatically define as label */
+		}
 	|	int_const
 ;
-anylabel2:
-		anylabel2 ',' anylabel1
-	|	anylabel1
+anylabellist:
+		anylabellist ',' anylabeltarget
+	|	anylabeltarget
 ;
 
 
@@ -399,7 +467,7 @@ anylabel2:
 simplestatement:
 		LET assignment
 	|	assignment
-	|	RETURN anylabel1
+	|	RETURN anylabeltarget
 	|	RETURN
 	|	EXITDO
 	|	EXITFOR
@@ -407,15 +475,15 @@ simplestatement:
 	|	EXITFUNCTION
 	|	subcall
 	|	dim
-	|	GOTO anylabel1
-	|	GOSUB anylabel1
-	|	RESTORE anylabel1
+	|	GOTO anylabeltarget
+	|	GOSUB anylabeltarget
+	|	RESTORE anylabeltarget
 	|	RESTORE
-	|	ON_PLAY '(' numexpr ')' GOSUB anylabel1
-	|	ON numexpr GOSUB anylabel2
-	|	ON numexpr GOTO anylabel2
-	|	ON ERROR GOTO anylabel1
-	|	RESUME anylabel1
+	|	ON_PLAY '(' numexpr ')' GOSUB anylabeltarget
+	|	ON numexpr GOSUB anylabellist
+	|	ON numexpr GOTO anylabellist
+	|	ON ERROR GOTO anylabeltarget
+	|	RESUME anylabeltarget
 	|	RESUME NEXT
 	|	RESUME
 	|	PRINT_F autofilenum ',' printspec
@@ -429,6 +497,9 @@ simplestatement:
 	|	READ readparams2
 	|	DATA dataparams0
 		 /* note: put DATA to global level, not in block */
+	|	OUT numexpr ',' numexpr
+	|	WAIT numexpr ',' numexpr ',' numexpr
+	|	WAIT numexpr ',' numexpr
 	|	SYSTEM stringexpr
 	|	SYSTEM
 	|	END
@@ -442,14 +513,14 @@ simplestatement:
 ;
 
 dataparams0:
-		dataparams0 ',' STRING
+		dataparams0 ',' STRINGCONST
 	|	dataparams0 ','
-	|	STRING
+	|	STRINGCONST
 	|	/* empty */
 ;
 readparams2:
-		readparams2 ',' target
-	|	target
+		readparams2 ',' var_target
+	|	var_target
 ;
 
 closeparams2:
@@ -467,10 +538,10 @@ graphics:
 	                 /* row, col, cursor_visible, cursor_start, cursor_end */
 	|	SCREEN optional_numexpr4
 	                 /* mode, colorswitch, apage, vpage */
-	|	GET coordinate '-' coordinate ',' target
-	|	PUT coordinate ',' target optional_puttype
+	|	GET coordinate '-' coordinate ',' var_target
+	|	PUT coordinate ',' var_target optional_puttype
 	|	PALETTE numexpr ',' numexpr
-	|	PALETTE USING target
+	|	PALETTE USING var_target
 	|	PALETTE
 	|	VIEW PRINT numexpr TO numexpr
 	|	VIEW PRINT
@@ -576,49 +647,33 @@ open_reclenmode:
 ;
 
 assignment:
-		target '=' expr
+		var_target '=' expr
 ;
 
 subcall:
-		SUBNAME subcallparams0
-	|	CALL autosubname '(' subcallparams0 ')'
-	|	CALL autosubname
-	|	IDENTIFIER subcallparamlist_no_parenthesis
-		/* Calling an undefined SUB - autodefine! */
-		/* No autosubname here - otherwise it conflicts with the first rule! */
-	/*|	autosubname
-	   - can't be done: It confuses with label
-	 */
+		subcall_explicit
+	|	subcall_implicit
+;
+subcall_explicit:
+		CALL IDENTIFIER '(' subcallparams2 ')'
+		{
+			if(IsDefinedAsNonSub(*$2)) { YYABORT; }
+		}
+	|	CALL IDENTIFIER
+		{
+			if(IsDefinedAsNonSub(*$2)) { YYABORT; }
+		}
+;
+subcall_implicit:
+		IDENTIFIER subcallparams0  /* Calling a SUB */
+		{
+			if(IsDefinedAsNonSub(*$1)) { YYABORT; }
+		}
 ;
 
-autosubname:
-		SUBNAME
-	|	IDENTIFIER
-;
-autofunctionname:
-		FUNCTIONNAME
-	|	IDENTIFIER
-;
-autolabelname:
-		IDENTIFIER
-;
-autousertype:
-		IDENTIFIER
-;
-autovarname:
-		IDENTIFIER
-;
-autoconstname:
-		IDENTIFIER
-;
 autofilenum:
 		FILENUM
 	|	numexpr
-;
-
-subcallparamlist_no_parenthesis:
-		expr_no_parenthesis
-	|	expr_no_parenthesis ',' subcallparams2
 ;
 
 subcallparams0:
@@ -636,9 +691,21 @@ sub_params_decl:
 	|	'(' ')'
 	|	/* empty */
 ;
+sub_static_flag:
+		STATIC
+	|	/* empty */
+;
+
+
 paramdeclaration1:
-		autovarname AS type
-	|	autovarname
+		IDENTIFIER AS type
+		{
+			if(IsDefinedAsSubFuncVarConst(*$1)) { YYABORT; }
+		}
+	|	IDENTIFIER
+		{
+			if(IsDefinedAsSubFuncVarConst(*$1)) { YYABORT; }
+		}
 ;
 paramdeclarations2:
 		paramdeclarations2 ',' paramdeclaration1
@@ -655,8 +722,15 @@ typeelement1:
 	|	CRLF /* empty line is ok in typedef */
 ;
 typeelementdef:
-		typeelementdef ',' autovarname AS type /* extension */
-	|	autovarname AS type
+		typeelementdef ','
+		IDENTIFIER AS type /* extension */
+		{
+			/* Element */
+		}
+	|	IDENTIFIER AS type
+		{
+			/* Element */
+		}
 ;
 
 
@@ -685,21 +759,39 @@ dimdefs2:
 	|	dimdef1
 ;
 dimdef1:
-		autovarname '(' dimindexdefs2 ')' AS type
-	|	autovarname '(' dimindexdefs2 ')'
-	|	autovarname AS type
-	|	autovarname
+		IDENTIFIER '(' dimindexdefs2 ')' AS type
+		{
+			if(IsDefinedAsSubFuncVarConst(*$1)) { YYABORT; }
+		}
+	|	IDENTIFIER '(' dimindexdefs2 ')'
+		{
+			if(IsDefinedAsSubFuncVarConst(*$1)) { YYABORT; }
+		}
+	|	IDENTIFIER AS type
+		{
+			if(IsDefinedAsSubFuncVarConst(*$1)) { YYABORT; }
+		}
+	|	IDENTIFIER
+		{
+			if(IsDefinedAsSubFuncVarConst(*$1)) { YYABORT; }
+		}
 ;
 redimdefs2:
 		redimdefs2 ',' redimdef1
 	|	redimdef1
 ;
 redimdef1:
-		autovarname '(' dimindexdefs2 ')' AS type
-	|	autovarname '(' dimindexdefs2 ')'
+		IDENTIFIER '(' dimindexdefs2 ')' AS type
+		{
+			if(!IsDefinedAsRedimmable(*$1)) { YYABORT; }
+		}
+	|	IDENTIFIER '(' dimindexdefs2 ')'
+		{
+			if(!IsDefinedAsRedimmable(*$1)) { YYABORT; }
+		}
 ;
 dimindexdefs2:
-		dimindexdefs2 ',' dimindexdef1 { $1->eat($3); $$ = $1 }
+		dimindexdefs2 ',' dimindexdef1 { $1->set_as($3); $3=0; $$ = $1 }
 	|	dimindexdef1                   { $$ = $1              }
 ;
 dimindexdef1:
@@ -734,35 +826,7 @@ expr:
 	
 	|	'(' expr ')'                     { $$ = $2 }                                      
 	
-	|	other_expr                       { $$ = $1 }
-;
-
-expr_no_parenthesis:
-		expr_no_parenthesis IMP expr             { $$ = new expr_binary($1, IMP, $3); }
-	|	expr_no_parenthesis EQV expr             { $$ = new expr_binary($1, EQV, $3); }
-	|	expr_no_parenthesis XOR expr             { $$ = new expr_binary($1, XOR, $3); }
-	|	expr_no_parenthesis OR expr              { $$ = new expr_binary($1, OR,  $3); }
-	|	expr_no_parenthesis AND expr             { $$ = new expr_binary($1, AND, $3); }
-	|	NOT expr                                 { $$ = new expr_unary(NOT, $2); }
-
-	|	expr_no_parenthesis '>' expr             { $$ = new expr_binary($1, '>', $3); }
-	|	expr_no_parenthesis '<' expr             { $$ = new expr_binary($1, '<', $3); }
-	|	expr_no_parenthesis '=' expr             { $$ = new expr_binary($1, '=', $3); }
-	|	expr_no_parenthesis LESSOREQUAL expr     { $$ = new expr_binary($1, LESSOREQUAL, $3); }
-	|	expr_no_parenthesis GREATEROREQUAL expr  { $$ = new expr_binary($1, GREATEROREQUAL, $3); }
-	|	expr_no_parenthesis NOTEQUAL expr        { $$ = new expr_binary($1, NOTEQUAL, $3); }
-
-	|	expr_no_parenthesis '+' expr             { $$ = new expr_binary($1, '+', $3); }
-	|	expr_no_parenthesis '-' expr             { $$ = new expr_binary($1, '-', $3); }
-	|	expr_no_parenthesis MOD expr             { $$ = new expr_binary($1, MOD, $3); }
-	|	expr_no_parenthesis '\\' expr            { $$ = new expr_binary($1, '\\', $3); }
-	|	expr_no_parenthesis '/' expr             { $$ = new expr_binary($1, '/', $3); }
-	|	expr_no_parenthesis '*' expr             { $$ = new expr_binary($1, '*', $3); }
-	|	expr_no_parenthesis '^'expr              { $$ = new expr_binary($1, '^', $3); }
-
-	|       '-' expr %prec NEGATIONPRIORITY          { $$ = new expr_unary('-', $2); }
-
-	|	other_expr                               { $$ = $1 }
+	|	expr_source                       { $$ = $1 }
 ;
 
 numexpr:
@@ -786,46 +850,104 @@ int_const:
 		NUMBER
 ;
 
-other_expr:
-		var             { $$ = $1 }
-	|	functioncall    { $$ = $1 }
-	|	builtinfunc     { $$ = $1 }
-	|	NUMBER          { $$ = new expr_number($1); }
-	|	STRING          { $$ = new expr_string(eat_string($1)); }
-	|	CONSTNAME       { /* TODO: fetch the const-expr here */ }
+expr_source:
+		builtinfunc
+	|	NUMBER
+	|	STRINGCONST     { $$ = new expr_string(*$1); }
+	|	var_or_const_or_functioncall
 ;
 
-functioncall:
-		FUNCTIONNAME '(' subcallparams2 ')'
-		/* autofunctionname not ok here - confuses with array index */
-		  { $$ = new expr_userfun(eat_string($1));
-		    $$->eat_params($3);
-		  }
-	|	FUNCTIONNAME
-	          { $$ = new expression_userfun(eat_string($1)); }
-;
 
+/****** IDENTIFIER AS A RVAL *************/
 indexlist:
-		indexlist ',' numexpr  { $1->push_back($3); $$ = $1     }
-	|	numexpr                { $$ = new expressions($1)       }
+		indexlist ',' numexpr
+			{ $1->push_back($3); $$ = $1 }
+	|	numexpr
+			{ $$ = new expressions($1)   }
 ;
 
-varname:
-		autovarname '(' indexlist ')'
-		  { $$ = new expr_var(eat_string($1));
-		    $$->eat_indices($3);
-		  }
-	|	autovarname
-	          { $$ = new expr_var(eat_string($1)); }
-;
-var:
-		var '.' varname    { $1->eat_ptr($3); $$ = $1 }
-	|	varname            { $$ = $1                  }
-;
+var_or_const_or_function_name:
+		IDENTIFIER
+		{
+			/* It may be a CONST, a SCALAR or a FUNCTION name. Decide which. */
+			if(IsFunc(*$1))
+		        {
+		        	$$ = new expr_userfun(*$1);
+		        }
+		        else if(IsConst(*$1))
+		        {
+		        	/* Todo: substitute value */
+		        }
+		        else if(IsVar(*$1))
+		        {
+		        	$$ = new expr_var(*$1);
+		        }
+		        else
+		        {
+		        	YYABORT;
+		        }
+		}
+	|	IDENTIFIER '(' subcallparams2 ')'
+		{
+			/* It may be an ARRAY name or a FUNCTION name. Decide which. */
+			if(IsFunc(*$1))
+		        {
+				expr_userfun* p = new expr_userfun(*$1);
+			        p->set_params($3); $3=0;
+			        $$ = p;
+		        }
+		        else if(IsVar(*$1))
+		        {
+				expr_var* p = new expr_var(*$1);
+				p->set_indices($3); $3=0;
+				$$ = p;
+		        }
+		        else
+		        {
+		        	YYABORT;
+		        }
+		}
+	
 
-target:
-		var
+var_or_const_or_functioncall:
+		var_or_const_or_functioncall '.' var_or_const_or_function_name
+		{
+			expr_var* parent = dynamic_cast<expr_var*>($1);
+			expr_var* member = dynamic_cast<expr_var*>($3);
+			if(!parent || !member) { YYABORT; }
+			parent->set_ptr(member);
+			$3 = 0;
+			$$ = $1;
+		}
+	|	var_or_const_or_function_name
 ;
+/************************************/
+
+
+/**** IDENTIFIER AS A LVAL *********/
+var_target_name:
+		IDENTIFIER '(' indexlist ')'
+		{
+			if(IsConst(*$1) || IsSubFunc(*$1)) { YYABORT; }
+			expr_var* p = new expr_var(*$1);
+			p->set_indices($3); $3=0;
+			$$ = p;
+		}
+	|	IDENTIFIER
+		{
+			if(IsConst(*$1) || IsSubFunc(*$1)) { YYABORT; }
+			$$ = new expr_var(*$1);
+		}
+;
+var_target:
+		var_target '.' var_target_name
+			{ expr_var* parent = dynamic_cast<expr_var*>($1);
+		          expr_var* member = dynamic_cast<expr_var*>($3);
+		          parent->set_ptr(member); $3 = 0; $$ = $1; }
+	|	var_target_name
+;
+/************************************/
+
 
 type:
 		INTEGER
@@ -833,7 +955,10 @@ type:
 	|	DOUBLE
 	|	STRING
 	|	LONG
-	|	autousertype
+	|	IDENTIFIER
+		{
+			if(!IsType(*$1)) { YYABORT; }
+		}
 ;
 
 plain_coordinate:
@@ -901,11 +1026,11 @@ builtinfunc:
 	|	LOF '(' autofilenum ')'                                  { $$ = new expr_builtin_numeric(LOF, $3); }
 	|	LOG '(' numexpr ')'                                      { $$ = new expr_builtin_numeric(LOG, $3); }
 	|	LPOS '(' numexpr ')'                                     { $$ = new expr_builtin_numeric(LPOS, $3); }
-	|	MKD_S '(' numexpr ')'                                    { $$ = new expr_builtin_string(INPUT_S, $3); }
-	|	MKI_S '(' numexpr ')'                                    { $$ = new expr_builtin_string(INPUT_S, $3); }
-	|	MKL_S '(' numexpr ')'                                    { $$ = new expr_builtin_string(INPUT_S, $3); }
-	|	MKS_S '(' numexpr ')'                                    { $$ = new expr_builtin_string(INPUT_S, $3); }
-	|	OCT_S '(' numexpr ')'                                    { $$ = new expr_builtin_string(INPUT_S, $3); }
+	|	MKD_S '(' numexpr ')'                                    { $$ = new expr_builtin_string(MKD_S, $3); }
+	|	MKI_S '(' numexpr ')'                                    { $$ = new expr_builtin_string(MKI_S, $3); }
+	|	MKL_S '(' numexpr ')'                                    { $$ = new expr_builtin_string(MKL_S, $3); }
+	|	MKS_S '(' numexpr ')'                                    { $$ = new expr_builtin_string(MKS_S, $3); }
+	|	OCT_S '(' numexpr ')'                                    { $$ = new expr_builtin_string(OCT_S, $3); }
 	|	PEEK '(' numexpr ')'                                     { $$ = new expr_builtin_numeric(PEEK, $3); }
 	|	POS '(' dummy_expr ')'                                   { $$ = new expr_builtin_numeric(POS); }
 	|	PLAY '(' dummy_expr ')'                                  { $$ = new expr_builtin_numeric(PLAY); }
@@ -915,13 +1040,13 @@ builtinfunc:
 	|	SPACE_S '(' numexpr ')'                                  { $$ = new expr_builtin_string(SPACE_S, $3); }
 	|	TAB '(' numexpr ')'                                      { $$ = new expr_builtin_numeric(TAB, $3); }
 	|	TAN '(' numexpr ')'                                      { $$ = new expr_builtin_numeric(TAN, $3); }
-	|	LBOUND '(' target ',' numexpr ')'                        { $$ = new expr_builtin_numeric(LBOUND, $3, $5); }
-	|	UBOUND '(' target ',' numexpr ')'                        { $$ = new expr_builtin_numeric(UBOUND, $3, $5); }
-	|	LBOUND '(' target ')'                                    { $$ = new expr_builtin_numeric(LBOUND, $3); }
-	|	UBOUND '(' target ')'                                    { $$ = new expr_builtin_numeric(UBOUND, $3); }
-	|	VARPTR   '(' target ')'                                  { $$ = new expr_builtin_numeric(VARPTR, $3); }
-	|	VARPTR_S '(' target ')'                                  { $$ = new expr_builtin_string(VARPTR_S, $3); }
-	|	VARSEG   '(' target ')'                                  { $$ = new expr_builtin_numeric(VARSEG, $3); }
+	|	LBOUND '(' var_target ',' numexpr ')'                        { $$ = new expr_builtin_numeric(LBOUND, $3, $5); }
+	|	UBOUND '(' var_target ',' numexpr ')'                        { $$ = new expr_builtin_numeric(UBOUND, $3, $5); }
+	|	LBOUND '(' var_target ')'                                    { $$ = new expr_builtin_numeric(LBOUND, $3); }
+	|	UBOUND '(' var_target ')'                                    { $$ = new expr_builtin_numeric(UBOUND, $3); }
+	|	VARPTR   '(' var_target ')'                                  { $$ = new expr_builtin_numeric(VARPTR, $3); }
+	|	VARPTR_S '(' var_target ')'                                  { $$ = new expr_builtin_string(VARPTR_S, $3); }
+	|	VARSEG   '(' var_target ')'                                  { $$ = new expr_builtin_numeric(VARSEG, $3); }
 ;
 
 %%

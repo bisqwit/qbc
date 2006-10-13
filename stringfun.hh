@@ -1,0 +1,5 @@
+#include <string>
+
+const std::string LTrim(const std::string& s);
+const std::string RTrim(const std::string& s);
+const std::string Trim(const std::string& s);

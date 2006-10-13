@@ -13,10 +13,18 @@
 
 %{
 /* C declarations */
-#include <ctype.h>
-#include <string.h>
+#include <cctype>
+#include <cstring>
 
-#include "qb.tab.h"
+#include "expr.hh"
+#include "dimdef.hh"
+#include "casevalue.hh"
+#include "stringfun.hh"
+#include "binding.hh"
+
+/*#include "qb.tab.h" - included by expr.hh */
+
+#define YY_DECL int yylex()
 
 typedef struct saved_yy_context
 {
@@ -67,14 +75,14 @@ void yyerror(const char *msg)
     );
 }
 
-static int cur_deftype;
-
+static char cur_deftype = '!';
 static void DefVarType(int begin, int end)
 {
     begin = toupper(begin);
     end   = toupper(end);
     if(begin > end) { int c=begin;begin=end;end=c; } /* ensure correct order */
-    fprintf(stderr, "DEF-%c characters %c-%c\n", cur_deftype, begin, end);
+    
+    SetDefVarType( (char)begin, (char)end, cur_deftype);
 }
 
 %}
@@ -105,7 +113,8 @@ DEFLNG     BEGIN(STATE_DEFCMD); cur_deftype = '&';
 DATA       BEGIN(STATE_DATA); return DATA;
 <STATE_DATA>\"[^"\n]*["\n]  {
     fprintf(stderr, "Data string (quoted): '%s'\n", yytext);
-    return STRING;
+    yylval.string = new std::string(yytext);
+    return STRINGCONST;
   }
 <STATE_DATA>[ \t]+    /* Ignore space in DATA */
 <STATE_DATA>[^:,\n]+  {
@@ -114,8 +123,9 @@ DATA       BEGIN(STATE_DATA); return DATA;
     while(yyleng > 0 && (yytext[yyleng-1] == '\t' || yytext[yyleng-1] == ' '))
         { --yyleng; }
     fprintf(stderr, "Data string (unquoted): '%s'\n", yytext);
-    /* FIXME: ltrim and rtrim the string - qb does that too. */
-    return STRING;
+    /* ltrim and rtrim the string - qb does that too. */
+    yylval.string = new std::string(Trim(yytext));
+    return STRINGCONST;
   }
 <STATE_DATA>,      return *yytext;
 <STATE_DATA>:[ :]* BEGIN(INITIAL); return COLONCHAR; /* end of data */
@@ -128,11 +138,11 @@ REM\       BEGIN(STATE_COMMENT);
 \'         BEGIN(STATE_COMMENT);
 
 <STATE_COMMENT>\$DYNAMIC {
-    fprintf(stderr, "Meta $DYNAMIC\n");
+    SetMetaDynamic();
     /* Don't return anything */
   }
 <STATE_COMMENT>\$STATIC {
-    fprintf(stderr, "Meta $STATIC\n");
+    SetMetaStatic();
     /* Don't return anything */
   }
 <STATE_COMMENT>\$INCLUDE:\ *\' BEGIN(STATE_INCLUDE);
@@ -228,6 +238,7 @@ DIM        return DIM;
 REDIM      return REDIM;
 CONST      return CONST;
 "OPTION BASE" return OPTION_BASE;
+STATIC     return STATIC;
 
 	/* Control stuff */
 ERROR      return ERROR;
@@ -289,6 +300,8 @@ PLAY       return PLAY;
 STOP       return STOP;
 POKE       return POKE;
 SYSTEM     return SYSTEM;
+OUT        return OUT;
+WAIT       return WAIT;
 
 	/* Functions without parameters*/
 INKEY\$    return INKEY_S;
@@ -364,33 +377,35 @@ VARSEG     return VARSEG;   /* any */
 
 [a-z][a-z0-9]*[!#%$&]? {
     fprintf(stderr, "Identifier: '%s' (%u)\n", yytext, yyleng);
+    yylval.string = new std::string(yytext);
     return IDENTIFIER;
   }
 
 -?{digit}+[%&] {
     fprintf(stderr, "Integer: '%s'\n", yytext);
+    yylval.expr = new expr_number(strtoll(yytext,0,10));
     return NUMBER;
   }
 
 &H[0-9A-F]+[%&]? {
     fprintf(stderr, "Hex integer: '%s'\n", yytext);
+    yylval.expr = new expr_number(strtoll(yytext+2,0,16));
     return NUMBER;
   }
 
 -?{digit}+(\.{digit}*)?(e[+-]?{digit}+)?[!#]? {
-    fprintf(stderr, "Numeric: '%s'\n", yytext);
+    yylval.expr = new expr_number(strtold(yytext,0));
     return NUMBER;
   }
 
 -?\.{digit}+(e[+-]?{digit}+)?[!#]? {
-    fprintf(stderr, "Float: '%s'\n", yytext);
+    yylval.expr = new expr_number(strtold(yytext,0));
     return NUMBER;
   }
 
 #{digit}* {
-    ++ytext; -yyleng;
-    fprintf(stderr, "File number is: '%s'\n", yytext);
-    /* FIXME: ignore first character */
+    ++yytext; --yyleng;
+    yylval.expr = new expr_number(strtoll(yytext,0,10));
     return FILENUM;
   }
 
@@ -406,7 +421,8 @@ VARSEG     return VARSEG;   /* any */
 \"[^"\n]*\"  {
     ++yytext; yyleng -= 2;
     fprintf(stderr, "String: '%s'\n", yytext);
-    return STRING;
+    yylval.string = new std::string(yytext);
+    return STRINGCONST;
   }
 
 [-<>=+*/\\,;().^]   return *yytext;
