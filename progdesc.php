@@ -24,21 +24,11 @@ if(0){
 $text = array(
    '1. Purpose' => "
 
- This project is not progressing very actively.
-<p>
- What we have here currently is a tokenizer and a parser
- for QuickBASIC syntax. Anyone who wants, can download
- the free QuickBASIC grammar in Yacc here:
- <ul>
-  <li><a href=\"/diary/bd-2003-11-27-qb.l.txt\">qb.l (tokenizer, for flex) // 2003-11-27 (10 kB)</a></li>
-  <li><a href=\"/diary/bd-2003-11-27-qb.y.txt\">qb.y (grammar, for bison) // 2003-11-27 (24 kB)</a></li>
- </ul>
-
-", '1. Goals' => "
-
+This is a DEVELOPMENT PROJECT. It is NOT A FINISHED PRODUCT.
+ <p>
 To provide tools for running QuickBASIC programs in
 Linux and other non-MS-DOS -environments.
-<p>
+ <p>
 Several ideas are, what this should become.
 <ul>
  <li>Interpreter<blockquote>
@@ -63,7 +53,7 @@ Several ideas are, what this should become.
              <li>Restricted to a certain architecture</li>
             </ul>
        </blockquote></li>
-      <li>To C<blockquote>
+      <li>To C++<blockquote>
            Pros:
             <ul>
              <li>Should become fast</li>
@@ -72,8 +62,8 @@ Several ideas are, what this should become.
            Cons:
             <ul>
              <li>Most certainly unmaintainable</li>
-             <li>Requires a C compiler</li>
-            </ul>         
+             <li>Requires a C++ compiler</li>
+            </ul>
        </blockquote></li>
       <li>To Ruby<blockquote>
            Pros:
@@ -104,7 +94,7 @@ because they are difficult to implement or not seemed as important.
  <li>Type compatibility (<code>INTEGER</code> must still be 16-bit signed integer etc)</li>
  <li><code>PLAY</code>/<code>ON PLAY</code></li>
  <li><code>DEF FN</code></li>
- <li>Number printing and stringifying (<code>PRINT</code>, <code>STR\$</code>) compatibility</li>
+ <li>Number printing and stringifying (<code>PRINT</code>, <code>STR\$</code>) compatibility (spaces!)</li>
  <li><code>OPEN</code>: Both syntaxes</li>
  <li><code>NEXT</code> with comma separated list of variables</li>
  <li><code>IF</code>: Both syntaxes plus implicit <code>GOTO</code> in <code>THEN</code> and <code>ELSE</code> support.</li>
@@ -131,6 +121,7 @@ will not be supported (unless somebody has too much time).
  <li>All the excessive <code>ERR</code> codes like \"String formula too complex\" etc</li>
  <li><code>KEY ON</code>/<code>KEY OFF</code>  (dunno about <code>ON KEY</code>)</li>
  <li><code>FIELD</code> and other obscure file features (some of which were new in QB 7.0)</li>
+ <li><code>COMMON</code>, <code>CHAIN</code></li>
 </ul>
 
 ", '1.1. Features which are gained for free' => "
@@ -191,7 +182,7 @@ At least these GNU tools are required: flex, bison, gcc, make.<br>
 
 Then learn programming. It's a slow journey which
 requires patience and eagerness to learn new things.
-<p>
+ <p>
 If you want to start programming with BASIC,
 go and see <a href=\"http://www.darkbasic.com/\">DarkBasic</a>.
 

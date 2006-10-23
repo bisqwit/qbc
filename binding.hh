@@ -3,9 +3,20 @@
 
 #include <string>
 
+/* Used by lexer */
 void SetDefVarType(char begin, char end, char type);
 void SetMetaDynamic();
 void SetMetaStatic();
+
+/* Used by parser */
+char HasTypeSuffix(const std::string& varname);
+long double DeclareAsLabelInCurrentScope(const std::string& varname);
+unsigned TranslateLabelToDataPtr(const long double l);
+
+
+
+
+
 
 struct IdentifierLookupResult
 {
@@ -19,7 +30,8 @@ struct IdentifierLookupResult
 };
 IdentifierLookupResult IdentifierLookup(const std::string& varname);
 
-inline bool IsDefinedAsNonSub(const std::string& varname)
+/*
+xinline bool IsDefinedAsNonSub(const std::string& varname)
 {
     IdentifierLookupResult r = IdentifierLookup(varname);
     return r.IsVar | r.IsTypedVar | r.IsConst | r.IsFunc;
@@ -51,4 +63,6 @@ inline bool IsSubFunc(const std::string& varname)
     { IdentifierLookupResult r = IdentifierLookup(varname);
       return r.IsSub|r.IsFunc; }
 inline bool IsLabel(const std::string& varname) { return IdentifierLookup(varname).IsLabel; }
+*/
+
 #endif

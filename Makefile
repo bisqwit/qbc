@@ -1,17 +1,29 @@
-VERSION=0.2.3
+VERSION=0.3.0
 
 include Makefile.sets
 
 all: qb
 
 ARCHFILES=\
-	qb.y qb.l \
+	qb.l \
+	parser.cc \
+	parser_lexiterator.hh \
+	parser.hh \
+	 parser_meat.hh \
+	 parser_operators.hh \
+	 parser_clike.hh \
+	  parser_clike_if.hh \
+	  parser_clike_case.hh \
+	  parser_clike_repeat.hh \
+	  parser_clike_doforwhile.hh \
+	 parser_nonterminal.hh \
 	binding.cc binding.hh \
+	lexer.hh tokens.cc tokens.hh \
 	expr.cc expr.hh \
 	stringfun.cc stringfun.hh \
-	casevalue.hh \
-	dimdef.hh \
-	stmt.hh \
+	typenameof.hh \
+	stmt.cc stmt.hh \
+	tristate autoptr \
 	\
 	Makefile.sets \
         progdesc.php COPYING SELVITA
@@ -19,23 +31,27 @@ ARCHFILES=\
 ARCHDIR=archives/
 ARCHNAME=qbc-$(VERSION)
 
-OBJS = qb.lex.o qb.tab.o expr.o binding.o stringfun.o
+CPPDEBUG=-g
+OPTIM=-O3
+
+OBJS = qb.lex.o parser.o expr.o binding.o stringfun.o tokens.o stmt.o
 
 qb: $(OBJS)
 	g++ -o $@ $^
 
-qb.tab.cc qb.tab.h qb.output: qb.y
-	bison -dv $< \
-	&& sed 's/qb\.tab\.c/$@/g' < qb.tab.c > qb.tab.cc \
-	&& rm -f qb.tab.c
-	@echo $@ created
+#qb.tab.cc qb.tab.h qb.output: qb.y
+#	bison -dv $< \
+#	&& sed 's/qb\.tab\.c/$@/g' < qb.tab.c > qb.tab.cc \
+#	&& rm -f qb.tab.c
+#	@echo $@ created
+
 qb.lex.cc: qb.l
 	flex -s -Cm -o$@ $<
 	#flex -o$@ $<
 
-bisqdiary: qb.y qb.l
-	cp -fp qb.y /WWW/diary/bd-`date +%Y-%m-%d`-qb.y.txt
-	cp -fp qb.l /WWW/diary/bd-`date +%Y-%m-%d`-qb.l.txt
+#bisqdiary: qb.y qb.l
+#	cp -fp qb.y /WWW/diary/bd-`date +%Y-%m-%d`-qb.y.txt
+#	cp -fp qb.l /WWW/diary/bd-`date +%Y-%m-%d`-qb.l.txt
 
 clean:
 	rm -f qb.tab.o qb.lex.o qb.lex
@@ -46,3 +62,7 @@ distclean: clean
 realclean: distclean
 
 include depfun.mak
+
+FORCE: ;
+.PHONY:
+	clean distclean realclean

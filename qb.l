@@ -1,7 +1,7 @@
 /* Flex declarations */
 
 %option noyywrap
-%option debug
+/*%option debug*/
 %option caseless
 %option 8bit
 %option never-interactive
@@ -15,63 +15,65 @@
 /* C declarations */
 #include <cctype>
 #include <cstring>
+#include <list>
 
-#include "expr.hh"
-#include "dimdef.hh"
-#include "casevalue.hh"
 #include "stringfun.hh"
 #include "binding.hh"
+#include "lexer.hh"
 
-/*#include "qb.tab.h" - included by expr.hh */
-
-#define YY_DECL int yylex()
+LexerResult yylval;
+static QBtoken prev_return = CRLF;
+#define Return return prev_return=(QBtoken)
 
 typedef struct saved_yy_context
 {
-    int line;
-    int col;
-    char *filename;
-    struct saved_yy_context *next;
+    LexLocation loc;
     YY_BUFFER_STATE state;
     FILE *fp;
 } saved_yy_context;
-static saved_yy_context *contexts = NULL;
 static saved_yy_context current_context;
+static std::list<saved_yy_context> contexts;
+
 #define YY_INPUT(buf,result,max_size) \
   { \
     int c; do c = fgetc(yyin); while(c == '\r'); \
     if(c == EOF) result=YY_NULL; \
     else { \
-      if(c == '\n')      { ++current_context.line; current_context.col=0; } \
-      else if(c == '\t') { current_context.col=(current_context.col+7)&~7; } \
-      else { ++current_context.col; } \
+      if(c == '\n')      { ++current_context.loc.line; current_context.loc.col=1; } \
+      else if(c == '\t') { current_context.loc.col=(current_context.loc.col+7)&~7; } \
+      else { ++current_context.loc.col; } \
       buf[0]=c; result=1; \
     } \
   }
 
 void yyStartFile(FILE *fp, const char *name)
 {
-    current_context.line     = 1;
-    current_context.col      = 0;
-    current_context.filename = strdup(name);
-    current_context.fp       = fp;
+    current_context.loc.line     = 1;
+    current_context.loc.col      = 1;
+    current_context.loc.filename = name;
+    /* .fp and .state are filled at $INCLUDE. */
     yyin = fp;
-    /* YY_NEW_FILE; */
 }
 void yyEndFile(void)
 {
-    free(current_context.filename);
+}
+const LexLocation& yyGetLocation()
+{
+     return current_context.loc;
 }
 
-void yyerror(const char *msg);
-void yyerror(const char *msg)
+void yyerror(const std::string& msg)
+{
+    yyerror(msg, current_context.loc);
+}
+void yyerror(const std::string& msg, const LexLocation& loc)
 {
     fprintf(stderr,
         "\n%s:%d:%d: %s\n",
-        current_context.filename,
-        current_context.line,
-        current_context.col,
-        msg
+        loc.filename.c_str(),
+        loc.line,
+        loc.col,
+        msg.c_str()
     );
 }
 
@@ -104,38 +106,36 @@ DEFLNG     BEGIN(STATE_DEFCMD); cur_deftype = '&';
 <STATE_DEFCMD>[A-Z]-[A-Z] DefVarType(yytext[0], yytext[2]);
 <STATE_DEFCMD>[A-Z]       DefVarType(yytext[0], yytext[0]);
 <STATE_DEFCMD>[, \t]+ /* Ignore comma and space */
-<STATE_DEFCMD>:[ :]*  BEGIN(INITIAL); return COLONCHAR; /* end of def */
-<STATE_DEFCMD>\n+     BEGIN(INITIAL); return CRLF;      /* end of def */
+<STATE_DEFCMD>:[ :]*  BEGIN(INITIAL); Return COLONCHAR; /* end of def */
+<STATE_DEFCMD>\n+     BEGIN(INITIAL); Return CRLF;      /* end of def */
 <STATE_DEFCMD>\'      BEGIN(STATE_COMMENT);
 
 
         /* Exception: DATA */
-DATA       BEGIN(STATE_DATA); return DATA;
+DATA       BEGIN(STATE_DATA); Return DATA;
 <STATE_DATA>\"[^"\n]*["\n]  {
-    fprintf(stderr, "Data string (quoted): '%s'\n", yytext);
-    yylval.string = new std::string(yytext);
-    return STRINGCONST;
+    //fprintf(stderr, "Data string (quoted): '%s'\n", yytext);
+    yylval.str = (yytext);
+    Return STRINGCONST;
   }
 <STATE_DATA>[ \t]+    /* Ignore space in DATA */
 <STATE_DATA>[^:,\n]+  {
-    while(yyleng > 0 && (*yytext == '\t' || *yytext == ' '))
-        { --yyleng; ++yytext; }
-    while(yyleng > 0 && (yytext[yyleng-1] == '\t' || yytext[yyleng-1] == ' '))
-        { --yyleng; }
-    fprintf(stderr, "Data string (unquoted): '%s'\n", yytext);
+    //fprintf(stderr, "Data string (unquoted): '%s'\n", yytext);
     /* ltrim and rtrim the string - qb does that too. */
-    yylval.string = new std::string(Trim(yytext));
-    return STRINGCONST;
+    yylval.str = (Trim(yytext));
+    Return STRINGCONST;
   }
-<STATE_DATA>,      return *yytext;
-<STATE_DATA>:[ :]* BEGIN(INITIAL); return COLONCHAR; /* end of data */
-<STATE_DATA>\n+    BEGIN(INITIAL); return CRLF;      /* end of data */
+<STATE_DATA>,      Return *yytext;
+<STATE_DATA>:[ :]* BEGIN(INITIAL); Return COLONCHAR; /* end of data */
+<STATE_DATA>\n+    BEGIN(INITIAL); Return CRLF;      /* end of data */
 
 
 
 	/* Exception: Comments */
-REM\       BEGIN(STATE_COMMENT);
-\'         BEGIN(STATE_COMMENT);
+REM      { if(prev_return != COLONCHAR && prev_return != CRLF) Return REM;
+           /* REM starts a comment only when at statement boundary */
+           BEGIN(STATE_COMMENT); }
+\'       { BEGIN(STATE_COMMENT); }
 
 <STATE_COMMENT>\$DYNAMIC {
     SetMetaDynamic();
@@ -146,7 +146,7 @@ REM\       BEGIN(STATE_COMMENT);
     /* Don't return anything */
   }
 <STATE_COMMENT>\$INCLUDE:\ *\' BEGIN(STATE_INCLUDE);
-<STATE_COMMENT>\n+             BEGIN(INITIAL); return CRLF;
+<STATE_COMMENT>\n+             BEGIN(INITIAL); Return CRLF;
 <STATE_COMMENT>[^$\n]+   /* Ignore longest possible blobs until $ */
 <STATE_COMMENT>.         /* Ignore other   */
 
@@ -155,10 +155,7 @@ REM\       BEGIN(STATE_COMMENT);
     {
       current_context.state = YY_CURRENT_BUFFER;
       current_context.fp    = yyin;
-      current_context.next  = contexts;
-      
-      contexts = (saved_yy_context *)malloc(sizeof(*contexts));
-      *contexts = current_context;
+      contexts.push_back(current_context);
       
       yyin = fopen(yytext, "rt");
       if(!yyin) { YY_FATAL_ERROR("unable to open include file"); }
@@ -174,280 +171,310 @@ REM\       BEGIN(STATE_COMMENT);
 <STATE_INCLUDE>\'        BEGIN(STATE_COMMENT);
 
 	/* Logical operators */
-IMP        return IMP;
-EQV        return EQV;
-XOR        return XOR;
-OR         return  OR;
-AND        return AND;
-NOT        return NOT;
+IMP        Return IMP;
+EQV        Return EQV;
+XOR        Return XOR;
+OR         Return  OR;
+AND        Return AND;
+NOT        Return NOT;
 
-MOD        return MOD;
+MOD        Return MOD;
 
 	/* If stuff */
-IF         return IF;
-THEN       return THEN;
-ELSE       return ELSE;
-ELSEIF     return ELSEIF;
-"END IF"   return ENDIF;
+IF         Return IF;
+THEN       Return THEN;
+ELSE       Return ELSE;
+ELSEIF     Return ELSEIF;
+"END IF"   Return ENDIF;
 
 	/* Switch stuff */
-SELECT     return SELECT;
-CASE       return CASE;
-"END SELECT"  return ENDSELECT;
-IS         return IS;
+SELECT     Return SELECT;
+CASE       Return CASE;
+"END SELECT"  Return ENDSELECT;
+IS         Return IS;
 
 	/* Loop stuff */
-"DO WHILE" return DOWHILE;
-"DO UNTIL" return DOUNTIL;
-"LOOP WHILE" return LOOPWHILE;
-"LOOP UNTIL" return LOOPUNTIL;
-DO         return DO;
-LOOP       return LOOP;
-WHILE      return DOWHILE;
-WEND       return LOOP;
-"EXIT DO"  return EXITDO;
+"DO WHILE" Return DOWHILE;
+"DO UNTIL" Return DOUNTIL;
+"LOOP WHILE" Return LOOPWHILE;
+"LOOP UNTIL" Return LOOPUNTIL;
+DO         Return DO;
+LOOP       Return LOOP;
+WHILE      Return DOWHILE;
+WEND       Return LOOP;
+"EXIT DO"  Return EXITDO;
 
 	/* Sub stuff */
-SUB           return SUB;
-"END SUB"     return ENDSUB;
-"EXIT SUB"    return EXITSUB;
-"DECLARE SUB" return DECLARESUB;
-FUNCTION           return FUNCTION;
-"END FUNCTION"     return ENDFUNCTION;
-"EXIT FUNCTION"    return EXITFUNCTION;
-"DECLARE FUNCTION" return DECLAREFUNCTION;
+SUB           Return SUB;
+"END SUB"     Return ENDSUB;
+"EXIT SUB"    Return EXITSUB;
+"DECLARE SUB" Return DECLARESUB;
+FUNCTION           Return FUNCTION;
+"END FUNCTION"     Return ENDFUNCTION;
+"EXIT FUNCTION"    Return EXITFUNCTION;
+"DECLARE FUNCTION" Return DECLAREFUNCTION;
 
 	/* For stuff */
-FOR        return FOR;
-TO         return TO;
-STEP       return STEP;
-NEXT       return NEXT;
-"EXIT FOR" return EXITFOR;
+FOR        Return FOR;
+TO         Return TO;
+STEP       Return STEP;
+NEXT       Return NEXT;
+"EXIT FOR" Return EXITFOR;
 
 	/* Typedef stuff */
-INTEGER    return INTEGER;
-SINGLE     return SINGLE;
-DOUBLE     return DOUBLE;
-STRING     return STRING;
-LONG       return LONG;
-AS         return AS;
-TYPE       return TYPE;
-"END TYPE" return ENDTYPE;
-SHARED     return SHARED;
-DIM        return DIM;
-REDIM      return REDIM;
-CONST      return CONST;
-"OPTION BASE" return OPTION_BASE;
-STATIC     return STATIC;
+INTEGER    Return INTEGER;
+SINGLE     Return SINGLE;
+DOUBLE     Return DOUBLE;
+STRING     Return STRING;
+LONG       Return LONG;
+AS         Return AS;
+TYPE       Return TYPE;
+"END TYPE" Return ENDTYPE;
+SHARED     Return SHARED;
+DIM        Return DIM;
+REDIM      Return REDIM;
+ERASE      Return ERASE;
+CONST      Return CONST;
+"OPTION BASE" Return OPTION_BASE;
+STATIC     Return STATIC;
 
 	/* Control stuff */
-ERROR      return ERROR;
-RESUME     return RESUME;
+ERROR      Return ERROR;
+RESUME     Return RESUME;
 GOTO       |
-"GO TO"    return GOTO;
-GOSUB      return GOSUB;
-RETURN     return RETURN;
-RESTORE    return RESTORE;
-READ       return READ;
-CALL       return CALL;
-END        return END;
+"GO TO"    Return GOTO;
+GOSUB      Return GOSUB;
+RETURN     Return RETURN;
+RESTORE    Return RESTORE;
+READ       Return READ;
+CALL       Return CALL;
+END        Return END;
 	
 	/* Something */
-"DEF SEG"  return DEFSEG;
+"DEF SEG"  Return DEFSEG;
+BYVAL      Return BYVAL;
+CDECL      Return CDECL;
+ALIAS      Return ALIAS;
+SEG        Return SEG;
+COMMON     Return COMMON;
 
 	/* File stuff */
-OPEN       return OPEN;
-OUTPUT     return OUTPUT;
-INPUT      return INPUT;
-APPEND     return APPEND;
-RANDOM     return RANDOM;
-BINARY     return BINARY;
-WRITE      return WRITE;
-ACCESS     return ACCESS;
-LOCK       return LOCK;
-CLOSE      return CLOSE;
+OPEN       Return OPEN;
+OUTPUT     Return OUTPUT;
+INPUT      Return INPUT;
+APPEND     Return APPEND;
+RANDOM     Return RANDOM;
+BINARY     Return BINARY;
+WRITE      Return WRITE;
+ACCESS     Return ACCESS;
+LOCK       Return LOCK;
+CLOSE      Return CLOSE;
 
 	/* Other I/O stuff */
+"LINE INPUT"  Return LINEINPUT;
 \?\ *\#    |
-PRINT\ +\# return PRINT_F;
+PRINT\ +\# Return PRINT_F;
+LINE\ INPUT\ +\# Return LINEINPUT_F;
+INPUT\ +\# Return INPUT_F;
 \?         |
-PRINT      return PRINT;
-USING      return USING;
-LPRINT     return LPRINT;
+PRINT      Return PRINT;
+USING      Return USING;
+LPRINT     Return LPRINT;
 
 	/* Graphics */
-LOCATE     return LOCATE;
-GET        return GET;
-PUT        return PUT;
-SCREEN     return SCREEN;
-PALETTE    return PALETTE;
-VIEW       return VIEW;
-PSET       return PSET;
-PRESET     return PRESET;
-LINE       return LINE;
-CIRCLE     return CIRCLE;
-PAINT      return PAINT;
-DRAW       return DRAW;
-COLOR      return COLOR;
-CLS        return CLS;
+LOCATE     Return LOCATE;
+GET        Return GET;
+PUT        Return PUT;
+SCREEN     Return SCREEN;
+PALETTE    Return PALETTE;
+"VIEW PRINT"  Return VIEWPRINT;
+VIEW       Return VIEW;
+PSET       Return PSET;
+PRESET     Return PRESET;
+LINE       Return LINE;
+CIRCLE     Return CIRCLE;
+PAINT      Return PAINT;
+DRAW       Return DRAW;
+COLOR      Return COLOR;
+CLS        Return CLS;
 
 	/* Other */
-LET        return LET;
-ON         return ON;
-OFF        return OFF;
-"ON PLAY"  return ON_PLAY;
-PLAY       return PLAY;
-STOP       return STOP;
-POKE       return POKE;
-SYSTEM     return SYSTEM;
-OUT        return OUT;
-WAIT       return WAIT;
+LET        Return LET;
+ON         Return ON;
+OFF        Return OFF;
+LIST       Return LIST;
+PLAY       Return PLAY;
+STOP       Return STOP;
+POKE       Return POKE;
+SYSTEM     Return SYSTEM;
+OUT        Return OUT;
+WAIT       Return WAIT;
+"ON KEY"   Return ON_KEY;
+"ON PLAY"  Return ON_PLAY;
+"ON ERROR" Return ON_ERROR;
+"ON TIMER" Return ON_TIMER;
 
 	/* Functions without parameters*/
-INKEY\$    return INKEY_S;
-CSRLIN     return CSRLIN;
-FREEFILE   return FREEFILE;
-DATE\$     return DATE_S;
-TIME\$     return TIME_S;
-TIMER      return TIMER;
-ERL        return ERL;
-ERR        return ERR;
-RND        return RND;
+INKEY\$    Return INKEY_S;
+CSRLIN     Return CSRLIN;
+FREEFILE   Return FREEFILE;
+DATE\$     Return DATE_S;
+TIME\$     Return TIME_S;
+TIMER      Return TIMER;
+ERL        Return ERL;
+ERR        Return ERR;
+RND        Return RND;
         /* Functions taking strings */
-ASC        return ASC;
-LEN        return LEN;
-CVD        return CVD;
-CVI        return CVI;
-CVL        return CVL;
-CVS        return CVS;
-LTRIM\$    return LTRIM_S;
-RTRIM\$    return RTRIM_S;
-LCASE\$    return LCASE_S;
-UCASE\$    return UCASE_S;
-VAL        return VAL;
+ASC        Return ASC;
+LEN        Return LEN;
+CVD        Return CVD;
+CVI        Return CVI;
+CVL        Return CVL;
+CVS        Return CVS;
+LTRIM\$    Return LTRIM_S;
+RTRIM\$    Return RTRIM_S;
+LCASE\$    Return LCASE_S;
+UCASE\$    Return UCASE_S;
+VAL        Return VAL;
         /* Functions with mixed parameters */
-ENVIRON\$  return ENVIRON_S; /* also takes strings */
-FILEATTR   return FILEATTR; /* two args */
-FRE        return FRE;       /* also takes strings */
-INSTR      return INSTR;
-MID\$      return MID_S;
-LEFT\$     return LEFT_S;
-RIGHT\$    return RIGHT_S;
+ENVIRON\$  Return ENVIRON_S; /* also takes strings */
+FILEATTR   Return FILEATTR; /* two args */
+FRE        Return FRE;       /* also takes strings */
+INSTR      Return INSTR;
+MID\$      Return MID_S;
+LEFT\$     Return LEFT_S;
+RIGHT\$    Return RIGHT_S;
         /* Functions taking numbers */
-ABS        return ABS;
-ATN        return ATN;
-CDBL       return CDBL;
-CINT       return CINT;
-CHR\$      return CHR_S;
-CLNG       return CLNG;
-COS        return COS;
-CSNG       return CSNG;
-EXP        return EXP;
-FIX        return FIX;
-HEX\$      return HEX_S;
-INP        return INP;
-INPUT\$    return INPUT_S;
-INT        return INT;
-LOC        return LOC;
-LOF        return LOF;
-LOG        return LOG;
-LPOS       return LPOS;
-MKD\$      return MKD_S;
-MKI\$      return MKI_S;
-MKL\$      return MKL_S;
-MKS\$      return MKS_S;
-OCT\$      return OCT_S;
-POINT      return POINT; /* gfx */
-PEEK       return PEEK;
-POS        return POS;
-SPC        return SPC;
-SQR        return SQR;
-STR\$      return STR_S;
-STRING\$   return STRING_S;
-TAB        return TAB;
-TAN        return TAN;
-SPACE\$    return SPACE_S;
+ABS        Return ABS;
+ATN        Return ATN;
+CDBL       Return CDBL;
+CINT       Return CINT;
+CHR\$      Return CHR_S;
+CLNG       Return CLNG;
+COS        Return COS;
+CSNG       Return CSNG;
+EXP        Return EXP;
+FIX        Return FIX;
+HEX\$      Return HEX_S;
+INP        Return INP;
+INPUT\$    Return INPUT_S;
+INT        Return INT;
+LOC        Return LOC;
+LOF        Return LOF;
+LOG        Return LOG;
+LPOS       Return LPOS;
+MKD\$      Return MKD_S;
+MKI\$      Return MKI_S;
+MKL\$      Return MKL_S;
+MKS\$      Return MKS_S;
+OCT\$      Return OCT_S;
+POINT      Return POINT; /* gfx */
+PEEK       Return PEEK;
+POS        Return POS;
+SPC        Return SPC;
+SQR        Return SQR;
+STR\$      Return STR_S;
+STRING\$   Return STRING_S;
+TAB        Return TAB;
+TAN        Return TAN;
+SPACE\$    Return SPACE_S;
         /* Meta-functions */
-LBOUND     return LBOUND; /* array */
-UBOUND     return UBOUND; /* array */
-VARPTR     return VARPTR;   /* any */
-VARPTR\$   return VARPTR_S; /* any */
-VARSEG     return VARSEG;   /* any */
+LBOUND     Return LBOUND; /* array */
+UBOUND     Return UBOUND; /* array */
+VARPTR     Return VARPTR;   /* any */
+VARPTR\$   Return VARPTR_S; /* any */
+VARSEG     Return VARSEG;   /* any */
 
+
+DEF        Return DEF;
+"END DEF"  Return ENDDEF;
+"EXIT DEF" Return EXITDEF;
+FN[a-z][a-z0-9]*[!#%$&]? {
+    yylval.str = (yytext);
+    Return FNIDENTIFIER;
+  }
 
 [a-z][a-z0-9]*[!#%$&]? {
-    fprintf(stderr, "Identifier: '%s' (%u)\n", yytext, yyleng);
-    yylval.string = new std::string(yytext);
-    return IDENTIFIER;
+    //fprintf(stderr, "Identifier: '%s' (%u)\n", yytext, yyleng);
+    yylval.str = (yytext);
+    Return IDENTIFIER;
   }
 
 -?{digit}+[%&] {
-    fprintf(stderr, "Integer: '%s'\n", yytext);
-    yylval.expr = new expr_number(strtoll(yytext,0,10));
-    return NUMBER;
+    //fprintf(stderr, "Integer: '%s'\n", yytext);
+    char*endp;
+    yylval.number  = (strtoll(yytext,&endp,10));
+    yylval.numtype = *endp;
+    Return NUMBER;
   }
 
 &H[0-9A-F]+[%&]? {
-    fprintf(stderr, "Hex integer: '%s'\n", yytext);
-    yylval.expr = new expr_number(strtoll(yytext+2,0,16));
-    return NUMBER;
+    //fprintf(stderr, "Hex integer: '%s'\n", yytext);
+    char*endp;
+    yylval.number  = (strtoll(yytext+2,&endp,16));
+    yylval.numtype = *endp ? *endp : '%';
+    Return NUMBER;
   }
 
 -?{digit}+(\.{digit}*)?(e[+-]?{digit}+)?[!#]? {
-    yylval.expr = new expr_number(strtold(yytext,0));
-    return NUMBER;
+    char*endp;
+    yylval.number  = (strtold(yytext,&endp));
+    yylval.numtype = *endp ? *endp : '!';
+    Return NUMBER;
   }
 
 -?\.{digit}+(e[+-]?{digit}+)?[!#]? {
-    yylval.expr = new expr_number(strtold(yytext,0));
-    return NUMBER;
+    char*endp;
+    yylval.number  = (strtold(yytext,&endp));
+    yylval.numtype = *endp ? *endp : '!';
+    Return NUMBER;
   }
 
 #{digit}* {
-    ++yytext; --yyleng;
-    yylval.expr = new expr_number(strtoll(yytext,0,10));
-    return FILENUM;
+    ++yytext; --yyleng; // skip '#'
+    yylval.number  = (strtoll(yytext,0,10));
+    yylval.numtype = '%';
+    Return FILENUM;
   }
 
-:[ :]*  BEGIN(INITIAL); return COLONCHAR;
-\n+     BEGIN(INITIAL); return CRLF;
+:[ :]*  BEGIN(INITIAL); Return COLONCHAR;
+\n+     BEGIN(INITIAL); Return CRLF;
 
-"<="    return LESSOREQUAL;
-">="    return GREATEROREQUAL;
+"<="    Return LESSOREQUAL;
+">="    Return GREATEROREQUAL;
 "<>"    |
 "><"    |
-"!="    return NOTEQUAL;
+"!="    Return NOTEQUAL;
 
 \"[^"\n]*\"  {
-    ++yytext; yyleng -= 2;
-    fprintf(stderr, "String: '%s'\n", yytext);
-    yylval.string = new std::string(yytext);
-    return STRINGCONST;
+    ++yytext; yyleng -= 2; // skip " and remove "
+    //fprintf(stderr, "String: '%.*s'\n", (int)yyleng, yytext);
+    yylval.str.assign(yytext, yytext+yyleng);
+    Return STRINGCONST;
   }
 
-[-<>=+*/\\,;().^]   return *yytext;
+[-<>=+*/\\,;().^]   Return *yytext;
 
 {blank}+    /* blank   */
 
 <<EOF>> {
     fclose(yyin);
-    if(contexts)
+    if(!contexts.empty())
     {
-      yyEndFile();
-      current_context = *contexts;
-      yyin = current_context.fp;
-      free(contexts);
-      contexts = current_context.next;
+        yyEndFile();
+        current_context = contexts.back();
+        contexts.pop_back();
+        yyin = current_context.fp;
       
-      yy_delete_buffer(YY_CURRENT_BUFFER);
-      yy_switch_to_buffer(current_context.state);
+        yy_delete_buffer(YY_CURRENT_BUFFER);
+        yy_switch_to_buffer(current_context.state);
     }
     else
     {
-      yyterminate();
+        yyterminate();
     }
   }
 
-<*>.    BEGIN(INITIAL); return UNKNOWN_CHARACTER;
+<*>.    BEGIN(INITIAL); Return UNKNOWN_CHARACTER;
 
 %%

@@ -64,7 +64,7 @@ Uusia komentoja:
 Nimiavaruudet:
 	1. COMMON BLK
 	2. LABEL
-	3. DEF Fn    (a type char included)
+	3. DEF FN*    (a type char included)
 	   SUB
 	   FUNCTION
 	   Scaler*

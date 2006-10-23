@@ -1,10 +1,10 @@
-#include <string>
-#include <vector>
+#ifndef bqtStmtHH
+#define bqtStmtHH
+
+#include <list>
 
 #include "autoptr"
-
-#include "qb.tab.h"
-
+#include "tokens.hh"
 #include "expr.hh"
 
 class stmt: public ptrable
@@ -12,57 +12,65 @@ class stmt: public ptrable
 public:
     stmt();
     virtual ~stmt();
+    
 };
+
 typedef autoptr<stmt> stmtp;
-
-class statements: public vector<stmtp>
-{
-public:
-    statements() { }
-	statements(stmt *b)    { push_back(b); }
-};
-
 
 class stmt_if: public stmt
 {
-	exprp cond;
-	stmtp positive; // may be null
-	stmtp negative; // may be null
+public:
+    exprp condition;
+    stmtp thenp;
+    std::list<
+        std::pair<exprp, stmtp>
+             > elseifp;
+    stmtp elsep;
 public:
 };
-class stmt_do: public stmt
+class stmt_dowhile: public stmt
 {
-	// Only one of these is used:
-	exprp dowhilecond;
-	exprp dountilcond;
-	exprp loopwhilecond;
-	exprp loopuntilcond;
-	
-	exprp content;
+    exprp precondition;
+    exprp postcondition;
+    stmtp bodyp;
 public:
 };
-// while-wend is runtime changed to dowhile-loop.
-// It's not needed.
 class stmt_for: public stmt
 {
-	autoptr<expr_var> var;
-	exprp startvalue;
-	exprp endvalue;
-	exprp step;      // or NULL
-	
-	stmtp contnet;	
+    exprp var;
+    exprp begin, end, step;
+public:
 };
 class stmt_select: public stmt
 {
-	exprp condition;
-	
-	vector<pair<casevalues, stmtp> > cases;
-};
-
-
-class stmt_let: public stmt
-{
-	autoptr<expr_var> target;
-	exprp value;
+    exprp ref;
+    std::list<
+        std::pair<exprp, stmtp>
+             > cases;
 public:
 };
+class stmt_return: public stmt
+{
+    QBtoken token;
+    // return type: RETURN, EXITDEF, EXITDO, EXITSUB, EXITFUNCTION, EXITFOR
+public:
+};
+class stmt_goto: public stmt
+{
+    exprp label;
+public:
+    stmt_goto(exprp l) : label(l) { }
+};
+class stmt_restore: public stmt
+{
+    unsigned dataptr;
+public:
+    stmt_restore(unsigned p): dataptr(p) { }
+};
+class stmt_read: public stmt
+{
+    exprp target;
+public:
+    stmt_read(exprp t) : target(t) { }
+};
+#endif

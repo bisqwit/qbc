@@ -4,8 +4,9 @@
 #include <string>
 #include <vector>
 
-#include "autoptr"
 #include "tristate"
+#include "tokens.hh"
+#include "autoptr"
 
 class expr: public ptrable
 {
@@ -20,21 +21,12 @@ public:
 };
 typedef autoptr<expr> exprp;
 
-class expressions: public std::vector<exprp>
-{
-public:
-    expressions() { }
-	expressions(expr *b)    { push_back(b); }
-};
-
-#include "qb.tab.h"
-
 class expr_unary: public expr
 {
-    int token;
+    QBtoken token;
     exprp p;
 public:
-	expr_unary(int tok, expr *a) : token(tok), p(a) { }
+	expr_unary(QBtoken tok, exprp a) : token(tok), p(a) { }
 
     virtual tristate is_num() const    { return p->is_num(); }
     virtual tristate is_bool() const   { return p->is_bool(); }
@@ -43,10 +35,10 @@ public:
 };
 class expr_binary: public expr
 {
-    int token; 
+    QBtoken token; 
     exprp p0, p1;
 public:
-	expr_binary(expr *a, int tok, expr *b) : token(tok), p0(a), p1(b) { }
+	expr_binary(QBtoken tok, exprp a, exprp b) : token(tok), p0(a), p1(b) { }
 
     virtual tristate is_num() const    { return maybe; } //FIXME
     virtual tristate is_bool() const   { return maybe; }
@@ -74,6 +66,22 @@ public:
     virtual bool is_const() const  { return true; }
 };
 
+class expr_label: public expr
+{
+    long double label;
+public:
+    expr_label() : label(0) { }
+    expr_label(long double f) : label(f) { }
+    expr_label(long long int i) : label(i) { }
+
+    virtual tristate is_num() const    { return true; }
+    virtual tristate is_bool() const   { return true; }
+    virtual tristate is_string() const { return false; }
+    virtual bool is_const() const  { return true; }
+    
+    long double get_label() const { return label; }
+};
+
 class expr_string: public expr
 {
     std::string value;
@@ -91,7 +99,7 @@ public:
 class expr_userfun: public expr
 {
     std::string name;
-    expressions params;
+    std::vector<exprp> params;
 public:
     expr_userfun(const std::string& n) : name(n) { }    
     
@@ -100,26 +108,21 @@ public:
     virtual tristate is_string() const { return maybe; } // FIXME
     virtual bool is_const() const  { return false; }
 
-    void set_params(expressions* ind)
-    {
-    	params = *ind;
-    	delete ind;
-    }
 };
 
 class expr_builtin_numeric: public expr
 {
-    int token;
-    expressions params;
+    QBtoken token;
+    std::vector<exprp> params;
 public:
-    expr_builtin_numeric(int tok) : token(tok) { }
-    expr_builtin_numeric(int tok, expr* a) : token(tok)
+    expr_builtin_numeric(QBtoken tok) : token(tok) { }
+    expr_builtin_numeric(QBtoken tok, exprp a) : token(tok)
         { params.push_back(a); }
-    expr_builtin_numeric(int tok, expr* a, expr* b) : token(tok)
+    expr_builtin_numeric(QBtoken tok, exprp a, exprp b) : token(tok)
         { params.push_back(a); params.push_back(b); }
-    expr_builtin_numeric(int tok, expr* a, expr* b, expr* c) : token(tok)
+    expr_builtin_numeric(QBtoken tok, exprp a, exprp b, exprp c) : token(tok)
         { params.push_back(a); params.push_back(b); params.push_back(c); }
-    expr_builtin_numeric(int tok, expr* a, expr* b, expr* c, expr* d) : token(tok)
+    expr_builtin_numeric(QBtoken tok, exprp a, exprp b, exprp c, exprp d) : token(tok)
         { params.push_back(a); params.push_back(b); params.push_back(c); params.push_back(d); }
 
 
@@ -150,17 +153,17 @@ public:
 
 class expr_builtin_string: public expr
 {
-    int token;
-    expressions params;
+    QBtoken token;
+    std::vector<exprp> params;
 public:
-    expr_builtin_string(int tok) : token(tok) { }
-    expr_builtin_string(int tok, expr *a) : token(tok)
+    expr_builtin_string(QBtoken tok) : token(tok) { }
+    expr_builtin_string(QBtoken tok, exprp a) : token(tok)
       { params.push_back(a); }
-    expr_builtin_string(int tok, expr *a, expr *b) : token(tok)
+    expr_builtin_string(QBtoken tok, exprp a, exprp b) : token(tok)
       { params.push_back(a); params.push_back(b); }
-    expr_builtin_string(int tok, expr *a, expr *b, expr *c) : token(tok)
+    expr_builtin_string(QBtoken tok, exprp a, exprp b, exprp c) : token(tok)
       { params.push_back(a); params.push_back(b); params.push_back(c); }
-    expr_builtin_string(int tok, expr *a, expr *b, expr *c, expr *d) : token(tok)
+    expr_builtin_string(QBtoken tok, exprp a, exprp b, exprp c, exprp d) : token(tok)
       { params.push_back(a); params.push_back(b);
         params.push_back(c); params.push_back(d); }
     
@@ -206,35 +209,81 @@ public:
     virtual bool is_const() const { return x->is_const() && y->is_const(); }
 };
 
+/* These can only occur in select-case */
+class expr_caseelse: public expr
+{
+public:
+    expr_caseelse(QBtoken) { }
+
+    virtual tristate is_num() const    { return true; }
+    virtual tristate is_bool() const   { return true; }
+    virtual tristate is_string() const { return false; }
+    virtual bool is_const() const { return true; }
+};
+class expr_caseis: public expr
+{
+    QBtoken token;
+    exprp ref;
+public:
+    expr_caseis(QBtoken t, exprp r) : token(t), ref(r){ }
+
+    virtual tristate is_num() const    { return true; }
+    virtual tristate is_bool() const   { return true; }
+    virtual tristate is_string() const { return false; }
+    virtual bool is_const() const { return ref->is_const(); }
+};
+class expr_caserange: public expr
+{
+    exprp min, max;
+public:
+    expr_caserange(QBtoken, exprp mi, exprp ma) : min(mi), max(ma) { }
+
+    virtual tristate is_num() const    { return true; }
+    virtual tristate is_bool() const   { return true; }
+    virtual tristate is_string() const { return false; }
+    virtual bool is_const() const { return min->is_const() && max->is_const(); }
+};
+class expr_caseor: public expr
+{
+    exprp a,b;
+public:
+    expr_caseor(QBtoken, exprp aa, exprp bb) : a(aa),b(bb) { }
+
+    virtual tristate is_num() const    { return true; }
+    virtual tristate is_bool() const   { return true; }
+    virtual tristate is_string() const { return false; }
+    virtual bool is_const() const { return a->is_const() && b->is_const(); }
+};
+
+
 class expr_var: public expr
 {
     std::string name;
-    expressions indices;
+    std::vector<exprp> indices;
     autoptr<expr_var> member;            // NULL if none
 public:
-    expr_var(const std::string& n) : name(n) { }    
+    expr_var(const std::string& n) : name(n) { }
     
     virtual tristate is_num() const    { return maybe; } // FIXME
     virtual tristate is_bool() const   { return maybe; } // FIXME
     virtual tristate is_string() const { return maybe; } // FIXME
     virtual bool is_const() const { return false; }
     
-    void set_indices(expressions* ind)
-    {
-    	indices = *ind;
-    	delete ind;
-    }
-    void set_ptr(expr_var *b)
-    {
-    	member = b;
-    }
+    void addindex(exprp p) { indices.push_back(p); }
+    void addmember(autoptr<expr_var> m) { member = m; }
+    
+    bool hasmembers() const { return member; }
+    bool hasindexes() const { return !indices.empty(); }
 };
 
 class expr_lbound: public expr
 {
-    std::string name;
+    exprp var;
     exprp num_index;
 public:
+    expr_lbound(QBtoken, exprp a, exprp b = new expr_number(1))
+        : var(a), num_index(b) { }
+
     virtual tristate is_num() const    { return true; }
     virtual tristate is_bool() const   { return true; }
     virtual tristate is_string() const { return false; }
@@ -248,9 +297,12 @@ public:
 
 class expr_ubound: public expr
 {
-    std::string name;
+    exprp var;
     exprp num_index;
 public:
+    expr_ubound(QBtoken, exprp a, exprp b = new expr_number(1))
+        : var(a), num_index(b) { }
+
     virtual tristate is_num() const    { return true; }
     virtual tristate is_bool() const   { return true; }
     virtual tristate is_string() const { return false; }
@@ -261,5 +313,6 @@ public:
         return false;
     }
 };
+
 
 #endif
