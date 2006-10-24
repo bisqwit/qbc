@@ -8,6 +8,8 @@
 #include "tokens.hh"
 #include "autoptr"
 
+typedef autoptr<class expr> exprp;
+
 class expr: public ptrable
 {
 public:
@@ -17,33 +19,28 @@ public:
     virtual tristate is_num() const = 0;
     virtual tristate is_bool() const = 0;
     virtual tristate is_string() const = 0;
-    virtual bool is_const() const = 0;
+    virtual bool is_const() const { return false; }
+
+    virtual exprp optimized()
+    {
+        return this;
+    }
 };
-typedef autoptr<expr> exprp;
 
-class expr_unary: public expr
+class expr_string: public expr
 {
-    QBtoken token;
-    exprp p;
+    std::string value;
 public:
-	expr_unary(QBtoken tok, exprp a) : token(tok), p(a) { }
+    expr_string() { }
+    expr_string(const char* v) : value(v) { }
+    expr_string(const std::string& v) : value(v) { }
 
-    virtual tristate is_num() const    { return p->is_num(); }
-    virtual tristate is_bool() const   { return p->is_bool(); }
-    virtual tristate is_string() const { return p->is_string(); }
-    virtual bool is_const() const  { return p->is_const(); }
-};
-class expr_binary: public expr
-{
-    QBtoken token; 
-    exprp p0, p1;
-public:
-	expr_binary(QBtoken tok, exprp a, exprp b) : token(tok), p0(a), p1(b) { }
-
-    virtual tristate is_num() const    { return maybe; } //FIXME
-    virtual tristate is_bool() const   { return maybe; }
-    virtual tristate is_string() const { return maybe; }
-    virtual bool is_const() const  { return p0->is_const() && p1->is_const(); }
+    virtual tristate is_num() const    { return false; }
+    virtual tristate is_bool() const   { return false; }
+    virtual tristate is_string() const { return true; }
+    virtual bool is_const() const  { return true; }
+    
+    const std::string& get() const { return value; }
 };
 
 class expr_number: public expr
@@ -64,6 +61,38 @@ public:
     virtual tristate is_bool() const   { return true; }
     virtual tristate is_string() const { return false; }
     virtual bool is_const() const  { return true; }
+
+    virtual tristate is_int() const { return type==t_int; }
+    long double   get_f() const;
+    long long int get_i() const;
+};
+
+
+class expr_unary: public expr
+{
+    QBtoken token;
+    exprp p;
+public:
+	expr_unary(QBtoken tok, exprp a) : token(tok), p(a) { }
+
+    virtual tristate is_num() const    { return p->is_num(); }
+    virtual tristate is_bool() const   { return p->is_bool(); }
+    virtual tristate is_string() const { return p->is_string(); }
+};
+
+class expr_binary: public expr
+{
+    QBtoken token; 
+    exprp p0, p1;
+public:
+	expr_binary(QBtoken tok, exprp a, exprp b) : token(tok), p0(a), p1(b) { }
+
+    virtual tristate is_num() const    { return maybe; }
+    virtual tristate is_bool() const   { return maybe; }
+    virtual tristate is_string() const { return maybe; }
+    /* Note: IMP and EQV have been eliminated in the parse phase. */
+
+    virtual exprp optimized();
 };
 
 class expr_label: public expr
@@ -77,23 +106,8 @@ public:
     virtual tristate is_num() const    { return true; }
     virtual tristate is_bool() const   { return true; }
     virtual tristate is_string() const { return false; }
-    virtual bool is_const() const  { return true; }
     
     long double get_label() const { return label; }
-};
-
-class expr_string: public expr
-{
-    std::string value;
-public:
-    expr_string() { }
-    expr_string(const char* v) : value(v) { }
-    expr_string(const std::string& v) : value(v) { }
-
-    virtual tristate is_num() const    { return false; }
-    virtual tristate is_bool() const   { return false; }
-    virtual tristate is_string() const { return true; }
-    virtual bool is_const() const  { return true; }
 };
 
 class expr_userfun: public expr
@@ -101,12 +115,11 @@ class expr_userfun: public expr
     std::string name;
     std::vector<exprp> params;
 public:
-    expr_userfun(const std::string& n) : name(n) { }    
+    expr_userfun(const std::string& n) : name(n) { }
     
     virtual tristate is_num() const    { return maybe; } // FIXME
     virtual tristate is_bool() const   { return maybe; } // FIXME
     virtual tristate is_string() const { return maybe; } // FIXME
-    virtual bool is_const() const  { return false; }
 
 };
 
@@ -125,30 +138,11 @@ public:
     expr_builtin_numeric(QBtoken tok, exprp a, exprp b, exprp c, exprp d) : token(tok)
         { params.push_back(a); params.push_back(b); params.push_back(c); params.push_back(d); }
 
-
     virtual tristate is_num() const    { return true; }
     virtual tristate is_bool() const   { return true; }
     virtual tristate is_string() const { return false; }
-    virtual bool is_const() const
-    {
-        for(unsigned a=0; a<params.size(); ++a)
-            if(!params[a]->is_const()) return false; 
-        return (token == ABS
-             || token == ATN
-             || token == CDBL
-             || token == CINT
-             || token == CLNG
-             || token == COS
-             || token == CSNG
-             || token == EXP
-             || token == FIX
-             || token == INT
-             || token == LOG
-             || token == SQR
-             || token == TAN
-             || token == VAL
-               );
-    }
+
+    virtual exprp optimized();
 };
 
 class expr_builtin_string: public expr
@@ -170,32 +164,8 @@ public:
     virtual tristate is_num() const    { return false; }
     virtual tristate is_bool() const   { return false; }
     virtual tristate is_string() const { return true; }
-    virtual bool is_const() const
-    {
-        for(unsigned a=0; a<params.size(); ++a)
-            if(!params[a]->is_const()) return false; 
-        
-        /* Pure functions: functions that only depend on their parameter;
-         * can be calculated at compile-time. */
-        return (token == LTRIM_S
-             || token == RTRIM_S
-             || token == LCASE_S
-             || token == UCASE_S
-             || token == INSTR
-             || token == MID_S
-             || token == RIGHT_S
-             || token == STRING_S
-             || token == CHR_S
-             || token == HEX_S
-             || token == MKD_S
-             || token == MKI_S
-             || token == MKL_S
-             || token == MKS_S
-             || token == OCT_S
-             || token == SPACE_S
-             || token == STR_S
-               );
-    }
+
+    virtual exprp optimized();
 };
 
 class expr_coordinate: public expr

@@ -91,6 +91,17 @@ public:
     
     /* */
     //static const std::string what() { return "something"; }
+
+protected:
+    template<class CharT>
+    static const std::basic_string<CharT>
+        what2join(const std::basic_string<CharT>&a,
+                  const std::basic_string<CharT>&b,
+                  const CharT* const sep)
+    {
+        if(a.empty() || b.empty()) return a + b;
+        return a + sep + b;
+    }
 };
 
 struct NopActor {
@@ -101,9 +112,13 @@ struct NopActor {
 
 class InvalidateAction
 {
+    const std::string msg;
 public:
-    InvalidateAction()            { }
-    InvalidateAction(const char*) { }
+    InvalidateAction() : msg()                      { }
+    InvalidateAction(const char*s) : msg(s)         { }
+    InvalidateAction(const std::string& s) : msg(s) { }
+    
+    const std::string what() const { return msg.empty()?"Parse error":msg; }
 };
 
 template<typename ParserT, typename ActionT>
@@ -128,6 +143,7 @@ public:
         catch(const InvalidateAction& inv)
         {
             scan.revert(it);
+            yyerror(inv.what(), it.GetLoc());
             return false;
         }
         return true;
@@ -135,13 +151,6 @@ public:
 
     inline const std::string what() const { return opt.what(); }
 };
-
-template<typename LocT>
-static void ExpectionFailure(const std::string& msg,
-                             const LocT& loc)
-{
-    yyerror("Expected: "+msg, loc);
-}
 
 template<typename ParserT>
 class Expecter: public parser<Expecter<ParserT> >
@@ -155,7 +164,8 @@ public:
     bool parse(ScannerT& scan) const
     {
         if(opt.parse(scan)) return true;
-        ExpectionFailure(opt.what(), scan.GetLoc());
+        if(scan.eof()) yyerror("Expected: "+opt.what());
+        else yyerror("Expected: "+opt.what(), scan.GetLoc());
         return false;
     }
 
@@ -183,3 +193,4 @@ public:
 #include "parser_operators.hh"
 #include "parser_clike.hh"
 #include "parser_nonterminal.hh"
+#include "parser_lambda.hh"

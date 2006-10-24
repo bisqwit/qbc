@@ -1,4 +1,4 @@
-VERSION=0.3.0
+VERSION=0.3.1
 
 include Makefile.sets
 
@@ -6,7 +6,7 @@ all: qb
 
 ARCHFILES=\
 	qb.l \
-	parser.cc \
+	parser.clamp \
 	parser_lexiterator.hh \
 	parser.hh \
 	 parser_meat.hh \
@@ -16,14 +16,25 @@ ARCHFILES=\
 	  parser_clike_case.hh \
 	  parser_clike_repeat.hh \
 	  parser_clike_doforwhile.hh \
+	 parser_lambda.hh \
 	 parser_nonterminal.hh \
 	binding.cc binding.hh \
 	lexer.hh tokens.cc tokens.hh \
 	expr.cc expr.hh \
+	basfun.cc basfun.hh \
 	stringfun.cc stringfun.hh \
 	typenameof.hh \
 	stmt.cc stmt.hh \
 	tristate autoptr \
+	\
+	clamp/bisq/clamp.y \
+	clamp/bisq/clamp_support.cc \
+	clamp/bisq/clamp_support.hh \
+	clamp/bisq/clamplex.h \
+	clamp/bisq/clamplex.lex \
+	clamp/bisq/CodeGen.cc \
+	clamp/bisq/CodeGen.hh \
+	clamp/bisq/Makefile \
 	\
 	Makefile.sets \
         progdesc.php COPYING SELVITA
@@ -32,12 +43,19 @@ ARCHDIR=archives/
 ARCHNAME=qbc-$(VERSION)
 
 CPPDEBUG=-g
-OPTIM=-O3
+OPTIM=-O0
 
-OBJS = qb.lex.o parser.o expr.o binding.o stringfun.o tokens.o stmt.o
+OBJS = qb.lex.o parser.o expr.o binding.o stringfun.o tokens.o stmt.o basfun.o
 
 qb: $(OBJS)
 	g++ -o $@ $^
+
+parser.cc: parser.clamp clamp/clamp
+	clamp/clamp "$<" "$@"
+
+clamp/clamp: FORCE
+	make -C clamp/bisq clamp
+	ln clamp/bisq/clamp -f clamp/clamp
 
 #qb.tab.cc qb.tab.h qb.output: qb.y
 #	bison -dv $< \
@@ -46,7 +64,7 @@ qb: $(OBJS)
 #	@echo $@ created
 
 qb.lex.cc: qb.l
-	flex -s -Cm -o$@ $<
+	flex -s -Cem -o$@ $<
 	#flex -o$@ $<
 
 #bisqdiary: qb.y qb.l

@@ -13,7 +13,8 @@ public:
         return true;
     }
 
-    inline const std::string what() const { return opt.what(); }
+    /* nothing really expected */
+    inline const std::string what() const { return "";/*opt.what();*/ }
 };
 
 template <typename A>
@@ -82,7 +83,7 @@ public:
         return opt1.parse(scan) || opt2.parse(scan);
     }
 
-    const std::string what() const { return opt1.what() + " or " + opt2.what(); }
+    const std::string what() const { return what2join(opt1.what(), opt2.what(), " or "); }
 };
 
 GenBinaryOps(Alt, |)
@@ -107,7 +108,7 @@ public:
         return false;
     }
 
-    const std::string what() const { return opt1.what() + " followed by " + opt2.what(); }
+    const std::string what() const { return what2join(opt1.what(), opt2.what(), " followed by "); }
 };
 
 GenBinaryOps(Seq, >>)
@@ -132,7 +133,7 @@ public:
         return opt2.parse(scan);
     }
 
-    const std::string what() const { return opt1.what() + " and " + opt2.what(); }
+    const std::string what() const { return what2join(opt1.what(), opt2.what(), " and "); }
 };
 template<typename A, typename B>
 class Difference: public parser<Difference<A,B> >
@@ -151,7 +152,12 @@ public:
         return opt1.parse(scan);
     }
 
-    const std::string what() const { return opt1.what() + " but not " + opt2.what(); }
+    const std::string what() const
+    {
+        const std::string s = opt1.what();
+        if(s.empty()) return "not " + opt2.what();
+        return opt1.what() + " but not " + opt2.what();
+    }
 };
 template<typename A, typename B>
 class Xor: public parser<Xor<A,B> >

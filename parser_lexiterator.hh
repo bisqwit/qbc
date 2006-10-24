@@ -29,7 +29,11 @@ public:
         bool operator!=(const iterator& b) const { return !operator==(b); }
 
         typedef LexLocation LocType;
-        const LocType GetLoc() const { return parent->getloc(pos); }
+        const LocType GetLoc() const
+        {
+            if(!parent) return LexLocation();
+            return parent->getloc(pos);
+        }
 
     private:
         friend class Lex;

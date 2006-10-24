@@ -73,4 +73,24 @@ class stmt_read: public stmt
 public:
     stmt_read(exprp t) : target(t) { }
 };
+
+
+class stmt_fileopen: public stmt
+{
+    exprp filename;
+    QBtoken mode;
+    exprp mode_str;
+    int access;
+    int locking;
+    exprp reclen;
+public:
+    stmt_fileopen(exprp fn, exprp mstr, int ac, int lk, exprp rl) 
+        : filename(fn), mode_str(mstr), access(ac), locking(lk), reclen(rl)
+    {
+    }
+    stmt_fileopen(exprp fn, QBtoken md, int ac, int lk, exprp rl) 
+        : filename(fn), mode(md), access(ac), locking(lk), reclen(rl)
+    {
+    }
+};
 #endif

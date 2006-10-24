@@ -40,7 +40,7 @@ static std::list<saved_yy_context> contexts;
     if(c == EOF) result=YY_NULL; \
     else { \
       if(c == '\n')      { ++current_context.loc.line; current_context.loc.col=1; } \
-      else if(c == '\t') { current_context.loc.col=(current_context.loc.col+7)&~7; } \
+      else if(c == '\t') { current_context.loc.col = 1 + ((current_context.loc.col+7)&~7); } \
       else { ++current_context.loc.col; } \
       buf[0]=c; result=1; \
     } \
@@ -103,33 +103,35 @@ DEFDBL     BEGIN(STATE_DEFCMD); cur_deftype = '#';
 DEFSTR     BEGIN(STATE_DEFCMD); cur_deftype = '$';
 DEFLNG     BEGIN(STATE_DEFCMD); cur_deftype = '&';
 
-<STATE_DEFCMD>[A-Z]-[A-Z] DefVarType(yytext[0], yytext[2]);
-<STATE_DEFCMD>[A-Z]       DefVarType(yytext[0], yytext[0]);
-<STATE_DEFCMD>[, \t]+ /* Ignore comma and space */
-<STATE_DEFCMD>:[ :]*  BEGIN(INITIAL); Return COLONCHAR; /* end of def */
-<STATE_DEFCMD>\n+     BEGIN(INITIAL); Return CRLF;      /* end of def */
-<STATE_DEFCMD>\'      BEGIN(STATE_COMMENT);
-
+<STATE_DEFCMD>{
+  [A-Z]-[A-Z] DefVarType(yytext[0], yytext[2]);
+  [A-Z]       DefVarType(yytext[0], yytext[0]);
+  [, \t]+ /* Ignore comma and space */
+  :[ :]*  BEGIN(INITIAL); Return COLONCHAR; /* end of def */
+  \n+     BEGIN(INITIAL); Return CRLF;      /* end of def */
+  \'      BEGIN(STATE_COMMENT);
+}
 
         /* Exception: DATA */
 DATA       BEGIN(STATE_DATA); Return DATA;
-<STATE_DATA>\"[^"\n]*["\n]  {
+
+<STATE_DATA>{
+  \"[^"\n]*["\n]  {
     //fprintf(stderr, "Data string (quoted): '%s'\n", yytext);
     yylval.str = (yytext);
     Return STRINGCONST;
   }
-<STATE_DATA>[ \t]+    /* Ignore space in DATA */
-<STATE_DATA>[^:,\n]+  {
+  [ \t]+    /* Ignore space in DATA */
+  [^:,\n]+  {
     //fprintf(stderr, "Data string (unquoted): '%s'\n", yytext);
     /* ltrim and rtrim the string - qb does that too. */
     yylval.str = (Trim(yytext));
     Return STRINGCONST;
   }
-<STATE_DATA>,      Return *yytext;
-<STATE_DATA>:[ :]* BEGIN(INITIAL); Return COLONCHAR; /* end of data */
-<STATE_DATA>\n+    BEGIN(INITIAL); Return CRLF;      /* end of data */
-
-
+  ,      Return *yytext;
+  :[ :]* BEGIN(INITIAL); Return COLONCHAR; /* end of data */
+  \n+    BEGIN(INITIAL); Return CRLF;      /* end of data */
+}
 
 	/* Exception: Comments */
 REM      { if(prev_return != COLONCHAR && prev_return != CRLF) Return REM;
@@ -137,20 +139,23 @@ REM      { if(prev_return != COLONCHAR && prev_return != CRLF) Return REM;
            BEGIN(STATE_COMMENT); }
 \'       { BEGIN(STATE_COMMENT); }
 
-<STATE_COMMENT>\$DYNAMIC {
+<STATE_COMMENT>{
+  \$DYNAMIC {
     SetMetaDynamic();
     /* Don't return anything */
   }
-<STATE_COMMENT>\$STATIC {
+  \$STATIC {
     SetMetaStatic();
     /* Don't return anything */
   }
-<STATE_COMMENT>\$INCLUDE:\ *\' BEGIN(STATE_INCLUDE);
-<STATE_COMMENT>\n+             BEGIN(INITIAL); Return CRLF;
-<STATE_COMMENT>[^$\n]+   /* Ignore longest possible blobs until $ */
-<STATE_COMMENT>.         /* Ignore other   */
+  \$INCLUDE:\ *\' BEGIN(STATE_INCLUDE);
+  \n+             BEGIN(INITIAL); Return CRLF;
+  [^$\n]+   /* Ignore longest possible blobs until $ */
+  .         /* Ignore other   */
+}
 
-<STATE_INCLUDE>[^']* {
+<STATE_INCLUDE>{
+  [^'\n]* {
     fprintf(stderr, "Meta $INCLUDE: '%s'\n", yytext);
     {
       current_context.state = YY_CURRENT_BUFFER;
@@ -168,7 +173,8 @@ REM      { if(prev_return != COLONCHAR && prev_return != CRLF) Return REM;
       BEGIN(INITIAL);
     }
   }
-<STATE_INCLUDE>\'        BEGIN(STATE_COMMENT);
+  \'        BEGIN(STATE_COMMENT);
+}
 
 	/* Logical operators */
 IMP        Return IMP;
@@ -416,13 +422,7 @@ FN[a-z][a-z0-9]*[!#%$&]? {
     Return NUMBER;
   }
 
--?{digit}+(\.{digit}*)?(e[+-]?{digit}+)?[!#]? {
-    char*endp;
-    yylval.number  = (strtold(yytext,&endp));
-    yylval.numtype = *endp ? *endp : '!';
-    Return NUMBER;
-  }
-
+-?{digit}+(\.{digit}*)?(e[+-]?{digit}+)?[!#]?   |
 -?\.{digit}+(e[+-]?{digit}+)?[!#]? {
     char*endp;
     yylval.number  = (strtold(yytext,&endp));

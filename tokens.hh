@@ -374,7 +374,6 @@ enum QBtoken
     MKL_S,
     MKS_S,
     MOD,
-    NEGATIONPRIORITY,
     NEXT,
     NOT,
     NOTEQUAL,
