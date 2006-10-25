@@ -20,6 +20,7 @@ public:
     typedef IteratorT iterator;
     typedef __typeof__(*iterator()) value_type;
     typedef typename iterator::LocType LocT;
+    typedef typename iterator::InfoType InfoT;
 
     scanner(const iterator& b, const iterator& e)
         : cur(b), last(e) { }
@@ -28,11 +29,12 @@ public:
     const value_type get()
     {
         value_type v = *cur;
+        info = cur.GetInfo();
         ++cur;
         return v;
     }
     const iterator& pos() const { return cur; }
-    void revert(iterator i) { cur=i; }
+    void revert(iterator i) { cur=i; info = cur.GetInfo(); }
     
     template<typename ActionT>
     void act(const ActionT& act, const iterator& begin, const iterator& end)
@@ -45,9 +47,11 @@ public:
     }
     
     const LocT GetLoc() const { return cur.GetLoc(); }
+    const InfoT& GetInfo() const { return info; }
     
 private:
     iterator cur,last;
+    InfoT info;
 };
 
 template<typename ParserT, typename ActionT>

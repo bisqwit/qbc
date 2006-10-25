@@ -16,6 +16,7 @@
 #include <cctype>
 #include <cstring>
 #include <list>
+#include <sstream>
 
 #include "stringfun.hh"
 #include "binding.hh"
@@ -62,19 +63,20 @@ const LexLocation& yyGetLocation()
      return current_context.loc;
 }
 
+const std::string LexLocation::stringify() const
+{
+    std::stringstream tmp;
+    tmp << filename << ':' << line << ':' << col;
+    return tmp.str();
+}
+
 void yyerror(const std::string& msg)
 {
     yyerror(msg, current_context.loc);
 }
 void yyerror(const std::string& msg, const LexLocation& loc)
 {
-    fprintf(stderr,
-        "\n%s:%d:%d: %s\n",
-        loc.filename.c_str(),
-        loc.line,
-        loc.col,
-        msg.c_str()
-    );
+    fprintf(stderr, "\n%s: %s\n", loc.stringify().c_str(), msg.c_str());
 }
 
 static char cur_deftype = '!';

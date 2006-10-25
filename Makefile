@@ -1,4 +1,4 @@
-VERSION=0.3.2
+VERSION=0.3.3
 
 include Makefile.sets
 
@@ -25,7 +25,7 @@ ARCHFILES=\
 	stringfun.cc stringfun.hh \
 	typenameof.hh \
 	stmt.cc stmt.hh \
-	tristate autoptr \
+	tristate autoptr blocksetting \
 	\
 	clamp/bisq/clamp.y \
 	clamp/bisq/clamp_support.cc \
@@ -43,7 +43,7 @@ ARCHDIR=archives/
 ARCHNAME=qbc-$(VERSION)
 
 CPPDEBUG=-g
-OPTIM=-O0
+OPTIM=-O3
 
 OBJS = qb.lex.o parser.o expr.o binding.o stringfun.o tokens.o stmt.o basfun.o
 

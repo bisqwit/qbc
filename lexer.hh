@@ -10,6 +10,9 @@ struct LexLocation
     int line;
     int col;
     std::string filename;
+
+public:    
+    const std::string stringify() const;
 };
 
 void yyStartFile(FILE *fp, const char *name);

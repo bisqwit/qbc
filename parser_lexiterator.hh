@@ -5,7 +5,21 @@
 template<typename T>
 class Lex
 {
+private:
     static const long eof_pos = -1;
+    
+    struct LexResultRec
+    {
+        LexLocation loc;
+        T           tok;
+        LexerResult info;
+    public:
+        LexResultRec(const LexLocation&l, T t)
+            : loc(l),tok(t),info() { }
+        LexResultRec(const LexLocation&l, T t, const LexerResult& r)
+            : loc(l),tok(t),info(r) { }
+    };
+    
 public:
     class iterator
     {
@@ -29,10 +43,17 @@ public:
         bool operator!=(const iterator& b) const { return !operator==(b); }
 
         typedef LexLocation LocType;
+        typedef LexerResult InfoType;
+        
         const LocType GetLoc() const
         {
             if(!parent) return LexLocation();
             return parent->getloc(pos);
+        }
+        const InfoType GetInfo() const
+        {
+            if(!parent) return LexerResult();
+            return parent->getinfo(pos);
         }
 
     private:
@@ -67,13 +88,17 @@ private:
 #ifdef LEXER_DEBUG
         fprintf(stderr, "Asked token %ld: %s\n",
             (long)(pos),
-            GetTokenName(  elements[pos-minimum].second  ).c_str());
+            GetTokenName(  elements[pos-minimum].tok  ).c_str());
 #endif
-        return elements[pos-minimum].second;
+        return elements[pos-minimum].tok;
     }
     const LexLocation& getloc(long pos) const
     {
-        return elements[pos-minimum].first;
+        return elements[pos-minimum].loc;
+    }
+    const LexerResult& getinfo(long pos) const
+    {
+        return elements[pos-minimum].info;
     }
     void updatepos()
     {
@@ -106,18 +131,65 @@ private:
             minimum = smallest_pos;
         }
         
-        while(biggest_pos - minimum >= (long)elements.size())
-        {
-            LexLocation loc = yyGetLocation();
-            T tok = (T)YY_LEXFUNAME();
-#ifdef LEXER_DEBUG
-            fprintf(stderr, "Token[%ld]: %s\n",
-                (long)(elements.size()+minimum),
-                GetTokenName(tok).c_str());    
+        long need_size = (biggest_pos - minimum) - elements.size() + 1;
+        try {
+            while(need_size > 0 && supplementable)
+            {
+                T tok;
+                
+                #define Gt() do { \
+                     LexResultRec p = GetToken(); \
+                     tok=p.tok; \
+                     elements.push_back(p); --need_size; \
+                   } while(0)
+                
+                Gt();
+                
+#if 1 /* QuickBasic FOR-NEXT shortcut syntax */
+                if(tok == NEXT)
+                {
+                    Gt();
+                    if(tok == IDENTIFIER)
+                    {
+                        while(supplementable)
+                        {
+                            Gt();
+                            if(tok != (T)',') break;
+                            
+                            Gt();
+                            if(tok != IDENTIFIER) break;
+                            
+                          //LexResultRec& prev1 = elements[elements.size()-1];
+                            LexResultRec& prev2 = elements[elements.size()-2];
+                            
+                            /* Change the comma to NEXT */
+                            prev2.tok = NEXT;
+                            
+                            /* And insert a COLONCHAR before it */
+                            elements.insert(elements.end() - 2,
+                                LexResultRec(prev2.loc, COLONCHAR));
+                        }
+                    }
+                }
 #endif
-            if(!tok) { supplementable = false; break; } // EOF
-            elements.push_back( std::make_pair(loc, tok) );
+            }
         }
+        catch(int)
+        {
+        }
+    }
+    
+    LexResultRec GetToken()
+    {
+        LexLocation loc = yyGetLocation();
+        T tok = (T)YY_LEXFUNAME();
+#ifdef LEXER_DEBUG
+        fprintf(stderr, "Token[%ld]: %s\n",
+            (long)(elements.size()+minimum),
+            GetTokenName(tok).c_str());    
+#endif
+        if(!tok) { supplementable = false; throw EOF; }
+        return LexResultRec(loc, tok, yylval);
     }
 
 private:
@@ -126,7 +198,7 @@ private:
     void operator=(const Lex&);
 
 private:
-    std::deque< std::pair<LexLocation,T> > elements;
+    std::deque< LexResultRec > elements;
     std::set<iterator*> referrer_list;
     long minimum;
     bool supplementable;

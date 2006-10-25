@@ -161,6 +161,8 @@ public:
       { params.push_back(a); params.push_back(b);
         params.push_back(c); params.push_back(d); }
     
+    void AddParam(exprp p) { params.push_back(p); }
+    
     virtual tristate is_num() const    { return false; }
     virtual tristate is_bool() const   { return false; }
     virtual tristate is_string() const { return true; }
@@ -183,7 +185,7 @@ public:
 class expr_caseelse: public expr
 {
 public:
-    expr_caseelse(QBtoken) { }
+    expr_caseelse() { }
 
     virtual tristate is_num() const    { return true; }
     virtual tristate is_bool() const   { return true; }
@@ -206,7 +208,7 @@ class expr_caserange: public expr
 {
     exprp min, max;
 public:
-    expr_caserange(QBtoken, exprp mi, exprp ma) : min(mi), max(ma) { }
+    expr_caserange(exprp mi, exprp ma) : min(mi), max(ma) { }
 
     virtual tristate is_num() const    { return true; }
     virtual tristate is_bool() const   { return true; }
@@ -217,7 +219,7 @@ class expr_caseor: public expr
 {
     exprp a,b;
 public:
-    expr_caseor(QBtoken, exprp aa, exprp bb) : a(aa),b(bb) { }
+    expr_caseor(exprp aa, exprp bb) : a(aa),b(bb) { }
 
     virtual tristate is_num() const    { return true; }
     virtual tristate is_bool() const   { return true; }

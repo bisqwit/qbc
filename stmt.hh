@@ -7,15 +7,17 @@
 #include "tokens.hh"
 #include "expr.hh"
 
+typedef autoptr<class stmt> stmtp;
+
 class stmt: public ptrable
 {
+    stmtp prev;
 public:
     stmt();
     virtual ~stmt();
     
+    void set_prev(stmtp p) { prev=p; }
 };
-
-typedef autoptr<stmt> stmtp;
 
 class stmt_if: public stmt
 {
@@ -28,26 +30,27 @@ public:
     stmtp elsep;
 public:
 };
-class stmt_dowhile: public stmt
-{
-    exprp precondition;
-    exprp postcondition;
-    stmtp bodyp;
-public:
-};
-class stmt_for: public stmt
-{
-    exprp var;
-    exprp begin, end, step;
-public:
-};
 class stmt_select: public stmt
 {
+public:
     exprp ref;
     std::list<
         std::pair<exprp, stmtp>
              > cases;
+};
+class stmt_doloop: public stmt
+{
 public:
+    exprp precondition;
+    exprp postcondition;
+    stmtp bodyp;
+};
+class stmt_for: public stmt
+{
+public:
+    exprp var;
+    exprp begin, end, step;
+    stmtp bodyp;
 };
 class stmt_return: public stmt
 {
@@ -61,6 +64,12 @@ class stmt_goto: public stmt
 public:
     stmt_goto(exprp l) : label(l) { }
 };
+class stmt_gosub: public stmt
+{
+    exprp label;
+public:
+    stmt_gosub(exprp l) : label(l) { }
+};
 class stmt_restore: public stmt
 {
     unsigned dataptr;
@@ -72,6 +81,36 @@ class stmt_read: public stmt
     exprp target;
 public:
     stmt_read(exprp t) : target(t) { }
+};
+
+class stmt_print: public stmt // PRINT, LPRINT, PRINT #, WRITE #, PRINT USING.
+{
+public:
+    exprp target;
+    bool is_lprint;
+    exprp using_string;
+    
+    std::list<std::pair<QBtoken, exprp> > params;
+    
+    // Note: When parsing the USING format, SPC/TAB/CRLF do not consume a pattern.
+public:
+    stmt_print() : is_lprint(false) { }
+    
+    void SetFile(exprp p)       { target = p; }
+    void SetLPRINT()            { is_lprint = true; }
+    void SetFormat(exprp p)     { using_string = p; }
+    void AppendExpr(exprp p)    { params.push_back(std::make_pair((QBtoken)0, p)); }
+
+    // Cursor position control:
+    void AppendSPCfunc(exprp p) { params.push_back(std::make_pair(SPC, p)); }
+    void AppendTABfunc(exprp p) { params.push_back(std::make_pair(TAB, p)); }
+    void AppendTab()     { params.push_back(std::make_pair(TAB,  (expr*)0)); } // The ',' operator
+    void AppendNewline() { params.push_back(std::make_pair(CRLF, (expr*)0)); }
+    // For number printing:
+    void AppendSpace()   { AppendExpr(new expr_string(" ")); }
+    // For WRITE:
+    void AppendQuoteCh() { AppendExpr(new expr_string("\"")); }
+    void AppendCommaCh() { AppendExpr(new expr_string(",")); }
 };
 
 

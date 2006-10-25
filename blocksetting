@@ -1,0 +1,33 @@
+/**
+ *
+ * Block-local temporaries
+ *
+ * Usage example:
+ * const block_setting<bool> block_marker (in_block, true);
+ *
+ *   Sets in_block to true, but reverts it to the old value
+ *   (whatever it was), automatically, when exits the scope.
+ *
+ *  Copyright (C) 1992,2006 Bisqwit (http://iki.fi/bisqwit/)
+ *
+ **/
+
+template<typename T>
+class block_setting
+{
+    const T oldvalue;
+    T& var;
+public:
+    block_setting(T& v, const T& tempval) : oldvalue(v), var(v)
+    {
+        var = tempval;
+    }
+    ~block_setting()
+    {
+        var = oldvalue;
+    }
+    
+private:
+    void operator=(const block_setting&);
+    block_setting(const block_setting&);
+};

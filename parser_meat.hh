@@ -33,13 +33,15 @@ public:
         if(got == val)
         {
 #ifdef PARSER_DEBUG
-            fprintf(stderr, " - Yep, it was %s\n", expname.c_str());
+            fprintf(stderr, " - Yep, it was %s  (at %s)\n",
+                expname.c_str(), it.GetLoc().stringify().c_str());
 #endif
             return true;
         }
 #ifdef PARSER_DEBUG
-        fprintf(stderr, " - Nope, it was %s\n",
-            GetTokenName((QBtoken)got).c_str());
+        fprintf(stderr, " - Nope, it was %s  (at %s)\n",
+            GetTokenName((QBtoken)got).c_str(),
+            it.GetLoc().stringify().c_str());
 #endif
         scan.revert(it);
         return false;
