@@ -260,26 +260,10 @@ class QB_parser: public parser<QB_parser>
 
     rule_t comparison_operator;
     
-    /* The reason why there is a "longstatement" but not "longstatements0",
-     * and "shortstatements0" but not "shortstatement", is as follows:
-     *
-     * A "longstatement" is always terminated. Either by a newline or a colon.
-     * This is okay.
-     *
-     * However, a "shortstatement" can only be terminated by a colon. It cannot
-     * be terminated by a newline.
-     * A "shortstatement" does not necessarily end with a colon. For example,
-     * consider this: IF a=5 THEN PRINT
-     * "PRINT" is a "shortstatement" here. It does not need a colon.
-     * However, the terminator cannot be made optional either.
-     * PRINT PRINT is not valid, hence "*shortstatement" is not a valid
-     * substitute for "shortstatements0".
-     *
-     */   
-    
     rule_t longstatement;
-    rule_t shortstatements0;
-    rule_t shortif, shortif_meat;
+    rule_t shortstatement;
+    rule_t colonchars_shortstatements_and_colonchar;
+    rule_t shortif;
     rule_t casematch2, casematch, simplestatement;
 
     rule_t expr_meat,
@@ -383,7 +367,9 @@ public:
                         return true;
                     case STRING:
                         if((tk('*').parse(scan)))
+                        {
                             tk(NUMBER).expected().parse(scan);
+                        }
                         return true;
                     case IDENTIFIER:
                         /*
@@ -445,21 +431,28 @@ public:
             {
                 switch(tok)
                 {
-                    case IF: return LambdaParseBody
-                    (     __ref(bool_expr) [ exprsave_a(ctx.param1) ]
-                       >> tk(THEN) >> tk(CRLF)
-                       >> (*__ref(longstatement)) [ stmtsave_a(ctx.stmt1) ]
-                                [ &DoBeginIf ]
-                       >> while_p(tk(ELSEIF))
-                            [ __ref(bool_expr) [ exprsave_a(ctx.param1) ]
-                               >> tq(THEN)
-                               >> (*__ref(longstatement)) [ stmtsave_a(ctx.stmt1) ]
-                                [ &ElseIfPivot ]
-                            ]
-                       >> if_p(tk(ELSE)) [ (*__ref(longstatement)) [ stmtsave_a(ctx.stmt1) ] ]
-                       >> tq(ENDIF)
-                                [ &DoEndIf ]
-                    );
+                    case IF:
+                    {
+                        if(!__ref(bool_expr).expected().parse(scan)) break;
+                        
+                        /* Use tk instead of tq, to enable shortif without problems */
+                        if(!tk(THEN).parse(scan)) break;
+                        if(!tk(CRLF).parse(scan)) break;
+                        
+                        while(__ref(longstatement).parse(scan));
+                        while(tk(ELSEIF).parse(scan))
+                        {
+                            __ref(bool_expr).expected().parse(scan);
+                            tq(THEN).parse(scan);
+                            while(__ref(longstatement).parse(scan));
+                        }
+                        if(tk(ELSE).parse(scan))
+                        {
+                            while(__ref(longstatement).parse(scan));
+                        }
+                        tq(ENDIF).parse(scan);
+                        return true;    
+                    }
                     case FOR: return LambdaParseBody
                     (     __ref(var_target) >> tq('=') >> __ref(num_expr) >> tq(TO) >> __ref(num_expr)
                        >> if_p(tk(STEP)) [ __ref(num_expr) ]
@@ -579,80 +572,143 @@ public:
         |   separator
         );
         
-        /* shortstatements0 does not include trailing COLONCHARs. */
-        shortstatements0 =
-            *tk(COLONCHAR)
-        >>  /* statements that can be included between online THEN and ELSE */
-            /* Does not include shortif. */
-          !(
-            (
-                LambdaTokParser(
-                const lambda bool(QBtoken tok, scanner_t& scan)
+        colonchars_shortstatements_and_colonchar =
+            LambdaParser(
+            const lambda bool(scanner_t& scan)
+            {
+                if(!tq(COLONCHAR).parse(scan))return false;
+                bool got_colonchar = true;
+                iterator_t it = scan.pos();
+                while(!scan.eof())
                 {
-                    switch(tok)
+                    if(tk(COLONCHAR).parse(scan))
                     {
-                        case FOR: return LambdaParseBody
-                        (     __ref(var_target) >> tq('=') >> __ref(num_expr) >> tq(TO) >> __ref(num_expr)
-                           >> if_p(tk(STEP)) [ __ref(num_expr) ]
-                                     .else_p [ eps_p ]
-                           >> tk(COLONCHAR)
-                           >> __ref(shortstatements0) >> *tk(COLONCHAR)
-                           >> tq(NEXT)
-                        );
-                        case SELECT: return LambdaParseBody
-                        (     tq(CASE)
-                           >> __ref(expr).expected() >> +tk(COLONCHAR)
-                           >> while_p(tk(CASE))
-                               [ __ref(casematch2)
-                                 >> +tk(COLONCHAR)
-                                 >> __ref(shortstatements0) >> +tk(COLONCHAR) ]
-                           >> tq(ENDSELECT)
-                        );
-                         /* do while ... loop
-                            do until ... loop
-                            do ... loop
-                            do ... loop while
-                            do ... loop until */
-                        case DO:
-                        case DOWHILE:
-                        case DOUNTIL:
-                            if(tok != DO) __ref(bool_expr).expected().parse(scan);
-                            tk(COLONCHAR).expected().parse(scan);
-                            __ref(shortstatements0).parse(scan);
-                            (+tk(COLONCHAR)).expected().parse(scan);
-                            switch(scan.get())
+                        it = scan.pos();
+                        got_colonchar = true;
+                        continue;
+                    }
+                    if(!got_colonchar) break;
+                    if(!__ref(shortstatement).parse(scan)) break;
+                    got_colonchar=false;
+                }
+                if(got_colonchar) return true;
+                scan.revert(it);
+                return false;
+            });
+        
+        /* shortstatement does not include trailing COLONCHARs. */
+        shortstatement =
+            /* statements that can be included between online THEN and ELSE */
+            /* Does not include shortif. */
+            simplestatement
+        |   LambdaTokParser(
+            const lambda bool(QBtoken tok, scanner_t& scan)
+            {
+                switch(tok)
+                {
+                    case FOR: return LambdaParseBody
+                    (     __ref(var_target) >> tq('=') >> __ref(num_expr) >> tq(TO) >> __ref(num_expr)
+                       >> if_p(tk(STEP)) [ __ref(num_expr) ]
+                                 .else_p [ eps_p ]
+                       >> __ref(colonchars_shortstatements_and_colonchar)
+                       >> tq(NEXT)
+                    );
+                    case SELECT: return LambdaParseBody
+                    (     tq(CASE)
+                       >> __ref(expr).expected() >> +tk(COLONCHAR)
+                       >> while_p(tk(CASE))
+                           [ __ref(casematch2)
+                             >> __ref(colonchars_shortstatements_and_colonchar)
+                           ]
+                       >> tq(ENDSELECT)
+                    );
+                     /* do while ... loop
+                        do until ... loop
+                        do ... loop
+                        do ... loop while
+                        do ... loop until */
+                    case DO:
+                    case DOWHILE:
+                    case DOUNTIL:
+                        if(tok != DO) __ref(bool_expr).expected().parse(scan);
+                        __ref(colonchars_shortstatements_and_colonchar).expected().parse(scan);
+                        switch(scan.get())
+                        {
+                            case LOOP: return true;
+                            case LOOPWHILE:
+                            case LOOPUNTIL:
+                                if(tok == DO)
+                                    return __ref(bool_expr).expected().parse(scan);
+                            default: break;
+                        }
+                        break;
+                   default: break;
+                }
+                return false;
+            });
+        
+        shortif = LambdaTokParser(
+            const lambda bool(QBtoken tok, scanner_t& scan)
+            {
+                if(tok != IF) return false;
+                if(!__ref(bool_expr).expected().parse(scan)) return false;
+                
+                autoptr<stmt_if> if_stmt = new stmt_if;
+                if_stmt->condition = ctx.exp_result;
+                
+                if(!tq(THEN).parse(scan)) return false;
+                
+                bool got_else = false;
+                bool got_stmt = false;
+                for(;;)
+                {
+                    if(tk(NUMBER).parse(scan))
+                    {
+                        /* Translate into GOTO */
+                        ctx.stm_result = new stmt_goto(new expr_label(yylval.number));
+                        got_stmt = true;
+                        
+                        while(tk(COLONCHAR).parse(scan));
+                    }
+                    else
+                    {
+                        bool stmt_ok = true;
+                        while(!scan.eof())
+                        {
+                            if(tk(COLONCHAR).parse(scan))
                             {
-                                case LOOP: return true;
-                                case LOOPWHILE:
-                                case LOOPUNTIL:
-                                    if(tok == DO)
-                                        return __ref(bool_expr).expected().parse(scan);
-                                default: break;
+                                got_stmt = true;
+                                stmt_ok = true;
+                                continue;
+                            }
+                            if(!stmt_ok) break;
+                            if(__ref(shortstatement).parse(scan))
+                            {
+                                got_stmt = true;
+                                stmt_ok = false;
+                                continue;
+                            }
+                            if(__ref(shortif).parse(scan))
+                            {
+                                got_stmt = true;
+                                break;
                             }
                             break;
-                       default: break;
+                        }
                     }
-                    return false;
-                })
-            |   simplestatement
-            ) % +tk(COLONCHAR)
-           );
-        
-        shortif =
-            tk(IF) >> bool_expr [ exprsave_a(ctx.param1) ]
-            >> tk(THEN) >> shortif_meat [ stmtsave_a(ctx.stmt1) ]
-                 [ &DoBeginIf ]
-            >> *tk(COLONCHAR)
-            >> (if_p(tk(ELSE)) [ shortif_meat [ stmtsave_a(ctx.stmt1) ] ])
-                 [ &DoEndIf ] 
-            >> *tk(COLONCHAR);
-        
-        shortif_meat =
-            tk(NUMBER) [ &DoNumericLabelRef ]
-                [ &DoUnaryStmt<stmt_goto> ] /* Translate into goto */
-        |   shortif
-        |   shortstatements0
-            >> !(+tk(COLONCHAR) >> shortif);
+                    
+                    if(got_else)
+                        if_stmt->elsep = ctx.stm_result;
+                    else
+                        if_stmt->thenp = ctx.stm_result;
+                    
+                    if(got_else) break;
+                    if(!tk(ELSE).parse(scan)) break;
+                    got_else = true;
+                }
+                ctx.stm_result = &*if_stmt;
+                return got_stmt || got_else;
+            });
         
         comparison_operator =
           switch_p
@@ -1522,9 +1578,8 @@ plain_coordinate.setname("plain_coordinate");
 step_coordinate.setname("step_coordinate");
 comparison_operator.setname("comparison_operator");
 longstatement.setname("longstatement");
-shortstatements0.setname("shortstatements0");
+shortstatement.setname("shortstatement");
 shortif.setname("shortif");
-shortif_meat.setname("shortif_meat");
 casematch2.setname("casematch2");
 casematch.setname("casematch");
 simplestatement.setname("simplestatement");
