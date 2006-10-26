@@ -29,14 +29,6 @@ void SetMetaStatic()
     fprintf(stderr, "Meta $STATIC\n");
 }
 
-IdentifierLookupResult IdentifierLookup(const std::string& varname)
-{
-    IdentifierLookupResult res;
-    memset(&res,0,sizeof(res));
-    
-    return res;
-}
-
 char HasTypeSuffix(const std::string& varname)
 {
     if(varname.empty()) return 0;

@@ -10,6 +10,7 @@
 
 #include "lexer.hh"
 #include "tokens.hh"
+#include "basfun.hh"
 
 //#define LEXER_DEBUG
 //#define PARSER_DEBUG
@@ -33,6 +34,7 @@ namespace
     public:
         exprp exp_result;
         stmtp stm_result;
+        TypeP typ_result;
     public:
         Context()
         {
@@ -49,6 +51,15 @@ namespace
     {
         if(new_stm) new_stm->set_prev(ctx.stm_result);
         ctx.stm_result = new_stm;
+    }
+    void SetStmt(stmtp new_stm, stmtp prev)
+    {
+        if(prev)new_stm->set_prev(prev);
+        ctx.stm_result = new_stm;
+    }
+    void SetType(TypeP new_type)
+    {
+        ctx.typ_result = new_type;
     }
     
     /////////////////////////////////
@@ -253,33 +264,54 @@ public:
         type = LambdaTokParser(
             const lambda bool(QBtoken tok, scanner_t& scan)
             {
+                TypeP t = new TypeInfo;
+                
                 switch(tok)
                 {
-                    case INTEGER:
-                    case SINGLE:
-                    case DOUBLE:
-                    case LONG:
+                    case INTEGER: t->Type=TypeInfo::Integer; SetType(t); return true;
+                    case SINGLE:  t->Type=TypeInfo::Single; SetType(t); return true;
+                    case DOUBLE:  t->Type=TypeInfo::Double; SetType(t); return true;
+                    case LONG:    t->Type=TypeInfo::Long; SetType(t); return true;
                         return true;
                     case STRING:
+                        t->Type    = TypeInfo::String;
+                        t->dynamic = true;
                         if((tk('*').parse(scan)))
                         {
                             tk(NUMBER).expected().parse(scan);
+                            t->dynamic   = false;
+                            t->fixlength = BasCINT(scan.GetInfo().number);
                         }
+                        SetType(t);
                         return true;
                     case IDENTIFIER:
-                        /*
-                            if(!IsType(*$1)) { YYABORT; }
-                        */
+                    {
+                        const std::string utypename = scan.GetInfo().str;
+                        if(HasTypeSuffix(utypename))
+                            throw InvalidateAction("A type name cannot have a type suffix");
+                    
+                        t->Type    = TypeInfo::UserType;
+                        t->members = FindUserType(utypename);
+                        
+                        if(!t->members)
+                            throw InvalidateAction("Undefined type");
+                        
+                        SetType(t);
                         return true;
+                    }
                     default: break;
                 }
                 return false;
-            }).expected();
+            }, "type").expected();
 
         /**** LVAL */
-        var_target =
-            ambiguous_id
-        |   FNIDENTIFIER;
+        var_target = LambdaParser(
+            const lambda bool(scanner_t& scan)
+            {
+                LambdaExpectSubRule(__ref(ambiguous_id), return false);
+                
+                return true;
+            }, "lvalue");
         
         autofilenum = LambdaParser(
             const lambda bool(scanner_t& scan)
@@ -334,6 +366,7 @@ public:
                 {
                     case IF:
                     {
+                        stmtp prev = ctx.stm_result;
                         const block_setting<bool> block_marker(in_block, true);
                         
                         LambdaExpectNumExpr(__ref(expr), break);
@@ -369,12 +402,13 @@ public:
                             while(__ref(longstatement).parse(scan));
                             if_stmt->elsep = ctx.stm_result;
                         }
-                        SetStmt(&*if_stmt);
+                        SetStmt(&*if_stmt, prev);
                         return tq(ENDIF).parse(scan);
                     }
                     
                     case SELECT:
                     {
+                        stmtp prev = ctx.stm_result;
                         const block_setting<bool> block_marker(in_block, true);
                         
                         LambdaExpectToken(CASE, break);
@@ -397,13 +431,14 @@ public:
                             stmtp st = ctx.stm_result;
                             select_stmt->cases.push_back(std::make_pair(cond, st));
                         }
-                        SetStmt(&*select_stmt);
+                        SetStmt(&*select_stmt, prev);
                         return tq(ENDSELECT).parse(scan);
                     };
 
 
                     case FOR:
                     {
+                        stmtp prev = ctx.stm_result;
                         const block_setting<bool> block_marker(in_block, true);
                         
                         LambdaExpectToken(IDENTIFIER, break);
@@ -441,6 +476,9 @@ public:
                                 throw InvalidateAction
                                     ("NEXT without FOR (expected "+loopvar+", got "+gotvar+")");
                         }
+                        
+                        SetStmt(&*for_stmt, prev);
+                        
                         return true;
                     }
 
@@ -453,6 +491,7 @@ public:
                     case DOWHILE:
                     case DOUNTIL:
                     {
+                        stmtp prev = ctx.stm_result;
                         const block_setting<bool> block_marker(in_block, true);
                         
                         autoptr<stmt_doloop> doloop_stmt = new stmt_doloop;
@@ -480,7 +519,7 @@ public:
                                 }
                             default: return false;
                         }
-                        SetStmt(&*doloop_stmt);
+                        SetStmt(&*doloop_stmt, prev);
                         return true;
                     }
                         
@@ -489,6 +528,8 @@ public:
                     case FUNCTION:
                     case DEF:
                     {
+                        stmtp prev = ctx.stm_result;
+                        
                         if(in_sub || in_block)
                             throw InvalidateAction("SUB/FUNCTION/DEF not allowed in control statements");
                         
@@ -535,6 +576,8 @@ public:
                             }
                         }
                         
+                        SetStmt(prev, (stmt*)0);
+                        
                         /* TODO: create the sub/function/def */
                         return true;
                     }
@@ -544,10 +587,18 @@ public:
                      * But they are unconditional.
                      */
                     case TYPE:
+                    {
                         if(in_sub)
                             throw InvalidateAction("TYPE not allowed in SUB/FUNCTION/DEF");
                         
                         LambdaExpectToken(IDENTIFIER, break);
+                        const std::string utypename = scan.GetInfo().str;
+                        
+                        if(HasTypeSuffix(utypename))
+                            throw InvalidateAction("TYPE name cannot have a type suffix");
+                        
+                        UtypeP utype = new UserType;
+                        
                         LambdaExpectToken(CRLF, break);
                         while(!scan.eof())
                         {
@@ -556,19 +607,36 @@ public:
                             
                             if(tk(IDENTIFIER).parse(scan))
                             {
-                                do {
+                                while(!scan.eof())
+                                {
+                                    const std::string membername = scan.GetInfo().str;
+                                    if(HasTypeSuffix(membername))
+                                        throw InvalidateAction("TYPE member cannot have a type suffix");
+                                    
                                     LambdaExpectToken(AS, return false);
                                     LambdaExpectSubRule(__ref(type), return false);
                                     
-                                    // TODO: insert element.
-                                } while(tk(',').parse(scan));
+                                    if(!utype->DeclareMember(membername, ctx.typ_result))
+                                        throw InvalidateAction("Duplicate definition");
+                                    
+                                    if(!tk(',').parse(scan)) break;
+                                    
+                                    if(!tq(IDENTIFIER).parse(scan)) break;
+                                }
                                 LambdaExpectToken(CRLF, break);
                             }
                         }
-                        //TODO: define type.
                         LambdaExpectToken(ENDTYPE, break);
+                        
+                        if(!DefineUserType(utypename, utype))
+                        {
+                            throw InvalidateAction("Duplicate definition");
+                        }
+                        
                         return true;
-                   default: break;
+                    }
+                    
+                    default: break;
                 }
                 return false;
             })
@@ -580,6 +648,8 @@ public:
             const lambda bool(QBtoken tok, scanner_t& scan)
             {
                 if(tok != IF) return false;
+
+                stmtp prev = ctx.stm_result;
 
                 const block_setting<bool> block_marker(in_block, true);
                 
@@ -640,7 +710,7 @@ public:
                     if(!tk(ELSE).parse(scan)) break;
                     got_else = true;
                 }
-                SetStmt(&*if_stmt);
+                SetStmt(&*if_stmt, prev);
                 return got_stmt || got_else;
             }, "IF clause");
         
@@ -681,6 +751,8 @@ public:
                 {
                     case FOR:
                     {
+                        stmtp prev = ctx.stm_result;
+
                         const block_setting<bool> block_marker(in_block, true);
                         
                         LambdaExpectToken(IDENTIFIER, break);
@@ -715,10 +787,15 @@ public:
                                 throw InvalidateAction
                                     ("NEXT without FOR (expected "+loopvar+", got "+gotvar+")");
                         }
+
+                        SetStmt(&*for_stmt, prev);
+                        
                         return true;
                     }
                     case SELECT:
                     {
+                        stmtp prev = ctx.stm_result;
+
                         const block_setting<bool> block_marker(in_block, true);
                         
                         LambdaExpectToken(CASE, break);
@@ -740,7 +817,7 @@ public:
                             stmtp st = ctx.stm_result;
                             select_stmt->cases.push_back(std::make_pair(cond, st));
                         }
-                        SetStmt(&*select_stmt);
+                        SetStmt(&*select_stmt, prev);
                         return tq(ENDSELECT).parse(scan);
                     };
                     
@@ -753,6 +830,8 @@ public:
                     case DOWHILE:
                     case DOUNTIL:
                     {
+                        stmtp prev = ctx.stm_result;
+
                         const block_setting<bool> block_marker(in_block, true);
                         
                         autoptr<stmt_doloop> doloop_stmt = new stmt_doloop;
@@ -776,7 +855,7 @@ public:
                                 }
                             default: return false;
                         }
-                        SetStmt(&*doloop_stmt);
+                        SetStmt(&*doloop_stmt, prev);
                         return true;
                    }
                    default: break;
@@ -828,7 +907,6 @@ public:
                         ctx.exp_result = new expr_caseor(prev, ctx.exp_result);
                     
                     if(!tk(',').parse(scan)) break;
-                    prev = ctx.exp_result;
                 }
                 return true;
             }, "case option list");
@@ -884,10 +962,19 @@ public:
                         case CONST:
                         {
                             LambdaExpectToken(IDENTIFIER, break);
-                            // TODO: check namespace and type
+                            std::string id = scan.GetInfo().str;
                             LambdaExpectToken('=', break);
                             LambdaExpectSubRule(__ref(expr), break);
-                            // TODO: define
+                            
+                            exprp c = ctx.exp_result->optimized();
+                            if(!c->is_const())
+                            {
+                                throw InvalidateAction("Expression is not constant");
+                            }
+                            if(!DefineConstant(id, c))
+                            {
+                                throw InvalidateAction("Duplicate definition");
+                            }
                             return true;
                         }
                         
@@ -898,6 +985,7 @@ public:
                          * "Array already dimensioned".
                          */
                         case OPTION_BASE:
+                        {
                             if(in_sub)
                                 throw InvalidateAction("OPTION BASE not allowed in SUB/FUNCTION/DEF");
                             
@@ -909,6 +997,7 @@ public:
                             }
                             option_base = (unsigned)scan.GetInfo().number;
                             return true;
+                        }
 
                         /* TODO: DATA cannot exist in SUBs.
                          * However, Quickbasic allows them inside control structures.
@@ -1019,12 +1108,16 @@ public:
                        
                         case DIM:
                         case REDIM:
+                        {
+                            // Note: If the DIM parameters are not constants, we
+                            //       should probably make the array automatically $DYNAMIC.
+                            
                             return LambdaParseBody(
                             /* DIM and REDIM.
                              * Note: REDIM can only be applied to $DYNAMIC arrays,
                              *             not scalars, utypes or $STATIC arrays.
                              */
-                            !tk(SHARED) /* optional word */
+                            !tk(SHARED) /* optional word, applies to all vars on this line */
                             >>  ((
                                     tk(IDENTIFIER)
                                     /* if(IsDefinedAsSubFuncVarConst(*$1)) { YYABORT; } */
@@ -1034,6 +1127,7 @@ public:
                                  >> if_p(tk(AS)) [ __ref(type) ]
                                  ) % ',')
                         );
+                        }
                         
                         case ERASE: return LambdaParseBody(
                                 /* For static arrays, ERASE clears their contents to zero.

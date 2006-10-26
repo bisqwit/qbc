@@ -57,9 +57,10 @@ DIM toimii näin:
 
 
 Uusia komentoja:
-	EMULATE TERMINAL      (cp437-koodaus)
+	EMULATE TERMINAL      (cp437-koodaus (block&line drawing characters))
 	EMULATE ADLIB         (OUT &h388 etc)
-	EMULATE VIDRAM        (DEF SEG &hB800)
+	EMULATE VIDRAM        (DEF SEG &hB800, DEF SEG &hA000, OUT &h3c9)
+	EMULATE KEYBOARD      (INKEY$ -yhteensopivuus, POKE 1047)
 
 Nimiavaruudet:
 	1. COMMON BLK

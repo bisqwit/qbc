@@ -1,4 +1,4 @@
-VERSION=0.3.3
+VERSION=0.3.4
 
 include Makefile.sets
 
@@ -19,12 +19,14 @@ ARCHFILES=\
 	 parser_lambda.hh \
 	 parser_nonterminal.hh \
 	binding.cc binding.hh \
+	symtables.cc symtables.hh \
 	lexer.hh tokens.cc tokens.hh \
 	expr.cc expr.hh \
 	basfun.cc basfun.hh \
 	stringfun.cc stringfun.hh \
 	typenameof.hh \
 	stmt.cc stmt.hh \
+	hash.hh \
 	tristate autoptr blocksetting \
 	\
 	clamp/bisq/clamp.y \
