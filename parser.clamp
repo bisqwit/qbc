@@ -77,12 +77,134 @@ namespace
     {
         SetExpr(new expr_label(scan.GetInfo().number));
     }
-
     void DoIdLabelRef(scanner_t& scan)
     {
         std::string id = scan.GetInfo().str;
         if(HasTypeSuffix(id)) throw InvalidateAction("Not a label");
         SetExpr(new expr_label(DeclareAsLabelInCurrentScope(id)));
+    }
+    void DoNumericLabelDef(scanner_t& scan)
+    {
+        // TODO
+    }
+    void DoIdLabelDef(scanner_t& scan)
+    {
+        // TODO
+    }
+    
+    bool Do_Dim(const std::string& varname,
+                const std::vector<std::pair<exprp, exprp> >& dim_exprs,
+                TypeP type,
+                bool is_redim,
+                bool is_shared)
+    {
+        bool is_static = false; // TODO: Figure out STATIC state
+        
+        if(type && HasTypeSuffix(varname))
+        {
+            throw InvalidateAction("Syntax error");
+        }
+        
+        // Scalar:
+        if(dim_exprs.empty())
+        {
+            if(is_redim)
+            {
+                // REDIM is invalid with scalars
+                throw InvalidateAction("Invalid function call");
+            }
+            VarContext previous_def = FindScalarType(varname);
+            if(previous_def)
+            {
+                throw InvalidateAction("Duplicate definition");
+            }
+            if(type)
+                return ExplicitlyDefine(varname, type, is_static, is_shared);
+            return ImplicitlyDefineScalar(varname, is_static, is_shared);
+        }
+        
+        // Array:
+        VarContext previous_def = FindArrayType(varname);
+
+        bool dims_are_const = true;
+        for(unsigned a=0; a<dim_exprs.size(); ++a)
+            if(!dim_exprs[a].first->is_const() || !dim_exprs[a].first->is_const())
+            {
+                dims_are_const = false;
+                break;
+            }
+        
+        bool create_dynamic = IsMetaDynamic();
+        if(!create_dynamic && !dims_are_const)
+        {
+            // Cannot create a static array with dynamic arguments
+            throw InvalidateAction("Invalid function call");
+        }
+        
+        if(!is_redim && previous_def && !previous_def.info->type->dynamic)
+        {
+            throw InvalidateAction("Array already dimensioned");
+        }
+        is_redim = previous_def;
+        
+        /*
+           At this point, possibilities are:
+           
+                previous_def  is_redim  create_dynamic
+                
+                        NONE        NO              NO
+                        NONE        NO             YES
+                     DYNAMIC       YES             ---
+         
+         */
+        
+        if(is_redim)
+        {
+            /* Check the number of dimensions, and if it matches,
+             * generate a REDIM runtime call. */
+            
+            if(previous_def.info->type->dimensions.size() != dim_exprs.size())
+            {
+                throw InvalidateAction("Array dimensions are different");
+            }
+        }
+        else
+        {
+            /* Create the variable first. */
+            if(!type) type = CreateTypeTemplate(varname);
+            
+            // Default array dimensions
+            type->dimensions.resize(dim_exprs.size(),
+                                    std::make_pair(option_base, 10-option_base));
+            type->dynamic = create_dynamic;
+            
+            if(!create_dynamic)
+            {
+                /* Create the specific dimensions. */
+                for(unsigned a=0; a<dim_exprs.size(); ++a)
+                {
+                    expr_number* begin = dynamic_cast<expr_number*> (&*dim_exprs[a].first->optimized());
+                    expr_number* end   = dynamic_cast<expr_number*> (&*dim_exprs[a].second->optimized());
+                    
+                    long long int min = begin->get_i(), count = end->get_i() - min;
+                    if(min < 0 || count < 0) throw InvalidateAction("Invalid function call");
+                    
+                    type->dimensions[a].first  = min;
+                    type->dimensions[a].second = count;
+                }
+            }
+            
+            if(!ExplicitlyDefine(varname, type, is_static, is_shared))
+            {
+                throw InvalidateAction("Duplicate definition");
+            }
+            /* Then, if dynamic, generate a REDIM function call. */
+        }
+        
+        if(create_dynamic)
+            SetStmt(new stmt_redim(new expr_var(varname), dim_exprs));
+        
+        return true;
     }
 
     struct ExprPrioItem
@@ -275,11 +397,9 @@ public:
                         return true;
                     case STRING:
                         t->Type    = TypeInfo::String;
-                        t->dynamic = true;
                         if((tk('*').parse(scan)))
                         {
                             tk(NUMBER).expected().parse(scan);
-                            t->dynamic   = false;
                             t->fixlength = BasCINT(scan.GetInfo().number);
                         }
                         SetType(t);
@@ -345,12 +465,10 @@ public:
                     /* a label statement */
                     /* must be checked before simplestatement */
                     case NUMBER:
-                        // TODO: define label
-                        return true;
+                        DoNumericLabelDef(scan); return true;
                     case IDENTIFIER:
                         if(!tk(COLONCHAR).parse(scan)) break;
-                        // TODO: define label
-                        return true;
+                        DoIdLabelDef(scan); return true;
 
                     // filler
                     case COLONCHAR: return true;
@@ -442,7 +560,14 @@ public:
                         const block_setting<bool> block_marker(in_block, true);
                         
                         LambdaExpectToken(IDENTIFIER, break);
+                        
                         std::string loopvar = scan.GetInfo().str;
+                        
+                        VarContext ctx2 = FindScalarType(loopvar);
+                        TypeP vartype = ctx2.info ? ctx2.info->type : TypeP(0);
+                        if(!vartype) vartype = ImplicitlyDefineScalar(loopvar);
+                        if(!vartype) throw InvalidateAction("Duplicate definition");
+                        if(!vartype->is_num()) throw InvalidateAction("Type mismatch");
                         
                         LambdaExpectToken('=', break);
 
@@ -758,6 +883,12 @@ public:
                         LambdaExpectToken(IDENTIFIER, break);
                         std::string loopvar = scan.GetInfo().str;
 
+                        VarContext ctx2 = FindScalarType(loopvar);
+                        TypeP vartype = ctx2.info ? ctx2.info->type : TypeP(0);
+                        if(!vartype) vartype = ImplicitlyDefineScalar(loopvar);
+                        if(!vartype) throw InvalidateAction("Duplicate definition");
+                        if(!vartype->is_num()) throw InvalidateAction("Type mismatch");
+
                         LambdaExpectToken('=', break);
 
                         autoptr<stmt_for> for_stmt = new stmt_for;
@@ -1023,19 +1154,36 @@ public:
                         
                         /* TODO: STATIC keyword is invalid outside SUB/FUNCTION. */
                         case STATIC:
+                        {
+                            bool is_array=false;
+                            
                             if(!in_sub)
                                 throw InvalidateAction("STATIC invalid outside SUB/FUNCTION");
 
-                            return LambdaParseBody(
-                            (
-                               tk(IDENTIFIER)
-                            >> if_p(tk('(')) [ tk(')') ]
-                            >> if_p(tk(AS)) [ __ref(type) ]
-                            ) % ','
-                        );
+                            do {
+                                LambdaExpectToken(IDENTIFIER, break);
+                                
+                                if(tk('(').parse(scan))
+                                {
+                                    LambdaExpectToken(')', break);
+                                    is_array = true;
+                                }
+                                if(tk(AS).parse(scan))
+                                {
+                                    LambdaExpectSubRule(__ref(type), break);
+                                }
+                                else
+                                {
+                                    
+                                }
+                                
+                                /* TODO: define var */
+                            } while(tk(',').parse(scan));
+                        }
 
                         /* TODO: SHARED keyword is invalid outside SUB/FUNCTION. */
                         case SHARED:
+                        {
                             if(!in_sub)
                                 throw InvalidateAction("STATIC invalid outside SUB/FUNCTION");
 
@@ -1046,6 +1194,7 @@ public:
                             >> if_p(tk(AS)) [ __ref(type) ]
                             ) % ','
                         );
+                        }
 
                         /* TODO: DECLARESUB is invalid after the first statement and in SUB/FUNC */
                         case DECLARESUB:
@@ -1112,28 +1261,71 @@ public:
                             // Note: If the DIM parameters are not constants, we
                             //       should probably make the array automatically $DYNAMIC.
                             
-                            return LambdaParseBody(
+                            bool is_shared = false;
+                            if(tk(SHARED).parse(scan))
+                            {
+                                // all vars in this definition will be shared
+                                is_shared = true;
+                            }
+
                             /* DIM and REDIM.
                              * Note: REDIM can only be applied to $DYNAMIC arrays,
                              *             not scalars, utypes or $STATIC arrays.
                              */
-                            !tk(SHARED) /* optional word, applies to all vars on this line */
-                            >>  ((
-                                    tk(IDENTIFIER)
-                                    /* if(IsDefinedAsSubFuncVarConst(*$1)) { YYABORT; } */
-                                 >> if_p(tk('(')) /* array dimension */
-                                    [ (( __ref(num_expr) >> if_p(tk(TO)) [ __ref(num_expr) ]
-                                       ) % ',') >> ')' ]
-                                 >> if_p(tk(AS)) [ __ref(type) ]
-                                 ) % ',')
-                        );
+                            
+                            do {
+                                LambdaExpectToken(IDENTIFIER, return false);
+                                std::string varname = scan.GetInfo().str;
+                                std::vector<std::pair<exprp,exprp> > dim_exprs;
+                                
+                                if(tk('(').parse(scan))
+                                {
+                                    do {
+                                        LambdaExpectNumExpr(__ref(expr), return false);
+                                        exprp first  = new expr_number((long)option_base);
+                                        exprp second = ctx.exp_result;
+                                        if(tk(TO).parse(scan))
+                                        {
+                                            first = second;
+                                            LambdaExpectNumExpr(__ref(expr), return false);
+                                            second = ctx.exp_result;
+                                        }
+                                        
+                                        dim_exprs.push_back(std::make_pair(first, second));
+                                    } while(tk(',').parse(scan));
+                                }
+                                
+                                TypeP type;
+                                
+                                if(tk(AS).parse(scan))
+                                {
+                                    LambdaExpectSubRule(__ref(type), return false);
+                                    type = ctx.typ_result;
+                                }
+                                
+                                if(!Do_Dim(varname,
+                                           dim_exprs,
+                                           type,
+                                           tok == REDIM,
+                                           is_shared))
+                                {
+                                    throw InvalidateAction("Invalid function call");
+                                }
+                            } while(tk(',').parse(scan));
+                            return true;
                         }
                         
-                        case ERASE: return LambdaParseBody(
-                                /* For static arrays, ERASE clears their contents to zero.
-                                 * For dynamic arrays, ERASE shrinks them to zero. */
-                                __ref(var_target) % ','
-                            );
+                        case ERASE:
+                        {
+                            /* For static arrays, ERASE clears their contents to zero.
+                             * For dynamic arrays, ERASE shrinks them to zero. */
+                            do {
+                            
+                                LambdaExpectSubRule(__ref(var_target), return false);
+                                
+                            } while(tk(',').parse(scan));
+                            return true;
+                        }
                         
                         #define opt_param(expr,type, tgt) \
                             if(expr.parse(scan)) { tgt=ctx.exp_result; TypeCheck##type(tgt); }

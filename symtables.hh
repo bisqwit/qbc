@@ -12,7 +12,7 @@ struct TypeInfo: public ptrable
         UserType
     } Type;
     
-    bool dynamic;            //if resizable (Array, String).
+    bool dynamic;            //if resizable array
     unsigned fixlength;      //if non-dynamic string.
     UtypeP members;          //if UserType
     
@@ -26,6 +26,9 @@ struct TypeInfo: public ptrable
     TypeInfo()
     : Type(Integer),dynamic(false),fixlength(0),members(),dimensions()
     { }
+    
+    bool is_string() const { return Type == String; }
+    bool is_num() const { return Type != String && Type != UserType; }
 };
 
 struct UserType: public std::vector<std::pair<std::string, TypeP> >, public ptrable
@@ -44,7 +47,10 @@ struct UserType: public std::vector<std::pair<std::string, TypeP> >, public ptra
 struct Constant
 {
     QBtoken Type; //integer,single,double,long or string.
-    exprp value;  
+    exprp value;
+    
+
+    Constant(): Type((QBtoken)0),value() {}
 };
 
 struct Subroutine // SUB, FUNCTION, DEF
@@ -55,28 +61,37 @@ struct Subroutine // SUB, FUNCTION, DEF
 struct TypeFlagSet
 {
     bool is_subroutine:1;
-    bool is_scaler    :1;
+    bool is_scalar    :1;
     bool is_const     :1;
     bool is_array     :1;
+    
+    bool is_global_scalar : 1; // imported using SHARED
+    bool is_global_array  : 1; // imported using SHARED
     
     // In case of subroutines, they can be DECLARED and later defined.
     bool has_body     :1;
     
     // Types and labels not included here; they are in different namespace.
+    
+    TypeFlagSet() {}
 };
 
 typedef autoptr<struct VarContextDef> ctxp;
-struct VarContextDef
+struct VarContextDef: public ptrable
 {
     TypeP type;
     bool is_static; // STATIC to the given function
-    bool is_shared; // SHARED to the subfunctions (not from above)
+    bool is_shared; // SHARED to the subfunctions (towards children)
+    
+    VarContextDef(): type(),is_static(false),is_shared(false) {}
 };
 
 struct SubRoutine
 {
     TypeP returnvalue; // 0=SUB, otherwise FUNCTION/DEF
 };
+
+typedef hash_map<std::string, ctxp> ScopeVarListType;
 
 struct Scope
 {
@@ -91,26 +106,18 @@ struct Scope
         Otherwise, check by DEFtype.
     *******/
     
-    hash_map<std::string, UtypeP> types;
-    hash_map<std::string, Constant> constants;
+    hash_map<std::string, UtypeP> types;       // Types have no suffix.
+    hash_map<std::string, Constant> constants; // Constants have no suffix.
     
     // SUBS, FUNCTIONS, DEFs
     hash_map<std::string, SubRoutine> subroutines;
     
-    hash_map<std::string, ctxp> vars_UTYPE;
-    hash_map<std::string, ctxp> vars_INT;
-    hash_map<std::string, ctxp> vars_SINGLE;
-    hash_map<std::string, ctxp> vars_DOUBLE;
-    hash_map<std::string, ctxp> vars_LONG;
-    hash_map<std::string, ctxp> vars_STRING;
+    struct ScopeDef
+    {
+        ScopeVarListType scalars;
+        ScopeVarListType arrays;
+    } Utype, Int, Single, Double, Long, String;
     
-    hash_map<std::string, ctxp> arrays_UTYPE;
-    hash_map<std::string, ctxp> arrays_INT;
-    hash_map<std::string, ctxp> arrays_SINGLE;
-    hash_map<std::string, ctxp> arrays_DOUBLE;
-    hash_map<std::string, ctxp> arrays_LONG;
-    hash_map<std::string, ctxp> arrays_STRING;
-
     hash_map<std::string, TypeFlagSet> usage;
     
     // Labels...

@@ -933,6 +933,7 @@ namespace clamp
       << "\n//\n\n"
       ;
 
+    mImplStream << "namespace {\n";
     for (LambdaMap::const_iterator iter = mLambdaMap.begin()
 	   ; iter != mLambdaMap.end()
 	   ; ++iter)
@@ -957,11 +958,15 @@ namespace clamp
       }
 
     mImplStream << "\n" << mGeneratorStream.str() << "\n";
+
+    mImplStream << "} /* anonymous namespace */\n";
+
     
     std::stringstream members;
     
     members << mImplStream.str();
     members << "\n";
+    
 #if 0
     members << "#line 0 \"" << infn << "\"\n";
 #endif

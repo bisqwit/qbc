@@ -132,4 +132,16 @@ public:
     {
     }
 };
+
+class stmt_redim: public stmt
+{
+    exprp target;
+    std::vector<std::pair<exprp, exprp> > dimensions;
+public:
+    stmt_redim(exprp t, const std::vector<std::pair<exprp, exprp> >& d)
+        : target(t), dimensions(d)
+    {
+    }
+};
+
 #endif
