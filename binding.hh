@@ -60,6 +60,13 @@ TypeP ImplicitlyDefineArray(const std::string& name,
 TypeP ExplicitlyDefine(const std::string& name, TypeP type,
                        bool is_static, bool is_shared);
 
+// The same SUB/FUNCTION can have a DECLARE and a definition call.
+SubFuncP DefineSubFunc(bool is_declare,
+                       std::string name,
+                       TypeP returntype,
+                       const std::vector<SubRoutine::ParamSpec>& params,
+                       bool is_static=false);
+
 /* Note: Array definition may fail if a SUB/FUNCTION exists by the same name.
  *       Scalar definition may fail if a CONST exists by the same name.
  *       Scalar definition may fail if a SUB/FUNCTION exists by the same name.

@@ -1,4 +1,4 @@
-VERSION=0.3.5
+VERSION=0.3.6
 
 include Makefile.sets
 
@@ -47,7 +47,7 @@ ARCHNAME=qbc-$(VERSION)
 CPPDEBUG=-g
 OPTIM=-O1
 
-OBJS = qb.lex.o parser.o expr.o binding.o stringfun.o tokens.o stmt.o basfun.o
+OBJS = qb.lex.o parser.o expr.o binding.o stringfun.o tokens.o stmt.o basfun.o symtables.o
 
 qb: $(OBJS)
 	g++ -o $@ $^

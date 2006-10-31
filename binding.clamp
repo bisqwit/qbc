@@ -404,3 +404,67 @@ TypeP ExplicitlyDefine(const std::string& name, TypeP type,
     
     return context->type;
 }
+
+SubFuncP DefineSubFunc(bool is_declare,
+                       std::string name,
+                       TypeP returntype,
+                       const std::vector<SubRoutine::ParamSpec>& params,
+                       bool is_static)
+{
+    const std::string basename = BasUCASE(StripTypeSuffix(name));
+    
+    Scope* scope = &GetRootScope();
+    TypeFlagSet& typeset = scope->usage[basename];
+    
+    bool first_def = !typeset.is_subroutine;
+    
+    // Not first definition?
+    if(!first_def)
+    {
+        if(is_declare) return 0;        // DECLARE should be the first mention!
+        if(typeset.has_body) return 0;  // Anything is useless after the sub has a body
+    }
+    
+    if(typeset.is_const || typeset.is_scalar) return 0;
+    
+    if(!returntype && HasTypeSuffix(name)) return 0; // TODO: Should be caught by parser
+    
+    typeset.is_subroutine = true;
+    
+    SubFuncP& sub = scope->subroutines[basename];
+    if(!sub) sub = new SubRoutine;
+    
+    if(first_def)
+    {
+        sub->returntype = returntype;
+        sub->params     = params;
+    }
+    else
+    {
+        /* Check that the return type still matches */
+        if(!returntype != !sub->returntype
+        || (returntype && *sub->returntype  != *returntype)) return 0;
+        
+        /* Check that the parameter types still match */
+        for(unsigned a=0; a<params.size(); ++a)
+            if(*params[a].type != *sub->params[a].type
+            || params[a].passconvention != sub->params[a].passconvention)
+            {
+                return 0;
+            }
+    }
+    
+    if(!is_declare)
+    {
+        /* Check for duplicate parameter names */
+        hash_set<std::string> names;
+        for(unsigned a=0; a<params.size(); ++a)
+        {
+            if(names.find(params[a].name) != names.end()) return 0;
+            names.insert(params[a].name);
+        }
+    
+        sub->is_static  = is_static;
+    }
+    return sub;
+}

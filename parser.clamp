@@ -648,15 +648,18 @@ public:
                         return true;
                     }
                         
-                    /* TODO: SUBs cannot exist in SUBs. */
+                    /* Note: SUBs cannot exist in SUBs. */
                     case SUB:
                     case FUNCTION:
                     case DEF:
+                    case DECLARESUB:
+                    case DECLAREFUNCTION:
                     {
+                        bool is_declare = tok == DECLARESUB || tok == DECLAREFUNCTION;
                         stmtp prev = ctx.stm_result;
                         
                         if(in_sub || in_block)
-                            throw InvalidateAction("SUB/FUNCTION/DEF not allowed in control statements");
+                            throw InvalidateAction("SUB/FUNCTION/DEF/DECLARE not allowed in control statements");
                         
                         const block_setting<bool> block_marker(in_sub, true);
                         
@@ -671,43 +674,105 @@ public:
                         {
                             LambdaExpectToken(IDENTIFIER, break);
                         }
+                        std::string subname = scan.GetInfo().str;
+                        std::vector<SubRoutine::ParamSpec> params;
+                        bool is_cdecl = false;
+                        bool is_static = false;
+                        std::string alias;
                         
-                        __ref(sub_params_decl).parse(scan); // optional
+                        if((tok == SUB || tok == DECLARESUB) && HasTypeSuffix(subname))
+                            throw InvalidateAction("Invalid SUB name");
                         
-                        if(tok != DEF)
+                        if(tk('(').parse(scan)) /* optional */
                         {
-                            tk(STATIC).parse(scan); // optional
+                            if(!tk(')').parse(scan))
+                            {
+                                do {
+                                    SubRoutine::ParamSpec param;
+                                
+                                    if(tk(BYVAL).parse(scan)) { param.SetByval(); }
+                                    else if(tk(SEG).parse(scan)) { param.SetSeg(); }
+                                    
+                                    LambdaExpectToken(IDENTIFIER, return false);
+                                    param.name = scan.GetInfo().str;
+                                    if(tk(AS).parse(scan))
+                                    {
+                                        LambdaExpectSubRule(__ref(type), return false);
+                                        param.type = ctx.typ_result;
+                                    }
+                                    params.push_back(param);
+                                } while(tk(',').parse(scan));
+                                LambdaExpectToken(')', break);
+                            }
+                        }
+                        else
+                        {
+                            if(is_declare)
+                                throw InvalidateAction("Expected: '('");
+                        }
+                        
+                        if(!is_declare && tok != DEF)
+                        {
+                            if(tk(STATIC).parse(scan)) // optional
+                                is_static = true;
+                        }
+                        
+                        if(is_declare)
+                        {
+                            if(tk(CDECL).parse(scan)) {is_cdecl = true; }
+                            if(tk(ALIAS).parse(scan))
+                            {
+                                LambdaExpectToken(STRINGCONST, break);
+                                alias = scan.GetInfo().str;
+                            }
                         }
                         
                         if(!tk(CRLF).parse(scan))
                         {
                             if(tok == DEF) break; // no harm, try an onliner format later!
                             // otherwise (SUB/FUNCTION):
-                            return false;
+                            throw InvalidateAction("Expected: CRLF");
                         }
                         
-                        /* TODO: Verify parameters and other syntax */
+                        TypeP returntype;
+                        if(tok == FUNCTION || tok == DECLAREFUNCTION)
+                            returntype = CreateTypeTemplate(subname);
+
+                        SubFuncP sub = DefineSubFunc(is_declare, subname,
+                                                     returntype,
+                                                     params,
+                                                     is_static);
+                        if(!sub) throw InvalidateAction("Duplicate definition");
+                        if(is_cdecl) sub->callconvention = 1;
+                        if(!alias.empty()) sub->linkername = alias;
                         
-                        SetStmt(0);
-                        while(__ref(longstatement).parse(scan));
-                        
-                        if(!tq(endtoken).parse(scan))
+                        if(!is_declare)
                         {
-                            // It gave a warning. Check if there's another type
-                            // of end-token instead.
-                            if(!(tk(ENDSUB) | tk(ENDFUNCTION) | tk(ENDDEF)).parse(scan))
+                            /* TODO: ENTER SUB SCOPE */
+                            
+                            SetStmt(0);
+                            while(__ref(longstatement).parse(scan));
+                            
+                            /* TODO: EXIT SUB SCOPE */
+                            
+                            if(!tq(endtoken).parse(scan))
                             {
-                                break;
+                                // It gave a warning. Check if there's another type
+                                // of end-token instead.
+                                if(!(tk(ENDSUB) | tk(ENDFUNCTION) | tk(ENDDEF)).parse(scan))
+                                {
+                                    break;
+                                }
                             }
+                            
+                            SetStmt(prev, (stmt*)0);
+                            
+                            /* TODO: create the sub/function/def */
                         }
-                        
-                        SetStmt(prev, (stmt*)0);
-                        
-                        /* TODO: create the sub/function/def */
                         return true;
                     }
                     
-                    /* TODO: TYPE cannot exist in SUBs.
+                    /* Note: TYPE cannot exist in SUBs.
                      * However, Quickbasic allows them inside control structures.
                      * But they are unconditional.
                      */
@@ -1139,16 +1204,16 @@ public:
                                 throw InvalidateAction("DATA not allowed in SUB/FUNCTION/DEF");
                             
                           do {
-                            if(tk(STRINGCONST).parse(scan))
-                            {
-                                fprintf(stderr, "Data(%s)\n", scan.GetInfo().str.c_str());
-                                global_data.push_back(scan.GetInfo().str);
-                            }
-                            else
-                            {
-                                fprintf(stderr, "Data(%s)\n", "");
-                                global_data.push_back(std::string());
-                            }
+                              if(tk(STRINGCONST).parse(scan))
+                              {
+                                  fprintf(stderr, "Data(%s)\n", scan.GetInfo().str.c_str());
+                                  global_data.push_back(scan.GetInfo().str);
+                              }
+                              else
+                              {
+                                  fprintf(stderr, "Data(%s)\n", "");
+                                  global_data.push_back(std::string());
+                              }
                           } while( tk(',').parse(scan) );
                           return true;
                         
@@ -1196,28 +1261,6 @@ public:
                         );
                         }
 
-                        /* TODO: DECLARESUB is invalid after the first statement and in SUB/FUNC */
-                        case DECLARESUB:
-                            if(in_sub || in_block)
-                                throw InvalidateAction("DECLARE SUB not allowed in control statements");
-                        
-                            return LambdaParseBody(
-                            tq(IDENTIFIER) >> ((tk('(') >> ')') | __ref(sub_params_decl) )
-                         >> !tk(CDECL)
-                         >> if_p(tk(ALIAS)) [tk(STRINGCONST)]
-                        );
-                        
-                        /* TODO: DECLAREFUNCTION is invalid after the first statement and in SUB/FUNC */
-                        case DECLAREFUNCTION:
-                            if(in_sub || in_block)
-                                throw InvalidateAction("DECLARE FUNCTION not allowed in control statements");
-                        
-                            return LambdaParseBody(
-                            tq(IDENTIFIER) >> ((tk('(') >> ')') | __ref(sub_params_decl) )
-                         >> !tk(CDECL)
-                         >> if_p(tk(ALIAS)) [tk(STRINGCONST)]
-                        );
-                         
                         /* TODO: COMMON is invalid after the first statement and in SUB/FUNC */
                         case COMMON:
                             if(in_sub || in_block)

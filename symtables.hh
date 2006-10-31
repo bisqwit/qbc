@@ -4,6 +4,9 @@
 
 typedef autoptr<struct TypeInfo> TypeP;
 typedef autoptr<struct UserType> UtypeP;
+typedef autoptr<struct Scope> ScopeP;
+typedef autoptr<struct SubRoutine> SubFuncP;
+
 struct TypeInfo: public ptrable
 {
     enum
@@ -29,19 +32,19 @@ struct TypeInfo: public ptrable
     
     bool is_string() const { return Type == String; }
     bool is_num() const { return Type != String && Type != UserType; }
+    bool is_array() const { return !dimensions.empty(); }
+    
+    bool operator==(const TypeInfo& b) const;
+    bool operator!=(const TypeInfo& b) const { return !operator==(b); }
 };
 
 struct UserType: public std::vector<std::pair<std::string, TypeP> >, public ptrable
 {
     hash_set<std::string> Names;
     
-    bool DeclareMember(const std::string& name, TypeP p)
-    {
-        if(Names.find(name) != Names.end()) return false;
-        Names.insert(name);
-        (*this).push_back(std::make_pair(name, p));
-        return true;
-    }
+    bool DeclareMember(const std::string& name, TypeP p);
+    
+    bool operator==(const UserType& b)const;
 };
 
 struct Constant
@@ -55,7 +58,8 @@ struct Constant
 
 struct Subroutine // SUB, FUNCTION, DEF
 {
-    stmtp code;
+    stmtp   code;
+    ScopeP scope;
 };
 
 struct TypeFlagSet
@@ -83,17 +87,41 @@ struct VarContextDef: public ptrable
     bool is_static; // STATIC to the given function
     bool is_shared; // SHARED to the subfunctions (towards children)
     
+public:
     VarContextDef(): type(),is_static(false),is_shared(false) {}
 };
 
-struct SubRoutine
+/* SUB, FUNCTION, DEF FN */
+struct SubRoutine: public ptrable
 {
-    TypeP returnvalue; // 0=SUB, otherwise FUNCTION/DEF
+    struct ParamSpec
+    {
+        std::string name;
+        TypeP       type;
+        enum { ByRef, ByVal, Seg } passconvention;
+        
+        ParamSpec() : name(), type(), passconvention(ByRef) { }
+        
+        void SetByval() { passconvention=ByVal; }
+        void SetSeg() { passconvention=Seg; }
+    };
+    
+    TypeP returntype; // 0=SUB, otherwise FUNCTION/DEF
+    std::vector<ParamSpec> params;
+    bool is_static;
+    stmtp code;
+    
+    int callconvention;     // 0=default, 1=cdecl
+    std::string linkername; // ALIAS
+
+public:
+    SubRoutine(): returntype(), params(), is_static(false),
+                  code(), callconvention(0), linkername() {}
 };
 
 typedef hash_map<std::string, ctxp> ScopeVarListType;
 
-struct Scope
+struct Scope: public ptrable
 {
     /*****
       Method of lookup:
@@ -109,8 +137,8 @@ struct Scope
     hash_map<std::string, UtypeP> types;       // Types have no suffix.
     hash_map<std::string, Constant> constants; // Constants have no suffix.
     
-    // SUBS, FUNCTIONS, DEFs
-    hash_map<std::string, SubRoutine> subroutines;
+    // SUBs, FUNCTIONs, DEFs
+    hash_map<std::string, SubFuncP> subroutines;
     
     struct ScopeDef
     {
