@@ -13,7 +13,7 @@
 #include "basfun.hh"
 
 //#define LEXER_DEBUG
-//#define PARSER_DEBUG
+#define PARSER_DEBUG
 
 #include "parser.hh"
 #include "parser_lexiterator.hh"
@@ -428,7 +428,11 @@ public:
         var_target = LambdaParser(
             const lambda bool(scanner_t& scan)
             {
-                LambdaExpectSubRule(__ref(ambiguous_id), return false);
+                if(!__ref(ambiguous_id).parse(scan))
+                {
+                    // fail quietly, because this rule is an alternative
+                    return false;
+                }
                 
                 return true;
             }, "lvalue");
@@ -658,6 +662,8 @@ public:
                         bool is_declare = tok == DECLARESUB || tok == DECLAREFUNCTION;
                         stmtp prev = ctx.stm_result;
                         
+                        fprintf(stderr, "Declare...\n");
+                        
                         if(in_sub || in_block)
                             throw InvalidateAction("SUB/FUNCTION/DEF/DECLARE not allowed in control statements");
                         
@@ -727,11 +733,21 @@ public:
                             }
                         }
                         
+                        iterator_t it = scan.pos();
                         if(!tk(CRLF).parse(scan))
                         {
                             if(tok == DEF) break; // no harm, try an onliner format later!
                             // otherwise (SUB/FUNCTION):
                             throw InvalidateAction("Expected: CRLF");
+                        }
+                        else
+                        {
+                            if(tok == DECLARESUB || tok == DECLAREFUNCTION)
+                            {
+                                // Revert the CRLF so that subrule "separator"
+                                // will match properly.
+                                scan.revert(it);
+                            }
                         }
                         
                         TypeP returntype;
@@ -795,26 +811,25 @@ public:
                             // empty line is ok in typedef
                             if(tk(CRLF).parse(scan)) continue;
                             
-                            if(tk(IDENTIFIER).parse(scan))
+                            if(!tk(IDENTIFIER).parse(scan)) break;
+
+                            while(!scan.eof())
                             {
-                                while(!scan.eof())
-                                {
-                                    const std::string membername = scan.GetInfo().str;
-                                    if(HasTypeSuffix(membername))
-                                        throw InvalidateAction("TYPE member cannot have a type suffix");
-                                    
-                                    LambdaExpectToken(AS, return false);
-                                    LambdaExpectSubRule(__ref(type), return false);
-                                    
-                                    if(!utype->DeclareMember(membername, ctx.typ_result))
-                                        throw InvalidateAction("Duplicate definition");
-                                    
-                                    if(!tk(',').parse(scan)) break;
-                                    
-                                    if(!tq(IDENTIFIER).parse(scan)) break;
-                                }
-                                LambdaExpectToken(CRLF, break);
+                                const std::string membername = scan.GetInfo().str;
+                                if(HasTypeSuffix(membername))
+                                    throw InvalidateAction("TYPE member cannot have a type suffix");
+                                
+                                LambdaExpectToken(AS, return false);
+                                LambdaExpectSubRule(__ref(type), return false);
+                                
+                                if(!utype->DeclareMember(membername, ctx.typ_result))
+                                    throw InvalidateAction("Duplicate definition");
+                                
+                                if(!tk(',').parse(scan)) break;
+                                
+                                if(!tq(IDENTIFIER).parse(scan)) break;
                             }
+                            LambdaExpectToken(CRLF, break);
                         }
                         LambdaExpectToken(ENDTYPE, break);
                         
@@ -1336,6 +1351,7 @@ public:
                                         
                                         dim_exprs.push_back(std::make_pair(first, second));
                                     } while(tk(',').parse(scan));
+                                    LambdaExpectToken(')', return false);
                                 }
                                 
                                 TypeP type;
@@ -2172,40 +2188,45 @@ public:
              * Collect it into an expr_var first. Then decide if to convert
              * it to expr_userfun.
              */
-            ambiguous_id [
-                const lambda void(const iterator_t&,const iterator_t&)
+            LambdaParser(const lambda bool(scanner_t& scan)
+            {
+                if(!__ref(ambiguous_id).parse(scan))
                 {
-                    /* If it has indexes, it can be ARRAY/FUNCTION name.
-                     * If it has no indexes, it can be CONST/SCALAR/FUNCTIONNAME.
-                     * If it has members, it was an user type.
-                     */
-                    expr_var* var = dynamic_cast<expr_var*> (&*ctx.exp_result);
-                    if(!var) return;
-                    
-                    bool can_be_scalar = true;
-                    bool can_be_array  = true;
-                    bool can_be_funct  = true;
-                    bool can_be_const  = true;
-                    bool can_be_utype  = true;
-                    
-                    if(var->hasmembers())
-                    {
-                        can_be_const  = can_be_funct = false;
-                        can_be_scalar = can_be_array = false;
-                        can_be_utype  = true;
-                    }
-                    else if(var->hasindexes())
-                    {
-                        can_be_const = false;
-                        can_be_scalar = false;
-                    }
-                    else
-                    {
-                        can_be_array = false;
-                    }
-                    /* TODO: create the relevant type of expression */
+                    // fail quietly, because this rule is an alternative
+                    return false;
                 }
-            ];
+                
+                /* If it has indexes, it can be ARRAY/FUNCTION name.
+                 * If it has no indexes, it can be CONST/SCALAR/FUNCTIONNAME.
+                 * If it has members, it was an user type.
+                 */
+                expr_var* var = dynamic_cast<expr_var*> (&*ctx.exp_result);
+                if(!var) throw InvalidateAction("Invalid result from ambiguous_id");
+                
+                bool can_be_scalar = true;
+                bool can_be_array  = true;
+                bool can_be_funct  = true;
+                bool can_be_const  = true;
+                bool can_be_utype  = true;
+                
+                if(var->hasmembers())
+                {
+                    can_be_const  = can_be_funct = false;
+                    can_be_scalar = can_be_array = false;
+                    can_be_utype  = true;
+                }
+                else if(var->hasindexes())
+                {
+                    can_be_const = false;
+                    can_be_scalar = false;
+                }
+                else
+                {
+                    can_be_array = false;
+                }
+                /* TODO: create the relevant type of expression */
+                return true;
+            }, "rvalue");
 
     ambiguous_id = LambdaParser(const lambda bool(scanner_t& scan)
     {

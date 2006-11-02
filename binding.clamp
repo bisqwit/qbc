@@ -2,11 +2,15 @@
 #include <cctype>
 #include <algorithm>
 
+#include "assert.h"
+
 #include "binding.hh"
 #include "basfun.hh"
 
 static char DefVarType[26+1] = "!!!!!!!!!!!!!!!!!!!!!!!!!!";
 static bool DynamicMode = false;
+static ScopeP RootScope = new Scope;
+static ScopeP CurrentScope = RootScope;
 
 void SetDefVarType(char begin, char end, char type)
 {
@@ -82,11 +86,11 @@ TypeP CreateTypeTemplate(const std::string& name)
     char suff = CalcTypeSuffix(name);
     switch(suff)
     {
-        case '%': result->Type = TypeInfo::Integer; break;
-        case '!': result->Type = TypeInfo::Single; break;
-        case '#': result->Type = TypeInfo::Double; break;
-        case '&': result->Type = TypeInfo::Long; break;
-        case '$': result->Type = TypeInfo::String; break;
+        case '%': result = new TypeInfo; result->Type = TypeInfo::Integer; break;
+        case '!': result = new TypeInfo; result->Type = TypeInfo::Single; break;
+        case '#': result = new TypeInfo; result->Type = TypeInfo::Double; break;
+        case '&': result = new TypeInfo; result->Type = TypeInfo::Long; break;
+        case '$': result = new TypeInfo; result->Type = TypeInfo::String; break;
     }
     return result;
 }
@@ -94,17 +98,18 @@ TypeP CreateTypeTemplate(const std::string& name)
 template<typename T>
 static void ForEachScope(const T& t)
 {
-    //TODO
+    t(*CurrentScope);
+    if(&*CurrentScope != &*RootScope) t(*RootScope);
 }
 
-Scope& GetCurrentScope()
+static const ScopeP& GetCurrentScope()
 {
-    //TODO
+    return CurrentScope;
 }
 
-Scope& GetRootScope()
+static const ScopeP& GetRootScope()
 {
-    //TODO
+    return RootScope;
 }
 
 UtypeP FindUserType(const std::string& name)
@@ -133,9 +138,9 @@ bool DefineUserType(const std::string& name, UtypeP type)
 
     const std::string basename = BasUCASE(StripTypeSuffix(name));
     
-    Scope& scope = GetRootScope();
+    ScopeP scope = GetRootScope();
     
-    scope.types[basename] = type;
+    scope->types[basename] = type;
     
     return true;
 }
@@ -178,7 +183,7 @@ bool DefineConstant(const std::string& name, exprp p)
         });
     } catch(bool b) { return b; }
     
-    Scope& scope = GetCurrentScope();
+    ScopeP scope = GetCurrentScope();
     
     Constant con;
     switch(HasTypeSuffix(name))
@@ -203,8 +208,8 @@ bool DefineConstant(const std::string& name, exprp p)
         }
     }
     con.value  = p;
-    scope.constants[basename] = con;
-    scope.usage[basename].is_const = true;
+    scope->constants[basename] = con;
+    scope->usage[basename].is_const = true;
     
     return true;
 }
@@ -222,7 +227,7 @@ static const VarContext VarFinder
     VarContext result;
     result.is_global = false;
     
-    Scope* scope = &GetCurrentScope();
+    ScopeP scope = GetCurrentScope();
 
 recheck_context:
     hash_map<std::string, TypeFlagSet>::const_iterator
@@ -235,8 +240,8 @@ recheck_context:
             case 1: case 3:
                 goto found_context;
             case 2:
-                Scope* root = &GetRootScope();
-                if(scope != root)
+                ScopeP root = GetRootScope();
+                if(&*scope != &*root)
                 {
                     scope = root;
                     result.is_global = true;
@@ -245,7 +250,7 @@ recheck_context:
                 goto found_context;
         }
     }
-    scope = 0;
+    scope = (Scope*)0;
 found_context:
     if(scope)
     {
@@ -358,7 +363,7 @@ TypeP ExplicitlyDefine(const std::string& name, TypeP type,
         });
     } catch(bool b) { return 0; }
     
-    Scope* scope = &GetCurrentScope();
+    ScopeP scope = GetCurrentScope();
 
     ctxp context = new VarContextDef;
     context->type      = type;
@@ -406,14 +411,14 @@ TypeP ExplicitlyDefine(const std::string& name, TypeP type,
 }
 
 SubFuncP DefineSubFunc(bool is_declare,
-                       std::string name,
+                       const std::string& name,
                        TypeP returntype,
                        const std::vector<SubRoutine::ParamSpec>& params,
                        bool is_static)
 {
     const std::string basename = BasUCASE(StripTypeSuffix(name));
     
-    Scope* scope = &GetRootScope();
+    ScopeP scope = GetRootScope();
     TypeFlagSet& typeset = scope->usage[basename];
     
     bool first_def = !typeset.is_subroutine;
@@ -467,4 +472,75 @@ SubFuncP DefineSubFunc(bool is_declare,
         sub->is_static  = is_static;
     }
     return sub;
+}
+
+template<typename T>
+static void ImportSubScope(ScopeP& subscope, ScopeVarListType& tab, const T& act)
+{
+    for(typename ScopeVarListType::const_iterator
+        i = tab.begin(); i != tab.end(); ++i)
+    {
+        if(i->second->is_shared)
+        {
+            act(subscope->usage[i->first]);
+        }
+    }
+}
+
+static void ImportSubScope(ScopeP& subscope, Scope::ScopeDef& def)
+{
+    ImportSubScope(subscope, def.scalars,
+        const lambda void (TypeFlagSet& s) { s.is_global_scalar=true; } );
+
+    ImportSubScope(subscope, def.arrays,
+        const lambda void (TypeFlagSet& s) { s.is_global_array=true; } );
+}
+
+void EnterSubFuncScope(const std::string& name)
+{
+    const std::string basename = BasUCASE(StripTypeSuffix(name));
+    ScopeP rootscope = GetRootScope();
+    assert(&*GetCurrentScope() == &*rootscope);
+    
+    TypeFlagSet& typeset = rootscope->usage[basename];
+    assert(typeset.is_subroutine);
+    assert(!typeset.has_body);
+    
+    SubFuncP subdata = rootscope->subroutines[basename];
+    
+    typeset.has_body = true;
+    
+    ScopeP& subscope =
+        rootscope->subroutines[basename]->sub_scope = new Scope;
+    
+    ImportSubScope(subscope, rootscope->Utype);
+    ImportSubScope(subscope, rootscope->Int);
+    ImportSubScope(subscope, rootscope->Single);
+    ImportSubScope(subscope, rootscope->Double);
+    ImportSubScope(subscope, rootscope->Long);
+    ImportSubScope(subscope, rootscope->String);
+    
+    CurrentScope = subscope;
+    
+    for(unsigned a=0; a<subdata->params.size(); ++a)
+    {
+        const SubRoutine::ParamSpec& p = subdata->params[a];
+        // name, type.. ignore passconvention
+        ExplicitlyDefine(p.name, p.type, false, false);
+        subscope->usage[p.name].is_param = true;
+    }
+    
+    /* TODO: Should probably also add the return value to the scope,
+     * if it's a DEF-FN or a FUNCTION.
+     */
+}
+
+void ExitSubFuncScope(const std::string& name)
+{
+    const std::string basename = BasUCASE(StripTypeSuffix(name));
+    ScopeP rootscope = GetRootScope();
+    ScopeP curscope = GetCurrentScope();
+    assert(&*curscope != &*rootscope);
+    
+    CurrentScope = rootscope;
 }

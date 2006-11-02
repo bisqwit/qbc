@@ -1,7 +1,5 @@
 #include "symtables.hh"
 
-hash_map<std::string, UserType> TypeMap;
-
 bool TypeInfo::operator==(const TypeInfo& b) const
 {
     return Type==b.Type

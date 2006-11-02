@@ -64,6 +64,8 @@ struct Subroutine // SUB, FUNCTION, DEF
 
 struct TypeFlagSet
 {
+    union {
+        struct{ 
     bool is_subroutine:1;
     bool is_scalar    :1;
     bool is_const     :1;
@@ -75,9 +77,14 @@ struct TypeFlagSet
     // In case of subroutines, they can be DECLARED and later defined.
     bool has_body     :1;
     
+    bool is_param     :1;
+        };
+        unsigned zero : 8;
+    };
+    
     // Types and labels not included here; they are in different namespace.
     
-    TypeFlagSet() {}
+    TypeFlagSet() : zero(0) {}
 };
 
 typedef autoptr<struct VarContextDef> ctxp;
@@ -113,6 +120,8 @@ struct SubRoutine: public ptrable
     
     int callconvention;     // 0=default, 1=cdecl
     std::string linkername; // ALIAS
+    
+    ScopeP sub_scope;
 
 public:
     SubRoutine(): returntype(), params(), is_static(false),
