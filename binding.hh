@@ -2,7 +2,9 @@
 #define bqtBindingQbHH
 
 #include <string>
+
 #include "symtables.hh"
+#include "stmt.hh"
 
 /* Used by lexer */
 void SetDefVarType(char begin, char end, char type);
@@ -40,7 +42,7 @@ bool DefineUserType(const std::string& name, UtypeP type);
 TypeP CreateTypeTemplate(const std::string& name);
 
 exprp FindConstant(const std::string& name);
-bool DefineConstant(const std::string& name, exprp p);
+int DefineConstant(const std::string& name, exprp p); // 1=ok, 0=dupdef, -1=typemismatch
 
 // Check if the identifier has been defined in the given class
 VarContext FindScalarType(const std::string& name); // typesuffix optionally allowed
@@ -51,7 +53,7 @@ TypeP ImplicitlyDefineScalar(const std::string& name,
                              bool is_shared=false); // typesuffix optionally allowed
 TypeP ImplicitlyDefineArray(const std::string& name,
                             unsigned num_dimensions,
-                            unsigned starting_index,
+                            long starting_index,
                             unsigned ending_index,
                             bool is_static=false,
                             bool is_shared=false); // typesuffix optionally allowed
@@ -66,9 +68,12 @@ SubFuncP DefineSubFunc(bool is_declare,
                        TypeP returntype,
                        const std::vector<SubRoutine::ParamSpec>& params,
                        bool is_static=false);
+SubFuncP FindSubFunc(const std::string& name);
 
 void EnterSubFuncScope(const std::string& name);
-void ExitSubFuncScope(const std::string& name);
+void ExitSubFuncScope(const std::string& name, stmtp code);
+const std::string GetCurrentSubBaseName();
+
 
 /* Note: Array definition may fail if a SUB/FUNCTION exists by the same name.
  *       Scalar definition may fail if a CONST exists by the same name.

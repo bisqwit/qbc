@@ -1,4 +1,4 @@
-VERSION=0.3.7
+VERSION=0.3.8
 
 include Makefile.sets
 
@@ -50,7 +50,7 @@ OPTIM=-O1
 OBJS = qb.lex.o parser.o expr.o binding.o stringfun.o tokens.o stmt.o basfun.o symtables.o
 
 qb: $(OBJS)
-	g++ -o $@ $^
+	g++ $(CPPDEBUG) -o $@ $^
 
 parser.cc: parser.clamp clamp/clamp
 	@rm -f "$@"

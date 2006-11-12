@@ -4,6 +4,7 @@ using namespace std;
 
 #include "expr.hh"
 #include "basfun.hh"
+#include "stmt.hh"
 
 expr::expr()
 {
@@ -12,8 +13,99 @@ expr::~expr()
 {
 }
 
-long double   expr_number::get_f() const { return type==t_float ? float_val : int_val; }
-long long int expr_number::get_i() const { return type==t_int   ? int_val : BasCINT(float_val); }
+static const std::string TypeToString(TypeP p)
+{
+    return p->Dump();
+}
+
+tristate expr::is_num() const
+{
+    TypeP t = get_type();
+    fprintf(stderr, "is_num? %s\n", t?TypeToString(t).c_str():"NULL");
+    if(!t) return maybe; // unknown
+    if(!t->dimensions.empty()) return false;
+    switch(t->Type)
+    {
+        case TypeInfo::Integer:
+        case TypeInfo::Long:
+        case TypeInfo::Single:
+        case TypeInfo::Double: return true;
+        default: break;
+    }
+    return false;
+}
+
+tristate expr::is_string() const
+{
+    TypeP t = get_type();
+    fprintf(stderr, "is_string? %s\n", t?TypeToString(t).c_str():"NULL");
+    if(!t) return maybe; // unknown
+    if(!t->dimensions.empty()) return false;
+    switch(t->Type)
+    {
+        case TypeInfo::String: return true;
+        default: break;
+    }
+    return false;
+}
+
+bool expr_number::is_int() const
+{
+    if(!type) return false;
+    return type->Type == TypeInfo::Integer || type->Type == TypeInfo::Long;
+}
+long double   expr_number::get_f() const { return is_int() ? int_val : float_val; }
+long long int expr_number::get_i() const { return is_int() ? int_val : BasCINT(float_val); }
+
+
+TypeP expr_unary::get_type() const 
+{
+    TypeP t = p->get_type();
+    if(t && token == NOT)
+        return t->Type == TypeInfo::Long  ?  t  :  TypeInt;
+    return t;
+}
+
+TypeP expr_binary::get_type() const
+{
+    // choices:
+    //   OR, XOR, AND, comparisons, plus, minus, MOD, '\\', mul, div, '^'
+    
+    tristate result_integer = false;
+    switch(token)
+    {
+        case OR: case XOR: case AND: case '>': case '<': case '=':
+        case NOTEQUAL: case LESSOREQUAL: case GREATEROREQUAL:
+        case MOD: case '\\':
+            result_integer = true; break;
+        case '+': case '-': case '*':
+            result_integer = maybe; break;
+        default: break;
+    }
+    TypeP a = p0->get_type(); if(!a) return a;
+    TypeP b = p1->get_type(); if(!b) return b;
+    
+    if(result_integer.is_true())
+    {
+        if(a->Type == TypeInfo::Long) return a;
+        if(b->Type == TypeInfo::Long) return b;
+        return TypeInt;
+    }
+    if(result_integer.is_maybe())
+    {
+        int a_int_level =
+           (a->Type == TypeInfo::Long ? 2 : a->Type == TypeInfo::Integer ? 1 : 0);
+        int b_int_level =
+           (b->Type == TypeInfo::Long ? 2 : b->Type == TypeInfo::Integer ? 1 : 0);
+        if(a_int_level && b_int_level)
+            return max(a_int_level,b_int_level)==2 ? TypeLng : TypeInt;
+    }
+    
+    if(a->Type == TypeInfo::String || b->Type == TypeInfo::String) return TypeStr;
+    if(a->Type == TypeInfo::Single && b->Type == TypeInfo::Single) return TypeSng;
+    if(a->Type == TypeInfo::UserType || b->Type == TypeInfo::UserType) return 0;
+    return TypeDbl;
+}
 
 exprp expr_binary::optimized()
 {
@@ -78,10 +170,10 @@ exprp expr_builtin_numeric::optimized()
     {
         case ABS: if(n0) return new expr_number(fabsl(n0->get_f()));
         case ATN: if(n0) return new expr_number(atanl(n0->get_f()));
-        case CINT: if(n0) return new expr_number(n0->get_i());
-        case CLNG: if(n0) return new expr_number(n0->get_i());
-        case CSNG: if(n0) return new expr_number(n0->get_f());
-        case CDBL: if(n0) return new expr_number(n0->get_f());
+        case CINT: if(n0) return new expr_number(n0->get_i(), TypeInt);
+        case CLNG: if(n0) return new expr_number(n0->get_i(), TypeLng);
+        case CSNG: if(n0) return new expr_number(n0->get_f(), TypeSng);
+        case CDBL: if(n0) return new expr_number(n0->get_f(), TypeDbl);
         case COS: if(n0) return new expr_number(cosl(n0->get_f()));
         case EXP: if(n0) return new expr_number(expl(n0->get_f()));
         case FIX: if(n0) return new expr_number(truncl(n0->get_f()));
@@ -92,6 +184,19 @@ exprp expr_builtin_numeric::optimized()
         default: break;
     }
     return expr::optimized();
+}
+
+TypeP expr_builtin_numeric::get_type() const
+{
+    switch(token)
+    {
+        case CINT: return TypeInt;
+        case CLNG: return TypeLng;
+        case CSNG: return TypeSng;
+        case CDBL: return TypeDbl;
+        default: break;
+    }
+    return TypeDbl;
 }
 
 exprp expr_builtin_string::optimized()
@@ -148,3 +253,9 @@ exprp expr_builtin_string::optimized()
     }
     return expr::optimized();
 }
+
+autoptr<expr_userfun> expr_var::convert_to_functioncall(TypeP type) const
+{
+    return new expr_userfun(name, type, indices);
+}
+

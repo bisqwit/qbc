@@ -13,7 +13,7 @@
 #include "basfun.hh"
 
 //#define LEXER_DEBUG
-#define PARSER_DEBUG
+//#define PARSER_DEBUG
 
 #include "parser.hh"
 #include "parser_lexiterator.hh"
@@ -66,7 +66,16 @@ namespace
 
     void DoNumber(scanner_t& scan)
     {
-        SetExpr(new expr_number(scan.GetInfo().number));
+        TypeP numtype;
+        switch(scan.GetInfo().numtype)
+        {
+            case '%': numtype = TypeInt; break;
+            case '!': numtype = TypeSng; break;
+            default:
+            case '#': numtype = TypeDbl; break;
+            case '&': numtype = TypeLng; break;
+        }
+        SetExpr(new expr_number(scan.GetInfo().number, numtype));
     }
     void DoString(scanner_t& scan)
     {
@@ -102,7 +111,7 @@ namespace
         
         if(type && HasTypeSuffix(varname))
         {
-            throw InvalidateAction("Syntax error");
+            throw InvalidateAction("Type suffix not allowed in DIM..AS");
         }
         
         // Scalar:
@@ -120,6 +129,7 @@ namespace
             }
             if(type)
                 return ExplicitlyDefine(varname, type, is_static, is_shared);
+            
             return ImplicitlyDefineScalar(varname, is_static, is_shared);
         }
         
@@ -175,7 +185,8 @@ namespace
             
             // Default array dimensions
             type->dimensions.resize(dim_exprs.size(),
-                                    std::make_pair(option_base, 10-option_base));
+                                    std::make_pair((long)option_base,
+                                                   (unsigned)(10-option_base)));
             type->dynamic = create_dynamic;
             
             if(!create_dynamic)
@@ -229,6 +240,7 @@ struct Ctx0 /* exit context */
     {
         exprp e = ctx.exp_result;
         stmtp s = ctx.stm_result;
+        TypeP t = ctx.typ_result;
         ctx = saved_contexts.back();
         saved_contexts.pop_back();
         
@@ -237,6 +249,7 @@ struct Ctx0 /* exit context */
          */
         if(e)SetExpr(e);
         if(s)SetStmt(s);
+        if(t)SetType(t);
     }
 };
 
@@ -334,9 +347,163 @@ class QB_parser: public parser<QB_parser>
           TypeCheckString(ctx.exp_result); \
         } while(0)
     
-
+    const lambda bool(const rule_t&)
+                (scanner_t& scan,
+                 const lambda bool(expr_var* , exprp)          const& handle_const,
+                 const lambda bool(expr_var* , SubFuncP, bool) const& handle_sub
+                ) ParseVarDef;
 public:
     QB_parser()
+    :  ParseVarDef
+       (const lambda bool
+            (scanner_t& scan,
+             const lambda bool(expr_var* , exprp)          const& handle_const,
+             const lambda bool(expr_var* , SubFuncP, bool) const& handle_sub
+            )
+        {
+            if(!__ref( const_cast<const rule_t&> (ambiguous_id) ).parse(scan))
+            {
+                // fail quietly, because this rule is an alternative
+                return false;
+            }
+            
+            /* If it has indexes, it can be ARRAY/FUNCTION name.
+             * If it has no indexes, it can be CONST/SCALAR/FUNCTIONNAME.
+             * If it has members, it was an user type.
+             */
+            expr_var* var = dynamic_cast<expr_var*> (&*ctx.exp_result);
+            if(!var) throw InvalidateAction("Invalid result from ambiguous_id");
+            
+            const std::string name = var->getname();
+            
+            bool can_be_scalar = true;
+            bool can_be_array  = true;
+            bool can_be_funct  = true;
+            bool can_be_const  = true;
+            
+            if(var->hasmember())
+            {
+                can_be_const  = false;
+                can_be_funct  = false;
+            }
+            
+            if(var->hasindexes())
+            {
+                can_be_const  = false;
+                can_be_scalar = false;
+            }
+            else
+            {
+                //can_be_array = false; -- it can still be an array!
+            }
+            
+            /* Create the relevant type of expression */
+            
+            if(can_be_const)
+            {
+                exprp c = FindConstant(name);
+                if(c) return handle_const(var, c);
+            }
+            if(can_be_funct)
+            {
+                SubFuncP s = FindSubFunc(name);
+                if(s) return handle_sub(var, s, var->hasindexes());
+            }
+            
+            fprintf(stderr, "%s may be: %s %s %s %s\n",
+                name.c_str(),
+                can_be_scalar ? "scalar" : "",
+                can_be_array  ? "array" : "",
+                can_be_funct  ? "funct" : "",
+                can_be_const  ? "const" : "");
+            
+            TypeP got_var;
+            if(can_be_scalar)
+            {
+                VarContext c = FindScalarType(name);
+                if(c.info && c.info->type)
+                {
+                    got_var = c.info->type;
+                }
+                else
+                {
+                    // Implicitly define. Can however only implicitly define standard types.
+                    if(var->hasmember())
+                        throw InvalidateAction("Not defined as an user type (missing DIM?): " + name);
+                    if(!var->hasindexes())
+                    {
+                        got_var = ImplicitlyDefineScalar(name);
+                        fprintf(stderr, "Tried to implicitly define scalar %s - %s\n",
+                            name.c_str(), got_var?"success":"fail");
+                    }
+                }
+            }
+            if(can_be_array && !got_var)
+            {
+                VarContext c = FindArrayType(name);
+                if(c.info && c.info->type)
+                {
+                    got_var = c.info->type;
+                }
+                else
+                {
+                    // Implicitly define. Can however only implicitly define standard types.
+                    if(var->hasmember())
+                        throw InvalidateAction("Not defined as an user type (missing DIM?): " + name);
+                    if(var->hasindexes())
+                    {
+                        got_var = ImplicitlyDefineArray(name,
+                                                        var->numindexes(),
+                                                        option_base, 10);
+                        fprintf(stderr, "Tried to implicitly define array %s - %s\n",
+                            name.c_str(), got_var?"success":"fail");
+                    }
+                }
+            }
+            if(got_var)
+            {
+                TypeP pivot_found           = new TypeInfo(*got_var);
+                autoptr<expr_var> pivot_var = var;
+                
+            DeeperCheck:
+                fprintf(stderr, "DeeperCheck: pivot=%s\n",
+                    pivot_found->Dump().c_str());
+
+                /* Check the members and number of array dimensions for match */
+                if(pivot_var->numindexes() > pivot_found->dimensions.size())
+                    throw InvalidateAction("Array dimensions do not match");
+                
+                // addressing an element, not the array
+                pivot_found->dimensions.erase(
+                    pivot_found->dimensions.begin(),
+                    pivot_found->dimensions.begin() + pivot_var->numindexes()
+                );
+                
+                if(pivot_var->hasmember())
+                {
+                    if(!pivot_found->members)
+                        throw InvalidateAction("Cannot pass a struct as rvalue");
+                    
+                    autoptr<expr_var> mem = pivot_var->getmember();
+                    const std::string mem_name = mem->getname();
+                    
+                    TypeP memtype = pivot_found->members->GetMember(mem_name);
+                    if(!memtype) throw InvalidateAction("No such member variable");
+                    
+                    pivot_found = memtype;
+                    pivot_var   = mem;
+                    goto DeeperCheck;
+                }
+                
+                var->set_type(pivot_found);
+            }
+            else
+            {
+                throw InvalidateAction("Duplicate definition?");
+            }
+            
+            return true;
+        })
     {
         program = LambdaParser
        (const lambda bool(scanner_t& scan)
@@ -386,17 +553,15 @@ public:
         type = LambdaTokParser(
             const lambda bool(QBtoken tok, scanner_t& scan)
             {
-                TypeP t = new TypeInfo;
-                
                 switch(tok)
                 {
-                    case INTEGER: t->Type=TypeInfo::Integer; SetType(t); return true;
-                    case SINGLE:  t->Type=TypeInfo::Single; SetType(t); return true;
-                    case DOUBLE:  t->Type=TypeInfo::Double; SetType(t); return true;
-                    case LONG:    t->Type=TypeInfo::Long; SetType(t); return true;
-                        return true;
+                    case INTEGER: SetType(TypeInt); return true;
+                    case SINGLE:  SetType(TypeSng); return true;
+                    case DOUBLE:  SetType(TypeDbl); return true;
+                    case LONG:    SetType(TypeLng); return true;
                     case STRING:
-                        t->Type    = TypeInfo::String;
+                    {
+                        TypeP t = new TypeInfo(TypeInfo::String);
                         if((tk('*').parse(scan)))
                         {
                             tk(NUMBER).expected().parse(scan);
@@ -404,13 +569,14 @@ public:
                         }
                         SetType(t);
                         return true;
+                    }
                     case IDENTIFIER:
                     {
+                        TypeP t = new TypeInfo(TypeInfo::UserType);
                         const std::string utypename = scan.GetInfo().str;
                         if(HasTypeSuffix(utypename))
                             throw InvalidateAction("A type name cannot have a type suffix");
                     
-                        t->Type    = TypeInfo::UserType;
                         t->members = FindUserType(utypename);
                         
                         if(!t->members)
@@ -428,13 +594,37 @@ public:
         var_target = LambdaParser(
             const lambda bool(scanner_t& scan)
             {
-                if(!__ref(ambiguous_id).parse(scan))
-                {
-                    // fail quietly, because this rule is an alternative
-                    return false;
-                }
-                
-                return true;
+                /* It cannot be a CONST (parse error)
+                 * It cannot be a FUNCTIONNAME (fail rule without error)
+                 *     However, it can be the name of current function.
+                 */
+                return __ref(ParseVarDef)(scan,
+                    const lambda bool(expr_var*, exprp)
+                    { // const
+                        throw InvalidateAction("Invalid use of a CONST");
+                    },
+                    const lambda bool(expr_var* var, SubFuncP s, bool params)
+                    { // sub
+                        if(!s->returntype)
+                        {
+                            fprintf(stderr, "Sub call?");
+                            return false; // It may be a sub call instead!
+                        }
+
+                        const std::string name = var->getname();
+                        const std::string basename = BasUCASE(StripTypeSuffix(name));
+                        
+                        if(params || basename != GetCurrentSubBaseName())
+                        {
+                            throw InvalidateAction("Invalid function call syntax");
+                        }
+                        
+                        SetExpr(new expr_returnvalueholder(name));
+                        fprintf(stderr, "retval \n");
+                        return true;
+                    }
+                );
+
             }, "lvalue");
         
         autofilenum = LambdaParser(
@@ -701,6 +891,7 @@ public:
                                     
                                     LambdaExpectToken(IDENTIFIER, return false);
                                     param.name = scan.GetInfo().str;
+                                    param.type = CreateTypeTemplate(param.name);
                                     if(tk(AS).parse(scan))
                                     {
                                         LambdaExpectSubRule(__ref(type), return false);
@@ -764,12 +955,12 @@ public:
                         
                         if(!is_declare)
                         {
-                            /* TODO: ENTER SUB SCOPE */
+                            EnterSubFuncScope(subname);
                             
                             SetStmt(0);
                             while(__ref(longstatement).parse(scan));
                             
-                            /* TODO: EXIT SUB SCOPE */
+                            ExitSubFuncScope(subname, ctx.stm_result);
                             
                             if(!tq(endtoken).parse(scan))
                             {
@@ -782,8 +973,6 @@ public:
                             }
                             
                             SetStmt(prev, (stmt*)0);
-                            
-                            /* TODO: create the sub/function/def */
                         }
                         return true;
                     }
@@ -1132,10 +1321,13 @@ public:
                         /* */
                         case LET:
                         {
-                            return
-                                __ref(var_target).expected().parse(scan) &&
-                                tq('=').parse(scan) &&
-                                __ref(expr).parse(scan);
+                            LambdaExpectSubRule(__ref(var_target), break);
+                            exprp target = ctx.exp_result;
+                            LambdaExpectToken('=', break);
+                            LambdaExpectSubRule(__ref(expr),break);
+                            exprp source = ctx.exp_result;
+                            SetStmt(new stmt_let(target, source));
+                            return true;
                         }
                         
                         /* explicit sub call */
@@ -1182,10 +1374,9 @@ public:
                             {
                                 throw InvalidateAction("Expression is not constant");
                             }
-                            if(!DefineConstant(id, c))
-                            {
-                                throw InvalidateAction("Duplicate definition");
-                            }
+                            int r = DefineConstant(id, c);
+                            if(r == -1) throw InvalidateAction("Type mismatch");
+                            if(r == 0) throw InvalidateAction("Duplicate definition");
                             return true;
                         }
                         
@@ -1340,7 +1531,7 @@ public:
                                 {
                                     do {
                                         LambdaExpectNumExpr(__ref(expr), return false);
-                                        exprp first  = new expr_number((long)option_base);
+                                        exprp first  = new expr_number((long)option_base, TypeInt);
                                         exprp second = ctx.exp_result;
                                         if(tk(TO).parse(scan))
                                         {
@@ -1360,6 +1551,8 @@ public:
                                 {
                                     LambdaExpectSubRule(__ref(type), return false);
                                     type = ctx.typ_result;
+                                    fprintf(stderr, "DIM AS type: %s\n",
+                                        type ? type->Dump().c_str() : "NULL");
                                 }
                                 
                                 if(!Do_Dim(varname,
@@ -1853,8 +2046,16 @@ public:
             )
         
         |   /* assign */
-            var_target >> '=' >> expr
-            
+            LambdaParser(const lambda bool(scanner_t& scan)
+            {
+                if(!__ref(var_target).parse(scan)) return false;
+                exprp target = ctx.exp_result;
+                if(!tk('=').parse(scan)) return false;
+                LambdaExpectSubRule(__ref(expr), return false);
+                exprp source = ctx.exp_result;
+                SetStmt(new stmt_let(target, source));
+                return true;
+            })
         |   /* implicit sub call */
             /* Must be tested after assignstatement */
             tk(IDENTIFIER) >> !(expr % ',')  /* Calling a SUB */
@@ -2190,43 +2391,24 @@ public:
              */
             LambdaParser(const lambda bool(scanner_t& scan)
             {
-                if(!__ref(ambiguous_id).parse(scan))
-                {
-                    // fail quietly, because this rule is an alternative
-                    return false;
-                }
-                
-                /* If it has indexes, it can be ARRAY/FUNCTION name.
-                 * If it has no indexes, it can be CONST/SCALAR/FUNCTIONNAME.
-                 * If it has members, it was an user type.
-                 */
-                expr_var* var = dynamic_cast<expr_var*> (&*ctx.exp_result);
-                if(!var) throw InvalidateAction("Invalid result from ambiguous_id");
-                
-                bool can_be_scalar = true;
-                bool can_be_array  = true;
-                bool can_be_funct  = true;
-                bool can_be_const  = true;
-                bool can_be_utype  = true;
-                
-                if(var->hasmembers())
-                {
-                    can_be_const  = can_be_funct = false;
-                    can_be_scalar = can_be_array = false;
-                    can_be_utype  = true;
-                }
-                else if(var->hasindexes())
-                {
-                    can_be_const = false;
-                    can_be_scalar = false;
-                }
-                else
-                {
-                    can_be_array = false;
-                }
-                /* TODO: create the relevant type of expression */
-                return true;
-            }, "rvalue");
+                return __ref(ParseVarDef)(scan,
+                    const lambda bool(expr_var*, exprp c)
+                    { // const
+                        SetExpr(c);
+                        return true;
+                    },
+                    const lambda bool(expr_var* var, SubFuncP s, bool)
+                    { // sub
+                        if(!s->returntype)
+                        {
+                            throw InvalidateAction("Invalid use of a SUB");
+                        }
+                        SetExpr(&*var->convert_to_functioncall(s->returntype));
+                        return true;
+                    }
+                );
+            }
+            , "rvalue");
 
     ambiguous_id = LambdaParser(const lambda bool(scanner_t& scan)
     {
@@ -2238,6 +2420,12 @@ public:
         do {
             if(!tk(IDENTIFIER).parse(scan)) goto Fail;
             std::string identifier = scan.GetInfo().str;
+            
+            if(root)
+            {
+                if(HasTypeSuffix(identifier))
+                    throw InvalidateAction("TYPE member cannot have a type suffix");
+            }
             
             autoptr<expr_var> v = new expr_var(identifier);
             

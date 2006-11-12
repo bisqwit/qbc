@@ -1,15 +1,19 @@
+#ifndef bqtSymTablesHH
+#define bqtSymTablesHH
+
 #include "hash.hh"
-#include "expr.hh"
-#include "stmt.hh"
+#include "autoptr"
 
 typedef autoptr<struct TypeInfo> TypeP;
 typedef autoptr<struct UserType> UtypeP;
 typedef autoptr<struct Scope> ScopeP;
 typedef autoptr<struct SubRoutine> SubFuncP;
 
+extern const TypeP TypeInt, TypeSng, TypeDbl, TypeLng, TypeStr;
+
 struct TypeInfo: public ptrable
 {
-    enum
+    enum TypeType
     {
         Integer, Long, Single, Double, String,
         UserType
@@ -20,14 +24,14 @@ struct TypeInfo: public ptrable
     UtypeP members;          //if UserType
     
     // If array:
-    std::vector<std::pair<unsigned, unsigned> > dimensions;
+    std::vector<std::pair<long, unsigned> > dimensions;
     // ^first  = beginning index
     // ^second = dimension (size)
     //   example: 1 TO 5   is (1,5)
     //            0 TO 4   is (0,5)
     
-    TypeInfo()
-    : Type(Integer),dynamic(false),fixlength(0),members(),dimensions()
+    TypeInfo(TypeType t = Integer)
+    : Type(t),dynamic(false),fixlength(0),members(),dimensions()
     { }
     
     bool is_string() const { return Type == String; }
@@ -36,30 +40,20 @@ struct TypeInfo: public ptrable
     
     bool operator==(const TypeInfo& b) const;
     bool operator!=(const TypeInfo& b) const { return !operator==(b); }
+    
+    const std::string Dump() const;
 };
+
+#include "expr.hh"
 
 struct UserType: public std::vector<std::pair<std::string, TypeP> >, public ptrable
 {
-    hash_set<std::string> Names;
+    hash_map<std::string, unsigned> Names;
     
     bool DeclareMember(const std::string& name, TypeP p);
+    TypeP GetMember(const std::string& name) const;
     
     bool operator==(const UserType& b)const;
-};
-
-struct Constant
-{
-    QBtoken Type; //integer,single,double,long or string.
-    exprp value;
-    
-
-    Constant(): Type((QBtoken)0),value() {}
-};
-
-struct Subroutine // SUB, FUNCTION, DEF
-{
-    stmtp   code;
-    ScopeP scope;
 };
 
 struct TypeFlagSet
@@ -116,7 +110,7 @@ struct SubRoutine: public ptrable
     TypeP returntype; // 0=SUB, otherwise FUNCTION/DEF
     std::vector<ParamSpec> params;
     bool is_static;
-    stmtp code;
+    autoptr<class stmt> code;
     
     int callconvention;     // 0=default, 1=cdecl
     std::string linkername; // ALIAS
@@ -143,8 +137,8 @@ struct Scope: public ptrable
         Otherwise, check by DEFtype.
     *******/
     
-    hash_map<std::string, UtypeP> types;       // Types have no suffix.
-    hash_map<std::string, Constant> constants; // Constants have no suffix.
+    hash_map<std::string, UtypeP> types;    // Types have no suffix.
+    hash_map<std::string, exprp> constants; // Constants have no suffix.
     
     // SUBs, FUNCTIONs, DEFs
     hash_map<std::string, SubFuncP> subroutines;
@@ -160,3 +154,5 @@ struct Scope: public ptrable
     // Labels...
     hash_set<std::string> labels;
 };
+
+#endif

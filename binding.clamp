@@ -6,11 +6,13 @@
 
 #include "binding.hh"
 #include "basfun.hh"
+#include "typenameof.hh"
 
 static char DefVarType[26+1] = "!!!!!!!!!!!!!!!!!!!!!!!!!!";
 static bool DynamicMode = false;
 static ScopeP RootScope = new Scope;
 static ScopeP CurrentScope = RootScope;
+static std::string CurrentSubBaseName;
 
 void SetDefVarType(char begin, char end, char type)
 {
@@ -86,11 +88,11 @@ TypeP CreateTypeTemplate(const std::string& name)
     char suff = CalcTypeSuffix(name);
     switch(suff)
     {
-        case '%': result = new TypeInfo; result->Type = TypeInfo::Integer; break;
-        case '!': result = new TypeInfo; result->Type = TypeInfo::Single; break;
-        case '#': result = new TypeInfo; result->Type = TypeInfo::Double; break;
-        case '&': result = new TypeInfo; result->Type = TypeInfo::Long; break;
-        case '$': result = new TypeInfo; result->Type = TypeInfo::String; break;
+        case '%': result = new TypeInfo(*TypeInt); break;
+        case '!': result = new TypeInfo(*TypeSng); break;
+        case '#': result = new TypeInfo(*TypeDbl); break;
+        case '&': result = new TypeInfo(*TypeLng); break;
+        case '$': result = new TypeInfo(*TypeStr); break;
     }
     return result;
 }
@@ -153,11 +155,11 @@ exprp FindConstant(const std::string& name)
     {
         ForEachScope(const lambda void(const Scope& scope)
         {
-            hash_map<std::string, Constant>::const_iterator
+            hash_map<std::string, exprp>::const_iterator
                 i = scope.constants.find(__ref(basename));
             if(i != scope.constants.end())
             {
-                throw i->second.value;
+                throw i->second;
             }
         });
     } catch(exprp p) { return p; }
@@ -165,7 +167,7 @@ exprp FindConstant(const std::string& name)
     return (expr*)0;
 }
 
-bool DefineConstant(const std::string& name, exprp p)
+int DefineConstant(const std::string& name, exprp p)
 {
     const std::string basename = BasUCASE(StripTypeSuffix(name));
     
@@ -178,40 +180,47 @@ bool DefineConstant(const std::string& name, exprp p)
             if(i != scope.usage.end())
             {
                 const TypeFlagSet& tf = i->second;
-                if(tf.is_scalar || tf.is_const || tf.is_subroutine) throw false;
+                if(tf.is_scalar || tf.is_const || tf.is_subroutine) throw 0;
             }
         });
-    } catch(bool b) { return b; }
+    } catch(int b) { return b; }
     
     ScopeP scope = GetCurrentScope();
     
-    Constant con;
-    switch(HasTypeSuffix(name))
+    if(HasTypeSuffix(name))
     {
-        case '%': con.Type = INTEGER; break;
-        case '!': con.Type = SINGLE; break;
-        case '#': con.Type = DOUBLE; break;
-        case '&': con.Type = LONG; break;
-        case '$': con.Type = STRING; break;
-        default:
+        TypeP target_type = CreateTypeTemplate(name);
+        TypeP orig_type   = p->get_type();
+        if(*target_type != *orig_type)
         {
-            if(p->is_string())   con.Type = STRING;
-            else if(p->is_num())
+            switch(target_type->Type)
             {
-                con.Type = DOUBLE;
-                if(expr_number* num = dynamic_cast<expr_number*> (&*p))
+                case TypeInfo::String:
                 {
-                    /* Not possible to do more fine-grained auto-guess currently */
-                    if(num->is_int()) con.Type = LONG;
+                    /* If the target type is String, and the expression
+                     * is not a String, there's nothing we can do to make
+                     * it a String.
+                     */
+                    return -1;
                 }
+                /* With numeric types, we can delegate the work to these functions. */
+                case TypeInfo::Integer: p = new expr_builtin_numeric(CINT, p); break;
+                case TypeInfo::Single:  p = new expr_builtin_numeric(CSNG, p); break;
+                case TypeInfo::Double:  p = new expr_builtin_numeric(CDBL, p); break;
+                case TypeInfo::Long:    p = new expr_builtin_numeric(CLNG, p); break;
+                /* If the functions comply, they will return a const, which we check
+                 * below. If there's a type mismatch, they will not return a const.
+                 */
+                default: break;
             }
+            p = p->optimized();
+            if(!p->is_const()) return -1;
         }
     }
-    con.value  = p;
-    scope->constants[basename] = con;
+    scope->constants[basename] = p;
     scope->usage[basename].is_const = true;
     
-    return true;
+    return 1;
 }
 
 static const VarContext VarFinder
@@ -312,21 +321,23 @@ VarContext FindArrayType(const std::string& name)
 
 TypeP ImplicitlyDefineScalar(const std::string& name, bool is_static, bool is_shared)
 {
+    fprintf(stderr, "Implicit scalar: %s\n", name.c_str());
     TypeP type = CreateTypeTemplate(name);
     return ExplicitlyDefine(name, type, is_static, is_shared);
 }
 
 TypeP ImplicitlyDefineArray(const std::string& name,
                             unsigned num_dimensions,
-                            unsigned starting_index,
+                            long starting_index,
                             unsigned ending_index,
                             bool is_static,
                             bool is_shared)
 {
+    fprintf(stderr, "Implicit array: %s\n", name.c_str());
     TypeP type = CreateTypeTemplate(name);
     type->dimensions.resize(num_dimensions,
-                            std::make_pair(starting_index,
-                                           ending_index-starting_index)
+                            std::make_pair((long)(starting_index),
+                                           (unsigned)(ending_index-starting_index+1))
                            );
     return ExplicitlyDefine(name, type, is_static, is_shared);
 }
@@ -336,6 +347,13 @@ TypeP ExplicitlyDefine(const std::string& name, TypeP type,
                        bool is_shared)
 {
     const std::string basename = BasUCASE(StripTypeSuffix(name));
+    
+    fprintf(stderr, "Defining '%s' as '%s'%s%s\n",
+        name.c_str(),
+        type->Dump().c_str(),
+        is_static ? " (static)":"",
+        is_shared ? " (shared)":""
+    );
     
     bool is_array = !type->dimensions.empty();
     if(is_array)
@@ -502,9 +520,14 @@ void EnterSubFuncScope(const std::string& name)
     ScopeP rootscope = GetRootScope();
     assert(&*GetCurrentScope() == &*rootscope);
     
+    fprintf(stderr, "Enter sub '%s' (%s)\n", name.c_str(), basename.c_str());
+    
     TypeFlagSet& typeset = rootscope->usage[basename];
     assert(typeset.is_subroutine);
     assert(!typeset.has_body);
+    assert(CurrentSubBaseName.empty());
+    
+    CurrentSubBaseName = basename;
     
     SubFuncP subdata = rootscope->subroutines[basename];
     
@@ -535,12 +558,49 @@ void EnterSubFuncScope(const std::string& name)
      */
 }
 
-void ExitSubFuncScope(const std::string& name)
+void ExitSubFuncScope(const std::string& name, stmtp code)
 {
     const std::string basename = BasUCASE(StripTypeSuffix(name));
     ScopeP rootscope = GetRootScope();
     ScopeP curscope = GetCurrentScope();
     assert(&*curscope != &*rootscope);
+    assert(basename == CurrentSubBaseName);
+    
+    /* TODO: If it was a DEF-FN or a FUNCTION, add a C-like statement. */
+    
+    fprintf(stderr, "Exiting sub '%s' (%s)\n", name.c_str(), basename.c_str());
+    
+    assert(rootscope->subroutines.find(basename) != rootscope->subroutines.end());
+    assert(rootscope->subroutines[basename]);
+
+    rootscope->subroutines[basename]->code = code;
+    
+    std::list<std::string> listing;
+    
+    for(stmtp c = code; c; c = c->get_prev())
+        listing.push_front(typenameof(*c));
+    for(std::list<std::string>::const_iterator
+        i = listing.begin(); i != listing.end(); ++i)
+    {
+        fprintf(stderr, "- %s\n", i->c_str());
+    }
     
     CurrentScope = rootscope;
+    CurrentSubBaseName.clear();
+}
+
+SubFuncP FindSubFunc(const std::string& name)
+{
+    const std::string basename = BasUCASE(StripTypeSuffix(name));
+    
+    ScopeP rootscope = GetRootScope();
+    if(rootscope->usage[basename].is_subroutine)
+        return rootscope->subroutines[basename];
+    
+    return 0;
+}
+
+const std::string GetCurrentSubBaseName()
+{
+    return CurrentSubBaseName;
 }

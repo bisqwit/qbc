@@ -1,4 +1,13 @@
 #include "symtables.hh"
+#include "binding.hh"
+#include "basfun.hh"
+#include "stmt.hh"
+
+const TypeP TypeInt = new TypeInfo(TypeInfo::Integer);
+const TypeP TypeSng = new TypeInfo(TypeInfo::Single);
+const TypeP TypeDbl = new TypeInfo(TypeInfo::Double);
+const TypeP TypeLng = new TypeInfo(TypeInfo::Long);
+const TypeP TypeStr = new TypeInfo(TypeInfo::String);
 
 bool TypeInfo::operator==(const TypeInfo& b) const
 {
@@ -25,8 +34,72 @@ bool UserType::operator==(const UserType& b)const
 
 bool UserType::DeclareMember(const std::string& name, TypeP p)
 {
-    if(Names.find(name) != Names.end()) return false;
-    Names.insert(name);
-    (*this).push_back(std::make_pair(name, p));
+    const std::string basename = BasUCASE(StripTypeSuffix(name));
+    
+    if(Names.find(basename) != Names.end()) return false;
+    Names.insert(std::make_pair(basename, size()));
+    (*this).push_back(std::make_pair(basename, p));
     return true;
 }
+
+TypeP UserType::GetMember(const std::string& name) const
+{
+    const std::string basename = BasUCASE(StripTypeSuffix(name));
+    
+    hash_map<std::string, unsigned>::const_iterator i = Names.find(basename);
+    if(i != Names.end())
+    {
+        unsigned a = i->second;
+        if(a < size())
+            if( (*this)[a].first == basename) return (*this)[a].second;
+    }
+    return 0;
+}
+
+const std::string TypeInfo::Dump() const
+{
+    std::string Result;
+    
+    std::string res;
+    switch(Type)
+    {
+        case TypeInfo::Integer: res += "INTEGER"; break;
+        case TypeInfo::Long:    res += "LONG"; break;
+        case TypeInfo::Single:  res += "SINGLE"; break;
+        case TypeInfo::Double:  res += "DOUBLE"; break;
+        case TypeInfo::String:  res += "STRING"; break;
+        case TypeInfo::UserType:
+        {
+            res += "{";
+            if(!members) res += "NULL";
+            else for(unsigned a=0; a<members->size(); ++a)
+            {
+                if(a) res += ',';
+                res += (*members)[a].first;
+                res += ':';
+                TypeP t = (*members)[a].second;
+                res += t ? t->Dump() : "NULL";
+            }
+            res += "}";
+            break;
+        }
+    }
+    if(dynamic) res += "$DYNAMIC";
+    if(fixlength) { char Buf[64];sprintf(Buf, "*%u", fixlength); res += Buf; }
+    if(!dimensions.empty())
+    {
+        res += "(";
+        for(unsigned a=0; a<dimensions.size(); ++a)
+        {
+            if(a>0) res += ",";
+            char Buf[64];
+            sprintf(Buf, "%ld TO %ld",
+                (long)(dimensions[a].first),
+                (long)(dimensions[a].second - dimensions[a].first - 1));
+            res += Buf;
+        }
+        res += ")";
+    }
+    return res;
+}
+

@@ -17,6 +17,7 @@ public:
     virtual ~stmt();
     
     void set_prev(stmtp p) { prev=p; }
+    const stmtp& get_prev() const { return prev; }
 };
 
 class stmt_if: public stmt
@@ -81,6 +82,13 @@ class stmt_read: public stmt
     exprp target;
 public:
     stmt_read(exprp t) : target(t) { }
+};
+class stmt_let: public stmt
+{
+    exprp target;
+    exprp value;
+public:
+    stmt_let(exprp t, exprp v): target(t), value(v) { }
 };
 
 class stmt_print: public stmt // PRINT, LPRINT, PRINT #, WRITE #, PRINT USING.

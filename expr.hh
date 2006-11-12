@@ -4,11 +4,13 @@
 #include <string>
 #include <vector>
 
-#include "tristate"
-#include "tokens.hh"
 #include "autoptr"
 
 typedef autoptr<class expr> exprp;
+
+#include "tristate"
+#include "tokens.hh"
+#include "symtables.hh"
 
 class expr: public ptrable
 {
@@ -16,9 +18,9 @@ public:
     expr();
     virtual ~expr();
     
-    virtual tristate is_num() const = 0;
-    virtual tristate is_bool() const = 0;
-    virtual tristate is_string() const = 0;
+    tristate is_num() const;
+    tristate is_string() const;
+    virtual TypeP get_type() const = 0;
     virtual bool is_const() const { return false; }
 
     virtual exprp optimized()
@@ -35,9 +37,7 @@ public:
     expr_string(const char* v) : value(v) { }
     expr_string(const std::string& v) : value(v) { }
 
-    virtual tristate is_num() const    { return false; }
-    virtual tristate is_bool() const   { return false; }
-    virtual tristate is_string() const { return true; }
+    virtual TypeP get_type() const { return TypeStr; }
     virtual bool is_const() const  { return true; }
     
     const std::string& get() const { return value; }
@@ -45,26 +45,34 @@ public:
 
 class expr_number: public expr
 {
-    enum { t_int, t_float } type;
+    TypeP type;
     long long int int_val;
     long double float_val;
     // TODO: value here.
 public:
-    expr_number() : type(t_int), int_val(0), float_val(0) { }
-    expr_number(long long int i) : type(t_int), int_val(i) { }
-    expr_number(long int i) : type(t_int), int_val(i) { }
-    expr_number(long double f) : type(t_float), float_val(f) { }
-    expr_number(int i) : type(t_int), int_val(i) { }
-    expr_number(double f) : type(t_float), float_val(f) { }
+    expr_number() : type(TypeInt), int_val(0), float_val(0) { }
+    expr_number(long long int i) { InitIntImpl(i); }
+    expr_number(long int i)      { InitIntImpl(i); }
+    expr_number(int i)           { InitIntImpl(i); }
+    expr_number(long long int i, TypeP t) : type(t),int_val(i),float_val() {}
+    expr_number(long int i, TypeP t)      : type(t),int_val(i),float_val() {}
+    expr_number(int i, TypeP t)           : type(t),int_val(i),float_val() {}
+    expr_number(long double f, TypeP t=TypeDbl)   : type(t),int_val(),float_val(f) {}
+    expr_number(double f, TypeP t=TypeDbl)        : type(t),int_val(),float_val(f) {}
 
-    virtual tristate is_num() const    { return true; }
-    virtual tristate is_bool() const   { return true; }
-    virtual tristate is_string() const { return false; }
+    virtual TypeP get_type() const { return type; }
     virtual bool is_const() const  { return true; }
 
-    virtual tristate is_int() const { return type==t_int; }
+    bool is_int() const;
     long double   get_f() const;
     long long int get_i() const;
+
+private:
+    void InitIntImpl(long long int i)
+    {
+        int_val = i;
+        type = (i < -32768 || i > 32767) ? TypeLng : TypeInt;
+    }
 };
 
 
@@ -75,9 +83,7 @@ class expr_unary: public expr
 public:
 	expr_unary(QBtoken tok, exprp a) : token(tok), p(a) { }
 
-    virtual tristate is_num() const    { return p->is_num(); }
-    virtual tristate is_bool() const   { return p->is_bool(); }
-    virtual tristate is_string() const { return p->is_string(); }
+    virtual TypeP get_type() const;
 };
 
 class expr_binary: public expr
@@ -87,9 +93,7 @@ class expr_binary: public expr
 public:
 	expr_binary(QBtoken tok, exprp a, exprp b) : token(tok), p0(a), p1(b) { }
 
-    virtual tristate is_num() const    { return maybe; }
-    virtual tristate is_bool() const   { return maybe; }
-    virtual tristate is_string() const { return maybe; }
+    virtual TypeP get_type() const;
     /* Note: IMP and EQV have been eliminated in the parse phase. */
 
     virtual exprp optimized();
@@ -103,9 +107,7 @@ public:
     expr_label(long double f) : label(f) { }
     expr_label(long long int i) : label(i) { }
 
-    virtual tristate is_num() const    { return true; }
-    virtual tristate is_bool() const   { return true; }
-    virtual tristate is_string() const { return false; }
+    virtual TypeP get_type() const { return 0; }
     
     long double get_label() const { return label; }
 };
@@ -113,14 +115,17 @@ public:
 class expr_userfun: public expr
 {
     std::string name;
+    TypeP type;
     std::vector<exprp> params;
 public:
     expr_userfun(const std::string& n) : name(n) { }
+    expr_userfun(const std::string& n,
+                 TypeP t,
+                 const std::vector<exprp>& p) : name(n), type(t), params(p) { }
     
-    virtual tristate is_num() const    { return maybe; } // FIXME
-    virtual tristate is_bool() const   { return maybe; } // FIXME
-    virtual tristate is_string() const { return maybe; } // FIXME
-
+    virtual TypeP get_type() const { return type; }
+    
+    friend class expr_var;
 };
 
 class expr_builtin_numeric: public expr
@@ -138,9 +143,7 @@ public:
     expr_builtin_numeric(QBtoken tok, exprp a, exprp b, exprp c, exprp d) : token(tok)
         { params.push_back(a); params.push_back(b); params.push_back(c); params.push_back(d); }
 
-    virtual tristate is_num() const    { return true; }
-    virtual tristate is_bool() const   { return true; }
-    virtual tristate is_string() const { return false; }
+    virtual TypeP get_type() const;
 
     virtual exprp optimized();
 };
@@ -163,9 +166,7 @@ public:
     
     void AddParam(exprp p) { params.push_back(p); }
     
-    virtual tristate is_num() const    { return false; }
-    virtual tristate is_bool() const   { return false; }
-    virtual tristate is_string() const { return true; }
+    virtual TypeP get_type() const { return TypeStr; }
 
     virtual exprp optimized();
 };
@@ -175,9 +176,8 @@ class expr_coordinate: public expr
     bool step;
     exprp x, y;
 public:
-    virtual tristate is_num() const    { return false; }
-    virtual tristate is_bool() const   { return false; }
-    virtual tristate is_string() const { return false; }
+    virtual TypeP get_type() const { return 0; }
+
     virtual bool is_const() const { return x->is_const() && y->is_const(); }
 };
 
@@ -187,9 +187,8 @@ class expr_caseelse: public expr
 public:
     expr_caseelse() { }
 
-    virtual tristate is_num() const    { return true; }
-    virtual tristate is_bool() const   { return true; }
-    virtual tristate is_string() const { return false; }
+    virtual TypeP get_type() const { return 0; }
+
     virtual bool is_const() const { return true; }
 };
 class expr_caseis: public expr
@@ -199,9 +198,8 @@ class expr_caseis: public expr
 public:
     expr_caseis(QBtoken t, exprp r) : token(t), ref(r){ }
 
-    virtual tristate is_num() const    { return true; }
-    virtual tristate is_bool() const   { return true; }
-    virtual tristate is_string() const { return false; }
+    virtual TypeP get_type() const { return 0; }
+
     virtual bool is_const() const { return ref->is_const(); }
 };
 class expr_caserange: public expr
@@ -210,9 +208,8 @@ class expr_caserange: public expr
 public:
     expr_caserange(exprp mi, exprp ma) : min(mi), max(ma) { }
 
-    virtual tristate is_num() const    { return true; }
-    virtual tristate is_bool() const   { return true; }
-    virtual tristate is_string() const { return false; }
+    virtual TypeP get_type() const { return 0; }
+
     virtual bool is_const() const { return min->is_const() && max->is_const(); }
 };
 class expr_caseor: public expr
@@ -221,9 +218,8 @@ class expr_caseor: public expr
 public:
     expr_caseor(exprp aa, exprp bb) : a(aa),b(bb) { }
 
-    virtual tristate is_num() const    { return true; }
-    virtual tristate is_bool() const   { return true; }
-    virtual tristate is_string() const { return false; }
+    virtual TypeP get_type() const { return 0; }
+
     virtual bool is_const() const { return a->is_const() && b->is_const(); }
 };
 
@@ -233,19 +229,33 @@ class expr_var: public expr
     std::string name;
     std::vector<exprp> indices;
     autoptr<expr_var> member;            // NULL if none
+    TypeP type;
 public:
     expr_var(const std::string& n) : name(n) { }
     
-    virtual tristate is_num() const    { return maybe; } // FIXME
-    virtual tristate is_bool() const   { return maybe; } // FIXME
-    virtual tristate is_string() const { return maybe; } // FIXME
+    virtual TypeP get_type() const { return type; }
     virtual bool is_const() const { return false; }
     
     void addindex(exprp p) { indices.push_back(p); }
     void addmember(autoptr<expr_var> m) { member = m; }
     
-    bool hasmembers() const { return member; }
+    bool hasmember() const { return member; }
     bool hasindexes() const { return !indices.empty(); }
+    unsigned numindexes() const { return indices.size(); }
+    
+    const std::string& getname() const { return name; }
+    const autoptr<expr_var>& getmember() const { return member; }
+    
+    void set_type(TypeP t) { type=t; }
+    
+    autoptr<expr_userfun> convert_to_functioncall(TypeP type) const;
+};
+
+class expr_returnvalueholder: public expr_var
+{
+public :
+    explicit expr_returnvalueholder(const std::string& n)
+        : expr_var(n) { }
 };
 
 class expr_lbound: public expr
@@ -256,9 +266,7 @@ public:
     expr_lbound(QBtoken, exprp a, exprp b = new expr_number(1))
         : var(a), num_index(b) { }
 
-    virtual tristate is_num() const    { return true; }
-    virtual tristate is_bool() const   { return true; }
-    virtual tristate is_string() const { return false; }
+    virtual TypeP get_type() const { return TypeLng; }
     virtual bool is_const() const
     {
         if(!num_index->is_const()) return false;
@@ -275,9 +283,7 @@ public:
     expr_ubound(QBtoken, exprp a, exprp b = new expr_number(1))
         : var(a), num_index(b) { }
 
-    virtual tristate is_num() const    { return true; }
-    virtual tristate is_bool() const   { return true; }
-    virtual tristate is_string() const { return false; }
+    virtual TypeP get_type() const { return TypeLng; }
     virtual bool is_const() const
     {
         if(!num_index->is_const()) return false;
