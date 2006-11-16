@@ -109,7 +109,7 @@ static const ScopeP& GetCurrentScope()
     return CurrentScope;
 }
 
-static const ScopeP& GetRootScope()
+const ScopeP& GetRootScope()
 {
     return RootScope;
 }
@@ -346,6 +346,15 @@ TypeP ExplicitlyDefine(const std::string& name, TypeP type,
                        bool is_static,
                        bool is_shared)
 {
+    ctxp res = ExplicitlyDefine_C(name,type,is_static,is_shared);
+    if(!res)return 0;
+    return res->type;
+}
+
+ctxp ExplicitlyDefine_C(const std::string& name, TypeP type,
+                        bool is_static,
+                        bool is_shared)
+{
     const std::string basename = BasUCASE(StripTypeSuffix(name));
     
     fprintf(stderr, "Defining '%s' as '%s'%s%s\n",
@@ -355,7 +364,7 @@ TypeP ExplicitlyDefine(const std::string& name, TypeP type,
         is_shared ? " (shared)":""
     );
     
-    bool is_array = !type->dimensions.empty();
+    bool is_array = type->is_array();
     if(is_array)
     {
         if(FindArrayType(name)) { return 0; }
@@ -390,7 +399,8 @@ TypeP ExplicitlyDefine(const std::string& name, TypeP type,
     
     if(is_array)
     {
-        type->dynamic = DynamicMode;
+        if(type->arraytype != TypeInfo::ParamArray)
+            type->arraytype = DynamicMode ? TypeInfo::DynamicArray : TypeInfo::StaticArray;
 
         scope->usage[basename].is_array  = true;
         
@@ -425,7 +435,7 @@ TypeP ExplicitlyDefine(const std::string& name, TypeP type,
       }
      );
     
-    return context->type;
+    return context;
 }
 
 SubFuncP DefineSubFunc(bool is_declare,
@@ -466,25 +476,53 @@ SubFuncP DefineSubFunc(bool is_declare,
     {
         /* Check that the return type still matches */
         if(!returntype != !sub->returntype
-        || (returntype && *sub->returntype  != *returntype)) return 0;
+        || (returntype && *sub->returntype  != *returntype))
+        {
+            fprintf(stderr, "Return type not matching\n");
+            return 0;
+        }
         
         /* Check that the parameter types still match */
         for(unsigned a=0; a<params.size(); ++a)
-            if(*params[a].type != *sub->params[a].type
-            || params[a].passconvention != sub->params[a].passconvention)
+        {
+            if(params[a].passconvention != sub->params[a].passconvention)
             {
+                fprintf(stderr, "Param %u: Passing convention does not match?\n", a);
                 return 0;
             }
+            if(!params[a].type)
+            {
+                fprintf(stderr, "Param %u: No type?\n", a);
+                return 0;
+            }
+            
+            if(!sub->params[a].type)
+            {
+                fprintf(stderr, "Param %u refined as %s\n", a, params[a].type->Dump().c_str());
+                sub->params[a].type = params[a].type;
+            }
+            else if(*params[a].type != *sub->params[a].type)
+            {
+                fprintf(stderr, "Param %u: Type mismatch? (%s vs %s)\n", a,
+                    sub->params[a].type->Dump().c_str(),
+                    params[a].type->Dump().c_str());
+                return 0;
+            }
+        }
     }
     
+    for(unsigned a=0; a<params.size(); ++a)
+        sub->params[a].name = BasUCASE(StripTypeSuffix(sub->params[a].name));
+
     if(!is_declare)
     {
         /* Check for duplicate parameter names */
         hash_set<std::string> names;
         for(unsigned a=0; a<params.size(); ++a)
         {
-            if(names.find(params[a].name) != names.end()) return 0;
-            names.insert(params[a].name);
+            const std::string& name = sub->params[a].name;
+            if(names.find(name) != names.end()) return 0;
+            names.insert(name);
         }
     
         sub->is_static  = is_static;
@@ -549,8 +587,9 @@ void EnterSubFuncScope(const std::string& name)
     {
         const SubRoutine::ParamSpec& p = subdata->params[a];
         // name, type.. ignore passconvention
-        ExplicitlyDefine(p.name, p.type, false, false);
-        subscope->usage[p.name].is_param = true;
+        ctxp ctx = ExplicitlyDefine_C(p.name, p.type, false, false);
+        ctx->is_param = true;
+        //subscope->usage[p.name].is_param = true;
     }
     
     /* TODO: Should probably also add the return value to the scope,

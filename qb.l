@@ -230,6 +230,7 @@ NEXT       Return NEXT;
 "EXIT FOR" Return EXITFOR;
 
 	/* Typedef stuff */
+ANY        Return ANY;
 INTEGER    Return INTEGER;
 SINGLE     Return SINGLE;
 DOUBLE     Return DOUBLE;

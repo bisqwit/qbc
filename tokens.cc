@@ -23,6 +23,7 @@ case ABS: return "ABS";
 case ACCESS: return "ACCESS";
 case ALIAS: return "ALIAS";
 case AND: return "AND";
+case ANY: return "ANY";
 case APPEND: return "APPEND";
 case AS: return "AS";
 case ASC: return "ASC";

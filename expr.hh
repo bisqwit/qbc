@@ -84,6 +84,8 @@ public:
 	expr_unary(QBtoken tok, exprp a) : token(tok), p(a) { }
 
     virtual TypeP get_type() const;
+
+    virtual exprp optimized();
 };
 
 class expr_binary: public expr

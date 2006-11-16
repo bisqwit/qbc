@@ -23,16 +23,7 @@ tristate expr::is_num() const
     TypeP t = get_type();
     fprintf(stderr, "is_num? %s\n", t?TypeToString(t).c_str():"NULL");
     if(!t) return maybe; // unknown
-    if(!t->dimensions.empty()) return false;
-    switch(t->Type)
-    {
-        case TypeInfo::Integer:
-        case TypeInfo::Long:
-        case TypeInfo::Single:
-        case TypeInfo::Double: return true;
-        default: break;
-    }
-    return false;
+    return !t->is_array() && t->is_num();
 }
 
 tristate expr::is_string() const
@@ -40,18 +31,13 @@ tristate expr::is_string() const
     TypeP t = get_type();
     fprintf(stderr, "is_string? %s\n", t?TypeToString(t).c_str():"NULL");
     if(!t) return maybe; // unknown
-    if(!t->dimensions.empty()) return false;
-    switch(t->Type)
-    {
-        case TypeInfo::String: return true;
-        default: break;
-    }
-    return false;
+    return !t->is_array() && t->is_string();
 }
 
 bool expr_number::is_int() const
 {
     if(!type) return false;
+    if(type->is_array()) return false;
     return type->Type == TypeInfo::Integer || type->Type == TypeInfo::Long;
 }
 long double   expr_number::get_f() const { return is_int() ? int_val : float_val; }
@@ -64,6 +50,18 @@ TypeP expr_unary::get_type() const
     if(t && token == NOT)
         return t->Type == TypeInfo::Long  ?  t  :  TypeInt;
     return t;
+}
+
+exprp expr_unary::optimized()
+{
+    expr_number* n = dynamic_cast<expr_number*> (&*p);
+    switch(token)
+    {
+        case '-': if(n) return new expr_number(- n->get_i()); break;
+        case NOT: if(n) return new expr_number(~ n->get_i()); break;
+        default: break;
+    }
+    return expr::optimized();
 }
 
 TypeP expr_binary::get_type() const
@@ -113,7 +111,7 @@ exprp expr_binary::optimized()
     expr_string* s1 = dynamic_cast<expr_string*> (&*p1);
     switch(token)
     {
-        #define stringop(t,op,p) if(s0&&s1) return new t((s0->get() op s1->get()) p)
+        #define stringop(t,op,p) if(s0&&s1) return new t((s0->get() op s1->get()) p); break
         case '+':            stringop(expr_string,+,);
         case '<':            stringop(expr_number,<,?-1:0);
         case '>':            stringop(expr_number,>,?-1:0);
@@ -129,7 +127,7 @@ exprp expr_binary::optimized()
     expr_number* n1 = dynamic_cast<expr_number*> (&*p1);
     switch(token)
     {
-        #define numberop(t,op,p) if(n0&&n1) return new t((n0->get_f() op n1->get_f()) p)
+        #define numberop(t,op,p) if(n0&&n1) return new t((n0->get_f() op n1->get_f()) p); break
         case '+': numberop(expr_number,+,);
         case '-': numberop(expr_number,-,);
         case '*': numberop(expr_number,*,);
@@ -149,6 +147,8 @@ exprp expr_binary::optimized()
         case AND: if(n0&&n1) return new expr_number(n0->get_i() & n1->get_i());
         
         case '\\': if(n0&&n1) return new expr_number(BasINT(n0->get_i() / n1->get_i()));
+        
+        #undef numberop
         
         default: break;
     }

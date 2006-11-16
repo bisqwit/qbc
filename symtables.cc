@@ -12,7 +12,7 @@ const TypeP TypeStr = new TypeInfo(TypeInfo::String);
 bool TypeInfo::operator==(const TypeInfo& b) const
 {
     return Type==b.Type
-        && dynamic==b.dynamic
+        && arraytype==b.arraytype
         && fixlength==b.fixlength
         && dimensions==b.dimensions
         && !members==!b.members
@@ -84,21 +84,27 @@ const std::string TypeInfo::Dump() const
             break;
         }
     }
-    if(dynamic) res += "$DYNAMIC";
     if(fixlength) { char Buf[64];sprintf(Buf, "*%u", fixlength); res += Buf; }
-    if(!dimensions.empty())
+    
+    switch(arraytype)
     {
-        res += "(";
-        for(unsigned a=0; a<dimensions.size(); ++a)
-        {
-            if(a>0) res += ",";
-            char Buf[64];
-            sprintf(Buf, "%ld TO %ld",
-                (long)(dimensions[a].first),
-                (long)(dimensions[a].second - dimensions[a].first - 1));
-            res += Buf;
-        }
-        res += ")";
+        case TypeInfo::DynamicArray: res = "$DYNAMIC " + res; goto DoArray;
+        case TypeInfo::StaticArray: res = "$STATIC " + res; goto DoArray;
+        case TypeInfo::ParamArray: res = "$MAGICAL " + res; goto DoArray;
+        DoArray:
+            res += "(";
+            for(unsigned a=0; a<dimensions.size(); ++a)
+            {
+                if(a>0) res += ",";
+                char Buf[64];
+                sprintf(Buf, "%ld TO %ld",
+                    (long)(dimensions[a].first),
+                    (long)(dimensions[a].second - dimensions[a].first - 1));
+                res += Buf;
+            }
+            res += ")";
+            break;
+       case TypeInfo::NotArray: ;
     }
     return res;
 }

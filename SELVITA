@@ -61,6 +61,7 @@ Uusia komentoja:
 	EMULATE ADLIB         (OUT &h388 etc)
 	EMULATE VIDRAM        (DEF SEG &hB800, DEF SEG &hA000, OUT &h3c9)
 	EMULATE KEYBOARD      (INKEY$ -yhteensopivuus, POKE 1047)
+	EMULATE FPFORMAT      (To make gfx DATA in float const format work)
 
 Nimiavaruudet:
 	1. COMMON BLK

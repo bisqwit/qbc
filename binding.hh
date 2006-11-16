@@ -18,6 +18,8 @@ char  HasTypeSuffix(const std::string& varname);
 char  CalcTypeSuffix(const std::string& varname);
 std::string StripTypeSuffix(const std::string& varname);
 
+const ScopeP& GetRootScope();
+
 long double DeclareAsLabelInCurrentScope(const std::string& varname);
 unsigned TranslateLabelToDataPtr(const long double l);
 
@@ -59,6 +61,8 @@ TypeP ImplicitlyDefineArray(const std::string& name,
                             bool is_shared=false); // typesuffix optionally allowed
 
 // The DIM statement.
+ctxp ExplicitlyDefine_C(const std::string& name, TypeP type,
+                        bool is_static, bool is_shared);
 TypeP ExplicitlyDefine(const std::string& name, TypeP type,
                        bool is_static, bool is_shared);
 

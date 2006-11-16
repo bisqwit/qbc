@@ -939,22 +939,43 @@ namespace clamp
 	   ; ++iter)
       {
 	startExplicitImpl (mImplStream, iter->first);
-	mImplStream
-          << iter->second.mImplStream->str()
-          << "\nprivate:\n  ";
+	mImplStream << iter->second.mImplStream->str();
+	
+	if(true) // iter->first.ccount == 0)
+	{
+          implTemplateName (mImplStream, iter->first);
+          mImplStream << "() {}\n";
+          
+          implTemplateName (mImplStream, iter->first);
+          mImplStream << "& operator= (";
+          implTemplateName (mImplStream, iter->first);
+          mImplStream << " const &b) {\n";
+          
+          mImplStream << "mFn = b.mFn;\n";
+          
+          for(unsigned a=0; a<iter->first.ccount; ++a)
+                mImplStream << "mContext" << a+1 << " = b.mContext" << a+1 << ";\n";
+          
+          mImplStream << "return *this;\n";
+          
+          mImplStream << "}\n";
+	}
+	else
+	{
+          mImplStream << "\nprivate:\n  ";
 
-        // Make the assignment operator private, since it wouldn't
-        // handle any reference member variables
+          // Make the assignment operator private, since it wouldn't
+          // handle any reference member variables
 
-        implTemplateName (mImplStream, iter->first);
+          implTemplateName (mImplStream, iter->first);
 
-        mImplStream << " operator= (";
+          mImplStream << " operator= (";
 
-        implTemplateName (mImplStream, iter->first);
+          implTemplateName (mImplStream, iter->first);
 
-        mImplStream
-          << " const &);\n"
-          << "};\n";
+          mImplStream << " const &);\n";
+        }
+        mImplStream << "};\n";
       }
 
     mImplStream << "\n" << mGeneratorStream.str() << "\n";

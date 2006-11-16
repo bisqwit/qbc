@@ -1,4 +1,4 @@
-VERSION=0.3.8
+VERSION=0.3.9
 
 include Makefile.sets
 
@@ -23,6 +23,7 @@ ARCHFILES=\
 	lexer.hh tokens.cc tokens.hh \
 	expr.cc expr.hh \
 	basfun.cc basfun.hh \
+	compile.cc compile.hh \
 	stringfun.cc stringfun.hh \
 	typenameof.hh \
 	stmt.cc stmt.hh \
@@ -38,6 +39,14 @@ ARCHFILES=\
 	clamp/bisq/CodeGen.hh \
 	clamp/bisq/Makefile \
 	\
+	constablecom/main.clamp \
+	constablecom/main.cc \
+	constablecom/hash.hh \
+	constablecom/range.hh \
+	constablecom/range.tcc \
+	constablecom/rangeset.hh \
+	constablecom/rangeset.tcc \
+	\
 	Makefile.sets \
         progdesc.php COPYING SELVITA
 
@@ -47,7 +56,9 @@ ARCHNAME=qbc-$(VERSION)
 CPPDEBUG=-g
 OPTIM=-O1
 
-OBJS = qb.lex.o parser.o expr.o binding.o stringfun.o tokens.o stmt.o basfun.o symtables.o
+OBJS = \
+	qb.lex.o parser.o expr.o binding.o stringfun.o \
+	tokens.o stmt.o basfun.o symtables.o compile.o
 
 qb: $(OBJS)
 	g++ $(CPPDEBUG) -o $@ $^
@@ -66,19 +77,13 @@ clamp/clamp: FORCE
 	make -C clamp/bisq clamp
 	ln clamp/bisq/clamp -f clamp/clamp
 
-#qb.tab.cc qb.tab.h qb.output: qb.y
-#	bison -dv $< \
-#	&& sed 's/qb\.tab\.c/$@/g' < qb.tab.c > qb.tab.cc \
-#	&& rm -f qb.tab.c
-#	@echo $@ created
+constablecom/constablecom: FORCE
+	make -C constablecom constablecom
 
-qb.lex.cc: qb.l
-	flex -s -Cem -o$@ $<
-	#flex -o$@ $<
-
-#bisqdiary: qb.y qb.l
-#	cp -fp qb.y /WWW/diary/bd-`date +%Y-%m-%d`-qb.y.txt
-#	cp -fp qb.l /WWW/diary/bd-`date +%Y-%m-%d`-qb.l.txt
+qb.lex.cc: qb.l constablecom/constablecom
+	flex -s -Cem -o"$@" $<
+	- make -C constablecom constablecom
+	mv "$@" "$@".tmp && constablecom/constablecom < "$@".tmp > "$@"
 
 clean:
 	rm -f qb.tab.o qb.lex.o qb.lex

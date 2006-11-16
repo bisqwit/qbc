@@ -19,8 +19,17 @@ struct TypeInfo: public ptrable
         UserType
     } Type;
     
-    bool dynamic;            //if resizable array
+    enum ArrayType
+    {
+        NotArray,
+        StaticArray,      // '$STATIC
+        DynamicArray,     // '$DYNAMIC
+        ParamArray        // One passed via parameter (number of dimensions unknown)
+    };
+    
+    ArrayType arraytype;     //if array
     unsigned fixlength;      //if non-dynamic string.
+    std::string utypename;   //if UserType
     UtypeP members;          //if UserType
     
     // If array:
@@ -31,12 +40,12 @@ struct TypeInfo: public ptrable
     //            0 TO 4   is (0,5)
     
     TypeInfo(TypeType t = Integer)
-    : Type(t),dynamic(false),fixlength(0),members(),dimensions()
+    : Type(t),arraytype(NotArray),fixlength(0),members(),dimensions()
     { }
     
     bool is_string() const { return Type == String; }
-    bool is_num() const { return Type != String && Type != UserType; }
-    bool is_array() const { return !dimensions.empty(); }
+    bool is_num() const    { return Type != String && Type != UserType; }
+    bool is_array() const  { return arraytype != NotArray; }
     
     bool operator==(const TypeInfo& b) const;
     bool operator!=(const TypeInfo& b) const { return !operator==(b); }
@@ -70,8 +79,6 @@ struct TypeFlagSet
     
     // In case of subroutines, they can be DECLARED and later defined.
     bool has_body     :1;
-    
-    bool is_param     :1;
         };
         unsigned zero : 8;
     };
@@ -87,9 +94,10 @@ struct VarContextDef: public ptrable
     TypeP type;
     bool is_static; // STATIC to the given function
     bool is_shared; // SHARED to the subfunctions (towards children)
+    bool is_param;
     
 public:
-    VarContextDef(): type(),is_static(false),is_shared(false) {}
+    VarContextDef(): type(),is_static(false),is_shared(false), is_param(false) {}
 };
 
 /* SUB, FUNCTION, DEF FN */
@@ -99,6 +107,7 @@ struct SubRoutine: public ptrable
     {
         std::string name;
         TypeP       type;
+        bool        is_array;
         enum { ByRef, ByVal, Seg } passconvention;
         
         ParamSpec() : name(), type(), passconvention(ByRef) { }

@@ -53,7 +53,7 @@ Several ideas are, what this should become.
              <li>Restricted to a certain architecture</li>
             </ul>
        </blockquote></li>
-      <li>To C++<blockquote>
+      <li>To C++ (CURRENT CHOICE)<blockquote>
            Pros:
             <ul>
              <li>Should become fast</li>
@@ -140,7 +140,7 @@ will have to be adjusted a bit though.
 ", '1.1.1. Hardware services' => "
 
 In *nix systems, all the devices have been designed so that you
-can use them by just opening the appropiate file from <code>/dev</code>
+can use them by just opening the appropriate file from <code>/dev</code>
 directory. For example, if you wanted to record and play with your soundcard,
 you could do <code>OPEN \"/dev/dsp\" FOR BINARY AS #1</code>,
 and that's fine. You read there (record), you write there (play).<br>
@@ -176,7 +176,9 @@ and is distributed under the terms of the
 
 ", '1. Requirements' => "
 
-At least these GNU tools are required: flex, bison, gcc, make.<br>
+At least these GNU tools are required: flex, gcc, make.<br>
+It also utilizes <a href=\"home.clara.net/raoulgough/clamp/index.html\"
+>clamp</a> (C++ lambda preprocessor), but it is included in the archive.
 
 ", '1. "I want to start programming"' => "
 

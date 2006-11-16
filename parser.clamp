@@ -11,9 +11,10 @@
 #include "lexer.hh"
 #include "tokens.hh"
 #include "basfun.hh"
+#include "compile.hh"
 
 //#define LEXER_DEBUG
-//#define PARSER_DEBUG
+#define PARSER_DEBUG
 
 #include "parser.hh"
 #include "parser_lexiterator.hh"
@@ -151,7 +152,8 @@ namespace
             throw InvalidateAction("Invalid function call");
         }
         
-        if(!is_redim && previous_def && !previous_def.info->type->dynamic)
+        if(!is_redim && previous_def
+        && previous_def.info->type->arraytype != TypeInfo::DynamicArray)
         {
             throw InvalidateAction("Array already dimensioned");
         }
@@ -187,7 +189,7 @@ namespace
             type->dimensions.resize(dim_exprs.size(),
                                     std::make_pair((long)option_base,
                                                    (unsigned)(10-option_base)));
-            type->dynamic = create_dynamic;
+            type->arraytype = create_dynamic ? TypeInfo::DynamicArray : TypeInfo::StaticArray;
             
             if(!create_dynamic)
             {
@@ -197,7 +199,7 @@ namespace
                     expr_number* begin = dynamic_cast<expr_number*> (&*dim_exprs[a].first->optimized());
                     expr_number* end   = dynamic_cast<expr_number*> (&*dim_exprs[a].second->optimized());
                     
-                    long long int min = begin->get_i(), count = end->get_i() - min;
+                    long long int min = begin->get_i(), count = end->get_i() - min + 1;
                     if(min < 0 || count < 0) throw InvalidateAction("Invalid function call");
                     
                     type->dimensions[a].first  = min;
@@ -470,14 +472,23 @@ public:
                     pivot_found->Dump().c_str());
 
                 /* Check the members and number of array dimensions for match */
-                if(pivot_var->numindexes() > pivot_found->dimensions.size())
-                    throw InvalidateAction("Array dimensions do not match");
+                if(pivot_found->arraytype != TypeInfo::ParamArray)
+                {
+                    if(pivot_var->numindexes() != pivot_found->dimensions.size())
+                        throw InvalidateAction("Array dimensions do not match");
                 
-                // addressing an element, not the array
-                pivot_found->dimensions.erase(
-                    pivot_found->dimensions.begin(),
-                    pivot_found->dimensions.begin() + pivot_var->numindexes()
-                );
+                    // addressing an element, not the array
+                    pivot_found->dimensions.clear();
+                    pivot_found->arraytype = TypeInfo::NotArray;
+                }
+                else
+                {
+                    // Parameter arrays are more complicated, because their
+                    // dimensions are unknown
+                    // Assume the dimensions were matching. Check runtime!
+                    pivot_found->dimensions.clear();
+                    pivot_found->arraytype = TypeInfo::NotArray;
+                }
                 
                 if(pivot_var->hasmember())
                 {
@@ -555,10 +566,10 @@ public:
             {
                 switch(tok)
                 {
-                    case INTEGER: SetType(TypeInt); return true;
-                    case SINGLE:  SetType(TypeSng); return true;
-                    case DOUBLE:  SetType(TypeDbl); return true;
-                    case LONG:    SetType(TypeLng); return true;
+                    case INTEGER: SetType(new TypeInfo(*TypeInt)); return true;
+                    case SINGLE:  SetType(new TypeInfo(*TypeSng)); return true;
+                    case DOUBLE:  SetType(new TypeInfo(*TypeDbl)); return true;
+                    case LONG:    SetType(new TypeInfo(*TypeLng)); return true;
                     case STRING:
                     {
                         TypeP t = new TypeInfo(TypeInfo::String);
@@ -577,10 +588,12 @@ public:
                         if(HasTypeSuffix(utypename))
                             throw InvalidateAction("A type name cannot have a type suffix");
                     
-                        t->members = FindUserType(utypename);
+                        t->members   = FindUserType(utypename);
                         
                         if(!t->members)
                             throw InvalidateAction("Undefined type");
+                        
+                        t->utypename = BasUCASE(StripTypeSuffix(utypename));
                         
                         SetType(t);
                         return true;
@@ -598,7 +611,7 @@ public:
                  * It cannot be a FUNCTIONNAME (fail rule without error)
                  *     However, it can be the name of current function.
                  */
-                return __ref(ParseVarDef)(scan,
+                bool res = __ref(ParseVarDef)(scan,
                     const lambda bool(expr_var*, exprp)
                     { // const
                         throw InvalidateAction("Invalid use of a CONST");
@@ -624,7 +637,10 @@ public:
                         return true;
                     }
                 );
-
+                if(!res) return false;
+                
+                
+                return true;
             }, "lvalue");
         
         autofilenum = LambdaParser(
@@ -632,10 +648,9 @@ public:
             {
                 if(tk(FILENUM).parse(scan))
                     { DoNumber(scan); return true; }
-                else
-                    LambdaExpectNumExpr(__ref(expr), return false);
-                return false;
-            });
+                LambdaExpectNumExpr(__ref(expr), return false);
+                return true;
+            }, "file number");
         
         anylabeltarget = LambdaTokParser(
             const lambda bool(QBtoken tok, scanner_t& scan)
@@ -890,12 +905,36 @@ public:
                                     else if(tk(SEG).parse(scan)) { param.SetSeg(); }
                                     
                                     LambdaExpectToken(IDENTIFIER, return false);
-                                    param.name = scan.GetInfo().str;
+                                    param.name     = scan.GetInfo().str;
+                                    param.is_array = false;
+                                    if(tk('(').parse(scan))
+                                    {
+                                        tq(')').parse(scan);
+                                        param.is_array = true;
+                                    }
+                                    
                                     param.type = CreateTypeTemplate(param.name);
                                     if(tk(AS).parse(scan))
                                     {
-                                        LambdaExpectSubRule(__ref(type), return false);
-                                        param.type = ctx.typ_result;
+                                        if(HasTypeSuffix(param.name))
+                                        {
+                                            throw InvalidateAction("Invalid AS together with type suffix");
+                                        }
+                                        if(tk(ANY).parse(scan))
+                                        {
+                                            if(!is_declare || !param.is_array)
+                                                throw InvalidateAction("AS ANY is only valid with arrays in DECLARE");
+                                            param.type = 0;
+                                        }
+                                        else
+                                        {
+                                            LambdaExpectSubRule(__ref(type), return false);
+                                            param.type = ctx.typ_result;
+                                        }
+                                    }
+                                    if(param.type && param.is_array)
+                                    {
+                                        param.type->arraytype = TypeInfo::ParamArray;
                                     }
                                     params.push_back(param);
                                 } while(tk(',').parse(scan));
@@ -1609,6 +1648,11 @@ public:
                         case DEFSEG: return LambdaParseBody(
                             if_p(tk('=')) [ __ref(num_expr) ] );
                         
+                        case TIME_S: return LambdaParseBody(
+                            tq('=') >> __ref(string_expr));
+                        case DATE_S: return LambdaParseBody(
+                            tq('=') >> __ref(string_expr));
+
                         /* control commands */
                         
                         case EXITDEF: return true;
@@ -1968,6 +2012,16 @@ public:
                             return true;
                         }
                         
+                        case INPUT:
+                        case INPUT_F:
+                        case LINEINPUT:
+                        case LINEINPUT_F:
+                        {
+                            KESKEN TÄSSÄ
+                            break;
+                            return true;
+                        }
+                        
                         /* event commands */
                         case PLAY: return LambdaParseBody((
                             (switch_p
@@ -2240,49 +2294,55 @@ public:
                     case INT: case LOG: case LPOS: case PEEK:
                     case SQR: case TAN: case LOC: case LOF:
                         Do_1_Param(expr_builtin_numeric, Num, __ref(expr))
-                        break;
+                        return true;
         
                     // string -> numeric functions
                     case ASC: case CVD: case CVI: case CVL: case CVS:
                     case VAL:
                         Do_1_Param(expr_builtin_numeric, String, __ref(expr))
-                        break;
+                        return true;
                     
                     // numeric -> string functions
                     case CHR_S: case HEX_S: case MKD_S: case MKI_S:
                     case MKL_S: case MKS_S: case OCT_S: case SPACE_S:
                     case STR_S:
                         Do_1_Param(expr_builtin_string, Num, __ref(expr))
-                        break;
+                        return true;
                    
                     // string -> string functions
                     case LCASE_S: case LTRIM_S: case RTRIM_S: case UCASE_S:
                         Do_1_Param(expr_builtin_string, String, __ref(expr))
-                        break;
+                        return true;
                     
                     // implied -> numeric functions
                     case CSRLIN: case ERL: case ERR: case FREEFILE: case TIMER:
                         Do_0_Param(expr_builtin_numeric)
+                        return true;
 
                     // implied -> string functions
                     case DATE_S: case INKEY_S: case TIME_S:
                         Do_0_Param(expr_builtin_string)
+                        return true;
       
                     // any -> string functions
                     case ENVIRON_S:
                         Do_1_Param(expr_builtin_string, Any, __ref(expr))
+                        return true;
       
                     // any -> numeric functions
                     case LEN: case FRE:
                         Do_1_Param(expr_builtin_numeric, Any, __ref(expr))
+                        return true;
       
                     // var_ref -> numeric
                     case VARPTR: case VARSEG:
                         Do_1_Param(expr_builtin_numeric, Any, __ref(var_target))
+                        return true;
                     
                     // var_ref -> string
                     case VARPTR_S:
                         Do_1_Param(expr_builtin_string, Any, __ref(var_target))
+                        return true;
                      
                     // dummy -> numer
                     case PLAY: case POS:
@@ -2294,24 +2354,31 @@ public:
      
                     case FILEATTR:
                         Do_2_Param(expr_builtin_numeric, Num, Num, __ref(expr))
+                        return true;
      
                     case LEFT_S: case RIGHT_S:
                         Do_2_Param(expr_builtin_string, String, Num, __ref(expr))
+                        return true;
       
                     case STRING_S:
                         Do_2_Param(expr_builtin_string, Num, Any, __ref(expr))
+                        return true;
       
                     case INPUT_S:
                         Do_1or2_Param(expr_builtin_string, Num, Any, __ref(expr), __ref(autofilenum))
+                        return true;
                     
                     case POINT:
                         Do_1or2_Param(expr_builtin_numeric, Num, Num, __ref(expr), __ref(expr))
+                        return true;
                     
                     case LBOUND:
                         Do_1or2_Param(expr_lbound, Any, Num, __ref(var_target), __ref(expr))
+                        return true;
                     
                     case UBOUND:
                         Do_1or2_Param(expr_ubound, Any, Num, __ref(var_target), __ref(expr))
+                        return true;
                          
                     // non-general type functions
                     
@@ -2507,6 +2574,8 @@ int main(void)
     
     if(!scan.eof())
         yyerror("Incomplete parse\n", scan.pos().GetLoc());
+
+    Compile();
 
     return 0;
 }

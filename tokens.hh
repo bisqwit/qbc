@@ -259,6 +259,7 @@ enum QBtoken
     ACCESS,
     ALIAS,
     AND,
+    ANY,
     APPEND,
     AS,
     ASC,
