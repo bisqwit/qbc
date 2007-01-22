@@ -250,6 +250,7 @@ STATIC     Return STATIC;
 	/* Control stuff */
 ERROR      Return ERROR;
 RESUME     Return RESUME;
+"RESUME NEXT" Return RESUMENEXT;
 GOTO       |
 "GO TO"    Return GOTO;
 GOSUB      Return GOSUB;

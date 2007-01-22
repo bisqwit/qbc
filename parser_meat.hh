@@ -18,13 +18,13 @@ public:
     {
 #ifdef PARSER_DEBUG
         const std::string expname = GetTokenName((QBtoken)val);
-        fprintf(stderr, "Is it %s?\n", expname.c_str());
+        dprintf(dp_rulematch, "Is it %s?\n", expname.c_str());
 #endif
       
         if(scan.eof())
         {
 #ifdef PARSER_DEBUG
-            fprintf(stderr, " - Nope, end of file\n");
+            dprintf(dp_rulematch, " - Nope, end of file\n");
 #endif
             return false;
         }
@@ -33,13 +33,13 @@ public:
         if(got == val)
         {
 #ifdef PARSER_DEBUG
-            fprintf(stderr, " - Yep, it was %s  (at %s)\n",
+            dprintf(dp_rulematch, " - Yep, it was %s  (at %s)\n",
                 expname.c_str(), it.GetLoc().stringify().c_str());
 #endif
             return true;
         }
 #ifdef PARSER_DEBUG
-        fprintf(stderr, " - Nope, it was %s  (at %s)\n",
+        dprintf(dp_rulematch, " - Nope, it was %s  (at %s)\n",
             GetTokenName((QBtoken)got).c_str(),
             it.GetLoc().stringify().c_str());
 #endif

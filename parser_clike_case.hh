@@ -100,17 +100,17 @@ class caseparser;
 template<typename T>
 static void PARSER_CLIKE_REPORT_CASEMATCH(T tok)
 {
-    fprintf(stderr, "- Match, it was %s\n", GetTokenName((QBtoken)tok).c_str());
+    dprintf(dp_rulematch, "- Match, it was %s\n", GetTokenName((QBtoken)tok).c_str());
 }
 template<typename T>
 static void PARSER_CLIKE_REPORT_CASENOMATCH(T got)
 {
-    fprintf(stderr, "- No match, it was %s\n", GetTokenName((QBtoken)got).c_str());
+    dprintf(dp_rulematch, "- No match, it was %s\n", GetTokenName((QBtoken)got).c_str());
 }
 template<typename CharT>
 static void PARSER_CLIKE_REPORT_CASELIST_OPTIONS(const std::basic_string<CharT>& opts)
 {
-    fprintf(stderr, "Is it %s?\n", opts.c_str());
+    dprintf(dp_rulematch, "Is it %s?\n", opts.c_str());
 }
 #else
 # define PARSER_CLIKE_REPORT_CASEMATCH(d)   

@@ -18,6 +18,7 @@ public:
     
     void set_prev(stmtp p) { prev=p; }
     const stmtp& get_prev() const { return prev; }
+    virtual void Compile(const Scope& scope);
 };
 
 class stmt_if: public stmt
@@ -30,6 +31,7 @@ public:
              > elseifp;
     stmtp elsep;
 public:
+    virtual void Compile(const Scope& scope);
 };
 class stmt_select: public stmt
 {
@@ -38,6 +40,8 @@ public:
     std::list<
         std::pair<exprp, stmtp>
              > cases;
+public:
+    virtual void Compile(const Scope& scope);
 };
 class stmt_doloop: public stmt
 {
@@ -45,6 +49,8 @@ public:
     exprp precondition;
     exprp postcondition;
     stmtp bodyp;
+public:
+    virtual void Compile(const Scope& scope);
 };
 class stmt_for: public stmt
 {
@@ -52,36 +58,55 @@ public:
     exprp var;
     exprp begin, end, step;
     stmtp bodyp;
+public:
+    virtual void Compile(const Scope& scope);
 };
 class stmt_return: public stmt
 {
-    QBtoken token;
-    // return type: RETURN, EXITDEF, EXITDO, EXITSUB, EXITFUNCTION, EXITFOR
 public:
+    QBtoken token;
+    exprp label; // In case of RESUME or RETURN
+    // return type:
+    // RETURN
+    // EXITDEF, EXITDO, EXITSUB, EXITFUNCTION, EXITFOR
+    // RESUME, RESUMENEXT
+    // STOP, END
+public:
+    stmt_return(QBtoken tok, exprp l=0) : token(tok), label(l) { }
+public:
+    virtual void Compile(const Scope& scope);
 };
 class stmt_goto: public stmt
 {
-    exprp label;
 public:
+    exprp label;
     stmt_goto(exprp l) : label(l) { }
+public:
+    virtual void Compile(const Scope& scope);
 };
 class stmt_gosub: public stmt
 {
     exprp label;
 public:
     stmt_gosub(exprp l) : label(l) { }
+public:
+    virtual void Compile(const Scope& scope);
 };
 class stmt_restore: public stmt
 {
-    unsigned dataptr;
+    long double label;
 public:
-    stmt_restore(unsigned p): dataptr(p) { }
+    stmt_restore(long double l): label(l) { }
+public:
+    virtual void Compile(const Scope& scope);
 };
 class stmt_read: public stmt
 {
     exprp target;
 public:
     stmt_read(exprp t) : target(t) { }
+public:
+    virtual void Compile(const Scope& scope);
 };
 class stmt_let: public stmt
 {
@@ -89,13 +114,15 @@ class stmt_let: public stmt
     exprp value;
 public:
     stmt_let(exprp t, exprp v): target(t), value(v) { }
+public:
+    virtual void Compile(const Scope& scope);
 };
 
 class stmt_print: public stmt // PRINT, LPRINT, PRINT #, WRITE #, PRINT USING.
 {
 public:
     exprp target;
-    bool is_lprint;
+    bool is_lprint; // Printer?
     exprp using_string;
     
     std::list<std::pair<QBtoken, exprp> > params;
@@ -119,8 +146,29 @@ public:
     // For WRITE:
     void AppendQuoteCh() { AppendExpr(new expr_string("\"")); }
     void AppendCommaCh() { AppendExpr(new expr_string(",")); }
+public:
+    virtual void Compile(const Scope& scope);
 };
 
+class stmt_input: public stmt // INPUT, INPUT #, LINE INPUT, LINE INPUT #
+{
+public:
+    exprp source;
+    bool is_linput; // Line input? Line input has no prompt.
+    exprp prompt;   // Default prompt is "?". Not used for LINEINPUT.
+    bool keep_cursor;
+    std::list<exprp> params;
+public:
+    stmt_input() : is_linput(false), keep_cursor(false) { }
+    
+    void SetFile(exprp p)   { source = p; }
+    void SetLINEINPUT()     { is_linput = true; }
+    void SetPrompt(exprp p) { prompt = p; }
+    void SetKeepCursor()    { keep_cursor=true; }
+    void AppendTarget(exprp p) { params.push_back(p); }
+public:
+    virtual void Compile(const Scope& scope);
+};
 
 class stmt_fileopen: public stmt
 {
@@ -139,6 +187,8 @@ public:
         : filename(fn), mode(md), access(ac), locking(lk), reclen(rl)
     {
     }
+public:
+    virtual void Compile(const Scope& scope);
 };
 
 class stmt_redim: public stmt
@@ -150,6 +200,32 @@ public:
         : target(t), dimensions(d)
     {
     }
+public:
+    virtual void Compile(const Scope& scope);
+};
+
+class stmt_subcall: public stmt
+{
+    std::string name;
+    std::vector<exprp> params;
+public:
+    stmt_subcall(const std::string& n) : name(n) { }
+    stmt_subcall(const std::string& n,
+                 const std::vector<exprp>& p) : name(n), params(p) { }
+public:
+    virtual void Compile(const Scope& scope);
+};
+
+class stmt_label: public stmt
+{
+    long double label;
+public:
+    stmt_label() : label(0) { }
+    stmt_label(long double f) : label(f) { }
+    stmt_label(long long int i) : label(i) { }
+
+public:
+    virtual void Compile(const Scope& scope);
 };
 
 #endif

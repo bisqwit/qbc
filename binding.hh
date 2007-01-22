@@ -20,8 +20,8 @@ std::string StripTypeSuffix(const std::string& varname);
 
 const ScopeP& GetRootScope();
 
-long double DeclareAsLabelInCurrentScope(const std::string& varname);
-unsigned TranslateLabelToDataPtr(const long double l);
+long double DeclareAsLabelInCurrentScope(const std::string& varname, bool is_definition);
+bool AnchorLabelHere(long double which);
 
 struct VarContext
 {

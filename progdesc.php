@@ -177,7 +177,7 @@ and is distributed under the terms of the
 ", '1. Requirements' => "
 
 At least these GNU tools are required: flex, gcc, make.<br>
-It also utilizes <a href=\"home.clara.net/raoulgough/clamp/index.html\"
+It also utilizes <a href=\"http://home.clara.net/raoulgough/clamp/index.html\"
 >clamp</a> (C++ lambda preprocessor), but it is included in the archive.
 
 ", '1. "I want to start programming"' => "

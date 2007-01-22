@@ -1,4 +1,4 @@
-VERSION=0.3.9
+VERSION=0.3.10
 
 include Makefile.sets
 
@@ -28,6 +28,7 @@ ARCHFILES=\
 	typenameof.hh \
 	stmt.cc stmt.hh \
 	hash.hh \
+	dprintf.cc dprintf.hh \
 	tristate autoptr blocksetting \
 	\
 	clamp/bisq/clamp.y \
@@ -58,7 +59,8 @@ OPTIM=-O1
 
 OBJS = \
 	qb.lex.o parser.o expr.o binding.o stringfun.o \
-	tokens.o stmt.o basfun.o symtables.o compile.o
+	tokens.o stmt.o basfun.o symtables.o compile.o \
+	dprintf.o
 
 qb: $(OBJS)
 	g++ $(CPPDEBUG) -o $@ $^

@@ -21,7 +21,9 @@ static const std::string TypeToString(TypeP p)
 tristate expr::is_num() const
 {
     TypeP t = get_type();
+#ifdef BINDING_DEBUG
     fprintf(stderr, "is_num? %s\n", t?TypeToString(t).c_str():"NULL");
+#endif
     if(!t) return maybe; // unknown
     return !t->is_array() && t->is_num();
 }
@@ -29,7 +31,9 @@ tristate expr::is_num() const
 tristate expr::is_string() const
 {
     TypeP t = get_type();
+#ifdef BINDING_DEBUG
     fprintf(stderr, "is_string? %s\n", t?TypeToString(t).c_str():"NULL");
+#endif
     if(!t) return maybe; // unknown
     return !t->is_array() && t->is_string();
 }

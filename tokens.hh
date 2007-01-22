@@ -409,6 +409,7 @@ enum QBtoken
     REM,
     RESTORE,
     RESUME,
+    RESUMENEXT,
     RETURN,
     RIGHT_S,
     RND,

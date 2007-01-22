@@ -86,7 +86,7 @@ private:
     const T& get(long pos) const
     {
 #ifdef LEXER_DEBUG
-        fprintf(stderr, "Asked token %ld: %s\n",
+        dprintf(dp_lexer_important, "Asked token %ld: %s\n",
             (long)(pos),
             GetTokenName(  elements[pos-minimum].tok  ).c_str());
 #endif
@@ -117,7 +117,7 @@ private:
             if((*i)->pos >  biggest_pos)  biggest_pos = (*i)->pos;
         }
 #ifdef LEXER_DEBUG
-        fprintf(stderr, "Updatepos: smallest=%ld, biggest=%ld (%lu referrers)\n",
+        dprintf(dp_lexer, "Updatepos: smallest=%ld, biggest=%ld (%lu referrers)\n",
             smallest_pos, biggest_pos,
             (unsigned long)referrer_list.size());
 #endif
@@ -125,7 +125,7 @@ private:
         if(excess > 0)
         {
 #ifdef LEXER_DEBUG
-            fprintf(stderr, "discarding %ld excess tokens\n", excess);
+            dprintf(dp_lexer, "discarding %ld excess tokens\n", excess);
 #endif
             elements.erase(elements.begin(), elements.begin() + excess);
             minimum = smallest_pos;
@@ -184,7 +184,7 @@ private:
         LexLocation loc = yyGetLocation();
         T tok = (T)YY_LEXFUNAME();
 #ifdef LEXER_DEBUG
-        fprintf(stderr, "Token[%ld]: %s\n",
+        dprintf(dp_lexer, "Token[%ld]: %s\n",
             (long)(elements.size()+minimum),
             GetTokenName(tok).c_str());    
 #endif

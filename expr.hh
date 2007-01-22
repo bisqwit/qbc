@@ -1,6 +1,8 @@
 #ifndef bqtExprHH
 #define bqtExprHH
 
+//#define BINDING_DEBUG
+
 #include <string>
 #include <vector>
 

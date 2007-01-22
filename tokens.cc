@@ -173,6 +173,7 @@ case REDIM: return "REDIM";
 case REM: return "REM";
 case RESTORE: return "RESTORE";
 case RESUME: return "RESUME";
+case RESUMENEXT: return "RESUME NEXT";
 case RETURN: return "RETURN";
 case RIGHT_S: return "RIGHT$";
 case RND: return "RND";

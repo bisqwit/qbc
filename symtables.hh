@@ -3,6 +3,7 @@
 
 #include "hash.hh"
 #include "autoptr"
+#include <map>
 
 typedef autoptr<struct TypeInfo> TypeP;
 typedef autoptr<struct UserType> UtypeP;
@@ -131,6 +132,12 @@ public:
                   code(), callconvention(0), linkername() {}
 };
 
+struct LabelDef
+{
+    bool     defined;
+    unsigned dataptr;
+};
+
 typedef hash_map<std::string, ctxp> ScopeVarListType;
 
 struct Scope: public ptrable
@@ -161,7 +168,8 @@ struct Scope: public ptrable
     hash_map<std::string, TypeFlagSet> usage;
     
     // Labels...
-    hash_set<std::string> labels;
+    hash_map<std::string, long double> labelnames;
+    std::map<long double, LabelDef> labels;
 };
 
 #endif

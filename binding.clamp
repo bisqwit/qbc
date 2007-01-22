@@ -7,6 +7,7 @@
 #include "binding.hh"
 #include "basfun.hh"
 #include "typenameof.hh"
+#include "compile.hh"
 
 static char DefVarType[26+1] = "!!!!!!!!!!!!!!!!!!!!!!!!!!";
 static bool DynamicMode = false;
@@ -69,17 +70,6 @@ std::string StripTypeSuffix(const std::string& varname)
                        varname.end() - (HasTypeSuffix(varname) ? 1 : 0));
 }
 
-long double DeclareAsLabelInCurrentScope(const std::string& varname)
-{
-    return 0.1;
-}
-
-unsigned TranslateLabelToDataPtr(const long double l)
-{
-    return 0;
-}
-
-
 TypeP CreateTypeTemplate(const std::string& name)
 {
     TypeP result;
@@ -112,6 +102,59 @@ static const ScopeP& GetCurrentScope()
 const ScopeP& GetRootScope()
 {
     return RootScope;
+}
+
+long double DeclareAsLabelInCurrentScope(const std::string& varname, bool is_definition)
+{
+    static long double LabelCounter = 0.5;
+    
+    try {
+        /* Find from an existing scope */
+        ForEachScope(const lambda void(const Scope& scope)
+        {
+            hash_map<std::string, long double>::const_iterator
+                i = scope.labelnames.find(__ref(varname));
+            if(i != scope.labelnames.end())
+            {
+                if(&scope == &*RootScope && __ctx(is_definition)) throw (long double)-1;
+                throw i->second;
+            }
+        });
+    }
+    catch(long double res)
+    {
+        return res;
+    }
+    CurrentScope->labelnames[varname] = LabelCounter;
+    CurrentScope->labels[LabelCounter].defined = false;
+    return LabelCounter++;
+}
+
+bool AnchorLabelHere(const long double l)
+{
+    /* Find from an existing scope */
+    try {
+        ForEachScope(const lambda void(Scope& scope)
+        {
+            std::map<long double, LabelDef>::iterator
+                i = scope.labels.find(__ctx(l));
+            if(i != scope.labels.end())
+            {
+                if(i->second.defined) throw false;
+                i->second.defined = true;
+                i->second.dataptr = global_data.size();
+                throw true;
+            }
+        });
+    }
+    catch(bool res)
+    {
+        return res;
+    }
+    LabelDef& def = CurrentScope->labels[l];
+    def.defined = true;
+    def.dataptr = global_data.size();
+    return true;
 }
 
 UtypeP FindUserType(const std::string& name)
@@ -321,7 +364,9 @@ VarContext FindArrayType(const std::string& name)
 
 TypeP ImplicitlyDefineScalar(const std::string& name, bool is_static, bool is_shared)
 {
+#ifdef BINDING_DEBUG
     fprintf(stderr, "Implicit scalar: %s\n", name.c_str());
+#endif
     TypeP type = CreateTypeTemplate(name);
     return ExplicitlyDefine(name, type, is_static, is_shared);
 }
@@ -333,7 +378,9 @@ TypeP ImplicitlyDefineArray(const std::string& name,
                             bool is_static,
                             bool is_shared)
 {
+#ifdef BINDING_DEBUG
     fprintf(stderr, "Implicit array: %s\n", name.c_str());
+#endif
     TypeP type = CreateTypeTemplate(name);
     type->dimensions.resize(num_dimensions,
                             std::make_pair((long)(starting_index),
@@ -357,12 +404,14 @@ ctxp ExplicitlyDefine_C(const std::string& name, TypeP type,
 {
     const std::string basename = BasUCASE(StripTypeSuffix(name));
     
+#ifdef BINDING_DEBUG
     fprintf(stderr, "Defining '%s' as '%s'%s%s\n",
         name.c_str(),
         type->Dump().c_str(),
         is_static ? " (static)":"",
         is_shared ? " (shared)":""
     );
+#endif
     
     bool is_array = type->is_array();
     if(is_array)

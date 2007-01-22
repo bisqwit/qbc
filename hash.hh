@@ -72,6 +72,13 @@ namespace __gnu_cxx
         return (n * 33818641UL);
     }
   };
+  template<> struct hash<unsigned long long>
+  {
+    size_t operator() (unsigned long long n) const
+    {
+        return (n * 33818641UL);
+    }
+  };
 }
 
 #else

@@ -37,18 +37,19 @@ static void DumpStack(const std::string& newname, bool pop=false)
     if(pop) stack.pop_back();
     else stack.push_back(newname);
     
+    const unsigned maxlen = 130;
     unsigned len = 0;
     for(std::list<std::string>::const_iterator
         i = stack.begin(); i != stack.end(); ++i)
     {
-        if(len + i->size() >= 60)
+        if(len + i->size() >= maxlen)
         {
-            fprintf(stderr, "\n"); len = 0;
+            dprintf(dp_rulecomego, "\n"); len = 0;
         }
-        fprintf(stderr, "> %s ", i->c_str());
+        dprintf(dp_rulecomego, "> %s ", i->c_str());
         len += i->size() + 4;
     }
-    fprintf(stderr, "\n");
+    dprintf(dp_rulecomego, "\n");
 }
 #endif
 
@@ -98,13 +99,13 @@ public:
         if(pars == 0) fprintf(stderr, "1ST LEVEL NULL??\n");
         if(*pars == 0) fprintf(stderr, "2ND LEVEL NULL??\n");
         const std::string& name = (*pars)->name;
-        fprintf(stderr, "Entering rule: %s (%s); stack now:\n", name.c_str(),
+        dprintf(dp_rulecomego, "Entering rule: %s (%s); stack now:\n", name.c_str(),
             typenameof(**pars).c_str());
         DumpStack<ScannerT> (name);
 #endif
         bool ret = (*pars)->parse(scan);
 #ifdef PARSER_DEBUG
-        fprintf(stderr, "Exiting rule: %s (%s); stack now:\n", name.c_str(),
+        dprintf(dp_rulecomego, "Exiting rule: %s (%s); stack now:\n", name.c_str(),
             ret ? "success" : "no match");
         DumpStack<ScannerT> ("",true);
 #endif
