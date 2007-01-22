@@ -430,7 +430,7 @@ public:
             }
             
 #ifdef BINDING_DEBUG
-            fprintf(stderr, "%s may be: %s %s %s %s\n",
+            dprintf(dp_declare, "%s may be: %s %s %s %s\n",
                 name.c_str(),
                 can_be_scalar ? "scalar" : "",
                 can_be_array  ? "array" : "",
@@ -454,7 +454,7 @@ public:
                     {
                         got_var = ImplicitlyDefineScalar(name);
 #ifdef BINDING_DEBUG
-                        fprintf(stderr, "Tried to implicitly define scalar %s - %s\n",
+                        dprintf(dp_declare, "Tried to implicitly define scalar %s - %s\n",
                             name.c_str(), got_var?"success":"fail");
 #endif
                     }
@@ -478,7 +478,7 @@ public:
                                                         var->numindexes(),
                                                         option_base, 10);
 #ifdef BINDING_DEBUG
-                        fprintf(stderr, "Tried to implicitly define array %s - %s\n",
+                        dprintf(dp_declare, "Tried to implicitly define array %s - %s\n",
                             name.c_str(), got_var?"success":"fail");
 #endif
                     }
@@ -491,7 +491,7 @@ public:
                 
             DeeperCheck:
 #ifdef BINDING_DEBUG
-                fprintf(stderr, "DeeperCheck: pivot=%s\n",
+                dprintf(dp_declare, "DeeperCheck: pivot=%s\n",
                     pivot_found->Dump().c_str());
 #endif
                 /* Check the members and number of array dimensions for match */
@@ -647,7 +647,7 @@ public:
                         if(!s->returntype)
                         {
 #ifdef BINDING_DEBUG
-                            fprintf(stderr, "Sub call?");
+                            //dprintf(dp_declare, "Sub call?");
 #endif
                             return false; // It may be a sub call instead!
                         }
@@ -662,7 +662,7 @@ public:
                         
                         SetExpr(new expr_returnvalueholder(name));
 #ifdef BINDING_DEBUG
-                        fprintf(stderr, "retval \n");
+                        //fprintf(stderr, "retval \n");
 #endif
                         return true;
                     }
@@ -798,20 +798,27 @@ public:
                         stmtp prev = ctx.stm_result;
                         const block_setting<bool> block_marker(in_block, true);
                         
-                        LambdaExpectToken(IDENTIFIER, break);
-                        
-                        std::string loopvar = scan.GetInfo().str;
-                        
-                        VarContext ctx2 = FindScalarType(loopvar);
-                        TypeP vartype = ctx2.info ? ctx2.info->type : TypeP(0);
-                        if(!vartype) vartype = ImplicitlyDefineScalar(loopvar);
+                        if(!__ref(ParseVarDef)(scan,
+                            const lambda bool(expr_var*, exprp)
+                            { // const
+                                throw InvalidateAction("Invalid use of a CONST");
+                            },
+                            const lambda bool(expr_var*, SubFuncP, bool)
+                            { // sub
+                                throw InvalidateAction("Invalid use of a SUB name");
+                            }
+                        )) break;
+                        expr_var* vardef = dynamic_cast<expr_var*>(&*ctx.exp_result);
+                        const std::string& loopvar = vardef->getname();
+                        TypeP vartype = vardef->get_type();
                         if(!vartype) throw InvalidateAction("Duplicate definition");
                         if(!vartype->is_num()) throw InvalidateAction("Type mismatch");
+                        if(vardef->hasindexes()) throw InvalidateAction("FOR loop variable cannot be an array member");
                         
                         LambdaExpectToken('=', break);
 
                         autoptr<stmt_for> for_stmt = new stmt_for;
-                        for_stmt->var = new expr_var(loopvar);
+                        for_stmt->var = vardef;
 
                         LambdaExpectNumExpr(__ref(expr),  break );
                         for_stmt->begin = ctx.exp_result;
@@ -898,7 +905,7 @@ public:
                         stmtp prev = ctx.stm_result;
                         
 #ifdef BINDING_DEBUG
-                        fprintf(stderr, "Declare...\n");
+                        dprintf(dp_declare, "Declare sub/func/def...\n");
 #endif
                         if(in_sub || in_block)
                             throw InvalidateAction("SUB/FUNCTION/DEF/DECLARE not allowed in control statements");
@@ -1223,19 +1230,27 @@ public:
 
                         const block_setting<bool> block_marker(in_block, true);
                         
-                        LambdaExpectToken(IDENTIFIER, break);
-                        std::string loopvar = scan.GetInfo().str;
-
-                        VarContext ctx2 = FindScalarType(loopvar);
-                        TypeP vartype = ctx2.info ? ctx2.info->type : TypeP(0);
-                        if(!vartype) vartype = ImplicitlyDefineScalar(loopvar);
+                        if(!__ref(ParseVarDef)(scan,
+                            const lambda bool(expr_var*, exprp)
+                            { // const
+                                throw InvalidateAction("Invalid use of a CONST");
+                            },
+                            const lambda bool(expr_var*, SubFuncP, bool)
+                            { // sub
+                                throw InvalidateAction("Invalid use of a SUB name");
+                            }
+                        )) break;
+                        expr_var* vardef = dynamic_cast<expr_var*>(&*ctx.exp_result);
+                        const std::string& loopvar = vardef->getname();
+                        TypeP vartype = vardef->get_type();
                         if(!vartype) throw InvalidateAction("Duplicate definition");
                         if(!vartype->is_num()) throw InvalidateAction("Type mismatch");
+                        if(vardef->hasindexes()) throw InvalidateAction("FOR loop variable cannot be an array member");
 
                         LambdaExpectToken('=', break);
 
                         autoptr<stmt_for> for_stmt = new stmt_for;
-                        for_stmt->var = new expr_var(loopvar);
+                        for_stmt->var = vardef;
 
                         LambdaExpectNumExpr(__ref(expr),  break );
                         for_stmt->begin = ctx.exp_result;
@@ -1627,7 +1642,7 @@ public:
                                     LambdaExpectSubRule(__ref(type), return false);
                                     type = ctx.typ_result;
 #ifdef BINDING_DEBUG
-                                    fprintf(stderr, "DIM AS type: %s\n",
+                                    dprintf(dp_declare, "DIM AS type: %s\n",
                                         type ? type->Dump().c_str() : "NULL");
 #endif
                                 }

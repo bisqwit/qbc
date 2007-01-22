@@ -10,6 +10,7 @@ static const unsigned colors[] =
     0305,
     0010,
     0151,
+    0522
 };
 
 static double RgbDiff(unsigned rgb1, unsigned rgb2)

@@ -1,3 +1,4 @@
+#include <iostream>
 #include <cmath>
 
 using namespace std;
@@ -5,6 +6,7 @@ using namespace std;
 #include "expr.hh"
 #include "basfun.hh"
 #include "stmt.hh"
+#include "typenameof.hh"
 
 expr::expr()
 {
@@ -22,7 +24,7 @@ tristate expr::is_num() const
 {
     TypeP t = get_type();
 #ifdef BINDING_DEBUG
-    fprintf(stderr, "is_num? %s\n", t?TypeToString(t).c_str():"NULL");
+    //dprintf(dp_declare, "is_num? %s\n", t?TypeToString(t).c_str():"NULL");
 #endif
     if(!t) return maybe; // unknown
     return !t->is_array() && t->is_num();
@@ -32,7 +34,7 @@ tristate expr::is_string() const
 {
     TypeP t = get_type();
 #ifdef BINDING_DEBUG
-    fprintf(stderr, "is_string? %s\n", t?TypeToString(t).c_str():"NULL");
+    //dprintf(dp_declare, "is_string? %s\n", t?TypeToString(t).c_str():"NULL");
 #endif
     if(!t) return maybe; // unknown
     return !t->is_array() && t->is_string();
@@ -263,3 +265,10 @@ autoptr<expr_userfun> expr_var::convert_to_functioncall(TypeP type) const
     return new expr_userfun(name, type, indices);
 }
 
+
+void expr::Compile(const Scope& scope)
+{
+    std::cout << "    /* Compilation of "
+              << typenameof(*this)
+              << " not supported */\n";
+}

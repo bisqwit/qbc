@@ -8,6 +8,7 @@
 #include "basfun.hh"
 #include "typenameof.hh"
 #include "compile.hh"
+#include "dprintf.hh"
 
 static char DefVarType[26+1] = "!!!!!!!!!!!!!!!!!!!!!!!!!!";
 static bool DynamicMode = false;
@@ -365,7 +366,7 @@ VarContext FindArrayType(const std::string& name)
 TypeP ImplicitlyDefineScalar(const std::string& name, bool is_static, bool is_shared)
 {
 #ifdef BINDING_DEBUG
-    fprintf(stderr, "Implicit scalar: %s\n", name.c_str());
+    dprintf(dp_declare, "Implicit scalar: %s\n", name.c_str());
 #endif
     TypeP type = CreateTypeTemplate(name);
     return ExplicitlyDefine(name, type, is_static, is_shared);
@@ -379,7 +380,7 @@ TypeP ImplicitlyDefineArray(const std::string& name,
                             bool is_shared)
 {
 #ifdef BINDING_DEBUG
-    fprintf(stderr, "Implicit array: %s\n", name.c_str());
+    dprintf(dp_declare, "Implicit array: %s\n", name.c_str());
 #endif
     TypeP type = CreateTypeTemplate(name);
     type->dimensions.resize(num_dimensions,
@@ -405,7 +406,7 @@ ctxp ExplicitlyDefine_C(const std::string& name, TypeP type,
     const std::string basename = BasUCASE(StripTypeSuffix(name));
     
 #ifdef BINDING_DEBUG
-    fprintf(stderr, "Defining '%s' as '%s'%s%s\n",
+    dprintf(dp_declare, "Defining '%s' as '%s'%s%s\n",
         name.c_str(),
         type->Dump().c_str(),
         is_static ? " (static)":"",

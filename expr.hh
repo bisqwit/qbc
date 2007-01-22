@@ -1,7 +1,7 @@
 #ifndef bqtExprHH
 #define bqtExprHH
 
-//#define BINDING_DEBUG
+#define BINDING_DEBUG
 
 #include <string>
 #include <vector>
@@ -29,6 +29,8 @@ public:
     {
         return this;
     }
+
+    virtual void Compile(const Scope& scope);
 };
 
 class expr_string: public expr
@@ -43,6 +45,8 @@ public:
     virtual bool is_const() const  { return true; }
     
     const std::string& get() const { return value; }
+
+    virtual void Compile(const Scope& scope);
 };
 
 class expr_number: public expr
@@ -75,6 +79,9 @@ private:
         int_val = i;
         type = (i < -32768 || i > 32767) ? TypeLng : TypeInt;
     }
+
+public:
+    virtual void Compile(const Scope& scope);
 };
 
 
@@ -88,6 +95,8 @@ public:
     virtual TypeP get_type() const;
 
     virtual exprp optimized();
+
+    virtual void Compile(const Scope& scope);
 };
 
 class expr_binary: public expr
@@ -101,6 +110,8 @@ public:
     /* Note: IMP and EQV have been eliminated in the parse phase. */
 
     virtual exprp optimized();
+
+    virtual void Compile(const Scope& scope);
 };
 
 class expr_label: public expr
@@ -114,6 +125,8 @@ public:
     virtual TypeP get_type() const { return 0; }
     
     long double get_label() const { return label; }
+
+    virtual void Compile(const Scope& scope);
 };
 
 class expr_userfun: public expr
@@ -130,6 +143,8 @@ public:
     virtual TypeP get_type() const { return type; }
     
     friend class expr_var;
+
+    virtual void Compile(const Scope& scope);
 };
 
 class expr_builtin_numeric: public expr
@@ -150,6 +165,8 @@ public:
     virtual TypeP get_type() const;
 
     virtual exprp optimized();
+
+    virtual void Compile(const Scope& scope);
 };
 
 class expr_builtin_string: public expr
@@ -173,16 +190,8 @@ public:
     virtual TypeP get_type() const { return TypeStr; }
 
     virtual exprp optimized();
-};
 
-class expr_coordinate: public expr
-{
-    bool step;
-    exprp x, y;
-public:
-    virtual TypeP get_type() const { return 0; }
-
-    virtual bool is_const() const { return x->is_const() && y->is_const(); }
+    virtual void Compile(const Scope& scope);
 };
 
 /* These can only occur in select-case */
@@ -194,10 +203,12 @@ public:
     virtual TypeP get_type() const { return 0; }
 
     virtual bool is_const() const { return true; }
+
+    virtual void Compile(const Scope& scope);
 };
 class expr_caseis: public expr
 {
-    QBtoken token;
+    QBtoken token; // relational comparison operator
     exprp ref;
 public:
     expr_caseis(QBtoken t, exprp r) : token(t), ref(r){ }
@@ -205,6 +216,8 @@ public:
     virtual TypeP get_type() const { return 0; }
 
     virtual bool is_const() const { return ref->is_const(); }
+
+    virtual void Compile(const Scope& scope);
 };
 class expr_caserange: public expr
 {
@@ -215,6 +228,8 @@ public:
     virtual TypeP get_type() const { return 0; }
 
     virtual bool is_const() const { return min->is_const() && max->is_const(); }
+
+    virtual void Compile(const Scope& scope);
 };
 class expr_caseor: public expr
 {
@@ -225,6 +240,8 @@ public:
     virtual TypeP get_type() const { return 0; }
 
     virtual bool is_const() const { return a->is_const() && b->is_const(); }
+
+    virtual void Compile(const Scope& scope);
 };
 
 
@@ -253,6 +270,8 @@ public:
     void set_type(TypeP t) { type=t; }
     
     autoptr<expr_userfun> convert_to_functioncall(TypeP type) const;
+
+    virtual void Compile(const Scope& scope);
 };
 
 class expr_returnvalueholder: public expr_var
@@ -260,6 +279,8 @@ class expr_returnvalueholder: public expr_var
 public :
     explicit expr_returnvalueholder(const std::string& n)
         : expr_var(n) { }
+
+    virtual void Compile(const Scope& scope);
 };
 
 class expr_lbound: public expr
@@ -277,6 +298,8 @@ public:
         // Return true if "name" is a $STATIC array, false otherwise.
         return false;
     }
+
+    virtual void Compile(const Scope& scope);
 };
 
 class expr_ubound: public expr
@@ -294,6 +317,8 @@ public:
         // Return true if "name" is a $STATIC array, false otherwise.
         return false;
     }
+
+    virtual void Compile(const Scope& scope);
 };
 
 

@@ -251,7 +251,7 @@ static void VerifyLabels(const Scope& scope)
         i = scope.labels.begin(); i != scope.labels.end(); ++i)
     {
         if(!i->second.defined)
-            fprintf(stderr, "Error: Label %lg not defined\n", i->first);
+            fprintf(stderr, "Error: Label %Lg not defined\n", i->first);
     }
 }
 
@@ -319,19 +319,259 @@ void Compile(stmtp main_codep,
     }
 }
 
-void stmt_if::Compile(const Scope& scope) { stmt::Compile(scope); }
+void stmt_if::Compile(const Scope& scope)
+{
+    if(!thenp && elsep && elseifp.empty())
+    {
+        std::cout << "if(!("; condition->Compile(scope);
+        std::cout << ")) {\n"; CompileCode(elsep, scope);
+        std::cout << "}\n";
+    }
+    else
+    {
+        std::cout << "if("; condition->Compile(scope);
+        std::cout << ") {\n";
+            if(thenp) CompileCode(thenp, scope);
+        std::cout << "}";
+        for(std::list<std::pair<exprp, stmtp> >::const_iterator
+            i = elseifp.begin(); i != elseifp.end(); ++i)
+        {
+            std::cout << " else if("; i->first->Compile(scope);
+            std::cout << ") {\n";
+            if(i->second) CompileCode(i->second, scope);
+            std::cout << "}";
+        }
+        if(elsep)
+        {
+            std::cout << " else {\n";
+            CompileCode(elsep, scope);
+            std::cout << "}";
+        }
+        std::cout << "\n";
+    }
+}
+void stmt_doloop::Compile(const Scope& scope)
+{
+    if(precondition)
+    {
+        std::cout << "while("; precondition->Compile(scope); std::cout << ")\n{\n";
+    }
+    else if(!postcondition)
+        std::cout << "for(;;)\n{\n";
+    else
+        std::cout << "do {\n";
+
+    CompileCode(bodyp, scope);
+    
+    if(postcondition)
+    {
+        if(precondition)
+        {
+            std::cout << "if("; postcondition->Compile(scope);
+            std::cout << ") break;\n";
+        }
+        else
+        {
+            std::cout << "} while("; postcondition->Compile(scope);
+            std::cout << ");\n";
+        }
+    }
+    else
+        std::cout << "}\n";
+}
+void stmt_for::Compile(const Scope& scope)
+{
+    static unsigned ForCounter=0;
+    char ForTempName[64]; sprintf(ForTempName, "FORTEMP%u", ForCounter);
+    
+    bool nonconst_step = true;
+    QBtoken step_operator = (QBtoken)'<';
+    
+    if(!step)
+        nonconst_step = false;
+    else
+    {
+        if(expr_number* num = dynamic_cast<expr_number*> (&*step))
+        {
+            nonconst_step = false;
+            if(num < 0) step_operator = (QBtoken)'>';
+        }
+    }
+    
+    std::pair<std::string, std::string> ForTemp;
+    if(nonconst_step)
+    {
+        ForTemp = GetTypeBaseNames(*step->get_type(), ForTempName);
+    }
+    
+    if(nonconst_step)
+    {
+        std::cout << "{const " << ForTemp.first << " " << ForTempName << " = ";
+        step->Compile(scope);
+        std::cout << ";\n";
+    }
+    std::cout << "for(";
+        stmt_let(var, begin).Compile(scope); // it appends a semicolon, too.
+        if(nonconst_step)
+        {
+            std::cout << "(" << ForTempName << " < 0 ? (";
+            //negative step?
+                var->Compile(scope); std::cout << " > "; end->Compile(scope);
+            std::cout << ") : (";
+            //positive step?
+                var->Compile(scope); std::cout << " < "; end->Compile(scope);
+            std::cout << ")";
+        }
+        else
+        {
+            expr_binary(step_operator, var, end).Compile(scope);
+        }
+        
+        std::cout << "; ";
+        
+        var->Compile(scope);
+        if(!step)
+            { std::cout << " += 1 "; }
+        else if(nonconst_step)
+            { std::cout << " += " << ForTempName; }
+        else
+            { std::cout << " += "; step->Compile(scope); }
+    std::cout << ")\n{\n";
+        CompileCode(bodyp, scope);
+    if(nonconst_step) std::cout << "}";
+    std::cout << "}\n";
+}
+void stmt_let::Compile(const Scope& scope)
+{
+    target->Compile(scope);
+    std::cout << " = ";
+    value->Compile(scope);
+    std::cout << ";\n";
+}
 void stmt_select::Compile(const Scope& scope) { stmt::Compile(scope); }
-void stmt_doloop::Compile(const Scope& scope) { stmt::Compile(scope); }
-void stmt_for::Compile(const Scope& scope) { stmt::Compile(scope); }
 void stmt_return::Compile(const Scope& scope) { stmt::Compile(scope); }
 void stmt_goto::Compile(const Scope& scope) { stmt::Compile(scope); }
 void stmt_gosub::Compile(const Scope& scope) { stmt::Compile(scope); }
 void stmt_restore::Compile(const Scope& scope) { stmt::Compile(scope); }
 void stmt_read::Compile(const Scope& scope) { stmt::Compile(scope); }
-void stmt_let::Compile(const Scope& scope) { stmt::Compile(scope); }
 void stmt_print::Compile(const Scope& scope) { stmt::Compile(scope); }
 void stmt_input::Compile(const Scope& scope) { stmt::Compile(scope); }
 void stmt_fileopen::Compile(const Scope& scope) { stmt::Compile(scope); }
 void stmt_redim::Compile(const Scope& scope) { stmt::Compile(scope); }
 void stmt_subcall::Compile(const Scope& scope) { stmt::Compile(scope); }
 void stmt_label::Compile(const Scope& scope) { stmt::Compile(scope); }
+
+void expr_string::Compile(const Scope& scope)
+{
+    std::cout << CompileStringConst(this->value);
+}
+void expr_number::Compile(const Scope& scope)
+{
+    if(is_int())
+        std::cout << get_i();
+    else
+        std::cout << get_f();
+}
+void expr_unary::Compile(const Scope& scope)
+{
+    std::cout << "(";
+    switch(token)
+    {
+        case NOT:           std::cout << "~"; break;
+        case (QBtoken)'-':  std::cout << "-"; break;
+        default: assert(!"unexpected expr_unary token");
+    }
+    p->Compile(scope);
+    std::cout << ")";
+}
+void expr_binary::Compile(const Scope& scope)
+{
+    std::string fucast, funame, cast0, op, cast1, finish;
+
+    switch(token)
+    {
+        case XOR:             op = "^";
+            FinishInteger:
+                //if(!p0->is_int()) cast0 = "(long)";
+                //if(!p1->is_int()) cast1 = "(long)";
+                break;
+        case OR:              op = "|"; goto FinishInteger;
+        case AND:             op = "&"; goto FinishInteger;
+        case (QBtoken)'>':    op = ">";
+            FinishCompare:
+                fucast = "(";
+                finish = " ? -1 : 0)";
+                break;
+        case (QBtoken)'<':    op = "<"; goto FinishCompare;
+        case (QBtoken)'=':    op = "="; goto FinishCompare;
+        case NOTEQUAL:        op = "!="; goto FinishCompare;
+        case LESSOREQUAL:     op = "<="; goto FinishCompare;
+        case GREATEROREQUAL:  op = ">="; goto FinishCompare;
+        case (QBtoken)'+':    op = "+"; break;
+        case (QBtoken)'-':    op = "-"; break;
+        case MOD:             op = "="; break;
+        case (QBtoken)'\\':   op = "/"; cast0 = cast1 = "(BAS_LNG)"; break;
+        case (QBtoken)'*':    op = "*"; break;
+        case (QBtoken)'/':    op = "/"; cast1 = "(BAS_DBL)"; break;
+        case (QBtoken)'^':    funame = "pow("; op=","; finish=")"; break;
+        default: assert(!"unexpected expr_binary token");
+    }
+    std::cout << fucast << funame << "("
+              << cast0 << "("; p0->Compile(scope); std::cout << ")"
+              << op
+              << cast1 << "("; p1->Compile(scope); std::cout << ")"
+              << finish
+              << ")";
+}
+void expr_userfun::Compile(const Scope& scope) { expr::Compile(scope); }
+void expr_builtin_numeric::Compile(const Scope& scope) { expr::Compile(scope); }
+void expr_builtin_string::Compile(const Scope& scope) { expr::Compile(scope); }
+void expr_lbound::Compile(const Scope& scope) { expr::Compile(scope); }
+void expr_ubound::Compile(const Scope& scope) { expr::Compile(scope); }
+// SPECIALS
+void expr_label::Compile(const Scope& scope) { expr::Compile(scope); }
+void expr_caseelse::Compile(const Scope& scope) { expr::Compile(scope); }
+void expr_caseis::Compile(const Scope& scope) { expr::Compile(scope); }
+void expr_caserange::Compile(const Scope& scope) { expr::Compile(scope); }
+void expr_caseor::Compile(const Scope& scope) { expr::Compile(scope); }
+// LVALUES
+void expr_var::Compile(const Scope& scope)
+{
+    assert(type);
+    
+    const std::pair<std::string, std::string>
+        base = GetTypeBaseNames(*type, name);
+
+    switch(type->arraytype)
+    {
+        case TypeInfo::NotArray:
+            std::cout << base.second;
+            break;
+        case TypeInfo::StaticArray:
+            std::cout << CPP_ARRAY_NAME(base.second);
+            for(unsigned a=0; a<indices.size(); ++a)
+            {
+                std::cout << '[';
+                indices[a]->Compile(scope);
+                std::cout << ']';
+            }
+            break;
+        case TypeInfo::DynamicArray:
+        case TypeInfo::ParamArray:
+            std::cout << CPP_ARRAY_NAME(base.second);
+            std::cout << ".Index(";
+            for(unsigned a=0; a<indices.size(); ++a)
+            {
+                if(a > 0) std::cout << ", ";
+                indices[a]->Compile(scope);
+            }
+            std::cout << ")";
+            break;
+    }
+    if(hasmember())
+    {
+        std::cout << '.';
+        member->Compile(scope);
+    }
+}
+void expr_returnvalueholder::Compile(const Scope& scope) { expr::Compile(scope); }
