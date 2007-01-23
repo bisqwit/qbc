@@ -869,6 +869,8 @@ public:
                         if(tok != DO)
                         {
                             LambdaExpectNumExpr(__ref(expr), );
+                            if(tok == DOUNTIL)
+                                ctx.exp_result = new expr_unary(NOT, ctx.exp_result);
                             doloop_stmt->precondition = ctx.exp_result;
                         }
                         LambdaExpectSubRule(__ref(separator), break);
@@ -877,7 +879,8 @@ public:
                         while(__ref(longstatement).parse(scan));
 
                         doloop_stmt->bodyp = ctx.stm_result;
-                        switch(scan.get())
+                        QBtoken tok2 = scan.get();
+                        switch(tok2)
                         {
                             case LOOP: break;
                             case LOOPWHILE:
@@ -885,6 +888,8 @@ public:
                                 if(tok == DO)
                                 {
                                     LambdaExpectNumExpr(__ref(expr), break);
+                                    if(tok2 == LOOPUNTIL)
+                                        ctx.exp_result = new expr_unary(NOT, ctx.exp_result);
                                     doloop_stmt->postcondition = ctx.exp_result;
                                     break;
                                 }
@@ -945,6 +950,7 @@ public:
                                     LambdaExpectToken(IDENTIFIER, return false);
                                     param.name     = scan.GetInfo().str;
                                     param.is_array = false;
+                                    param.was_modified = true; // assume worst
                                     if(tk('(').parse(scan))
                                     {
                                         tq(')').parse(scan);
@@ -1144,7 +1150,7 @@ public:
                     {
                         /* Translate into GOTO */
                         DoNumericLabelRef(scan);
-                        SetStmt(new stmt_goto(ctx.exp_result));
+                        SetStmt(new stmt_goto(GOTO, ctx.exp_result));
                         got_stmt = true;
                         
                         while(tk(COLONCHAR).parse(scan));
@@ -1327,11 +1333,14 @@ public:
                         if(tok != DO)
                         {
                             LambdaExpectNumExpr(__ref(expr), );
+                            if(tok == DOUNTIL)
+                                ctx.exp_result = new expr_unary(NOT, ctx.exp_result);
                             doloop_stmt->precondition = ctx.exp_result;
                         }
                         LambdaExpectSubRule(__ref(colonchars_shortstatements_and_colonchar), break);
                         doloop_stmt->bodyp = ctx.stm_result;
-                        switch(scan.get())
+                        QBtoken tok2 = scan.get();
+                        switch(tok2)
                         {
                             case LOOP: break;
                             case LOOPWHILE:
@@ -1339,6 +1348,8 @@ public:
                                 if(tok == DO)
                                 {
                                     LambdaExpectNumExpr(__ref(expr), break);
+                                    if(tok2 == LOOPUNTIL)
+                                        ctx.exp_result = new expr_unary(NOT, ctx.exp_result);
                                     doloop_stmt->postcondition = ctx.exp_result;
                                     break;
                                 }
@@ -1394,6 +1405,7 @@ public:
                     }
                     if(prev)
                         ctx.exp_result = new expr_caseor(prev, ctx.exp_result);
+                    prev = ctx.exp_result;
                     
                     if(!tk(',').parse(scan)) break;
                 }
@@ -1575,14 +1587,9 @@ public:
                         
                         case RESTORE:
                             if(__ref(anylabeltarget).parse(scan))
-                            {
-                                  expr_label* i = dynamic_cast<expr_label*> (&*ctx.exp_result);
-                                  SetStmt(new stmt_restore(i->get_label()));
-                            }
+                                  SetStmt(new stmt_goto(RESTORE, ctx.exp_result));
                             else
-                            {
-                                  SetStmt(new stmt_restore(0));
-                            }
+                                  SetStmt(new stmt_goto(RESTORE, 0));
                             return true;
                             
                         case READ:
@@ -1736,8 +1743,13 @@ public:
                             SetStmt(new stmt_return(RETURN, ctx.exp_result));
                             return true;
                         case GOSUB:
-                        case GOTO: return LambdaParseBody(
-                            __ref(anylabeltarget));
+                            LambdaExpectSubRule(__ref(anylabeltarget), break);
+                            SetStmt(new stmt_goto(GOSUB, ctx.exp_result));
+                            return true;
+                        case GOTO:
+                            LambdaExpectSubRule(__ref(anylabeltarget), break);
+                            SetStmt(new stmt_goto(GOTO, ctx.exp_result));
+                            return true;
 
                         /* graphics commands */
                         
@@ -2160,9 +2172,11 @@ public:
                             '(' >> __ref(num_expr) >> ')'
                                 >> tk(GOSUB) >> __ref(anylabeltarget)
                              );
-                        case ON_ERROR: return LambdaParseBody(
-                            tk(GOTO) >> __ref(anylabeltarget)
-                             );
+                        case ON_ERROR:
+                            if(!tq(GOTO).parse(scan)) break;
+                            LambdaExpectSubRule(__ref(anylabeltarget), break);
+                            SetStmt(new stmt_goto(ON_ERROR, ctx.exp_result));
+                            return true;
                         case ON:
                         {
                             LambdaExpectNumExpr(__ref(expr), break);
@@ -2184,13 +2198,12 @@ public:
                                 
                                 if(is_goto)
                                     select_stmt->cases.push_back(
-                                        std::make_pair(ex, new stmt_goto(tg)));
+                                        std::make_pair(ex, new stmt_goto(GOTO, tg)));
                                 else
                                     select_stmt->cases.push_back(
-                                        std::make_pair(ex, new stmt_gosub(tg)));
+                                        std::make_pair(ex, new stmt_goto(GOSUB, tg)));
                                 
                                 if(!tk(',').parse(scan)) break;
-                                ++value;
                             }
                             SetStmt(&*select_stmt);
                             return true;

@@ -117,7 +117,7 @@ long double DeclareAsLabelInCurrentScope(const std::string& varname, bool is_def
                 i = scope.labelnames.find(__ref(varname));
             if(i != scope.labelnames.end())
             {
-                if(&scope == &*RootScope && __ctx(is_definition)) throw (long double)-1;
+                //if(&scope == &*RootScope && __ctx(is_definition)) throw (long double)-1;
                 throw i->second;
             }
         });
@@ -141,7 +141,11 @@ bool AnchorLabelHere(const long double l)
                 i = scope.labels.find(__ctx(l));
             if(i != scope.labels.end())
             {
-                if(i->second.defined) throw false;
+                if(i->second.defined)
+                {
+                    dprintf(dp_declare, "Label %Lg already defined\n", i->first);
+                    throw false;
+                }
                 i->second.defined = true;
                 i->second.dataptr = global_data.size();
                 throw true;
@@ -153,6 +157,7 @@ bool AnchorLabelHere(const long double l)
         return res;
     }
     LabelDef& def = CurrentScope->labels[l];
+    dprintf(dp_declare, "Defining label %Lg\n", l);
     def.defined = true;
     def.dataptr = global_data.size();
     return true;
@@ -602,6 +607,11 @@ static void ImportSubScope(ScopeP& subscope, Scope::ScopeDef& def)
         const lambda void (TypeFlagSet& s) { s.is_global_array=true; } );
 }
 
+static void AnalyzeSubParamUsage()
+{
+    
+}
+
 void EnterSubFuncScope(const std::string& name)
 {
     const std::string basename = BasUCASE(StripTypeSuffix(name));
@@ -662,7 +672,10 @@ void ExitSubFuncScope(const std::string& name, stmtp code)
     assert(rootscope->subroutines.find(basename) != rootscope->subroutines.end());
     assert(rootscope->subroutines[basename]);
 
-    rootscope->subroutines[basename]->code = code;
+    SubFuncP sub = rootscope->subroutines[basename];
+    sub->code = code;
+    
+    AnalyzeSubParamUsage(sub);
     
     std::list<std::string> listing;
     

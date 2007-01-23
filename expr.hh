@@ -14,6 +14,15 @@ typedef autoptr<class expr> exprp;
 #include "tokens.hh"
 #include "symtables.hh"
 
+enum ExprCompileDefs
+{
+    exprdef_nothingparticular,
+    exprdef_may_produce_char_from_string,
+    exprdef_cast_to_int,
+    exprdef_membername,
+    exprdef_pure_condition
+};
+
 class expr: public ptrable
 {
 public:
@@ -25,12 +34,15 @@ public:
     virtual TypeP get_type() const = 0;
     virtual bool is_const() const { return false; }
 
+    virtual bool MayErr() const { return true; }
+    virtual bool IsComparison() const { return false; }
+
     virtual exprp optimized()
     {
         return this;
     }
 
-    virtual void Compile(const Scope& scope);
+    virtual void Compile(const Scope& scope, ExprCompileDefs defs=exprdef_nothingparticular);
 };
 
 class expr_string: public expr
@@ -46,25 +58,27 @@ public:
     
     const std::string& get() const { return value; }
 
-    virtual void Compile(const Scope& scope);
+    virtual void Compile(const Scope& scope, ExprCompileDefs defs);
+    virtual bool MayErr() const { return false; }
 };
 
 class expr_number: public expr
 {
+    typedef long long int itype;
+    typedef long double ftype;
     TypeP type;
-    long long int int_val;
-    long double float_val;
-    // TODO: value here.
+    itype int_val;
+    ftype float_val;
 public:
     expr_number() : type(TypeInt), int_val(0), float_val(0) { }
     expr_number(long long int i) { InitIntImpl(i); }
     expr_number(long int i)      { InitIntImpl(i); }
     expr_number(int i)           { InitIntImpl(i); }
-    expr_number(long long int i, TypeP t) : type(t),int_val(i),float_val() {}
-    expr_number(long int i, TypeP t)      : type(t),int_val(i),float_val() {}
-    expr_number(int i, TypeP t)           : type(t),int_val(i),float_val() {}
-    expr_number(long double f, TypeP t=TypeDbl)   : type(t),int_val(),float_val(f) {}
-    expr_number(double f, TypeP t=TypeDbl)        : type(t),int_val(),float_val(f) {}
+    expr_number(long long int i, TypeP t) : type(t),int_val(i),float_val(i) {}
+    expr_number(long int i, TypeP t)      : type(t),int_val(i),float_val(i) {}
+    expr_number(int i, TypeP t)           : type(t),int_val(i),float_val(i) {}
+    expr_number(long double f, TypeP t=TypeDbl)   : type(t),int_val((itype)f),float_val(f) {}
+    expr_number(double f, TypeP t=TypeDbl)        : type(t),int_val((itype)f),float_val(f) {}
 
     virtual TypeP get_type() const { return type; }
     virtual bool is_const() const  { return true; }
@@ -81,12 +95,14 @@ private:
     }
 
 public:
-    virtual void Compile(const Scope& scope);
+    virtual void Compile(const Scope& scope, ExprCompileDefs defs);
+    virtual bool MayErr() const { return false; }
 };
 
 
 class expr_unary: public expr
 {
+public:
     QBtoken token;
     exprp p;
 public:
@@ -96,7 +112,10 @@ public:
 
     virtual exprp optimized();
 
-    virtual void Compile(const Scope& scope);
+    virtual void Compile(const Scope& scope, ExprCompileDefs defs);
+    virtual bool MayErr() const { return false; }
+
+    virtual bool IsComparison() const { return token==NOT && p->IsComparison(); }
 };
 
 class expr_binary: public expr
@@ -111,7 +130,9 @@ public:
 
     virtual exprp optimized();
 
-    virtual void Compile(const Scope& scope);
+    virtual void Compile(const Scope& scope, ExprCompileDefs defs);
+
+    virtual bool IsComparison() const;
 };
 
 class expr_label: public expr
@@ -126,7 +147,8 @@ public:
     
     long double get_label() const { return label; }
 
-    virtual void Compile(const Scope& scope);
+    virtual void Compile(const Scope& scope, ExprCompileDefs defs);
+    virtual bool MayErr() const { return false; }
 };
 
 class expr_userfun: public expr
@@ -144,7 +166,7 @@ public:
     
     friend class expr_var;
 
-    virtual void Compile(const Scope& scope);
+    virtual void Compile(const Scope& scope, ExprCompileDefs defs);
 };
 
 class expr_builtin_numeric: public expr
@@ -166,7 +188,7 @@ public:
 
     virtual exprp optimized();
 
-    virtual void Compile(const Scope& scope);
+    virtual void Compile(const Scope& scope, ExprCompileDefs defs);
 };
 
 class expr_builtin_string: public expr
@@ -191,7 +213,7 @@ public:
 
     virtual exprp optimized();
 
-    virtual void Compile(const Scope& scope);
+    virtual void Compile(const Scope& scope, ExprCompileDefs defs);
 };
 
 /* These can only occur in select-case */
@@ -204,10 +226,11 @@ public:
 
     virtual bool is_const() const { return true; }
 
-    virtual void Compile(const Scope& scope);
+    virtual void Compile(const Scope& scope, ExprCompileDefs defs);
 };
 class expr_caseis: public expr
 {
+public:
     QBtoken token; // relational comparison operator
     exprp ref;
 public:
@@ -217,10 +240,11 @@ public:
 
     virtual bool is_const() const { return ref->is_const(); }
 
-    virtual void Compile(const Scope& scope);
+    virtual void Compile(const Scope& scope, ExprCompileDefs defs);
 };
 class expr_caserange: public expr
 {
+public:
     exprp min, max;
 public:
     expr_caserange(exprp mi, exprp ma) : min(mi), max(ma) { }
@@ -229,10 +253,11 @@ public:
 
     virtual bool is_const() const { return min->is_const() && max->is_const(); }
 
-    virtual void Compile(const Scope& scope);
+    virtual void Compile(const Scope& scope, ExprCompileDefs defs);
 };
 class expr_caseor: public expr
 {
+public:
     exprp a,b;
 public:
     expr_caseor(exprp aa, exprp bb) : a(aa),b(bb) { }
@@ -241,7 +266,7 @@ public:
 
     virtual bool is_const() const { return a->is_const() && b->is_const(); }
 
-    virtual void Compile(const Scope& scope);
+    virtual void Compile(const Scope& scope, ExprCompileDefs defs);
 };
 
 
@@ -271,7 +296,13 @@ public:
     
     autoptr<expr_userfun> convert_to_functioncall(TypeP type) const;
 
-    virtual void Compile(const Scope& scope);
+    virtual void Compile(const Scope& scope, ExprCompileDefs defs);
+    virtual bool MayErr() const
+    {
+        for(unsigned a=0; a<indices.size(); ++a)
+            if(indices[a]->MayErr()) return true;
+        return false;
+    }
 };
 
 class expr_returnvalueholder: public expr_var
@@ -280,7 +311,8 @@ public :
     explicit expr_returnvalueholder(const std::string& n)
         : expr_var(n) { }
 
-    virtual void Compile(const Scope& scope);
+    virtual void Compile(const Scope& scope, ExprCompileDefs defs);
+    virtual bool MayErr() const { return false; }
 };
 
 class expr_lbound: public expr
@@ -299,7 +331,7 @@ public:
         return false;
     }
 
-    virtual void Compile(const Scope& scope);
+    virtual void Compile(const Scope& scope, ExprCompileDefs defs);
 };
 
 class expr_ubound: public expr
@@ -318,7 +350,7 @@ public:
         return false;
     }
 
-    virtual void Compile(const Scope& scope);
+    virtual void Compile(const Scope& scope, ExprCompileDefs defs);
 };
 
 

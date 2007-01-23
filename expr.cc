@@ -111,6 +111,25 @@ TypeP expr_binary::get_type() const
     return TypeDbl;
 }
 
+bool expr_binary::IsComparison() const
+{
+    switch(token)
+    {
+        case '<':
+        case '>':
+        case '=':
+        case LESSOREQUAL:
+        case GREATEROREQUAL:
+        case NOTEQUAL:
+            return true;
+        case AND:
+        case OR:
+            return p0->IsComparison() || p1->IsComparison();
+        default: break;
+    }
+    return false;
+}
+
 exprp expr_binary::optimized()
 {
     expr_string* s0 = dynamic_cast<expr_string*> (&*p0);
@@ -266,7 +285,7 @@ autoptr<expr_userfun> expr_var::convert_to_functioncall(TypeP type) const
 }
 
 
-void expr::Compile(const Scope& scope)
+void expr::Compile(const Scope& scope, ExprCompileDefs)
 {
     std::cout << "    /* Compilation of "
               << typenameof(*this)

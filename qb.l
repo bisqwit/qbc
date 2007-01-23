@@ -423,6 +423,7 @@ FN[a-z][a-z0-9]*[!#%$&]? {
     char*endp;
     yylval.number  = (strtoll(yytext+2,&endp,16));
     yylval.numtype = *endp ? *endp : '%';
+    //fprintf(stderr, "-> %Lg\n", yylval.number);
     Return NUMBER;
   }
 

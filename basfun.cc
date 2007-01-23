@@ -13,7 +13,7 @@ long long int BasMODop(long long int a, long long int b)
     
     if(b == 0)
     {
-        // TODO: ERROR
+        B_ERROR(11); // Division by zero
     }
     
     long long int result = a % b;
@@ -22,19 +22,18 @@ long long int BasMODop(long long int a, long long int b)
 
 long long int BasCINT(long double a)
 {
-    if(a > 32767 || a < -32768)
-    {
-        // TODO: ERROR
-    }
+    if(a > 32767 || a < -32768) { B_ERROR(6); /* OVERFLOW */ }
+    return (long long int)floorl(a + 0.5);
+}
+long long int BasCLNG(long double a)
+{
+    if(a > 0x7FFFFFFFL || a < -0x80000000UL) { B_ERROR(6); /* OVERFLOW */ }
     return (long long int)floorl(a + 0.5);
 }
 
 long long int BasINT(long double a)
 {
-    if(a > 32767 || a < -32768)
-    {
-        // TODO: ERROR
-    }
+    if(a > 32767 || a < -32768) { B_ERROR(6); /* OVERFLOW */ }
     return (long long int)(a);
 }
 
@@ -91,7 +90,7 @@ const std::string BasCHRs(long long int a)
 {
     if(a < 0 || a > 255)
     {
-        // TODO: ERROR "invalid function call"
+        B_ERROR(5); // Invalid function call
     }
 
     std::string s;

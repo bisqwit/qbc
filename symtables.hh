@@ -101,6 +101,16 @@ public:
     VarContextDef(): type(),is_static(false),is_shared(false), is_param(false) {}
 };
 
+class SubParamUsageReport
+{
+    struct ParamUsage
+    {
+        bool AssignedTo;
+        std::set<std::pair<SubFuncP, unsigned/*param index*/> > PassedAsParam;
+    };
+    std::vector<unsigned, ParamUsage> report;
+};
+
 /* SUB, FUNCTION, DEF FN */
 struct SubRoutine: public ptrable
 {
@@ -110,7 +120,9 @@ struct SubRoutine: public ptrable
         TypeP       type;
         bool        is_array;
         enum { ByRef, ByVal, Seg } passconvention;
-        
+        bool        was_modified; // If the param is never modified,
+                                  // It can be modified into ByVal.
+
         ParamSpec() : name(), type(), passconvention(ByRef) { }
         
         void SetByval() { passconvention=ByVal; }
@@ -126,6 +138,8 @@ struct SubRoutine: public ptrable
     std::string linkername; // ALIAS
     
     ScopeP sub_scope;
+    
+    SubParamUsageReport params_usage;
 
 public:
     SubRoutine(): returntype(), params(), is_static(false),

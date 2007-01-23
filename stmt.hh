@@ -17,7 +17,11 @@ public:
     virtual ~stmt();
     
     void set_prev(stmtp p) { prev=p; }
+    
     const stmtp& get_prev() const { return prev; }
+    
+    virtual bool MayErr() const { return true; }
+    
     virtual void Compile(const Scope& scope);
 };
 
@@ -32,6 +36,11 @@ public:
     stmtp elsep;
 public:
     virtual void Compile(const Scope& scope);
+    virtual bool MayErr() const
+    {
+        /* FIXME: Error may happen in elseifs too */
+        return condition->MayErr();
+    }
 };
 class stmt_select: public stmt
 {
@@ -42,6 +51,9 @@ public:
              > cases;
 public:
     virtual void Compile(const Scope& scope);
+    virtual bool MayErr() const { return ref->MayErr(); }
+    
+    bool IsEntirelyIntegerCase() const;
 };
 class stmt_doloop: public stmt
 {
@@ -51,6 +63,8 @@ public:
     stmtp bodyp;
 public:
     virtual void Compile(const Scope& scope);
+    virtual bool MayErr() const { return (precondition&&precondition->MayErr())
+                                     || (postcondition&&postcondition->MayErr()); }
 };
 class stmt_for: public stmt
 {
@@ -60,6 +74,10 @@ public:
     stmtp bodyp;
 public:
     virtual void Compile(const Scope& scope);
+    virtual bool MayErr() const { return var->MayErr()
+                                     || (begin&&begin->MayErr())
+                                     || (end&&end->MayErr())
+                                     || (step&&step->MayErr()); }
 };
 class stmt_return: public stmt
 {
@@ -79,24 +97,10 @@ public:
 class stmt_goto: public stmt
 {
 public:
-    exprp label;
-    stmt_goto(exprp l) : label(l) { }
-public:
-    virtual void Compile(const Scope& scope);
-};
-class stmt_gosub: public stmt
-{
-    exprp label;
-public:
-    stmt_gosub(exprp l) : label(l) { }
-public:
-    virtual void Compile(const Scope& scope);
-};
-class stmt_restore: public stmt
-{
-    long double label;
-public:
-    stmt_restore(long double l): label(l) { }
+    QBtoken token; // GOTO, GOSUB or ON_ERROR, or RESTORE
+    exprp label; // May only be expr_label
+    
+    stmt_goto(QBtoken tok, exprp l) : token(tok), label(l) { }
 public:
     virtual void Compile(const Scope& scope);
 };
@@ -116,6 +120,7 @@ public:
     stmt_let(exprp t, exprp v): target(t), value(v) { }
 public:
     virtual void Compile(const Scope& scope);
+    virtual bool MayErr() const { return target->MayErr() || value->MayErr(); }
 };
 
 class stmt_print: public stmt // PRINT, LPRINT, PRINT #, WRITE #, PRINT USING.
@@ -226,6 +231,7 @@ public:
 
 public:
     virtual void Compile(const Scope& scope);
+    virtual bool MayErr() const { return false; }
 };
 
 #endif

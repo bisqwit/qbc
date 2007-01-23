@@ -1,5 +1,8 @@
 #include "stringfun.hh"
 
+#define B_ERROR(n) fprintf(stderr, "Error %d\n", n);
+
+long long int BasCLNG(long double a);
 long long int BasCINT(long double a);
 long long int BasINT(long double a);
 long long int BasMODop(long long int a, long long int b);

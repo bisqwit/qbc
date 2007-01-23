@@ -1,4 +1,4 @@
-VERSION=0.3.11
+VERSION=0.3.12
 
 include Makefile.sets
 
@@ -30,6 +30,12 @@ ARCHFILES=\
 	hash.hh \
 	dprintf.cc dprintf.hh \
 	tristate autoptr blocksetting \
+	\
+	baslib/bas_inc.hh baslib/bas_inc.cc \
+	baslib/data.cc baslib/data.hh \
+	baslib/error.cc baslib/error.hh \
+	baslib/gosub.cc baslib/gosub.hh \
+	baslib/stream.hh \
 	\
 	clamp/bisq/clamp.y \
 	clamp/bisq/clamp_support.cc \
