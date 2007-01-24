@@ -1,7 +1,7 @@
 #ifndef bqtExprHH
 #define bqtExprHH
 
-#define BINDING_DEBUG
+//#define BINDING_DEBUG
 
 #include <string>
 #include <vector>
@@ -23,6 +23,14 @@ enum ExprCompileDefs
     exprdef_pure_condition
 };
 
+class expr_visitor
+{
+public:
+    virtual ~expr_visitor() {}
+public:
+    virtual void set_func_call(const std::string& name, unsigned param_index) = 0;
+    virtual void expr_visit(exprp e, tristate write_target = false) = 0;
+};
 class expr: public ptrable
 {
 public:
@@ -42,7 +50,9 @@ public:
         return this;
     }
 
-    virtual void Compile(const Scope& scope, ExprCompileDefs defs=exprdef_nothingparticular);
+    virtual void Compile(ExprCompileDefs defs=exprdef_nothingparticular);
+
+    virtual void ForEachSubExpr(expr_visitor& ) {  }
 };
 
 class expr_string: public expr
@@ -58,8 +68,10 @@ public:
     
     const std::string& get() const { return value; }
 
-    virtual void Compile(const Scope& scope, ExprCompileDefs defs);
+    virtual void Compile(ExprCompileDefs defs);
     virtual bool MayErr() const { return false; }
+
+    virtual void ForEachSubExpr(expr_visitor& func);
 };
 
 class expr_number: public expr
@@ -95,8 +107,10 @@ private:
     }
 
 public:
-    virtual void Compile(const Scope& scope, ExprCompileDefs defs);
+    virtual void Compile(ExprCompileDefs defs);
     virtual bool MayErr() const { return false; }
+
+    virtual void ForEachSubExpr(expr_visitor& func);
 };
 
 
@@ -112,27 +126,32 @@ public:
 
     virtual exprp optimized();
 
-    virtual void Compile(const Scope& scope, ExprCompileDefs defs);
+    virtual void Compile(ExprCompileDefs defs);
     virtual bool MayErr() const { return false; }
 
     virtual bool IsComparison() const { return token==NOT && p->IsComparison(); }
+
+    virtual void ForEachSubExpr(expr_visitor& func);
 };
 
 class expr_binary: public expr
 {
+public:
     QBtoken token; 
     exprp p0, p1;
 public:
 	expr_binary(QBtoken tok, exprp a, exprp b) : token(tok), p0(a), p1(b) { }
-
+	
     virtual TypeP get_type() const;
     /* Note: IMP and EQV have been eliminated in the parse phase. */
 
     virtual exprp optimized();
 
-    virtual void Compile(const Scope& scope, ExprCompileDefs defs);
+    virtual void Compile(ExprCompileDefs defs);
 
     virtual bool IsComparison() const;
+
+    virtual void ForEachSubExpr(expr_visitor& func);
 };
 
 class expr_label: public expr
@@ -147,8 +166,10 @@ public:
     
     long double get_label() const { return label; }
 
-    virtual void Compile(const Scope& scope, ExprCompileDefs defs);
+    virtual void Compile(ExprCompileDefs defs);
     virtual bool MayErr() const { return false; }
+
+    virtual void ForEachSubExpr(expr_visitor& func);
 };
 
 class expr_userfun: public expr
@@ -162,11 +183,15 @@ public:
                  TypeP t,
                  const std::vector<exprp>& p) : name(n), type(t), params(p) { }
     
+    const std::string& getname() const { return name; }
+    
     virtual TypeP get_type() const { return type; }
     
     friend class expr_var;
 
-    virtual void Compile(const Scope& scope, ExprCompileDefs defs);
+    virtual void Compile(ExprCompileDefs defs);
+
+    virtual void ForEachSubExpr(expr_visitor& func);
 };
 
 class expr_builtin_numeric: public expr
@@ -188,7 +213,9 @@ public:
 
     virtual exprp optimized();
 
-    virtual void Compile(const Scope& scope, ExprCompileDefs defs);
+    virtual void Compile(ExprCompileDefs defs);
+
+    virtual void ForEachSubExpr(expr_visitor& func);
 };
 
 class expr_builtin_string: public expr
@@ -213,7 +240,9 @@ public:
 
     virtual exprp optimized();
 
-    virtual void Compile(const Scope& scope, ExprCompileDefs defs);
+    virtual void Compile(ExprCompileDefs defs);
+
+    virtual void ForEachSubExpr(expr_visitor& func);
 };
 
 /* These can only occur in select-case */
@@ -226,7 +255,9 @@ public:
 
     virtual bool is_const() const { return true; }
 
-    virtual void Compile(const Scope& scope, ExprCompileDefs defs);
+    virtual void Compile(ExprCompileDefs defs);
+
+    virtual void ForEachSubExpr(expr_visitor& func);
 };
 class expr_caseis: public expr
 {
@@ -240,7 +271,9 @@ public:
 
     virtual bool is_const() const { return ref->is_const(); }
 
-    virtual void Compile(const Scope& scope, ExprCompileDefs defs);
+    virtual void Compile(ExprCompileDefs defs);
+
+    virtual void ForEachSubExpr(expr_visitor& func);
 };
 class expr_caserange: public expr
 {
@@ -253,7 +286,9 @@ public:
 
     virtual bool is_const() const { return min->is_const() && max->is_const(); }
 
-    virtual void Compile(const Scope& scope, ExprCompileDefs defs);
+    virtual void Compile(ExprCompileDefs defs);
+
+    virtual void ForEachSubExpr(expr_visitor& func);
 };
 class expr_caseor: public expr
 {
@@ -266,43 +301,53 @@ public:
 
     virtual bool is_const() const { return a->is_const() && b->is_const(); }
 
-    virtual void Compile(const Scope& scope, ExprCompileDefs defs);
+    virtual void Compile(ExprCompileDefs defs);
+
+    virtual void ForEachSubExpr(expr_visitor& func);
 };
 
 
 class expr_var: public expr
 {
     std::string name;
-    std::vector<exprp> indices;
+    std::vector<exprp> indexes;
+    bool array_as_whole;
     autoptr<expr_var> member;            // NULL if none
     TypeP type;
 public:
-    expr_var(const std::string& n) : name(n) { }
+    expr_var(const std::string& n) : name(n), array_as_whole(false) { }
     
     virtual TypeP get_type() const { return type; }
     virtual bool is_const() const { return false; }
     
-    void addindex(exprp p) { indices.push_back(p); }
+    void addindex(exprp p) { indexes.push_back(p); }
     void addmember(autoptr<expr_var> m) { member = m; }
     
     bool hasmember() const { return member; }
-    bool hasindexes() const { return !indices.empty(); }
-    unsigned numindexes() const { return indices.size(); }
+    bool hasindexes() const { return !indexes.empty(); }
+    unsigned numindexes() const { return indexes.size(); }
+    bool iswholearray() const { return array_as_whole; }
+    void setwholearray(bool b=true) { array_as_whole = b; }
+    
+    bool isarray() const { return iswholearray() || hasindexes(); }
     
     const std::string& getname() const { return name; }
     const autoptr<expr_var>& getmember() const { return member; }
+    const exprp& getindex(unsigned n) const { return indexes[n]; }
     
     void set_type(TypeP t) { type=t; }
     
     autoptr<expr_userfun> convert_to_functioncall(TypeP type) const;
 
-    virtual void Compile(const Scope& scope, ExprCompileDefs defs);
+    virtual void Compile(ExprCompileDefs defs);
     virtual bool MayErr() const
     {
-        for(unsigned a=0; a<indices.size(); ++a)
-            if(indices[a]->MayErr()) return true;
+        for(unsigned a=0; a<indexes.size(); ++a)
+            if(indexes[a]->MayErr()) return true;
         return false;
     }
+
+    virtual void ForEachSubExpr(expr_visitor& func);
 };
 
 class expr_returnvalueholder: public expr_var
@@ -311,17 +356,20 @@ public :
     explicit expr_returnvalueholder(const std::string& n)
         : expr_var(n) { }
 
-    virtual void Compile(const Scope& scope, ExprCompileDefs defs);
+    virtual void Compile(ExprCompileDefs defs);
     virtual bool MayErr() const { return false; }
+
+    virtual void ForEachSubExpr(expr_visitor& func);
 };
 
-class expr_lbound: public expr
+class expr_lubound: public expr
 {
+    QBtoken token;
     exprp var;
     exprp num_index;
 public:
-    expr_lbound(QBtoken, exprp a, exprp b = new expr_number(1))
-        : var(a), num_index(b) { }
+    expr_lubound(QBtoken t, exprp a, exprp b = new expr_number(1))
+        : token(t), var(a), num_index(b) { }
 
     virtual TypeP get_type() const { return TypeLng; }
     virtual bool is_const() const
@@ -331,26 +379,9 @@ public:
         return false;
     }
 
-    virtual void Compile(const Scope& scope, ExprCompileDefs defs);
-};
+    virtual void Compile(ExprCompileDefs defs);
 
-class expr_ubound: public expr
-{
-    exprp var;
-    exprp num_index;
-public:
-    expr_ubound(QBtoken, exprp a, exprp b = new expr_number(1))
-        : var(a), num_index(b) { }
-
-    virtual TypeP get_type() const { return TypeLng; }
-    virtual bool is_const() const
-    {
-        if(!num_index->is_const()) return false;
-        // Return true if "name" is a $STATIC array, false otherwise.
-        return false;
-    }
-
-    virtual void Compile(const Scope& scope, ExprCompileDefs defs);
+    virtual void ForEachSubExpr(expr_visitor& func);
 };
 
 

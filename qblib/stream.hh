@@ -13,7 +13,7 @@ public:
     template<typename T>
     virtual void InputTo(T& target);
     virtual bool Satisfied();
-    static const char* GetRedoMsg() { return "\n?Redo from start;\n" }
+    static const char* GetRedoMsg() { return "\n?Redo from start;\n"; }
 };
 
 #define GET_STREAM_OUTPUT(filenumber_expr)
@@ -27,4 +27,5 @@ class UsingFormatter
 public:
     template<typename T>
     void DoParam(PrintStreamBase& out, const T& value);
+    /* Note: DoParam() can execute B_ERROR(13) (Type mismatch) */
 };

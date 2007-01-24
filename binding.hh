@@ -19,6 +19,7 @@ char  CalcTypeSuffix(const std::string& varname);
 std::string StripTypeSuffix(const std::string& varname);
 
 const ScopeP& GetRootScope();
+const ScopeP& GetCurrentScope();
 
 long double DeclareAsLabelInCurrentScope(const std::string& varname, bool is_definition);
 bool AnchorLabelHere(long double which);
@@ -76,7 +77,10 @@ SubFuncP FindSubFunc(const std::string& name);
 
 void EnterSubFuncScope(const std::string& name);
 void ExitSubFuncScope(const std::string& name, stmtp code);
+void SetCurrentScope(ScopeP scope);
 const std::string GetCurrentSubBaseName();
+
+void AnalyzeSubParamUsage();
 
 
 /* Note: Array definition may fail if a SUB/FUNCTION exists by the same name.

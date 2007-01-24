@@ -23,16 +23,26 @@ SMALL    {font-size:70%}
   <h1>QuickBasic compiler clone</h1>
   <h2 class=level2> 0. Contents </h2>
   
-  This is the documentation of qbc-0.3.12.
+  This is the documentation of qbc-0.3.13.
 <div class=toc><table cellspacing=0 cellpadding=0 class=toc><tr><td width="50%" valign=middle align=left nowrap class=toc>&nbsp;&nbsp;&nbsp;1. <a href="#h0">Purpose</a><br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;1.1. <a href="#h1">Features not omitted</a><br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;1.2. <a href="#h2">Features supported if possible</a><br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;1.3. <a href="#h3">Features not considered to be supported</a><br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;1.4. <a href="#h4">Features which are gained for free</a><br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;1.4.1. <a href="#h5">Memory allocation</a><br></td>
 <td width="50%" valign=middle align=left nowrap class=toc>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;1.4.2. <a href="#h6">Hardware services</a><br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;1.5. <a href="#h7">Extra features</a><br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;1.5.1. <a href="#h8">Multitasking</a><br>&nbsp;&nbsp;&nbsp;2. <a href="#h9">Copying</a><br>&nbsp;&nbsp;&nbsp;3. <a href="#h10">Requirements</a><br>&nbsp;&nbsp;&nbsp;4. <a href="#h11">&quot;I want to start programming&quot;</a><br>&nbsp;&nbsp;&nbsp;5. <a href="#download">Downloading</a><br></td>
 </tr></table></div><H2 id="h0" class="level2"><a name="h0"></a>1. Purpose</H2><div class="level2" id="divh0">
 
-This is a DEVELOPMENT PROJECT. It is NOT A FINISHED PRODUCT.
+<b>This is a DEVELOPMENT PROJECT. It is NOT A FINISHED PRODUCT.</b>
  <p>
-To provide tools for running QuickBASIC programs in
+Purpose is to provide tools for running QuickBASIC programs in
 Linux and other non-MS-DOS -environments.
  <p>
+It currently seems like it will become a QuickBASIC to C++
+translator. In fact, it already translates a large subset
+of QuickBASIC to C++. However, the resulting code is not
+maintainable, and the library which it requires, is not
+finished. But it is being developed, in hopes it will
+one day enable running complicated DOS-specific QuickBASIC programs
+such as <a href="http://bisqwit.iki.fi/src/nesmpaku.bas">this</a>,
+under Linux.
+
+<!--
 Several ideas are, what this should become.
 <ul>
  <li>Interpreter<blockquote>
@@ -84,6 +94,7 @@ Several ideas are, what this should become.
      </ul>
   </li>
 </ul>
+-->
 
 </div><H3 id="h1" class="level3"><a name="h1"></a>1.1. Features not omitted</H3><div class="level3" id="divh1">
 
@@ -197,9 +208,9 @@ go and see <a href="http://www.darkbasic.com/">DarkBasic</a>.
    is at <a href="http://iki.fi/bisqwit/source/qbc.html">http://iki.fi/bisqwit/source/qbc.html</a>.<br>
    Check there for new versions.
 </div> <p align=right><small>Generated from
-       <tt>progdesc.php</tt> (last updated: Fri, 17 Nov 2006 10:16:15 +0200)<br>
+       <tt>progdesc.php</tt> (last updated: Wed, 24 Jan 2007 18:06:38 +0200)<br>
   with <tt>docmaker.php</tt> (last updated: Sun, 12 Jun 2005 06:08:02 +0300)<br>
-  at Wed, 24 Jan 2007 01:47:07 +0200</small>
+  at Thu, 25 Jan 2007 00:27:52 +0200</small>
  </p>
 </body>
 </html>

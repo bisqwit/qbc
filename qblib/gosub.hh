@@ -1,8 +1,6 @@
 #include <list>
 extern std::list<void*> GosubStack;
 
-
-
 #define B_GOSUB(label) \
     { __label__ gosub_return; GosubStack.push_back(&&gosub_return); \
       goto label; gosub_return:; }

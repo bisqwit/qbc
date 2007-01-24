@@ -279,6 +279,9 @@ WRITE      Return WRITE;
 ACCESS     Return ACCESS;
 LOCK       Return LOCK;
 CLOSE      Return CLOSE;
+SEEK       Return SEEK;
+KILL       Return KILL;
+FILES      Return FILES;
 
 	/* Other I/O stuff */
 "LINE INPUT"  Return LINEINPUT;
@@ -410,9 +413,11 @@ FN[a-z][a-z0-9]*[!#%$&]? {
     Return IDENTIFIER;
   }
 
--?{digit}+[%&] {
+[-+]?{digit}+[%&] {
     //fprintf(stderr, "Integer: '%s'\n", yytext);
     char*endp;
+    yylval.had_sign = *yytext=='-' || *yytext=='+';
+    if(*yytext=='+') ++yytext;
     yylval.number  = (strtoll(yytext,&endp,10));
     yylval.numtype = *endp;
     Return NUMBER;
@@ -427,11 +432,13 @@ FN[a-z][a-z0-9]*[!#%$&]? {
     Return NUMBER;
   }
 
--?{digit}+(\.{digit}*)?(e[+-]?{digit}+)?[!#]?   |
--?\.{digit}+(e[+-]?{digit}+)?[!#]? {
+[-+]?{digit}+(\.{digit}*)?(e[+-]?{digit}+)?[!#]?   |
+[-+]?\.{digit}+(e[+-]?{digit}+)?[!#]? {
     char*endp;
-    yylval.number  = (strtold(yytext,&endp));
-    yylval.numtype = *endp ? *endp : '!';
+    yylval.had_sign = *yytext=='-' || *yytext=='+';
+    if(*yytext=='+') ++yytext;
+    yylval.number   = (strtold(yytext,&endp));
+    yylval.numtype  = *endp ? *endp : '!';
     Return NUMBER;
   }
 

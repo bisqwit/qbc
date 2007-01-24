@@ -4,6 +4,7 @@
 #include "hash.hh"
 #include "autoptr"
 #include <map>
+#include <set>
 
 typedef autoptr<struct TypeInfo> TypeP;
 typedef autoptr<struct UserType> UtypeP;
@@ -89,26 +90,17 @@ struct TypeFlagSet
     TypeFlagSet() : zero(0) {}
 };
 
-typedef autoptr<struct VarContextDef> ctxp;
-struct VarContextDef: public ptrable
-{
-    TypeP type;
-    bool is_static; // STATIC to the given function
-    bool is_shared; // SHARED to the subfunctions (towards children)
-    bool is_param;
-    
-public:
-    VarContextDef(): type(),is_static(false),is_shared(false), is_param(false) {}
-};
-
-class SubParamUsageReport
+struct SubParamUsageReport
 {
     struct ParamUsage
     {
         bool AssignedTo;
         std::set<std::pair<SubFuncP, unsigned/*param index*/> > PassedAsParam;
+        
+        ParamUsage(): AssignedTo(false),PassedAsParam() {}
     };
-    std::vector<unsigned, ParamUsage> report;
+    /* for each param, their status */
+    std::vector<ParamUsage> report;
 };
 
 /* SUB, FUNCTION, DEF FN */
@@ -150,6 +142,21 @@ struct LabelDef
 {
     bool     defined;
     unsigned dataptr;
+};
+
+typedef autoptr<struct VarContextDef> ctxp;
+struct VarContextDef: public ptrable
+{
+    TypeP type;
+    bool is_static; // STATIC to the given function
+    bool is_shared; // SHARED to the subfunctions (towards children)
+    int param_index;
+    //stmtp first_use;
+    
+public:
+    VarContextDef(): type(),is_static(false),is_shared(false), param_index(-1)
+    //               ,first_use(0)
+    {}
 };
 
 typedef hash_map<std::string, ctxp> ScopeVarListType;

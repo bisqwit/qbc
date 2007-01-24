@@ -44,7 +44,8 @@ bool expr_number::is_int() const
 {
     if(!type) return false;
     if(type->is_array()) return false;
-    return type->Type == TypeInfo::Integer || type->Type == TypeInfo::Long;
+    return type->Type == TypeInfo::Integer || type->Type == TypeInfo::Long
+        || int_val == BasCINT(float_val);
 }
 long double   expr_number::get_f() const { return is_int() ? int_val : float_val; }
 long long int expr_number::get_i() const { return is_int() ? int_val : BasCINT(float_val); }
@@ -281,13 +282,110 @@ exprp expr_builtin_string::optimized()
 
 autoptr<expr_userfun> expr_var::convert_to_functioncall(TypeP type) const
 {
-    return new expr_userfun(name, type, indices);
+    return new expr_userfun(name, type, indexes);
 }
 
 
-void expr::Compile(const Scope& scope, ExprCompileDefs)
+void expr::Compile(ExprCompileDefs)
 {
     std::cout << "    /* Compilation of "
               << typenameof(*this)
               << " not supported */\n";
+}
+
+void expr_string::ForEachSubExpr(expr_visitor& func)
+{
+    expr::ForEachSubExpr(func);
+}
+
+void expr_number::ForEachSubExpr(expr_visitor& func)
+{
+    expr::ForEachSubExpr(func);
+}
+
+void expr_unary::ForEachSubExpr(expr_visitor& func)
+{
+    func.expr_visit(p);
+    expr::ForEachSubExpr(func);
+}
+
+void expr_binary::ForEachSubExpr(expr_visitor& func)
+{
+    func.expr_visit(p0);
+    func.expr_visit(p1);
+    expr::ForEachSubExpr(func);
+}
+
+void expr_label::ForEachSubExpr(expr_visitor& func)
+{
+    expr::ForEachSubExpr(func);
+}
+
+void expr_userfun::ForEachSubExpr(expr_visitor& func)
+{
+    for(unsigned a=0; a<params.size(); ++a)
+    {
+        func.set_func_call(name, a);
+        func.expr_visit(params[a], maybe);
+    }
+    expr::ForEachSubExpr(func);
+}
+
+void expr_builtin_numeric::ForEachSubExpr(expr_visitor& func)
+{
+    for(unsigned a=0; a<params.size(); ++a)
+        func.expr_visit(params[a]);
+    expr::ForEachSubExpr(func);
+}
+
+void expr_builtin_string::ForEachSubExpr(expr_visitor& func)
+{
+    for(unsigned a=0; a<params.size(); ++a)
+        func.expr_visit(params[a]);
+    expr::ForEachSubExpr(func);
+}
+
+void expr_caseelse::ForEachSubExpr(expr_visitor& func)
+{
+    expr::ForEachSubExpr(func);
+}
+
+void expr_caseis::ForEachSubExpr(expr_visitor& func)
+{
+    func.expr_visit(ref);
+    expr::ForEachSubExpr(func);
+}
+
+void expr_caserange::ForEachSubExpr(expr_visitor& func)
+{
+    func.expr_visit(min);
+    func.expr_visit(max);
+    expr::ForEachSubExpr(func);
+}
+
+void expr_caseor::ForEachSubExpr(expr_visitor& func)
+{
+    func.expr_visit(a);
+    func.expr_visit(b);
+    expr::ForEachSubExpr(func);
+}
+
+void expr_var::ForEachSubExpr(expr_visitor& func)
+{
+    for(unsigned a=0; a<indexes.size(); ++a)
+        func.expr_visit(indexes[a]);
+    // ignore member
+    expr::ForEachSubExpr(func);
+}
+
+void expr_returnvalueholder::ForEachSubExpr(expr_visitor& func)
+{
+    expr_var::ForEachSubExpr(func);
+}
+
+void expr_lubound::ForEachSubExpr(expr_visitor& func)
+{
+    func.expr_visit(var);
+    func.expr_visit(num_index);
+    expr::ForEachSubExpr(func);
 }

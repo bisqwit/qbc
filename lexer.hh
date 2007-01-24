@@ -25,6 +25,7 @@ extern struct LexerResult
 {
     std::string str;
     long double number;
+    bool had_sign;
     char numtype;
 } yylval;
 

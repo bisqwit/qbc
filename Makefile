@@ -1,4 +1,4 @@
-VERSION=0.3.12
+VERSION=0.3.13
 
 include Makefile.sets
 
@@ -31,12 +31,6 @@ ARCHFILES=\
 	dprintf.cc dprintf.hh \
 	tristate autoptr blocksetting \
 	\
-	baslib/bas_inc.hh baslib/bas_inc.cc \
-	baslib/data.cc baslib/data.hh \
-	baslib/error.cc baslib/error.hh \
-	baslib/gosub.cc baslib/gosub.hh \
-	baslib/stream.hh \
-	\
 	clamp/bisq/clamp.y \
 	clamp/bisq/clamp_support.cc \
 	clamp/bisq/clamp_support.hh \
@@ -53,6 +47,17 @@ ARCHFILES=\
 	constablecom/range.tcc \
 	constablecom/rangeset.hh \
 	constablecom/rangeset.tcc \
+	\
+	qblib/qblib.hh qblib/qblib.cc \
+	qblib/data.cc qblib/data.hh \
+	qblib/error.cc qblib/error.hh \
+	qblib/gosub.cc qblib/gosub.hh \
+	qblib/dynarray.hh qblib/dynarray.tcc \
+	qblib/magicarray.hh qblib/magicarray.tcc \
+	qblib/autoptr.hh \
+	qblib/string.hh \
+	qblib/stream.hh \
+	qblib/exec.hh \
 	\
 	Makefile.sets \
         progdesc.php COPYING SELVITA

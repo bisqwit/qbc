@@ -95,7 +95,7 @@ static void ForEachScope(const T& t)
     if(&*CurrentScope != &*RootScope) t(*RootScope);
 }
 
-static const ScopeP& GetCurrentScope()
+const ScopeP& GetCurrentScope()
 {
     return CurrentScope;
 }
@@ -467,7 +467,7 @@ ctxp ExplicitlyDefine_C(const std::string& name, TypeP type,
         
         if(is_shared) scope->usage[basename].is_global_scalar = true;
     }
-    
+
     const lambda void
         (const lambda void(bool,const std::string&, ctxp) (Scope::ScopeDef&)
            definer
@@ -607,10 +607,94 @@ static void ImportSubScope(ScopeP& subscope, Scope::ScopeDef& def)
         const lambda void (TypeFlagSet& s) { s.is_global_array=true; } );
 }
 
-static void AnalyzeSubParamUsage()
+class SubParamUsageAnalyzer: public stmt_visitor, public expr_visitor
 {
-    
-}
+private:
+    SubFuncP sub;
+    SubParamUsageReport* report;
+    SubFuncP callee_func;
+    unsigned callee_param;
+private:
+    void AnalyzeExpr(exprp expr, tristate write_target)
+    {
+        if(!expr) return;
+        
+        if(!write_target.is_false())
+        {
+            /* Maybe or definitely a write target */
+            
+            if(expr_var* var = dynamic_cast<expr_var*> (&*expr))
+            {
+                const std::string& name = var->getname();
+                
+                VarContext ctx = var->isarray()
+                    ? FindArrayType(name)
+                    : FindScalarType(name);
+
+                dprintf(dp_param_tracking, "Write into '%s'%s\n", name.c_str(),
+                    write_target.is_maybe() ? " (maybe)" : "");
+                
+                if(!ctx)
+                {
+                    dprintf(dp_param_tracking, "- Just what is '%s' anyway?\n", name.c_str());
+                }
+                else
+                {
+                    if(ctx.info->param_index >= 0)
+                    {
+                        unsigned a = ctx.info->param_index;
+                        
+                        if(write_target.is_maybe())
+                        {
+                            dprintf(dp_param_tracking, "- Param %u passed to %p[%u]\n", a,
+                                &*callee_func, callee_param);
+                            std::pair<SubFuncP, unsigned> data(callee_func, callee_param);
+                            report->report[a].PassedAsParam.insert(data);
+                        }
+                        else
+                        {
+                            dprintf(dp_param_tracking, "- Param %u written to\n", a);
+                            report->report[a].AssignedTo = true;
+                        }
+                    }
+                }
+            }
+        }
+        expr->ForEachSubExpr(*this);
+    }
+    void AnalyzeCode(stmtp stmt)
+    {
+        if(!stmt) return;
+        
+        stmt->ForEachSubStmt(*this);
+        stmt->ForEachSubExpr(*this);
+    }
+    virtual void set_func_call(const std::string& name, unsigned param_index)
+    {
+        callee_func  = FindSubFunc(name);
+        callee_param = param_index;
+    }
+protected:
+    virtual void stmt_visit(stmtp s)
+    {
+        AnalyzeCode(s);
+    }
+    virtual void expr_visit(exprp e, tristate write_target)
+    {
+        AnalyzeExpr(e, write_target);
+    }
+public:
+    void run_func(SubFuncP subp)
+    {
+        sub = subp;
+        report = &sub->params_usage;
+        
+        report->report.clear();
+        report->report.resize(sub->params.size());
+        
+        AnalyzeCode(subp->code);
+    }
+};
 
 void EnterSubFuncScope(const std::string& name)
 {
@@ -648,10 +732,8 @@ void EnterSubFuncScope(const std::string& name)
         const SubRoutine::ParamSpec& p = subdata->params[a];
         // name, type.. ignore passconvention
         ctxp ctx = ExplicitlyDefine_C(p.name, p.type, false, false);
-        ctx->is_param = true;
-        //subscope->usage[p.name].is_param = true;
+        ctx->param_index = a;
     }
-    
     /* TODO: Should probably also add the return value to the scope,
      * if it's a DEF-FN or a FUNCTION.
      */
@@ -665,8 +747,6 @@ void ExitSubFuncScope(const std::string& name, stmtp code)
     assert(&*curscope != &*rootscope);
     assert(basename == CurrentSubBaseName);
     
-    /* TODO: If it was a DEF-FN or a FUNCTION, add a C-like statement. */
-    
     fprintf(stderr, "Exiting sub '%s' (%s)\n", name.c_str(), basename.c_str());
     
     assert(rootscope->subroutines.find(basename) != rootscope->subroutines.end());
@@ -674,18 +754,6 @@ void ExitSubFuncScope(const std::string& name, stmtp code)
 
     SubFuncP sub = rootscope->subroutines[basename];
     sub->code = code;
-    
-    AnalyzeSubParamUsage(sub);
-    
-    std::list<std::string> listing;
-    
-    for(stmtp c = code; c; c = c->get_prev())
-        listing.push_front(typenameof(*c));
-    for(std::list<std::string>::const_iterator
-        i = listing.begin(); i != listing.end(); ++i)
-    {
-        fprintf(stderr, "- %s\n", i->c_str());
-    }
     
     CurrentScope = rootscope;
     CurrentSubBaseName.clear();
@@ -705,4 +773,82 @@ SubFuncP FindSubFunc(const std::string& name)
 const std::string GetCurrentSubBaseName()
 {
     return CurrentSubBaseName;
+}
+
+void AnalyzeSubParamUsage()
+{
+    ScopeP old_scope = CurrentScope;
+    
+    { SubParamUsageAnalyzer analyzer;
+    for(hash_map<std::string, SubFuncP>::const_iterator
+        i = RootScope->subroutines.begin();
+        i != RootScope->subroutines.end();
+        ++i)
+    {
+        CurrentScope = i->second->sub_scope;
+        analyzer.run_func(i->second);
+    } }
+
+    /* Optimisticly assume parameters are not modified */
+    for(hash_map<std::string, SubFuncP>::const_iterator
+        i = RootScope->subroutines.begin();
+        i != RootScope->subroutines.end();
+        ++i)
+    {
+        SubRoutine& sub = *i->second;
+        for(unsigned a=0; a<sub.params.size(); ++a)
+            sub.params[a].was_modified = false;
+    }
+    
+    for(;;)
+    {
+        bool changes = false;
+        for(hash_map<std::string, SubFuncP>::const_iterator
+            i = RootScope->subroutines.begin();
+            i != RootScope->subroutines.end();
+            ++i)
+        {
+            const std::string& subname = i->first;
+            SubRoutine& sub = *i->second;
+            dprintf(dp_param_tracking, "Checking sub %s\n", subname.c_str());
+            
+            for(unsigned a=0; a<sub.params_usage.report.size(); ++a)
+            {
+                if(sub.params[a].was_modified) continue;
+                
+                SubParamUsageReport::ParamUsage& param_report
+                    = sub.params_usage.report[a];
+                if(param_report.AssignedTo)
+                {
+                    dprintf(dp_param_tracking, "%s:%u was modified (assign)\n", subname.c_str(), a);
+                    sub.params[a].was_modified = true;
+                    changes = true;
+                }
+                else
+                {
+                    for(std::set<std::pair<SubFuncP, unsigned/*param index*/> >
+                        ::const_iterator i = param_report.PassedAsParam.begin();
+                                         i != param_report.PassedAsParam.end();
+                                         ++i)
+                    {
+                        if(i->first->params[i->second].was_modified)
+                        {
+                            dprintf(dp_param_tracking, "%s:%u was modified (proxy)\n",
+                                subname.c_str(), a);
+                            
+                            sub.params[a].was_modified = true;
+                            changes = true;
+                        }
+                    }
+                }
+            }
+        }
+        if(!changes) break;
+    }
+    SetCurrentScope(old_scope);
+}
+
+void SetCurrentScope(ScopeP scope)
+{
+    CurrentScope = scope;
 }

@@ -6,7 +6,7 @@ jmp_buf ErrorSpot, SafeReturnToMain;
 void* ErrorHandler, *ResumeTarget;
 int B_ERL_VALUE, B_ERR_VALUE;
 
-static void B_RESUME_FAILTEST()
+void B_RESUME_FAILTEST()
 {
     if(!HandlingError) B_ERROR(20);/* RESUME WITHOUT ERROR*/
 }

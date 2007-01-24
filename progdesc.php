@@ -11,24 +11,24 @@ function usagetext($prog)
   return $k;
 }
 
-if(0){
-?><h2 style="color:red;font-size:15px;background:#411">
- NOTE: THERE IS NO WORKING QUICKBASIC COMPILER HERE.<br>
- &#12371;&#12428;&#12399;QuickBASIC&#x7121;&#12356;&#12391;&#12377;<br>
- No hay recopilador de trabajo de QuickBasic aquí.<br>
- Tällä sivulla ei ole QuickBASICia.<br>
- <small>This stuff is under development.</small>
-</h2>
-<?}
-
 $text = array(
    '1. Purpose' => "
 
-This is a DEVELOPMENT PROJECT. It is NOT A FINISHED PRODUCT.
+<b>This is a DEVELOPMENT PROJECT. It is NOT A FINISHED PRODUCT.</b>
  <p>
-To provide tools for running QuickBASIC programs in
+Purpose is to provide tools for running QuickBASIC programs in
 Linux and other non-MS-DOS -environments.
  <p>
+It currently seems like it will become a QuickBASIC to C++
+translator. In fact, it already translates a large subset
+of QuickBASIC to C++. However, the resulting code is not
+maintainable, and the library which it requires, is not
+finished. But it is being developed, in hopes it will
+one day enable running complicated DOS-specific QuickBASIC programs
+such as <a href=\"http://bisqwit.iki.fi/src/nesmpaku.bas\">this</a>,
+under Linux.
+
+<!--
 Several ideas are, what this should become.
 <ul>
  <li>Interpreter<blockquote>
@@ -80,6 +80,7 @@ Several ideas are, what this should become.
      </ul>
   </li>
 </ul>
+-->
 
 ", '1.1. Features not omitted' => "
 
