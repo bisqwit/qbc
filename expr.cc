@@ -45,7 +45,7 @@ bool expr_number::is_int() const
     if(!type) return false;
     if(type->is_array()) return false;
     return type->Type == TypeInfo::Integer || type->Type == TypeInfo::Long
-        || int_val == BasCINT(float_val);
+        || float_val == int_val;
 }
 long double   expr_number::get_f() const { return is_int() ? int_val : float_val; }
 long long int expr_number::get_i() const { return is_int() ? int_val : BasCINT(float_val); }
@@ -158,6 +158,8 @@ exprp expr_binary::optimized()
         case '-': numberop(expr_number,-,);
         case '*': numberop(expr_number,*,);
         case '/': numberop(expr_number,/,);
+        
+        case '^': if(n0&&n1) return new expr_number(std::pow(n0->get_f(), n1->get_f())); break;
 
         case '<':            numberop(expr_number,<,?-1:0);
         case '>':            numberop(expr_number,>,?-1:0);
@@ -334,14 +336,16 @@ void expr_userfun::ForEachSubExpr(expr_visitor& func)
 void expr_builtin_numeric::ForEachSubExpr(expr_visitor& func)
 {
     for(unsigned a=0; a<params.size(); ++a)
-        func.expr_visit(params[a]);
+        func.expr_visit(params[a],
+          lvaluemap.size() > a && lvaluemap[a]);
     expr::ForEachSubExpr(func);
 }
 
 void expr_builtin_string::ForEachSubExpr(expr_visitor& func)
 {
     for(unsigned a=0; a<params.size(); ++a)
-        func.expr_visit(params[a]);
+        func.expr_visit(params[a],
+          lvaluemap.size() > a && lvaluemap[a]);
     expr::ForEachSubExpr(func);
 }
 

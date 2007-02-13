@@ -198,17 +198,17 @@ class expr_builtin_numeric: public expr
 {
     QBtoken token;
     std::vector<exprp> params;
+    std::vector<bool> lvaluemap;
+    std::string pattern;
 public:
-    expr_builtin_numeric(QBtoken tok) : token(tok) { }
-    expr_builtin_numeric(QBtoken tok, exprp a) : token(tok)
+    expr_builtin_numeric(QBtoken tok, const std::string& p="") : token(tok), pattern(p) { }
+    expr_builtin_numeric(QBtoken tok, exprp a) : token(tok), pattern()
         { params.push_back(a); }
-    expr_builtin_numeric(QBtoken tok, exprp a, exprp b) : token(tok)
-        { params.push_back(a); params.push_back(b); }
-    expr_builtin_numeric(QBtoken tok, exprp a, exprp b, exprp c) : token(tok)
-        { params.push_back(a); params.push_back(b); params.push_back(c); }
-    expr_builtin_numeric(QBtoken tok, exprp a, exprp b, exprp c, exprp d) : token(tok)
-        { params.push_back(a); params.push_back(b); params.push_back(c); params.push_back(d); }
 
+    void set_params(const std::vector<exprp>& p) { params=p; }
+    void set_lvalue_map(const std::vector<bool>& l) { lvaluemap=l; }
+    void set_pattern(const std::string& p) { pattern=p; }
+    
     virtual TypeP get_type() const;
 
     virtual exprp optimized();
@@ -222,19 +222,16 @@ class expr_builtin_string: public expr
 {
     QBtoken token;
     std::vector<exprp> params;
+    std::vector<bool> lvaluemap;
+    std::string pattern;
 public:
-    expr_builtin_string(QBtoken tok) : token(tok) { }
-    expr_builtin_string(QBtoken tok, exprp a) : token(tok)
+    expr_builtin_string(QBtoken tok, const std::string& p="") : token(tok), pattern(p) { }
+    expr_builtin_string(QBtoken tok, exprp a) : token(tok), pattern()
       { params.push_back(a); }
-    expr_builtin_string(QBtoken tok, exprp a, exprp b) : token(tok)
-      { params.push_back(a); params.push_back(b); }
-    expr_builtin_string(QBtoken tok, exprp a, exprp b, exprp c) : token(tok)
-      { params.push_back(a); params.push_back(b); params.push_back(c); }
-    expr_builtin_string(QBtoken tok, exprp a, exprp b, exprp c, exprp d) : token(tok)
-      { params.push_back(a); params.push_back(b);
-        params.push_back(c); params.push_back(d); }
-    
-    void AddParam(exprp p) { params.push_back(p); }
+
+    void set_params(const std::vector<exprp>& p) { params=p; }
+    void set_lvalue_map(const std::vector<bool>& l) { lvaluemap=l; }
+    void set_pattern(const std::string& p) { pattern=p; }
     
     virtual TypeP get_type() const { return TypeStr; }
 

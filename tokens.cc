@@ -159,6 +159,7 @@ case OUT: return "OUT";
 case OUTPUT: return "OUTPUT";
 case PAINT: return "PAINT";
 case PALETTE: return "PALETTE";
+case PALETTE_USING: return "PALETTE USING";
 case PEEK: return "PEEK";
 case PLAY: return "PLAY";
 case POINT: return "POINT";

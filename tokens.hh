@@ -395,6 +395,7 @@ enum QBtoken
     OUTPUT,
     PAINT,
     PALETTE,
+    PALETTE_USING,
     PEEK,
     PLAY,
     POINT,

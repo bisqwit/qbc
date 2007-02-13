@@ -620,21 +620,6 @@ void stmt_let::Compile()
     CompileExpr(value);
     std::cout << ";\n";
 }
-void stmt_mid_s::Compile()
-{
-    CompileExpr(target);
-    std::cout << ".SetMid(";
-    {exprp s = new expr_binary((QBtoken)'-', start, new expr_number(1));
-    CompileExpr(s->optimized(), exprdef_cast_to_int);}
-    
-    if(length)
-        {std::cout << ", ";
-        CompileExpr(length, exprdef_cast_to_int);}
-    
-    std::cout << ", ";
-    CompileExpr(value);
-    std::cout << ");\n";
-}
 
 static void CompileCaseTest(exprp expr, const std::string& varname,
                             bool IsSwitchCase)
@@ -1033,116 +1018,20 @@ void stmt_erase::Compile()
     }
 }
 
-void stmt_lib_stmt::Compile() { stmt::Compile(); }
-
-
-void expr_string::Compile(ExprCompileDefs defs)
+static void CompileFunctionCall
+    (const std::string& functionname,
+     const std::vector<exprp>& params,
+     const std::vector<SubRoutine::ParamSpec>& paramdefs
+       /* Paramdefs components used:
+           * type->arraytype == ParamArray
+           * passconvention != ByVal
+             && was_modified (if needs to be passed by reference)
+           * type (for temporary VarDeclaration)
+        */
+    )
 {
-    std::cout << CompileStringConst
-        (this->value,
-           defs==exprdef_may_produce_char_from_string
-           ? StrCompilePrinting
-           : StrCompileMultipurpose);
-}
-void expr_number::Compile(ExprCompileDefs defs)
-{
-    if(is_int())
-        std::cout << get_i();
-    else
-        std::cout << get_f();
-}
-void expr_unary::Compile(ExprCompileDefs defs)
-{
-    std::cout << "(";
-    ExprCompileDefs subdefs;
-    switch(token)
-    {
-        case NOT:
-            if(defs == exprdef_pure_condition) { std::cout << "!"; subdefs=defs; break; }
-            std::cout << "~";
-            break;
-        case (QBtoken)'-':
-            std::cout << "-";
-            break;
-        default: assert(!"unexpected expr_unary token");
-    }
-    CompileExpr(p, subdefs);
-    std::cout << ')';
-}
-void expr_binary::Compile(ExprCompileDefs defs)
-{
-    std::string fucast, funame, cast0, op, cast1, finish;
-    ExprCompileDefs subdefs = exprdef_nothingparticular;
-
-    switch(token)
-    {
-        case XOR:
-            op = "^";
-        FinishInteger:
-            subdefs = exprdef_cast_to_int;
-            break;
-        case OR:
-            if(defs == exprdef_pure_condition && IsComparison())
-                { op = "||"; subdefs=defs; break; }
-            op = "|"; goto FinishInteger;
-        case AND:
-            if(defs == exprdef_pure_condition && IsComparison())
-                { op = "&&"; subdefs=defs; break; }
-            op = "&"; goto FinishInteger;
-        case (QBtoken)'>':
-            op = ">";
-        FinishCompare:
-            if(defs == exprdef_pure_condition)
-                subdefs = defs;
-            else
-            {
-                fucast = "(";
-                finish = ") ? -1 : 0";
-            }
-            break;
-        case (QBtoken)'<':    op = "<"; goto FinishCompare;
-        case (QBtoken)'=':    op = "=="; goto FinishCompare;
-        case NOTEQUAL:        op = "!="; goto FinishCompare;
-        case LESSOREQUAL:     op = "<="; goto FinishCompare;
-        case GREATEROREQUAL:  op = ">="; goto FinishCompare;
-        case (QBtoken)'+':    op = "+"; break;
-        case (QBtoken)'-':    op = "-"; break;
-        case (QBtoken)'\\':   op = "/"; subdefs = exprdef_cast_to_int; break;
-        case (QBtoken)'*':    op = "*"; break;
-        case (QBtoken)'/':    op = "/"; cast1 = "(BAS_DBL)"; break;
-        case (QBtoken)'^':    funame = "std::pow("; op=","; finish=")"; break;
-        case MOD:             funame = "BasMODop("; op=","; finish=")"; break;
-        default: assert(!"unexpected expr_binary token");
-    }
-    std::cout << fucast << funame << "("
-              << cast0; CompileExpr(p0, subdefs);
-    std::cout << ' ' << op << ' '
-              << cast1; CompileExpr(p1, subdefs);
-    std::cout << finish
-              << ')';
-}
-
-void expr_userfun::Compile(ExprCompileDefs defs)
-{
-    std::string basename = BasUCASE(StripTypeSuffix(name));
-    SubFuncP subp = FindSubFunc(basename);
-    if(!subp)
-    {
-        fprintf(stderr, "Error: Sub/Func %s (%s) not found\n", name.c_str(), basename.c_str());
-        return;
-    }
-    SubRoutine& sub = *subp;
-    const std::vector<SubRoutine::ParamSpec>& paramdefs = sub.params;
-    
     std::vector<std::pair<bool, std::string> > temps(params.size());
     bool has_temps = false;
-    
-    if(params.size() != paramdefs.size())
-    {
-        fprintf(stderr, "Error: Function %s is given %u arguments, expects only %u\n",
-            name.c_str(), (unsigned)params.size(), (unsigned)paramdefs.size());
-        return;
-    }
     
     for(unsigned a=0; a<params.size(); ++a)
     {
@@ -1239,7 +1128,7 @@ void expr_userfun::Compile(ExprCompileDefs defs)
         }
     }
     
-    std::cout << CPP_SUBFUNC_NAME(basename) << '(';
+    std::cout << functionname << '(';
     for(unsigned a=0; a<params.size(); ++a)
     {
         if(a) std::cout << ", ";
@@ -1257,53 +1146,270 @@ void expr_userfun::Compile(ExprCompileDefs defs)
     }
 }
 
-static void TranslateBuiltinFunc(
-    QBtoken token, std::vector<exprp>& params,
-    ExprCompileDefs defs)
+static const std::vector<SubRoutine::ParamSpec>
+    CreateParamDefsFromPattern(const std::string& pattern,
+        std::vector<exprp>& params)
 {
-    #define tokcase(t) \
-        case t: std::cout << "B_Func"#t; goto DoParams;
+    std::vector<SubRoutine::ParamSpec> paramdefs(params.size());
+    
+    unsigned paramno=0;
+    const char* defs = pattern.c_str();
+    while(*defs)
+    {
+        #define EP() do { \
+            while(paramno >= params.size()) params.push_back((exprp)0); \
+            if(paramno >= paramdefs.size()) paramdefs.resize(paramno+1); } while(0)
+        #define PTYPE() do { \
+            if(params[paramno]) \
+                paramdefs[paramno].type = params[paramno]->get_type(); \
+            else \
+                fprintf(stderr, "param %u is empty\n", paramno); \
+            } while(0)
+        #define SetByVal() do { \
+            paramdefs[paramno].was_modified = false; \
+            paramdefs[paramno].passconvention = SubRoutine::ParamSpec::ByVal; } while(0)
+        #define SetByRef() do { \
+            paramdefs[paramno].was_modified = true; \
+            paramdefs[paramno].passconvention = SubRoutine::ParamSpec::ByRef; } while(0)
+        #define InsInt(v) params.insert(params.begin()+paramno, new expr_number(v))
+        #define InsStr(s) params.insert(params.begin()+paramno, new expr_string(s))
+        
+        if(paramno+1 > params.size()) params.push_back((exprp)0);
+        switch(*defs++)
+        {
+            case 'n': case 'x':
+                EP(); if(!params[paramno]) { params[paramno]=new expr_number(-1); }
+                //passthru
+            case 'N': case 'S': case 'X': // number or string
+              GotS:
+                EP(); PTYPE(); SetByVal(); ++paramno;
+                break;
+            case 's':
+                EP(); if(!params[paramno]) { params[paramno]=new expr_string(""); }
+                goto GotS;
+            case 'p':
+                EP(); if(!params[paramno]) { params[paramno]=new expr_number(0);
+                                             InsInt(0); InsInt(-1); }
+                //passthru
+            case 'P': // step coordinate
+                EP(); PTYPE(); SetByVal(); ++paramno;
+                EP(); PTYPE(); SetByVal(); ++paramno;
+                EP(); PTYPE(); SetByVal(); ++paramno;
+                break;
+            case 'c':
+                EP(); if(!params[paramno]) { params[paramno]=new expr_number(0);
+                                             InsInt(-1); }
+                //passthru
+            case 'C': // coordinate
+                EP(); PTYPE(); SetByVal(); ++paramno;
+                EP(); PTYPE(); SetByVal(); ++paramno;
+                break;
+            case 'V': // lvalue
+                EP(); PTYPE(); SetByRef(); ++paramno;
+                break;
+            case 'A': // array target (GET, PUT)
+                EP(); PTYPE(); SetByRef(); ++paramno;
+                break;
+            case 'L': // label
+            case 'l':
+                assert(!"Label params should only occur in stmt_labelref");
+            default:
+                fprintf(stderr, "pattern '%s': unknown char '%c'\n", pattern.c_str(), *defs);
+        }
+        
+        #undef EP
+        #undef PTYPE
+        #undef SetByVal
+        #undef SetByRef
+        #undef InsInt
+        #undef InsStr
+    }
+    /*
+    fprintf(stderr, "params.size=%u, paramno=%u, paramdefs.size=%u, pattern=%s\n",
+        (unsigned)params.size(), paramno, (unsigned)paramdefs.size(), pattern.c_str());
+    */
+    return paramdefs;
+}
+
+void stmt_lib_stmt::Compile()
+{
+    const char* funcname = 0;
+    #define tokcase(t, p) \
+        case t: funcname = "B_Stmt"#t; goto DoParams;
     switch(token)
     {
-        tokcase(ABS)	tokcase(ATN)	tokcase(CDBL)	tokcase(CINT)
-        tokcase(CLNG)	tokcase(COS)	tokcase(CSNG)	tokcase(EXP)
-        tokcase(FIX)	tokcase(INP)	tokcase(INT)	tokcase(LOG)
-        tokcase(LPOS)	tokcase(PEEK)	tokcase(SQR)	tokcase(TAN)
-        tokcase(LOC)	tokcase(LOF)	tokcase(ASC)	tokcase(CVD)
-        tokcase(CVI)	tokcase(CVL)	tokcase(CVS)	tokcase(VAL)
-        tokcase(CHR_S)	tokcase(HEX_S)	tokcase(MKD_S)	tokcase(MKI_S)
-        tokcase(MKL_S)	tokcase(MKS_S)	tokcase(OCT_S)	tokcase(SPACE_S)
-        tokcase(STR_S)	tokcase(LCASE_S)	tokcase(LTRIM_S)	tokcase(RTRIM_S)
-        tokcase(UCASE_S)	tokcase(CSRLIN)	tokcase(ERL)	tokcase(ERR)
-        tokcase(FREEFILE)	tokcase(TIMER)	tokcase(DATE_S)	tokcase(INKEY_S)
-        tokcase(TIME_S)	tokcase(ENVIRON_S)	tokcase(LEN)	tokcase(FRE)
-        tokcase(VARPTR)	tokcase(VARSEG)	tokcase(VARPTR_S)	tokcase(PLAY)
-        tokcase(POS)	tokcase(FILEATTR)	tokcase(LEFT_S)	tokcase(RIGHT_S)
-        tokcase(STRING_S)	tokcase(INPUT_S)	tokcase(POINT)	tokcase(INSTR)
-        tokcase(MID_S)	tokcase(RND)
+/* #include "libdata-stmt-label.inc" - handled separately */
+#include "libdata-stmt-stmt.inc"
+
+        default: assert(!"unknown stmt_lib_stmt token");
+    }
+    return;
+DoParams:
+    std::vector<exprp> plist = params;
+    std::vector<SubRoutine::ParamSpec> paramdefs
+        = CreateParamDefsFromPattern(pattern, plist);
+    CompileFunctionCall(
+        funcname,
+        plist,
+        paramdefs
+    );
+    #undef tokcase
+    std::cout << ";\n";
+}
+
+void expr_string::Compile(ExprCompileDefs defs)
+{
+    std::cout << CompileStringConst
+        (this->value,
+           defs==exprdef_may_produce_char_from_string
+           ? StrCompilePrinting
+           : StrCompileMultipurpose);
+}
+void expr_number::Compile(ExprCompileDefs defs)
+{
+    if(is_int())
+        std::cout << get_i();
+    else
+    {
+        std::cout.precision(20);
+        std::cout << get_f();
+    }
+}
+void expr_unary::Compile(ExprCompileDefs defs)
+{
+    std::cout << "(";
+    ExprCompileDefs subdefs = exprdef_nothingparticular;
+    switch(token)
+    {
+        case NOT:
+            if(defs == exprdef_pure_condition) { std::cout << "!"; subdefs=defs; break; }
+            std::cout << "~";
+            subdefs = exprdef_cast_to_int;
+            break;
+        case (QBtoken)'-':
+            std::cout << "-";
+            break;
+        default: assert(!"unexpected expr_unary token");
+    }
+    CompileExpr(p, subdefs);
+    std::cout << ')';
+}
+void expr_binary::Compile(ExprCompileDefs defs)
+{
+    std::string fucast, funame, cast0, op, cast1, finish;
+    ExprCompileDefs subdefs = exprdef_nothingparticular;
+
+    switch(token)
+    {
+        case XOR:
+            op = "^";
+        FinishInteger:
+            subdefs = exprdef_cast_to_int;
+            break;
+        case OR:
+            if(defs == exprdef_pure_condition && IsComparison())
+                { op = "||"; subdefs=defs; break; }
+            op = "|"; goto FinishInteger;
+        case AND:
+            if(defs == exprdef_pure_condition && IsComparison())
+                { op = "&&"; subdefs=defs; break; }
+            op = "&"; goto FinishInteger;
+        case (QBtoken)'>':
+            op = ">";
+        FinishCompare:
+            if(defs == exprdef_pure_condition)
+                subdefs = defs;
+            else
+            {
+                fucast = "(";
+                finish = ") ? -1 : 0";
+            }
+            break;
+        case (QBtoken)'<':    op = "<"; goto FinishCompare;
+        case (QBtoken)'=':    op = "=="; goto FinishCompare;
+        case NOTEQUAL:        op = "!="; goto FinishCompare;
+        case LESSOREQUAL:     op = "<="; goto FinishCompare;
+        case GREATEROREQUAL:  op = ">="; goto FinishCompare;
+        case (QBtoken)'+':    op = "+"; break;
+        case (QBtoken)'-':    op = "-"; break;
+        case (QBtoken)'\\':   op = "/"; subdefs = exprdef_cast_to_int; break;
+        case (QBtoken)'*':    op = "*"; break;
+        case (QBtoken)'/':    op = "/"; cast1 = "(BAS_DBL)"; break;
+        case (QBtoken)'^':    funame = "std::pow("; op=","; finish=")"; break;
+        case MOD:             funame = "BasMODop("; op=","; finish=")"; break;
+        default: assert(!"unexpected expr_binary token");
+    }
+    std::cout << fucast << funame << "("
+              << cast0; CompileExpr(p0, subdefs);
+    std::cout << ' ' << op << ' '
+              << cast1; CompileExpr(p1, subdefs);
+    std::cout << finish
+              << ')';
+}
+
+void expr_userfun::Compile(ExprCompileDefs defs)
+{
+    std::string basename = BasUCASE(StripTypeSuffix(name));
+    SubFuncP subp = FindSubFunc(basename);
+    if(!subp)
+    {
+        fprintf(stderr, "Error: Sub/Func %s (%s) not found\n", name.c_str(), basename.c_str());
+        return;
+    }
+    SubRoutine& sub = *subp;
+    const std::vector<SubRoutine::ParamSpec>& paramdefs = sub.params;
+    
+    if(params.size() != paramdefs.size())
+    {
+        fprintf(stderr, "Error: Function %s is given %u arguments, expects only %u\n",
+            name.c_str(), (unsigned)params.size(), (unsigned)paramdefs.size());
+        return;
+    }
+    
+    CompileFunctionCall(
+        CPP_SUBFUNC_NAME(basename),
+        params,
+        paramdefs
+    );
+}
+
+static void TranslateBuiltinFunc(
+    QBtoken token,
+    std::vector<exprp>& params,
+    const std::string& pattern,
+    ExprCompileDefs defs)
+{
+    const char* funcname = 0;
+    #define tokcase(t, p) \
+        case t: funcname = "B_Func"#t; goto DoParams;
+    switch(token)
+    {
+#include "libdata-expr_numeric.inc"
+#include "libdata-expr_string.inc"
 
         default: assert(!"unknown expr_builtin token");
     }
     return;
 DoParams:
-    std::cout << '(';
-    for(unsigned a=0; a<params.size(); ++a)
-    {
-        if(a) std::cout << ", ";
-        CompileExpr(params[a], defs);
-    }
-    std::cout << ')';
+    std::vector<exprp> plist = params;
+    std::vector<SubRoutine::ParamSpec> paramdefs
+        = CreateParamDefsFromPattern(pattern, plist);
+    CompileFunctionCall(
+        funcname,
+        plist,
+        paramdefs
+    );
     #undef tokcase
 }
 
     
 void expr_builtin_numeric::Compile(ExprCompileDefs defs)
 {
-    TranslateBuiltinFunc(token, params, defs);
+    TranslateBuiltinFunc(token, params, pattern, defs);
 }
 void expr_builtin_string::Compile(ExprCompileDefs defs)
 {
-    TranslateBuiltinFunc(token, params, defs);
+    TranslateBuiltinFunc(token, params, pattern, defs);
 }
 
 void expr_lubound::Compile(ExprCompileDefs defs)

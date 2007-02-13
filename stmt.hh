@@ -117,6 +117,13 @@ public:
     //                    RESUME and RETURN
     
     stmt_labelref(QBtoken tok, exprp l=0) : token(tok), label(l) { }
+    
+    void set_params(const std::vector<exprp>& p)
+        { if(p.size() >= 1) label=p[0]; }
+
+    void set_lvalue_map(const std::vector<bool>& ) {}
+    void set_pattern(const std::string&) { }
+    
 public:
     virtual void Compile();
 
@@ -295,51 +302,22 @@ public:
     virtual void ForEachSubExpr(expr_visitor& func);
 };
 
-class stmt_mid_s: public stmt
-{
-    exprp target;
-    exprp start, length;
-    exprp value;
-public:
-    stmt_mid_s(exprp t,exprp s,exprp l, exprp v): target(t),start(s),length(l),value(v) {}
-
-public:
-    virtual void Compile();
-    virtual bool MayErr() const { return true; }
-
-    virtual void ForEachSubStmt(stmt_visitor& func);
-    virtual void ForEachSubExpr(expr_visitor& func);
-};
-
 class stmt_lib_stmt: public stmt
 {
     QBtoken token;
     std::vector<exprp> params;
+    std::vector<bool> lvaluemap;
+    std::string pattern;
 public:
     /* Note: Params must not be written into */
     
-    stmt_lib_stmt(QBtoken t): token(t) {}
-    stmt_lib_stmt(QBtoken tok, exprp a) : token(tok)
-        { params.push_back(a); }
-    stmt_lib_stmt(QBtoken tok, exprp a, exprp b) : token(tok)
-        { params.push_back(a); if(b)params.push_back(b); }
-    stmt_lib_stmt(QBtoken tok, exprp a, exprp b, exprp c) : token(tok)
-        { params.push_back(a); if(b||c)params.push_back(b); if(c)params.push_back(c); }
-    stmt_lib_stmt(QBtoken tok, exprp a, exprp b, exprp c, exprp d) : token(tok)
-        { params.push_back(a); if(b||c||d)params.push_back(b); if(c||d)params.push_back(c); if(d)params.push_back(d); }
-    stmt_lib_stmt(QBtoken tok, exprp a, exprp b, exprp c, exprp d, exprp e) : token(tok)
-        { params.push_back(a); if(b||c||d||e)params.push_back(b); if(c||d||e)params.push_back(c);
-          if(d||e)params.push_back(d); if(e)params.push_back(e); }
-    stmt_lib_stmt(QBtoken tok, exprp a, exprp b, exprp c, exprp d, exprp e, exprp f) : token(tok)
-        { params.push_back(a); if(b||c||d||e||f)params.push_back(b); if(c||d||e||f)params.push_back(c);
-          if(d||e||f)params.push_back(d); if(e||f)params.push_back(e); if(f)params.push_back(f); }
-    stmt_lib_stmt(QBtoken tok, exprp a, exprp b, exprp c, exprp d, exprp e, exprp f, exprp g) : token(tok)
-        { params.push_back(a); if(b||c||d||e||f||g)params.push_back(b); if(c||d||e||f||g)params.push_back(c);
-          if(d||e||f||g)params.push_back(d); if(e||f||g)params.push_back(e); if(f||g)params.push_back(f); if(g)params.push_back(g); }
-    stmt_lib_stmt(QBtoken tok, exprp a, exprp b, exprp c, exprp d, exprp e, exprp f, exprp g, exprp h) : token(tok)
-        { params.push_back(a); if(b||c||d||e||f||g||h)params.push_back(b); if(c||d||e||f||g||h)params.push_back(c);
-          if(d||e||f||g||h)params.push_back(d); if(e||f||g||h)params.push_back(e); if(f||g||h)params.push_back(f);
-          if(g||h)params.push_back(g); if(h)params.push_back(h); }
+    stmt_lib_stmt(QBtoken t, const std::string& p=""): token(t), pattern(p) {}
+    stmt_lib_stmt(QBtoken t,exprp p): token(t), pattern() { params.push_back(p); }
+    
+    void set_params(const std::vector<exprp>& p) { params=p; }
+    void set_lvalue_map(const std::vector<bool>& l) { lvaluemap=l; }
+    void set_pattern(const std::string& p) { pattern=p; }
+
 public:
     virtual void Compile();
 

@@ -300,6 +300,7 @@ GET        Return GET;
 PUT        Return PUT;
 SCREEN     Return SCREEN;
 PALETTE    Return PALETTE;
+"PALETTE USING"  Return PALETTE_USING;
 "VIEW PRINT"  Return VIEWPRINT;
 VIEW       Return VIEW;
 PSET       Return PSET;

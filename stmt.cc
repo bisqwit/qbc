@@ -277,20 +277,6 @@ void stmt_label::ForEachSubExpr(expr_visitor& func)
 }
 
 
-void stmt_mid_s::ForEachSubStmt(stmt_visitor& func)
-{
-    stmt::ForEachSubStmt(func);
-}
-void stmt_mid_s::ForEachSubExpr(expr_visitor& func)
-{
-    func.expr_visit(target, true);
-    func.expr_visit(start);
-    func.expr_visit(length);
-    func.expr_visit(value);
-    stmt::ForEachSubExpr(func);
-}
-
-
 void stmt_lib_stmt::ForEachSubStmt(stmt_visitor& func)
 {
     stmt::ForEachSubStmt(func);
@@ -298,6 +284,7 @@ void stmt_lib_stmt::ForEachSubStmt(stmt_visitor& func)
 void stmt_lib_stmt::ForEachSubExpr(expr_visitor& func)
 {
     for(unsigned a=0; a<params.size(); ++a)
-        func.expr_visit(params[a]);
+        func.expr_visit(params[a],
+          lvaluemap.size() > a && lvaluemap[a]);
     stmt::ForEachSubExpr(func);
 }

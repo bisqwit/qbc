@@ -1,4 +1,4 @@
-VERSION=0.3.13
+VERSION=0.4.0
 
 include Makefile.sets
 
@@ -21,6 +21,12 @@ ARCHFILES=\
 	binding.clamp binding.hh \
 	symtables.cc symtables.hh \
 	lexer.hh tokens.cc tokens.hh \
+	\
+	libdata-expr_numeric.inc \
+	libdata-expr_string.inc \
+	libdata-stmt-label.inc \
+	libdata-stmt-stmt.inc \
+	\
 	expr.cc expr.hh \
 	basfun.cc basfun.hh \
 	compile.cc compile.hh \
