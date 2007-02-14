@@ -3,15 +3,16 @@
 
 #include <string>
 
-struct emptystruct { };
+#ifdef __GNUC__
+# define likely(x)       __builtin_expect(!!(x), 1)
+# define unlikely(x)     __builtin_expect(!!(x), 0)
+#else
+# define likely(x)   (x)
+# define unlikely(x) (x)
+#endif
 
-typedef int BAS_INT;
-typedef float BAS_SGN;
-typedef double BAS_DBL;
-typedef long BAS_LNG;
-
+#include <qblib/types.hh>
 #include <qblib/autoptr.hh>
-#include <qblib/string.hh>
 #include <qblib/dynarray.hh>
 #include <qblib/magicarray.hh>
 #include <qblib/data.hh>
@@ -19,5 +20,13 @@ typedef long BAS_LNG;
 #include <qblib/gosub.hh>
 #include <qblib/stream.hh>
 #include <qblib/exec.hh>
+
+#include <qblib/time.hh>
+#include <qblib/rand.hh>
+#include <qblib/numconv.hh>
+
+#include <qblib/gfx.hh>
+
+#include <qblib/play.hh>
 
 #endif

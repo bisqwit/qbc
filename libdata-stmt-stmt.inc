@@ -1,12 +1,15 @@
 tokcase(MID_S,    "(V,N?,N)=S");
      /* system commands */
-tokcase(SYSTEM,   "s");
+tokcase(SYSTEM,   "");
+tokcase(SHELL,    "s");
 tokcase(POKE,     "N,N");
 tokcase(OUT,      "N,N");
 tokcase(WAIT,     "N,N,n");
 tokcase(DEFSEG,   "?=N");
 tokcase(TIME_S,   "=S");
 tokcase(DATE_S,   "=S");
+
+tokcase(KILL,     "S");
 
      /* graphics commands */
 tokcase(LOCATE,   "n?,n?,n?,n?,n");  // row,col, cursor_{vis,start,stop}
@@ -18,7 +21,6 @@ tokcase(PSET,     "P?,n"); //coord,color
 tokcase(PRESET,   "P?,n");
 tokcase(CLS,      "n");   //clear_level (0/1/2)
 tokcase(DRAW,     "S");
-tokcase(KILL,     "S");
 tokcase(GET,      "P-P,A"
                   "|"
                   "F?,n?,V");
@@ -33,6 +35,11 @@ tokcase(PALETTE,        "n?,n");
 tokcase(LINE,           "p-P?,n?,zl?,n");  // coord-coord, color, B/BF, style (16-bit intmask)
 tokcase(FILES,    "s");
 tokcase(SEEK,     "F,N");
+tokcase(WIDTH_LPRINT, "N");
+tokcase(WIDTH_F,  "N");
+tokcase(WIDTH,    "S,N"
+                  "|"
+                  "n?,n");
 
      /* event commands */
 tokcase(PLAY,     "ZK"
@@ -42,6 +49,7 @@ tokcase(TIMER,    "ZK");
 tokcase(KEY,      "ZH"
                   "|"
                   "N,S");
-tokcase(ON_PLAY,   "(N) ZG R");
-tokcase(ON_KEY,    "(N) ZG R");
-tokcase(ON_TIMER,  "(N) ZG R");
+
+tokcase(RANDOMIZE, "N"
+                   "|"
+                   ""); // User will be prompted for random seed

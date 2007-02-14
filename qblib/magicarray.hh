@@ -1,5 +1,4 @@
-#include "qblib.hh"
-#include <qblib/autoptr.hh>
+#include <qblib/qblib.hh>
 
 #include <stdarg.h>
 #include <vector>
@@ -41,8 +40,10 @@ public:
     long Lbound(unsigned dimindex) const { return impl->Lbound(dimindex); }
     long Ubound(unsigned dimindex) const { return impl->Ubound(dimindex); }
 private:
-    autoptr<BAS_MAGICARRRAY_ImplBase<T> > impl;
+    autoptr<BAS_MAGICARRAY_ImplBase<T> > impl;
 };
+
+extern void B_ERROR(BAS_INT code);
 
 template<typename T>
 class BAS_MAGICARRAY_ImplSTATIC: public BAS_MAGICARRAY_ImplBase<T>

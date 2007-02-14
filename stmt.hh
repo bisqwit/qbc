@@ -114,12 +114,20 @@ public:
     //  STOP, END
     exprp label; // May only be expr_label
     // label only used by GOTO, GOSUB, ON_ERROR, RESTORE,
+    //                    ON_TIMER, ON_KEY, ON_PLAY
     //                    RESUME and RETURN
+    exprp param;
     
-    stmt_labelref(QBtoken tok, exprp l=0) : token(tok), label(l) { }
+    stmt_labelref(QBtoken tok, exprp l=0) : token(tok), label(l), param(0) { }
+    
+    void set_label(exprp l) { label=l; }
     
     void set_params(const std::vector<exprp>& p)
-        { if(p.size() >= 1) label=p[0]; }
+    {
+        if(p.size() >= 1) 
+        label = p.size() >= 1 ? p[p.size()-1] : (exprp)0; // last param
+        param = p.size() >= 2 ? p[0]          : (exprp)0;
+    }
 
     void set_lvalue_map(const std::vector<bool>& ) {}
     void set_pattern(const std::string&) { }

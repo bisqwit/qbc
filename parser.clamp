@@ -1927,6 +1927,10 @@ public:
                                 ends_bare  = false;
                                 continue;
                             }
+                            /* Note: need_delim not actually used here.
+                               PRINT "a"b$"c" is allowed by GW-BASIC, and
+                                this backward compatibility doesn't hurt.. much.
+                             */
                             if(tok != WRITE)
                             {
                                 if(tk(SPC).parse(scan))

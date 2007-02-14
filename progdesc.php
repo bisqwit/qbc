@@ -82,6 +82,13 @@ Several ideas are, what this should become.
 </ul>
 -->
 
+", '1.1. Project status' => "
+
+<ul>
+ <li>Compiler is almost finished.</li>
+ <li>Runtime library has been sketched.</li>
+</ul>
+
 ", '1.1. Features not omitted' => "
 
 These features are often missing from other BASIC implementations,

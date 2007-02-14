@@ -1,4 +1,4 @@
-VERSION=0.4.0
+VERSION=0.4.1
 
 include Makefile.sets
 
@@ -61,9 +61,18 @@ ARCHFILES=\
 	qblib/dynarray.hh qblib/dynarray.tcc \
 	qblib/magicarray.hh qblib/magicarray.tcc \
 	qblib/autoptr.hh \
+	qblib/types.hh \
 	qblib/string.hh \
-	qblib/stream.hh \
+	qblib/stream.hh qblib/stream.cc \
 	qblib/exec.hh \
+	qblib/time.hh \
+	qblib/numconv.hh \
+	qblib/rand.hh \
+	qblib/gfx.hh \
+	qblib/play.hh \
+	\
+	qblib/basfun.cc qblib/basfun.hh \
+	qblib/stringfun.cc qblib/stringfun.hh \
 	\
 	Makefile.sets \
         progdesc.php COPYING SELVITA
@@ -71,16 +80,26 @@ ARCHFILES=\
 ARCHDIR=archives/
 ARCHNAME=qbc-$(VERSION)
 
-CPPDEBUG=-g
+CPPDEBUG=-g -fPIC
 OPTIM=-O1
+
+CPPFLAGS += -Iqblib -I.
 
 OBJS = \
 	qb.lex.o parser.o expr.o binding.o stringfun.o \
 	tokens.o stmt.o basfun.o symtables.o compile.o \
 	dprintf.o
 
+LIBOBJS = \
+	qblib/data.o qblib/error.o qblib/gosub.o \
+	qblib/stream.o \
+	qblib/qblib.o
+
 qb: $(OBJS)
 	g++ $(CPPDEBUG) -o $@ $^
+
+qblib/libqblib.so: $(LIBOBJS)
+	g++ -shared -o $@ $(LIBOBJS)
 
 parser.cc: parser.clamp clamp/clamp
 	@rm -f "$@"
@@ -105,9 +124,10 @@ qb.lex.cc: qb.l constablecom/constablecom
 	mv "$@" "$@".tmp && constablecom/constablecom < "$@".tmp > "$@"
 
 clean:
-	rm -f qb.tab.o qb.lex.o qb.lex
+	rm -f $(OBJS) qb.lex
 	rm -f qb.tab.cc qb.tab.h qb.output
 	rm -f qb.lex.cc
+	rm -f $(LIBOBJS)
 distclean: clean
 	rm -f *~ core
 realclean: distclean

@@ -13,3 +13,7 @@ tokcase(RETURN,       "l");
 tokcase(RESTORE,      "l");
 tokcase(GOSUB,        "L");
 tokcase(GOTO,         "L");
+
+tokcase(ON_PLAY,   "(N) ZG R");
+tokcase(ON_KEY,    "(N) ZG R");
+tokcase(ON_TIMER,  "(N) ZG R");

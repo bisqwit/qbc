@@ -19,7 +19,7 @@ void BAS_MAGICARRAY<T>::Redim(unsigned numdims, ...)
 
 template<typename T>
 BAS_MAGICARRAY<T>::BAS_MAGICARRAY(T* data, unsigned numdims, ...)
-    : impl(new BAS_MAGICARRAY_ImplSTATIC(data, numdims)
+    : impl(new BAS_MAGICARRAY_ImplSTATIC<T>(data, numdims))
 {
     va_list ap;
     va_start(ap, numdims);

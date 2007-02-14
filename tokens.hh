@@ -407,6 +407,7 @@ enum QBtoken
     PSET,
     PUT,
     RANDOM,
+    RANDOMIZE,
     READ,
     REDIM,
     REM,
@@ -422,6 +423,7 @@ enum QBtoken
     SEG,
     SELECT,
     SHARED,
+    SHELL,
     SINGLE,
     SPACE_S,
     SPC,
@@ -452,6 +454,9 @@ enum QBtoken
     VIEW,
     VIEWPRINT,
     WAIT,
+    WIDTH,
+    WIDTH_F,
+    WIDTH_LPRINT,
     WRITE,
     XOR
 };

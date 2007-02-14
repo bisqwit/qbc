@@ -157,7 +157,9 @@ bool AnchorLabelHere(const long double l)
         return res;
     }
     LabelDef& def = CurrentScope->labels[l];
+#ifdef BINDING_DEBUG
     dprintf(dp_declare, "Defining label %Lg\n", l);
+#endif
     def.defined = true;
     def.dataptr = global_data.size();
     return true;

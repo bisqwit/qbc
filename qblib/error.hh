@@ -1,11 +1,23 @@
-#include "bas_inc.hh"
+#ifndef bqtQBlibErrorHH
+#define bqtQBlibErrorHH
+
+#include <qblib/types.hh>
 
 #include <setjmp.h>
+#include <cstdio>
 #include <list>
 
+class jmp_buf_wrapper
+{
+private:
+    jmp_buf buf;
+public:
+    operator jmp_buf& () { return buf; }
+};
+
 extern bool HandlingError;
-extern jmp_buf ErrorSpot, SafeReturnToMain;
-extern std::list<jmp_buf> ErrorFrameStack;
+extern jmp_buf_wrapper ErrorSpot, SafeReturnToMain;
+extern std::list<jmp_buf_wrapper> ErrorFrameStack;
 extern void* ErrorHandler, *ResumeTarget;
 extern int B_ERL_VALUE, B_ERR_VALUE;
 
@@ -26,3 +38,5 @@ void B_ERROR(BAS_INT code);
 
 #define ON_ERROR_GOTO(label) { if(likely(!HandlingError)) ErrorHandler=&&label; }
 #define ON_ERROR_GOTO_NOWHERE() { ErrorHandler=0; }
+
+#endif

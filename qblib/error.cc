@@ -1,8 +1,10 @@
 #include "error.hh"
 
+#include <cstring>
+
 bool HandlingError = false;
-std::list<jmp_buf> ErrorFrameStack;
-jmp_buf ErrorSpot, SafeReturnToMain;
+std::list<jmp_buf_wrapper> ErrorFrameStack;
+jmp_buf_wrapper ErrorSpot, SafeReturnToMain;
 void* ErrorHandler, *ResumeTarget;
 int B_ERL_VALUE, B_ERR_VALUE;
 

@@ -119,12 +119,18 @@ DATA       BEGIN(STATE_DATA); Return DATA;
 
 <STATE_DATA>{
   \"[^"\n]*["\n]  {
+    ++yytext; yyleng -= 2; // skip " and remove "
     //fprintf(stderr, "Data string (quoted): '%s'\n", yytext);
-    yylval.str = (yytext);
+    yylval.str.assign(yytext, yytext+yyleng);
+    if(yytext[yyleng]=='\n')
+    {
+      BEGIN(INITIAL);
+      yyunput(yytext[yyleng], &yytext[yyleng]); // unput linefeed
+    }
     Return STRINGCONST;
   }
   [ \t]+    /* Ignore space in DATA */
-  [^:,\n]+  {
+  [^":,\n \t][^:,\n]*  {
     //fprintf(stderr, "Data string (unquoted): '%s'\n", yytext);
     /* ltrim and rtrim the string - qb does that too. */
     yylval.str = (Trim(yytext));
@@ -136,7 +142,7 @@ DATA       BEGIN(STATE_DATA); Return DATA;
 }
 
 	/* Exception: Comments */
-REM      { if(prev_return != COLONCHAR && prev_return != CRLF) Return REM;
+REM      { if(prev_return != COLONCHAR && prev_return != CRLF && prev_return != NUMBER) Return REM;
            /* REM starts a comment only when at statement boundary */
            BEGIN(STATE_COMMENT); }
 \'       { BEGIN(STATE_COMMENT); }
@@ -311,6 +317,9 @@ PAINT      Return PAINT;
 DRAW       Return DRAW;
 COLOR      Return COLOR;
 CLS        Return CLS;
+WIDTH      Return WIDTH;
+"WIDTH LPRINT" Return WIDTH_LPRINT;
+WIDTH\ +\# Return WIDTH_F;
 
 	/* Other */
 LET        Return LET;
@@ -321,12 +330,15 @@ PLAY       Return PLAY;
 STOP       Return STOP;
 POKE       Return POKE;
 SYSTEM     Return SYSTEM;
+SHELL      Return SHELL;
 OUT        Return OUT;
 WAIT       Return WAIT;
 "ON KEY"   Return ON_KEY;
 "ON PLAY"  Return ON_PLAY;
 "ON ERROR" Return ON_ERROR;
 "ON TIMER" Return ON_TIMER;
+KEY        Return KEY;
+RANDOMIZE  Return RANDOMIZE;
 
 	/* Functions without parameters*/
 INKEY\$    Return INKEY_S;
@@ -459,10 +471,11 @@ FN[a-z][a-z0-9]*[!#%$&]? {
 "><"    |
 "!="    Return NOTEQUAL;
 
-\"[^"\n]*\"  {
+\"[^"\n]*["\n]  {
     ++yytext; yyleng -= 2; // skip " and remove "
     //fprintf(stderr, "String: '%.*s'\n", (int)yyleng, yytext);
     yylval.str.assign(yytext, yytext+yyleng);
+    if(yytext[yyleng]=='\n') yyunput(yytext[yyleng], &yytext[yyleng]); // unput linefeed
     Return STRINGCONST;
   }
 
@@ -488,6 +501,8 @@ FN[a-z][a-z0-9]*[!#%$&]? {
     }
   }
 
-<*>.    BEGIN(INITIAL); Return UNKNOWN_CHARACTER;
+<*>.  { BEGIN(INITIAL);
+        fprintf(stderr, "Unknown character: '%c'\n", *yytext);
+        Return UNKNOWN_CHARACTER; }
 
 %%
