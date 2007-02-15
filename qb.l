@@ -288,6 +288,9 @@ CLOSE      Return CLOSE;
 SEEK       Return SEEK;
 KILL       Return KILL;
 FILES      Return FILES;
+CHDIR      Return CHDIR;
+MKDIR      Return MKDIR;
+RMDIR      Return RMDIR;
 
 	/* Other I/O stuff */
 "LINE INPUT"  Return LINEINPUT;

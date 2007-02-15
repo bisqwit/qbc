@@ -10,6 +10,11 @@ tokcase(TIME_S,   "=S");
 tokcase(DATE_S,   "=S");
 
 tokcase(KILL,     "S");
+tokcase(FILES,    "s");
+tokcase(SEEK,     "F,N");
+tokcase(CHDIR,    "S");
+tokcase(MKDIR,    "S");
+tokcase(RMDIR,    "S");
 
      /* graphics commands */
 tokcase(LOCATE,   "n?,n?,n?,n?,n");  // row,col, cursor_{vis,start,stop}
@@ -33,13 +38,12 @@ tokcase(VIEW,           "zs C-C?,n?,n"); // [SCREEN] coord-coord,color,border
 tokcase(PALETTE_USING,  "V");
 tokcase(PALETTE,        "n?,n");
 tokcase(LINE,           "p-P?,n?,zl?,n");  // coord-coord, color, B/BF, style (16-bit intmask)
-tokcase(FILES,    "s");
-tokcase(SEEK,     "F,N");
 tokcase(WIDTH_LPRINT, "N");
 tokcase(WIDTH_F,  "N");
 tokcase(WIDTH,    "S,N"
                   "|"
                   "n?,n");
+
 
      /* event commands */
 tokcase(PLAY,     "ZK"

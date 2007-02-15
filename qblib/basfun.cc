@@ -48,15 +48,37 @@ long double BasVAL(const std::string& s)
         if(s[1] == 'B' || s[1] == 'b') { startpos = 2; base = 2; }
     }
     char* endpos;
+    const char* beginpos = s.c_str() + startpos;
     long double result;
     if(base == 10)
-        result = strtold(s.c_str(), &endpos);
+        result = strtold(beginpos, &endpos);
     else
-        result = strtoll(s.c_str(), &endpos, base);
+        result = strtoll(beginpos, &endpos, base);
    
-    if(*endpos)
+    if(*endpos == '%')
     {
-        // TODO: ERROR "invalid function call"
+        for(; beginpos < endpos; ++beginpos)
+            { if(*beginpos=='.' || (base==10 && std::toupper(*beginpos)=='E')) goto inv; }
+        result = BasCINT(result);
+    }
+    else if(*endpos == '&')
+    {
+        for(; beginpos < endpos; ++beginpos)
+            { if(*beginpos=='.' || (base==10 && std::toupper(*beginpos)=='E')) goto inv; }
+        result = BasCLNG(result);
+    }
+    else if(*endpos == '!')
+    {
+        result = BasCSNG(result);
+    }
+    else if(*endpos == '#')
+    {
+        result = BasCDBL(result);
+    }
+    else if(*endpos)
+    {
+    inv:
+        B_ERROR(5); // Invalid function call
     }
     
     return result;

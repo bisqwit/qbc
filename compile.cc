@@ -840,6 +840,9 @@ void stmt_input::Compile()
           CompileExpr(prompt, exprdef_may_produce_char_from_string);
           std::cout << ";\n"; }
     
+    if(!is_linput)
+        std::cout << InTempName << ".BeginInput();\n";
+    
     for(std::list<exprp>::const_iterator
         i = params.begin(); i != params.end(); ++i)
     {
@@ -852,10 +855,10 @@ void stmt_input::Compile()
      * Input error from file results in error 62 */
     
     if(!source && !is_linput)
-        std::cout << "if(" << InTempName << ".Satisfied()) break; \n"
+        std::cout << "if(" << InTempName << ".EndInputOkp()) break; \n"
                   << "GET_STDOUT() << " << InTempName << ".GetRedoMsg(); }\n";
     else
-        std::cout << "if(!" << InTempName << ".Satisfied()) B_ERROR(62);\n";
+        std::cout << "if(!" << InTempName << ".EndInputOkp()) B_ERROR(62);\n";
     
     if(!source && !keep_cursor)
         std::cout << "GET_STDOUT().DoCRLF();\n";

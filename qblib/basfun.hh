@@ -8,6 +8,9 @@ long long int BasINT(long double a);
 long long int BasMODop(long long int a, long long int b);
 long double BasVAL(const std::string& s);
 
+#define BasCSNG(a) (a)
+#define BasCDBL(a) (a)
+
 inline const std::string BasLTRIM(const std::string& s) { return LTrim(s); }
 inline const std::string BasRTRIM(const std::string& s) { return RTrim(s); }
 inline const std::string BasTRIM(const std::string& s) { return Trim(s); }
