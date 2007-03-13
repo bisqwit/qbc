@@ -115,6 +115,11 @@ public:
     /* Copied element has no referrals, for the same reason. */
     ptrable(const ptrable &) : _ptr_ref_num(0) { }
     
+    /* ptrable does not need to contain a virtual destructor,
+     * because even though classes may be derived from ptrable,
+     * plain pointers to ptrable are never expected to be formed.
+     */
+    
     /* Debugging purposes */
     inline unsigned long get_autoptr_refnum() const { return _ptr_ref_num; }
 };

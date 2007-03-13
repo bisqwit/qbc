@@ -163,10 +163,12 @@ static const IfRangeSet CreateCaseRule
                 // because of aligning, we maybe better round it up anyway
                 if(dim&3) dim=(dim+3)&~3;
                 
-                std::string type = "uint_least8_t", suff="";
-                if(!(dim & 1)) { granu=16; type="uint_least16_t"; suff="U"; dim >>= 1;
-                if(!(dim & 1)) { granu=32; type="uint_least32_t"; suff="UL"; dim >>= 1;
-              //if(!(dim & 1)) { granu=64; type="uint_least64_t"; suff="ULL"; dim >>= 1;}
+                std::string type = "uint_least8_t", suff="UINT8_C";
+                if(!(dim & 1)) { granu=16; type="uint_least16_t"; suff="UINT16_C"; dim >>= 1;
+                if(!(dim & 1)) { granu=32; type="uint_least32_t"; suff="UINT32_C"; dim >>= 1;
+#if defined(__WORDSIZE) && (__WORDSIZE == 64)
+                if(!(dim & 1)) { granu=64; type="uint_least64_t"; suff="UINT64_C"; dim >>= 1;}
+#endif
                 }}
 
                 if(dim == 1)
@@ -185,7 +187,7 @@ static const IfRangeSet CreateCaseRule
                     res << "unsigned bitpos  = (index-" << begin << ")%" << granu << ";\n";
                     res << "if(";
                     if(majorly_matching) res << '!';
-                    res << "(" << bits << suff << " & (1 << bitpos)))";
+                    res << "(" << suff << '(' << bits << ") & (" << suff << "(1) << bitpos)))";
                 }
                 else
                 {
@@ -197,15 +199,15 @@ static const IfRangeSet CreateCaseRule
                     for(unsigned a=begin; a<end; ++a)
                     {
                         bits |= (uint_least64_t)(map[a] == wanted_state) << bitpos;
-                        if(++bitpos == granu) { res << bits << suff << ','; bitpos=bits=0; } 
+                        if(++bitpos == granu) { res << suff << '(' << bits << "),"; bitpos=bits=0; } 
                     }
-                    if(bitpos) { res << bits << suff; }
+                    if(bitpos) { res << suff << '(' << bits << ')'; }
                     res << "};\n";
                     res << "unsigned bitslot = (index-" << begin << ")/" << granu << ";\n";
                     res << "unsigned bitpos  = (index-" << begin << ")%" << granu << ";\n";
                     res << "if(";
                     if(majorly_matching) res << '!';
-                    res << "(bitset[bitslot] & (1 << bitpos)))";
+                    res << "(bitset[bitslot] & (" << suff << "(1) << bitpos)))";
                 }
             }
         }
@@ -696,6 +698,7 @@ static void Find(const std::string& pattern)
 
 int main(void)
 {
+    std::puts("#define __STDC_CONSTANT_MACROS");
     std::puts("#include <stdint.h>");
     Find("static $T $N?[?$D?]?=?{?$A?}?;");
 }

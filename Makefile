@@ -1,4 +1,4 @@
-VERSION=0.4.2
+VERSION=0.4.3
 
 include Makefile.sets
 
@@ -64,6 +64,9 @@ ARCHFILES=\
 	qblib/types.hh \
 	qblib/string.hh \
 	qblib/stream.hh qblib/stream.cc \
+	qblib/print.cc \
+	qblib/printusing.cc \
+	qblib/input.cc qblib/input.hh \
 	qblib/exec.hh \
 	qblib/time.hh \
 	qblib/numconv.hh \
@@ -93,6 +96,9 @@ OBJS = \
 LIBOBJS = \
 	qblib/data.o qblib/error.o qblib/gosub.o \
 	qblib/stream.o \
+	qblib/print.o \
+	qblib/printusing.o \
+	qblib/input.o \
 	qblib/qblib.o
 
 qb: $(OBJS)

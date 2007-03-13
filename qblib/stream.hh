@@ -6,6 +6,7 @@
 class PrintStreamBase
 {
 public:
+    PrintStreamBase() {}
     virtual ~PrintStreamBase() {}
     
     PrintStreamBase& operator<< (const BAS_INT v);
@@ -35,11 +36,18 @@ private:
     void WriteWithFitCheck(const void* buf, unsigned n);
     void WriteWithFitCheck(const std::string& s)
         { WriteWithFitCheck(s.data(), s.size()); }
+    void Write(const std::string& s)
+        { Write(s.data(), s.size()); }
+
+private:
+    PrintStreamBase(const PrintStreamBase&);
+    void operator=(const PrintStreamBase&);
 };
 
 class InputStreamBase
 {
 public:
+    InputStreamBase() {}
     virtual ~InputStreamBase() {}
     
     // LINE INPUT (console and file)
@@ -66,6 +74,10 @@ public:
      */
     
     static inline const char* GetRedoMsg() { return "\n?Redo from start;\n"; }
+
+private:
+    InputStreamBase(const InputStreamBase&);
+    void operator=(const InputStreamBase&);
 };
 
 extern PrintStreamBase& GET_STREAM_OUTPUT(int filenumber);
@@ -77,10 +89,64 @@ extern InputStreamBase& GET_STREAM_INPUT(int filenumber);
 
 class UsingFormatter
 {
+private:
+    BAS_STR format;
+    unsigned pos;
 public:
-    template<typename T>
-    void DoParam(PrintStreamBase& out, const T& value);
+    explicit UsingFormatter(const BAS_STR& f): format(f), pos(0) {}
+    
     /* Note: DoParam() can execute B_ERROR(13) (Type mismatch) */
+    void DoParam(PrintStreamBase& out, const BAS_LNG v);
+    void DoParam(PrintStreamBase& out, const BAS_DBL v);
+    void DoParam(PrintStreamBase& out, const BAS_STR& v);
+    void DoParam(PrintStreamBase& out, const BAS_INT v) { DoParam(out, BAS_LNG(v)); }
+    void DoParam(PrintStreamBase& out, const BAS_SGN v) { DoParam(out, BAS_DBL(v)); }
+    void DoParam(PrintStreamBase& out, const char* v) { DoParam(out, BAS_STR(v)); }
+    void DoParam(PrintStreamBase& out, const char v) { DoParam(out, BAS_STR(1,v)); }
+
+private:
+    void EatLiterals(PrintStreamBase& out);
+    void Error();
+    
+    struct FormatAnalysis
+    {
+      union
+      {
+        struct {
+          char fill;     // ' ' or '*'
+          char currency; // '\0' or '$'
+          int plus:12;       // force '+' even when positive?
+          bool string:    1; // type: string
+          bool numfmt:    1; // type: number
+          bool trailsign: 1; // put sign at end of number?
+          bool comma:     1; // commas every 3 digits in integer part?
+          int science:    2; // scientific formatting: 0, 2 or 3 or exponent digits
+        };
+        unsigned flags;
+      };
+      union
+      {
+        struct { short decim_left; short decim_right; };
+        int str_length; // -1 = whole string
+      };
+    };
+    
+    FormatAnalysis ReadFormat(PrintStreamBase& out);
+    
+    void NumPrepare(std::stringstream& tmp, FormAnalysis& form, PrintStreamBase& out);
+    void NumPostpare(std::stringstream& tmp, FormAnalysis& form, PrintStreamBase& out);
+
+#undef nextc
+    char nextc();
+#undef eof
+    bool eof() const;
+#undef ungetc
+    void ungetc();
+    int n_avail() const { return format.size() - pos; }
+    
+private:
+    UsingFormatter(const UsingFormatter&);
+    void operator=(const UsingFormatter&);
 };
 
 

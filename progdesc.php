@@ -86,7 +86,7 @@ Several ideas are, what this should become.
 
 <ul>
  <li>Compiler is almost finished.</li>
- <li>Runtime library has been sketched.</li>
+ <li>Runtime library implementation has been started.</li>
 </ul>
 
 ", '1.1. Features not omitted' => "
@@ -107,6 +107,8 @@ because they are difficult to implement or not seemed as important.
  <li><code>NEXT</code> with comma separated list of variables</li>
  <li><code>IF</code>: Both syntaxes plus implicit <code>GOTO</code> in <code>THEN</code> and <code>ELSE</code> support.</li>
  <li><code>PRINT</code> abbreviated as <code>?</code> support</li>
+ <li>String constant shortcut syntax (from GW-BASIC): closing \" is not required, newline terminates</li>
+ <li><code>PRINT</code> syntax shortcut (from GW-BASIC): parameters do not need to be separated by ;</li>
 </ul>
 
 ", '1.1. Features supported if possible' => "

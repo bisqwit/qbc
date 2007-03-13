@@ -84,22 +84,8 @@ long double BasVAL(const std::string& s)
     return result;
 }
 
-const std::string BasLCASE(const std::string& s)
-{
-    std::string result = s;
-    for(unsigned a=0; a<result.size(); ++a)
-        result[a] = std::tolower(result[a]);
-    return result;
-}
-
-const std::string BasUCASE(const std::string& s)
-{
-    std::string result = s;
-    for(unsigned a=0; a<result.size(); ++a)
-        result[a] = std::toupper(result[a]);
-    return result;
-}
-
+const std::string BasLCASE(const std::string& s) { return LCase(s); }
+const std::string BasUCASE(const std::string& s) { return UCase(s); }
 
 const std::string BasSTRs(long double a)
 {

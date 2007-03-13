@@ -768,7 +768,7 @@ void stmt_print::Compile()
     {
         switch(i->first)
         {
-            case (QBtoken)0:
+            case (QBtoken)0: // expression param
                 if(using_string)
                 {
                     if(outputting) { std::cout << ";\n"; outputting=false; }
@@ -784,12 +784,12 @@ void stmt_print::Compile()
                     CompileExpr(i->second, exprdef_may_produce_char_from_string);
                 }
                 break;
-            case SPC:
+            case SPC: // SPC function
                 if(outputting) { std::cout << ";\n"; outputting=false; }
                 std::cout << OutTempName << ".DoSPC("; CompileExpr(i->second);
                 std::cout << ");\n";
                 break;
-            case TAB:
+            case TAB: // TAB function
                 if(outputting) { std::cout << ";\n"; outputting=false; }
                 if(i->second)
                 {
@@ -801,7 +801,7 @@ void stmt_print::Compile()
                     std::cout << OutTempName << ".DoNextTAB();\n";
                 }
                 break;
-            case CRLF:
+            case CRLF: // terminator
                 if(outputting) { std::cout << ";\n"; outputting=false; }
                 std::cout << OutTempName << ".DoCRLF();\n";
                 break;

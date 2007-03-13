@@ -1,3 +1,5 @@
+#include <cctype>
+
 #include "stringfun.hh"
 
 const std::string LTrim(const std::string& s)
@@ -24,3 +26,20 @@ const std::string Trim(const std::string& s)
 
     return std::string(s.data()+p, s.size()-p-q);
 }
+
+const std::string LCase(const std::string& s)
+{
+    std::string result = s;
+    for(unsigned a=0; a<result.size(); ++a)
+        result[a] = std::tolower(result[a]);
+    return result;
+}
+
+const std::string UCase(const std::string& s)
+{
+    std::string result = s;
+    for(unsigned a=0; a<result.size(); ++a)
+        result[a] = std::toupper(result[a]);
+    return result;
+}
+

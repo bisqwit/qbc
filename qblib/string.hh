@@ -11,6 +11,7 @@ public:
     BAS_STR(const char* p) : std::string(p) { }
     BAS_STR(const std::string& p) : std::string(p) { }
     BAS_STR(const BAS_STR& p) : std::string(p) { }
+    BAS_STR(unsigned n, char c) : std::string(n, c) { }
 
     using std::string::operator=;
 };

@@ -1,84 +1,13 @@
 #include <cstdio>
 #include <cstring>
-#include <sstream>
 
 #include <qblib/stream.hh>
 #include <qblib/error.hh>
+#include <qblib/input.hh>
 
 #include <map>
 
-PrintStreamBase& PrintStreamBase::operator<< (const BAS_INT v)
-{
-    std::stringstream tmp; tmp << v; WriteWithFitCheck(tmp.str());
-}
-PrintStreamBase& PrintStreamBase::operator<< (const BAS_LNG v)
-{
-    std::stringstream tmp; tmp << v; WriteWithFitCheck(tmp.str());
-}
-PrintStreamBase& PrintStreamBase::operator<< (const BAS_SGN v)
-{
-    std::stringstream tmp; tmp << v; WriteWithFitCheck(tmp.str());
-}
-PrintStreamBase& PrintStreamBase::operator<< (const BAS_DBL v)
-{
-    std::stringstream tmp; tmp << v; WriteWithFitCheck(tmp.str());
-}
-PrintStreamBase& PrintStreamBase::operator<< (const BAS_STR& v)
-{
-    WriteWithFitCheck(v);
-}
-PrintStreamBase& PrintStreamBase::operator<< (const char* v)
-{
-    WriteWithFitCheck(v);
-}
-PrintStreamBase& PrintStreamBase::operator<< (const char v)
-{
-    WriteWithFitCheck(&v, 1);
-}
-void PrintStreamBase::WriteWithFitCheck(const void* buf, unsigned n)
-{
-    CheckFit(n);
-    Write(buf, n);
-}
-void PrintStreamBase::DoSPC(int count)
-{
-    if(count < 0) count = 0;
-    int xpos = GetXpos();
-    unsigned xsize = GetXsize();
-    if(xsize) count %= xsize;
-    std::string spaces(count, ' ');
-    Write(&spaces[0], spaces.size());
-}
-void PrintStreamBase::DoTAB(int newpos)
-{
-    --newpos;
-    if(newpos < 0) newpos = 0;
-    int xpos = GetXpos();
-    unsigned xsize = GetXsize();
-    if(xsize) newpos %= xsize;
-    
-    if(newpos < xpos) { xpos=newpos=0; DoCRLF(); }
-    if(newpos > xpos) DoSPC(newpos-xpos);
-}
-void PrintStreamBase::DoNextTAB()
-{
-    const unsigned ColumnWidth = 14;
-    static const char SpaceBuf[ColumnWidth+1] = "              ";
-    int xpos = GetXpos();
-    int columnpos   = xpos % ColumnWidth;
-    int need_spaces = ColumnWidth - columnpos;
-    if(CheckFit(need_spaces))
-        Write(SpaceBuf, need_spaces);
-}
-bool PrintStreamBase::CheckFit(int n_columns)
-{
-    int xsize = GetXsize(); if(!xsize) return true;
-    int xpos = GetXpos();
-    if(xpos+n_columns < xsize) return true;
-    if(xpos > 0) DoCRLF();
-    return false;
-}
-
+/* File writing */
 class QbFPstream: public PrintStreamBase
 {
     FILE* fp;
@@ -99,59 +28,7 @@ public:
     }
 };
 
-class InputImplement: public InputStreamBase
-{
-protected:
-    bool InputError;
-public:
-    virtual void InputTo(BAS_INT& target)
-    {
-        IgnoreBlankInput();
-        long l = InputLong();
-        target = l;
-        if(l < -32768 || l > 32767) GotOverflow();
-    }
-
-    virtual void InputTo(BAS_SGN& target)
-    {
-        IgnoreBlankInput();
-        target = InputLong();
-    }
-
-    virtual void InputTo(BAS_DBL& target)
-    {
-        IgnoreBlankInput();
-        target = InputLong();
-    }
-
-    virtual void InputTo(BAS_LNG& target)
-    {
-        IgnoreBlankInput();
-        target = InputLong();
-    }
-
-    virtual void InputTo(BAS_STR& target)
-    {
-        IgnoreBlankInput();
-        // anything until comma or eol or eof
-        // ignore spaces at beginning and end
-        // if quote encountered while string empty, parse until quote or eol or eof.
-        //    After quote, ignore spaces.
-    }
-    
-protected:
-    virtual int InputChar() = 0;
-    virtual void GotOverflow() = 0;
-
-    long double InputLong()
-    {
-        std::string tmp;
-    }
-    void IgnoreBlankInput()
-    {
-    }
-};
-
+/* File input */
 class QbFIstream: public InputImplement
 {
     FILE* fp;
@@ -179,6 +56,9 @@ public:
 
     virtual BAS_STR Input_N(unsigned n)
     {
+        BAS_STR buf(n, '\0');
+        size_t res = fread(&buf[0], 1, n, fp);
+        
     }
 
     virtual int InputChar()
@@ -192,6 +72,7 @@ public:
     }
 };
 
+/* Console I/O */
 class QbConsoleStream: public PrintStreamBase, public InputImplement
 {
     BAS_STR InputLineBuffer;
@@ -241,6 +122,7 @@ public:
 
     virtual BAS_STR Input_N(unsigned n)
     {
+        // No echoing
     }
 
     virtual int InputChar()
@@ -292,10 +174,14 @@ static QbConsoleStream cons;
 
 PrintStreamBase& GET_STDOUT()
 {
+    static bool tty_out = isatty(1);
+    if(!tty_out) { static QbFPstream out(1); return out; }
     return cons;
 }
 InputStreamBase& GET_STDIN()
 {
+    static bool tty_in = isatty(0);
+    if(!tty_in) { static QbFIstream in(0); return in; }
     return cons;
 }
 
