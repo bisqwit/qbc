@@ -3,31 +3,32 @@
 
 PrintStreamBase& PrintStreamBase::operator<< (const BAS_INT v)
 {
-    std::stringstream tmp; tmp << v; WriteWithFitCheck(tmp.str());
+    std::stringstream tmp; tmp << v; WriteWithFitCheck(tmp.str()); return *this;
 }
 PrintStreamBase& PrintStreamBase::operator<< (const BAS_LNG v)
 {
-    std::stringstream tmp; tmp << v; WriteWithFitCheck(tmp.str());
+    std::stringstream tmp; tmp << v; WriteWithFitCheck(tmp.str()); return *this;
 }
 PrintStreamBase& PrintStreamBase::operator<< (const BAS_SGN v)
 {
-    std::stringstream tmp; tmp << v; WriteWithFitCheck(tmp.str());
+    std::stringstream tmp; tmp << v; WriteWithFitCheck(tmp.str()); return *this;
 }
 PrintStreamBase& PrintStreamBase::operator<< (const BAS_DBL v)
 {
-    std::stringstream tmp; tmp << v; WriteWithFitCheck(tmp.str());
+    std::stringstream tmp; tmp << v; WriteWithFitCheck(tmp.str()); return *this;
 }
 PrintStreamBase& PrintStreamBase::operator<< (const BAS_STR& v)
 {
-    WriteWithFitCheck(v);
+    WriteWithFitCheck(v); return *this;
 }
 PrintStreamBase& PrintStreamBase::operator<< (const char* v)
 {
-    WriteWithFitCheck(v);
+    WriteWithFitCheck(v); return *this;
 }
 PrintStreamBase& PrintStreamBase::operator<< (const char v)
 {
-    WriteWithFitCheck(&v, 1);
+    WriteWithFitCheck(&v, 1); return *this;
+
 }
 void PrintStreamBase::WriteWithFitCheck(const void* buf, unsigned n)
 {

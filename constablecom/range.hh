@@ -60,6 +60,8 @@ public:
     bool empty() const { return data.empty(); }
     void clear() { data.clear(); }
 
+    /* flip() inverts the range within the given range.
+     * However, it is not yet implemented! */
     void flip(const Key& floor, const Key &ceil);
     
     const const_iterator find(const Key& v) const;

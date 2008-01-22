@@ -59,7 +59,7 @@ class expr_string: public expr
 {
     std::string value;
 public:
-    expr_string() { }
+    expr_string(): value() { }
     expr_string(const char* v) : value(v) { }
     expr_string(const std::string& v) : value(v) { }
 
@@ -83,9 +83,9 @@ class expr_number: public expr
     ftype float_val;
 public:
     expr_number() : type(TypeInt), int_val(0), float_val(0) { }
-    expr_number(long long int i) { InitIntImpl(i); }
-    expr_number(long int i)      { InitIntImpl(i); }
-    expr_number(int i)           { InitIntImpl(i); }
+    expr_number(long long int i) : type(), int_val(), float_val() { InitIntImpl(i); }
+    expr_number(long int i)      : type(), int_val(), float_val() { InitIntImpl(i); }
+    expr_number(int i)           : type(), int_val(), float_val() { InitIntImpl(i); }
     expr_number(long long int i, TypeP t) : type(t),int_val(i),float_val(i) {}
     expr_number(long int i, TypeP t)      : type(t),int_val(i),float_val(i) {}
     expr_number(int i, TypeP t)           : type(t),int_val(i),float_val(i) {}
@@ -178,7 +178,7 @@ class expr_userfun: public expr
     TypeP type;
     std::vector<exprp> params;
 public:
-    expr_userfun(const std::string& n) : name(n) { }
+    expr_userfun(const std::string& n) : name(n), type(), params() { }
     expr_userfun(const std::string& n,
                  TypeP t,
                  const std::vector<exprp>& p) : name(n), type(t), params(p) { }
@@ -201,8 +201,10 @@ class expr_builtin_numeric: public expr
     std::vector<bool> lvaluemap;
     std::string pattern;
 public:
-    expr_builtin_numeric(QBtoken tok, const std::string& p="") : token(tok), pattern(p) { }
-    expr_builtin_numeric(QBtoken tok, exprp a) : token(tok), pattern()
+    expr_builtin_numeric(QBtoken tok, const std::string& p="")
+        : token(tok), params(), lvaluemap(), pattern(p) { }
+    expr_builtin_numeric(QBtoken tok, exprp a)
+        : token(tok), params(), lvaluemap(), pattern()
         { params.push_back(a); }
 
     void set_params(const std::vector<exprp>& p) { params=p; }
@@ -225,8 +227,10 @@ class expr_builtin_string: public expr
     std::vector<bool> lvaluemap;
     std::string pattern;
 public:
-    expr_builtin_string(QBtoken tok, const std::string& p="") : token(tok), pattern(p) { }
-    expr_builtin_string(QBtoken tok, exprp a) : token(tok), pattern()
+    expr_builtin_string(QBtoken tok, const std::string& p="")
+        : token(tok), params(), lvaluemap(), pattern(p) { }
+    expr_builtin_string(QBtoken tok, exprp a)
+        : token(tok), params(), lvaluemap(), pattern()
       { params.push_back(a); }
 
     void set_params(const std::vector<exprp>& p) { params=p; }
@@ -312,7 +316,9 @@ class expr_var: public expr
     autoptr<expr_var> member;            // NULL if none
     TypeP type;
 public:
-    expr_var(const std::string& n) : name(n), array_as_whole(false) { }
+    expr_var(const std::string& n)
+        : name(n), indexes(), array_as_whole(false),
+          member(), type() { }
     
     virtual TypeP get_type() const { return type; }
     virtual bool is_const() const { return false; }

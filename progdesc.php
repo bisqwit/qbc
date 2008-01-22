@@ -176,6 +176,19 @@ style loops to <code>USLEEP 1000000</code>, we could support things
 like <code>USLEEP</code> and <code>FORK</code>. Just maybe.<br>
 See your favourite POSIX manual if you don't know what those functions
 mean.
+ <p>
+The <code>ON&nbsp;PLAY(n)</code> mechanism
+(and <code>ON&nbsp;KEY(n)</code>,
+and <code>ON&nbsp;TIMER(n)</code>,
+and <code>ON&nbsp;STRIG(n)</code>,
+and <code>ON&nbsp;PEN</code>,
+and <code>ON&nbsp;COM(n)</code>) could also be
+implemented as threads.
+That way, we wouldn't need to prefix each statement with a
+call to a checking routine as is done by QuicBASIC. (We still
+need to do that for <code>ON&nbsp;ERROR</code>, though,
+because of <code>RESUME</code> which may require repeating
+the same statement.)
 
 ", '1. Copying' => "
 
@@ -184,11 +197,17 @@ qbc has been written by Joel Yliluoma, a.k.a.
 and is distributed under the terms of the
 <a href=\"http://www.gnu.org/licenses/licenses.html#GPL\">General Public License</a> (GPL).
 
+", '1.1. Documentation' => "
+
+Extensive documentation of the design of this compiler
+can be found in the source package in the doc/ directory.
+
 ", '1. Requirements' => "
 
 At least these GNU tools are required: flex, gcc, make.<br>
 It also utilizes <a href=\"http://home.clara.net/raoulgough/clamp/index.html\"
->clamp</a> (C++ lambda preprocessor), but it is included in the archive.
+>clamp</a> (C++ lambda preprocessor), but it is included in the archive.<br>
+boost::regex and boost::smart_ptr are also required.
 
 ", '1. "I want to start programming"' => "
 

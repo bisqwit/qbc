@@ -40,7 +40,7 @@ public:
     tristate(unsigned char v) : state(v) {}
     
     operator bool() const { return state==1; }
-    tristate operator! () const { return state==2 ? state : !state; }
+    tristate operator! () const { return state ^ 1; }
     tristate operator== (bool b) const { return state==2 ? 2 : state==b; }
     tristate operator!= (bool b) const { return state==2 ? 2 : state!=b; }
     tristate operator== (tristate b) const

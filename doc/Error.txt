@@ -1,0 +1,63 @@
+Error handling in QuickBASIC is a troublesome concept
+to handle, because of two reasons:
+- Execution may jump back and forth between a subroutine
+  and the main program.
+- The error handler may request the same statement to be
+  started over again.
+
+In QBC, we follow the same idea as is done by the QuickBASIC compiler:
+
+If the code contains ON ERROR statements, every statement that can fail,
+is prefixed by a B_ERR_BEGIN() macro and suffixed by a B_ERR_OVER() macro.
+Yes, this induces overhead, but it is the only£ way to implement this feature
+when you cannot do asm-level tricks such as those done by a compiler when
+it implements try...catch.
+
+B_ERR_BEGIN() sets a setjmp(ErrorSpot) that allows one of these three
+conditions to happen:
+	0: No error happened (normal setjmp() return), begin executing statement
+	1: Error happened, but RESUME was issued to repeat the statement.
+	2: Error happened, and RESUME NEXT was issued to skip the statement.
+B_ERR_OVER() restores the condition that was before B_ERR_BEGIN().
+
+B_ERR_BEGIN_PRE() will push the existing ErrorSpot into an error handler stack
+and B_ERR_OVER_POST() will pop it from there, allowing error frames to be set
+recursively. These macroes are invoked at the boundaries of basic blocks
+(start of a function, end of a function, before and after a label, etc.)
+
+B_ERROR() is the routine that handles the ERROR statement and runtime errors.
+If an error occurred, it will jump to the Error handler set by ON ERROR,
+**without unwinding the stack**. This allows preserving the calling function
+stack frame in case the RESUME tatement is used to return to that spot.
+Note: main() never has any local variables (they are declared global instead),
+so jumping into the middle of main() with a mismatching stack frame cannot
+do harm*, unless your error handler leaks (fails to execute a RESUME).
+
+B_ERR_HEADER() will be called once in the beginning of the main() routine.
+It sets up a longjmp() target that can be used by RESUME <label> to safely
+unwind the stack and return to some spot within the main() routine.
+
+The RESUME statement will produce one of the three possible outcomes:
+
+	RESUME without parameters will longjmp() to ErrorSpot, with value 1.
+	RESUME NEXT will longjmp() to ErrorSpot, with value 2.
+	RESUME <label> will unwind the stack using longjmp() to return to
+	  main(), and then asks SafeReturnToMain() to jump to the
+	  actual ResumeTarget using goto*, a GCC extension.
+
+
+Note that this matches how QuickBASIC works.
+For example, if you have this code:
+	PRINT "a", "b", "c", func(1), func(2)
+and func(1) fails, and you use RESUME to redo the statement,
+it will print "a", "b" and "c" twice.
+
+
+*) Well, according to a strict interpretation of the standard,
+it is Undefined Behavior, but we're down that road from the instant
+we use goto* anyway. We're relying on the behavior of GCC, which is
+based on the most sensible behavior in the situation.
+
+£) You could use a platform-specific coroutine library, though. It would
+   require instantiating a custom stack for a subroutine called from
+   main(), so the stacks can be swapped when an error happens.

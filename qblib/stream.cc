@@ -82,19 +82,24 @@ public:
     
     virtual unsigned GetXpos() const
     {
+        return 0; // FIXME
     }
     virtual unsigned GetXsize() const
     {
+        return 80;
     }
     virtual void DoCRLF()
     {
+        std::printf("\n");
     }
     virtual void Write(const void* buf, unsigned n)
     {
+        std::fwrite(buf, 1, n, stdout);
     }
 
     virtual void ReadLine(BAS_STR& target)
     {
+        // FIXME
     }
 
     virtual void BeginInput()
@@ -123,6 +128,7 @@ public:
     virtual BAS_STR Input_N(unsigned n)
     {
         // No echoing
+        // FIXME
     }
 
     virtual int InputChar()

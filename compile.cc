@@ -20,7 +20,7 @@
 #define CPP_STRING_NAME(x) (std::string(x)+"_s")
 #define CPP_ARRAY_NAME(x)  (std::string(x)+"_a")
 
-static bool DoResumeHandling = false; /* FIXME: Make a commandline option or something */
+static bool DoResumeHandling = true; /* FIXME: Make a commandline option or something */
 
 std::vector<std::string> global_data;
 
@@ -290,18 +290,31 @@ static void CompileCode(stmtp codep)
 {
     std::list<stmtp> stack;
     while(codep) { stack.push_front(codep); codep=codep->get_prev(); }
+    
+    bool ERR_State = false;
+    
     for(std::list<stmtp>::iterator
         j, i = stack.begin(); i != stack.end(); i=j)
     {
         j=i; ++j;
         codep = *i;
         
-        if(DoResumeHandling && codep->MayErr()) std::cout << "B_ERROR_BEGIN() ";
+        if(DoResumeHandling && codep->MayErr())
+            { if(!ERR_State) { std::cout << "B_ERR_BEGIN_PRE()\n"; ERR_State = true; }
+              std::cout << "B_ERR_BEGIN()\n";
+            }
+        else
+            { if(ERR_State) std::cout << "B_ERR_OVER_POST()\n"; ERR_State = false; }
+        
         codep->Compile();
-        if(DoResumeHandling && codep->MayErr()) std::cout << " B_ERROR_OVER() ";
+        
+        if(ERR_State)
+            { std::cout << "B_ERR_OVER()\n"; }
         
         stack.erase(i);
     }
+    if(ERR_State)
+        std::cout << "B_ERR_OVER_POST()\n";
 }
 
 static const std::string GenerateLabelName(long double lab)
@@ -403,16 +416,18 @@ void Compile(stmtp main_codep,
             if(a+1 < global_data.size()) std::cout << ',';
             std::cout << "\n";
         }
-        std::cout << "}\n";
+        std::cout << "};\n";
     }
     
     CompileTypeDefs(*scope);
     CompileVars(*scope, true, true); // shared only
     CompileSubDefs(*scope);
 
+    std::cout << "/* These are local to main() */\n";
+    CompileVars(*scope, false, false); // local only
+
     std::cout << "int main(int argc, char**argv)\n";
     std::cout << "{\n";
-    CompileVars(*scope, false, false); // local only
     std::cout << "B_ERR_HEADER();\n";
     CompileCode(main_codep);
     std::cout << "}\n";
@@ -1078,8 +1093,9 @@ static void CompileFunctionCall
                     if(!has_temps)
                     {
                         has_temps = true;
-                        std::cout << "({"; // gcc extension: statement expressions
+                        std::cout << "({\n"; // gcc extension: statement expressions
                     }
+                    
                     static unsigned RefCounter=0;
                     char TempName[64]; sprintf(TempName, "ArrTmp%u", RefCounter++);
 
@@ -1112,7 +1128,7 @@ static void CompileFunctionCall
                             CompileExpr(params[a], exprdef_nothingparticular);
                             break;
                     }
-                    std::cout << ')';
+                    std::cout << ");\n";
                     
                     continue;
                 }
@@ -1131,7 +1147,7 @@ static void CompileFunctionCall
                 if(!has_temps)
                 {
                     has_temps = true;
-                    std::cout << "({"; // gcc extension: statement expressions
+                    std::cout << "({\n"; // gcc extension: statement expressions
                 }
                 
                 static unsigned RefCounter=0;
@@ -1163,7 +1179,7 @@ static void CompileFunctionCall
     
     if(has_temps)
     {
-        std::cout << "})";
+        std::cout << ";\n})";
     }
 }
 
@@ -1356,8 +1372,8 @@ void expr_binary::Compile(ExprCompileDefs defs)
         case (QBtoken)'\\':   op = "/"; subdefs = exprdef_cast_to_int; break;
         case (QBtoken)'*':    op = "*"; break;
         case (QBtoken)'/':    op = "/"; cast1 = "(BAS_DBL)"; break;
-        case (QBtoken)'^':    funame = "std::pow("; op=","; finish=")"; break;
-        case MOD:             funame = "BasMODop("; op=","; finish=")"; break;
+        case (QBtoken)'^':    funame = "std::pow"; op=","; finish=""; break;
+        case MOD:             funame = "BasMODop"; op=","; finish=""; break;
         default: assert(!"unexpected expr_binary token");
     }
     std::cout << fucast << funame << "("

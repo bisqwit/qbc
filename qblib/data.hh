@@ -9,7 +9,7 @@
 #define B_RESTORE(n) DATA_PTR=(n)
 
 #define B_READ(target) \
-    if(unlikely(DATA_PTR >= DATA_COUNT)) { ERROR(4); } /*OUT OF DATA*/ \
+    if(unlikely(DATA_PTR >= DATA_COUNT)) { B_ERROR(4); } /*OUT OF DATA*/ \
     else B_READ_DO(target, DATA_TABLE[DATA_PTR++]);
 
 void B_READ_DO(BAS_DBL& target, const char* input);

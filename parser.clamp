@@ -28,7 +28,7 @@ class QB_parser;
 
 namespace
 {
-    unsigned option_base = 0;
+    unsigned option_base = 1;
     
     bool in_sub   = false;
     bool in_block = false;
@@ -164,13 +164,13 @@ namespace
                 break;
             }
         
-        bool create_dynamic = IsMetaDynamic();
-        if(!create_dynamic && !dims_are_const)
+        bool create_dynamic = IsMetaDynamic() || !dims_are_const;
+
+        if(is_redim && !previous_def)
         {
-            // Cannot create a static array with dynamic arguments
-            throw InvalidateAction("Invalid function call");
+            create_dynamic = true;
         }
-        
+
         if(previous_def
         && (!is_redim
          || (previous_def.info->type->arraytype != TypeInfo::DynamicArray
@@ -1749,7 +1749,9 @@ public:
                     case ERASE:
                     {
                         /* For static arrays, ERASE clears their contents to zero.
-                         * For dynamic arrays, ERASE shrinks them to zero. */
+                         * For dynamic arrays, ERASE shrinks them to zero.
+                         * For magic arrays, it delegates the work.
+                         */
                         do {
                             if(!tq(IDENTIFIER).parse(scan)) break;
                             const std::string arrayname = scan.GetInfo().str;

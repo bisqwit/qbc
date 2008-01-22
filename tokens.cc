@@ -18,6 +18,7 @@ const std::string GetTokenName(QBtoken tok)
     }
     switch(tok)
     {
+    /* Note: GCC will warn if you fail to define some of the tokens here */
 case UNKNOWN_CHARACTER: return "UNKNOWN_CHARACTER";
 case ABS: return "ABS";
 case ACCESS: return "ACCESS";

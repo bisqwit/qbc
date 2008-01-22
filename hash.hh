@@ -4,10 +4,12 @@
 /* Set to 0 if you have compilation problems
  * with hash_set or hash_map
  */
-#define USE_HASH 1
+#ifndef USE_HASHMAP
+#define USE_HASHMAP 1
+#endif
 
 
-#if USE_HASH
+#if USE_HASHMAP
 
 #include <string>
 #include <utility>
@@ -44,6 +46,8 @@ namespace __gnu_cxx
         return h;
     }
   };
+  
+#ifndef WIN32
   template<> struct hash<std::wstring>
   {
     size_t operator() (const std::wstring &s) const
@@ -58,6 +62,8 @@ namespace __gnu_cxx
         return h;
     }
   };
+#endif
+
   template<> struct hash<wchar_t>
   {
     size_t operator() (wchar_t n) const
@@ -97,8 +103,10 @@ namespace __gnu_cxx
 #include <set>
 
 #define hash_map std::map
+#define hash_multimap std::multimap
 #define hash_set std::set
+#define hash_multiset std::multiset
 
-#endif // USE_HASH
+#endif // USE_HASHMAP
 
 #endif // bqtHashHH

@@ -69,7 +69,7 @@ struct UserType: public std::vector<std::pair<std::string, TypeP> >, public ptra
 
 struct TypeFlagSet
 {
-    union {
+    //union {
         struct{ 
     bool is_subroutine:1;
     bool is_scalar    :1;
@@ -82,12 +82,16 @@ struct TypeFlagSet
     // In case of subroutines, they can be DECLARED and later defined.
     bool has_body     :1;
         };
-        unsigned zero : 8;
-    };
+        //unsigned zero : 8;
+    //};
     
     // Types and labels not included here; they are in different namespace.
     
-    TypeFlagSet() : zero(0) {}
+    TypeFlagSet() :
+        is_subroutine(0), is_scalar(0),
+        is_const(0), is_array(0),
+        is_global_scalar(0), is_global_array(0),
+        has_body(0) {}
 };
 
 struct SubParamUsageReport
@@ -115,7 +119,8 @@ struct SubRoutine: public ptrable
         bool        was_modified; // If the param is never modified,
                                   // It can be modified into ByVal.
 
-        ParamSpec() : name(), type(), passconvention(ByRef) { }
+        ParamSpec() : name(), type(), is_array(false),
+          passconvention(ByRef), was_modified(false) { }
         
         void SetByval() { passconvention=ByVal; }
         void SetSeg() { passconvention=Seg; }
@@ -135,7 +140,8 @@ struct SubRoutine: public ptrable
 
 public:
     SubRoutine(): returntype(), params(), is_static(false),
-                  code(), callconvention(0), linkername() {}
+                  code(), callconvention(0), linkername(),
+                  sub_scope(), params_usage() {}
 };
 
 struct LabelDef

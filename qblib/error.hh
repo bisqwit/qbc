@@ -5,7 +5,7 @@
 
 #include <setjmp.h>
 #include <cstdio>
-#include <list>
+#include <vector>
 
 class jmp_buf_wrapper
 {
@@ -15,15 +15,19 @@ public:
     operator jmp_buf& () { return buf; }
 };
 
-extern bool HandlingError;
+extern size_t HandlingError; /* Also doubles as the size of the error frame stack */
 extern jmp_buf_wrapper ErrorSpot, SafeReturnToMain;
-extern std::list<jmp_buf_wrapper> ErrorFrameStack;
+extern std::vector<jmp_buf_wrapper> ErrorFrameStack;
 extern void* ErrorHandler, *ResumeTarget;
 extern int B_ERL_VALUE, B_ERR_VALUE;
 
+#define B_ERR_RESUME_REPEAT_CODE 1
+#define B_ERR_RESUME_NEXT_CODE   2
 #define B_ERR_HEADER() { if(unlikely(setjmp(SafeReturnToMain))) goto *ResumeTarget; }
-#define B_ERR_BEGIN() B_ERR_PUSH();switch(setjmp(ErrorSpot)) { case 0: case 1: 
-#define B_ERR_OVER() case 2: ; } B_ERR_POP();
+#define B_ERR_BEGIN_PRE() B_ERR_PUSH();
+#define B_ERR_BEGIN() if(likely(setjmp(ErrorSpot) != B_ERR_RESUME_NEXT_CODE)) {
+#define B_ERR_OVER() }
+#define B_ERR_OVER_POST() B_ERR_POP();
 
 void B_RESUME_FAILTEST();
 void B_ERR_PUSH();

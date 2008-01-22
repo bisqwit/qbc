@@ -64,7 +64,7 @@ protected:
 protected:
     T* data;
     unsigned num_dims;
-    std::vector<std::pair<int, unsigned> > dims;
+    std::vector<std::pair<int/*begin*/, unsigned/*dim*/> > dims;
 };
 
 template<typename T, unsigned Ndims>

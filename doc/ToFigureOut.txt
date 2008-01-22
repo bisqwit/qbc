@@ -1,4 +1,7 @@
-
+This is a mostly-Finnish language memo consisting of things
+to be figured out and things figured out for the purpose of
+creating the compiler.
+------
 
 Miten BC toimii, jos käytetään symbolittomia tunnuksia.
   Se olettanee DEF-lauseen mukaisen tyypin tällöin.

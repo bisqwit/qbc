@@ -1,3 +1,3 @@
 #include "gosub.hh"
 
-std::list<void*> GosubStack;
+std::vector<void*> GosubStack;

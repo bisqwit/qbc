@@ -3,6 +3,9 @@
 
 #include <qblib/types.hh>
 
+#include <sstream>
+#include <string>
+
 class PrintStreamBase
 {
 public:
@@ -133,8 +136,8 @@ private:
     
     FormatAnalysis ReadFormat(PrintStreamBase& out);
     
-    void NumPrepare(std::stringstream& tmp, FormAnalysis& form, PrintStreamBase& out);
-    void NumPostpare(std::stringstream& tmp, FormAnalysis& form, PrintStreamBase& out);
+    void NumPrepare(std::stringstream& tmp, FormatAnalysis& form, PrintStreamBase& out);
+    void NumPostpare(std::stringstream& tmp, FormatAnalysis& form, PrintStreamBase& out);
 
 #undef nextc
     char nextc();

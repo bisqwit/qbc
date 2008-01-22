@@ -1,0 +1,11 @@
+Constablecom is a standalone program that converts a table of integer
+constants into a C++ object that produces transparently the behavior
+of the table, but with less data and slightly more executable code.
+
+It trades speed for space. In case of tables outputted by flex,
+it can produce rather significant savings.
+
+See constablecom/example.in and constablecom/example.out for
+a demonstration on how it works.
+	example.out was produced by the following command:
+	./constablecom  < example.in > example.out

@@ -23,9 +23,20 @@ BAS_MAGICARRAY<T>::BAS_MAGICARRAY(T* data, unsigned numdims, ...)
 {
     va_list ap;
     va_start(ap, numdims);
-    impl->InitDims(ap);
+    
+    BAS_MAGICARRAY_ImplSTATIC<T>* impl_st =
+        static_cast < BAS_MAGICARRAY_ImplSTATIC<T>* > (&*impl);
+    
+    impl_st->InitDims(ap);
     va_end(ap);
 }
+
+template<typename T> template<unsigned numdims>
+BAS_MAGICARRAY<T>::BAS_MAGICARRAY(BAS_DYNARRAY<T,numdims>& data)
+    : impl(new BAS_MAGICARRAY_ImplDYNAMIC<T,numdims>(data))
+{
+}
+
 
 template<typename T>
 void BAS_MAGICARRAY_ImplSTATIC<T>::InitDims(va_list ap)
@@ -61,16 +72,25 @@ T& BAS_MAGICARRAY_ImplSTATIC<T>::Index(unsigned numdims, va_list ap)
 template<typename T>
 void BAS_MAGICARRAY_ImplSTATIC<T>::Erase()
 {
+    for(size_t pos=0, a=0; a<num_dims; ++a)
+        for(size_t b=0; b<dims[a].second; ++b)
+            data[pos++] = T();
 }
 
 template<typename T>
 long BAS_MAGICARRAY_ImplSTATIC<T>::Lbound(unsigned dimindex) const
 {
+    if(dimindex > dims.size()) { B_ERROR(5); return -1; } // illegal function call
+    if(dimindex > 0) --dimindex;
+    return dims[dimindex].first;
 }
 
 template<typename T>
 long BAS_MAGICARRAY_ImplSTATIC<T>::Ubound(unsigned dimindex) const
 {
+    if(dimindex > dims.size()) { B_ERROR(5); return -1; } // illegal function call
+    if(dimindex > 0) --dimindex;
+    return dims[dimindex].first + dims[dimindex].second-1;
 }
 
 template<typename T>

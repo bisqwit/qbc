@@ -1,4 +1,4 @@
-VERSION=0.4.3
+VERSION=0.4.4
 
 include Makefile.sets
 
@@ -45,6 +45,8 @@ ARCHFILES=\
 	clamp/bisq/CodeGen.cc \
 	clamp/bisq/CodeGen.hh \
 	clamp/bisq/Makefile \
+	clamp/bisq/index.html \
+	clamp/bisq/readme.txt \
 	\
 	constablecom/main.clamp \
 	constablecom/main.cc \
@@ -53,6 +55,9 @@ ARCHFILES=\
 	constablecom/range.tcc \
 	constablecom/rangeset.hh \
 	constablecom/rangeset.tcc \
+	constablecom/Makefile \
+	constablecom/example.in \
+	constablecom/example.out \
 	\
 	qblib/qblib.hh qblib/qblib.cc \
 	qblib/data.cc qblib/data.hh \
@@ -76,9 +81,24 @@ ARCHFILES=\
 	\
 	qblib/basfun.cc qblib/basfun.hh \
 	qblib/stringfun.cc qblib/stringfun.hh \
+	qblib/bstringfun.hh \
+	\
+	doc/Statements.txt \
+	doc/ToFigureOut.txt \
+	doc/ArrayTypes.txt \
+	doc/VarTypes.txt \
+	doc/PrintAndUsing.txt \
+	doc/Constablecom.txt \
+	doc/DataAndRead.txt \
+	doc/SourceLayout.txt \
+	doc/Gosub.txt \
+	doc/Error.txt \
+	doc/clamp.txt \
+	doc/Parser.txt \
+	roskis/parser-spirit.cc \
 	\
 	Makefile.sets \
-        progdesc.php COPYING SELVITA
+        progdesc.php COPYING
 
 ARCHDIR=archives/
 ARCHNAME=qbc-$(VERSION)
@@ -107,12 +127,12 @@ qb: $(OBJS)
 qblib/libqblib.so: $(LIBOBJS)
 	g++ -shared -o $@ $(LIBOBJS)
 
-parser.cc: parser.clamp clamp/clamp
+parser.cpp: parser.clamp clamp/clamp
 	@rm -f "$@"
 	clamp/clamp "$<" "$@"
 	chmod -w "$@"
 
-binding.cc: binding.clamp clamp/clamp
+binding.cpp: binding.clamp clamp/clamp
 	@rm -f "$@"
 	clamp/clamp "$<" "$@"
 	chmod -w "$@"

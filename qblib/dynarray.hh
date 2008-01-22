@@ -8,6 +8,7 @@ class BAS_MAGICARRAY_ImplSTATIC;
 template<typename T,unsigned Ndims>
 class BAS_DYNARRAY: public BAS_MAGICARRAY_ImplSTATIC<T>
 {
+public:
     BAS_DYNARRAY(empty_struct, ...);
     
     T& Index(unsigned numdims, ...);
@@ -26,3 +27,5 @@ private:
 private:
     std::vector<T> container;
 };
+
+#include "dynarray.tcc"

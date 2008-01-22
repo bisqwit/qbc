@@ -31,13 +31,13 @@ void UsingFormatter::NumPrepare(
     tmp.fill(form.fill);
     if(form.plus)
     {
-        if(form.plus > 1) { out << std::string(result.plus-1, '+'); form.plus=1; }
-        tmp.setf(std::ios::uppercase || std::ios::showpos);
+        if(form.plus > 1) { out << std::string(form.plus-1, '+'); form.plus=1; }
+        tmp.setf (std::ios::uppercase | std::ios::showpos );
     }
     if(form.science)
-        tmp.setf (std::ios::scientific | std::ios::right);
+        tmp.setf (std::ios::scientific | std::ios::right );
     else
-        tmp.setf (std::ios::fixed | std::ios::right);
+        tmp.setf (std::ios::fixed | std::ios::right );
 
     tmp.precision(form.decim_right);
     if(form.decim_right) tmp.setf(std::ios::showpoint);
@@ -45,7 +45,7 @@ void UsingFormatter::NumPrepare(
 
 void UsingFormatter::NumPostpare(
     std::stringstream& tmp,
-    FormatANalysis& form,
+    FormatAnalysis& form,
     PrintStreamBase& out)
 {
     /* 
@@ -88,7 +88,7 @@ void UsingFormatter::DoParam(PrintStreamBase& out, const BAS_STR& v)
     if(form.numfmt) Error();
     if(!form.string) form.str_length = -1;
     if(form.str_length < 0) form.str_length = v.size();
-    out << std::string(result.plus, '+');
+    out << std::string(form.plus, '+');
     out << v.substr(0, form.str_length);
     if(v.size() < form.str_length)
         out << std::string(form.str_length - v.size(), form.fill);
@@ -152,7 +152,7 @@ plsfin:
         if(c == '.')
         {
             if(format[pos] != '#') { literal += '.'; goto redo; }
-            result.decim_right=1; nextc();
+            //result.decim_right=1; nextc();
             goto aftdot;
         }
         if(c == '_') { literal += nextc(); goto redo; }
@@ -175,7 +175,7 @@ plsfin:
         {
             case '*':
                 result.fill = '*';
-                if(!eof && format[pos]=='$')
+                if(!eof() && format[pos]=='$')
                 {
                     // It is **$
                     nextc();
@@ -204,6 +204,7 @@ plsfin:
     if(c == '.')
     {
         do {
+    aftdot:;
             result.decim_right += 1;
             if(eof()) goto notsci;
         } while(nextc() == '#');
@@ -245,7 +246,7 @@ char UsingFormatter::nextc()
     return format[pos++];
 }
 
-bool UsingFormatter::eof()
+bool UsingFormatter::eof() const
 {
     return pos >= format.size();
 }

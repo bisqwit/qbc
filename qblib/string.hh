@@ -1,3 +1,6 @@
+#ifndef bqtQBlibStringHH
+#define bqtQBlibStringHH
+
 #include <string>
 
 class BAS_STR: public std::string
@@ -15,3 +18,5 @@ public:
 
     using std::string::operator=;
 };
+
+#endif

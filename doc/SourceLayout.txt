@@ -1,0 +1,116 @@
+
+The source code of QBC is structured as follows:
+
+LEXER
+	tokens.hh and tokens.cc
+		Defines the list of tokens produced by the lexer
+		and used by the parser.
+
+	qb.l
+		Lexer
+		Converts the standard input into a stream
+		of tokens.
+		Precompiled using GNU flex and Constablecom
+		into qb.lex.cc
+
+	lexer.hh
+		Defines the external interface of the lexer.
+
+PARSER
+
+	parser.clamp
+		Parser and main program
+		Precompiled using Clamp into parser.cpp
+	
+	parser_*.hh
+		A boost::spirit like framework for declarative
+		parser construction.
+		
+		parser_meat.hh
+			Token matching
+		parser_operators.hh
+			Parsing language
+				*x: 	x repeated 0 or more times
+				+x:	x repeated 1 or more times
+				!x:	x must not occur
+				x|y:	x, or if not x, then y
+				x >> y: x followed by y; both must match
+				x & y:  x and y: both must parse for same input
+				x ^ y:  x or y, but not valid as both
+				x || y: x followed by y; either must match
+				x % y:  x, and if followed by y, then again x, repeat
+		parser_clike.hh
+			includes parser_clike_*.hh
+		parser_clike_case.hh
+			Defines switch_p, which is a parser
+			that accepts any number of case_p parsers
+			within it
+		parser_clike_doforwhile.hh
+			Defines do_p, while_p and for_p
+		parser_clike_if.hh
+			Defines if_p
+		parser_clike_repeat.hh
+			Defines repeat_p with a minimum and
+			maximum range of repetitions
+		parser_lambda.hh
+			Defines LambdaParser(), which is a parser
+			that uses a functor to do some subsequent
+			parsing.
+			Defines LambdaTokParser(), which is a parser
+			that uses a functor to match a single token,
+			followed by subsequent parsing.
+		parser_nonterminal.hh
+			Defines the base type of every parser.
+		parser_lexiterator.hh
+			Declares for the parser a scanner type that
+			uses the yylex() function from the lexer
+			to acquire tokens for parsing. Supports
+			backtracking.
+
+STRUCTURE
+
+	binding.clamp
+		Handles scope, provides functions for finding and defining
+		constants, types, variables and functions.
+		Precompiled using Clamp into binding.cpp
+
+	symtables.hh and symtables.cc
+		Declares the types of functions and expressions
+		used by binding.clamp (and the parser and compiler).
+
+	expr.hh and expr.cc
+		All the different types of expressions that can be used
+		in the BASIC code tree.
+	
+	stmt.hh and stmt.cc
+		All the different types of statements that can be used
+		in the BASIC code tree.
+
+COMPILER	
+
+	compile.cc
+		Translates a program tree into C++ source code. Writes
+		into std::cout. The code generated expects the
+		presence of the library declared in qblib/ .
+		All produced C++ code is produced by this module alone,
+		with the exception of the default error-message producing
+		Compile() methods included in expr.cc and stmt.cc.
+		If you need to create a variant of QBC that produces
+		some other language, just simply replace compile.cc
+		with your own module.
+	
+MISC
+
+	basfun.hh, basfun.cc, stringfun.hh, stringfun.cc,  hash.hh
+	and others possibly not mentioned:
+		Miscellaneous utility and support functions used by QBC.
+	
+	constablecom/
+		See doc/Constablecom.txt
+
+	clamp/
+		See doc/clamp.txt
+
+	qblib/
+		The function and macro library used and required by
+		the C++ programs produced by QBC.
