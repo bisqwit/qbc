@@ -4,7 +4,7 @@
 #include "typenameof.hh"
 #include "stmt.hh"
 
-stmt::stmt()
+stmt::stmt(const LexLocation& ll): lexloc(ll)
 {
 }
 stmt::~stmt()
@@ -45,7 +45,7 @@ static bool IsEntirelyIntegerCase(exprp exp)
     if(expr_number* e = dynamic_cast<expr_number*>(&*exp))
         if(e->is_int()) return true;
     
-    TypeP type = exp->get_type();
+    TypeP type = exp->GetType();
     if(!type) return false;
     return
       (type->Type == TypeInfo::Integer

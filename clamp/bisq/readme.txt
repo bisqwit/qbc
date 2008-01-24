@@ -29,7 +29,7 @@ in order of significance:
 
 * Support for const-type lambda functors (and volatile)
 * Puts the lambda class declarations in the file beginning
-  and the actual methods in the file end to minimize chances
+  and the actual methods in the file end, to minimize chances
   of surprising scope failures (such as class not found because
   was declared within the file).
 * Support for \r in input text

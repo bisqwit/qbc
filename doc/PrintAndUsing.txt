@@ -8,7 +8,7 @@ stmt_print, defined in stmt.hh, is described as follows:
 		false otherwise.
 	target:
 		If non-null, it is an integer expression that describes
-		the file into which 
+		the open file # that will be written into.
 	using_string:
 		If non-null, it is a string expression that describes
 		the USING pattern to adhere to.

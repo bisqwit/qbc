@@ -13,6 +13,7 @@ typedef autoptr<class expr> exprp;
 #include "tristate"
 #include "tokens.hh"
 #include "symtables.hh"
+#include "lexer.hh"
 
 enum ExprCompileDefs
 {
@@ -39,7 +40,7 @@ public:
     
     tristate is_num() const;
     tristate is_string() const;
-    virtual TypeP get_type() const = 0;
+    virtual TypeP GetType() const = 0;
     virtual bool is_const() const { return false; }
 
     virtual bool MayErr() const { return true; }
@@ -63,7 +64,7 @@ public:
     expr_string(const char* v) : value(v) { }
     expr_string(const std::string& v) : value(v) { }
 
-    virtual TypeP get_type() const { return TypeStr; }
+    virtual TypeP GetType() const { return TypeStr; }
     virtual bool is_const() const  { return true; }
     
     const std::string& get() const { return value; }
@@ -92,7 +93,7 @@ public:
     expr_number(long double f, TypeP t=TypeDbl)   : type(t),int_val((itype)f),float_val(f) {}
     expr_number(double f, TypeP t=TypeDbl)        : type(t),int_val((itype)f),float_val(f) {}
 
-    virtual TypeP get_type() const { return type; }
+    virtual TypeP GetType() const { return type; }
     virtual bool is_const() const  { return true; }
 
     bool is_int() const;
@@ -122,7 +123,7 @@ public:
 public:
 	expr_unary(QBtoken tok, exprp a) : token(tok), p(a) { }
 
-    virtual TypeP get_type() const;
+    virtual TypeP GetType() const;
 
     virtual exprp optimized();
 
@@ -142,7 +143,7 @@ public:
 public:
 	expr_binary(QBtoken tok, exprp a, exprp b) : token(tok), p0(a), p1(b) { }
 	
-    virtual TypeP get_type() const;
+    virtual TypeP GetType() const;
     /* Note: IMP and EQV have been eliminated in the parse phase. */
 
     virtual exprp optimized();
@@ -162,7 +163,7 @@ public:
     expr_label(long double f) : label(f) { }
     expr_label(long long int i) : label(i) { }
 
-    virtual TypeP get_type() const { return 0; }
+    virtual TypeP GetType() const { return 0; }
     
     long double get_label() const { return label; }
 
@@ -185,7 +186,7 @@ public:
     
     const std::string& getname() const { return name; }
     
-    virtual TypeP get_type() const { return type; }
+    virtual TypeP GetType() const { return type; }
     
     friend class expr_var;
 
@@ -201,6 +202,12 @@ class expr_builtin_numeric: public expr
     std::vector<bool> lvaluemap;
     std::string pattern;
 public:
+    expr_builtin_numeric(const LexLocation&, QBtoken tok, const std::string& p="")
+        : token(tok), params(), lvaluemap(), pattern(p) { }
+    expr_builtin_numeric(const LexLocation&, QBtoken tok, exprp a)
+        : token(tok), params(), lvaluemap(), pattern()
+        { params.push_back(a); }
+
     expr_builtin_numeric(QBtoken tok, const std::string& p="")
         : token(tok), params(), lvaluemap(), pattern(p) { }
     expr_builtin_numeric(QBtoken tok, exprp a)
@@ -211,7 +218,7 @@ public:
     void set_lvalue_map(const std::vector<bool>& l) { lvaluemap=l; }
     void set_pattern(const std::string& p) { pattern=p; }
     
-    virtual TypeP get_type() const;
+    virtual TypeP GetType() const;
 
     virtual exprp optimized();
 
@@ -227,6 +234,12 @@ class expr_builtin_string: public expr
     std::vector<bool> lvaluemap;
     std::string pattern;
 public:
+    expr_builtin_string(const LexLocation&, QBtoken tok, const std::string& p="")
+        : token(tok), params(), lvaluemap(), pattern(p) { }
+    expr_builtin_string(const LexLocation&, QBtoken tok, exprp a)
+        : token(tok), params(), lvaluemap(), pattern()
+      { params.push_back(a); }
+
     expr_builtin_string(QBtoken tok, const std::string& p="")
         : token(tok), params(), lvaluemap(), pattern(p) { }
     expr_builtin_string(QBtoken tok, exprp a)
@@ -237,7 +250,10 @@ public:
     void set_lvalue_map(const std::vector<bool>& l) { lvaluemap=l; }
     void set_pattern(const std::string& p) { pattern=p; }
     
-    virtual TypeP get_type() const { return TypeStr; }
+    QBtoken GetToken() const { return token; }
+    exprp   GetParam(int n=0) const { return params[n]; }
+    
+    virtual TypeP GetType() const { return TypeStr; }
 
     virtual exprp optimized();
 
@@ -252,7 +268,7 @@ class expr_caseelse: public expr
 public:
     expr_caseelse() { }
 
-    virtual TypeP get_type() const { return 0; }
+    virtual TypeP GetType() const { return 0; }
 
     virtual bool is_const() const { return true; }
 
@@ -268,7 +284,7 @@ public:
 public:
     expr_caseis(QBtoken t, exprp r) : token(t), ref(r){ }
 
-    virtual TypeP get_type() const { return 0; }
+    virtual TypeP GetType() const { return 0; }
 
     virtual bool is_const() const { return ref->is_const(); }
 
@@ -283,7 +299,7 @@ public:
 public:
     expr_caserange(exprp mi, exprp ma) : min(mi), max(ma) { }
 
-    virtual TypeP get_type() const { return 0; }
+    virtual TypeP GetType() const { return 0; }
 
     virtual bool is_const() const { return min->is_const() && max->is_const(); }
 
@@ -298,7 +314,7 @@ public:
 public:
     expr_caseor(exprp aa, exprp bb) : a(aa),b(bb) { }
 
-    virtual TypeP get_type() const { return 0; }
+    virtual TypeP GetType() const { return 0; }
 
     virtual bool is_const() const { return a->is_const() && b->is_const(); }
 
@@ -320,7 +336,7 @@ public:
         : name(n), indexes(), array_as_whole(false),
           member(), type() { }
     
-    virtual TypeP get_type() const { return type; }
+    virtual TypeP GetType() const { return type; }
     virtual bool is_const() const { return false; }
     
     void addindex(exprp p) { indexes.push_back(p); }
@@ -374,7 +390,7 @@ public:
     expr_lubound(QBtoken t, exprp a, exprp b = new expr_number(1))
         : token(t), var(a), num_index(b) { }
 
-    virtual TypeP get_type() const { return TypeLng; }
+    virtual TypeP GetType() const { return TypeLng; }
     virtual bool is_const() const
     {
         if(!num_index->is_const()) return false;

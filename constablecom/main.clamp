@@ -9,7 +9,7 @@
 #include "hash.hh"
 #include "rangeset.hh"
 
-#define EXTERNAL_OPERATORS 1
+static bool EXTERNAL_OPERATORS = true;
 
 typedef signed long long IntType;
 
@@ -335,6 +335,8 @@ static void TranslateTable(Table& tab)
     
     /* PASS 2: Offset expressions */
     
+    //size_t DataAmount = 0;
+    
     hash_set<std::string> done_sets;
     for(;;)
     {
@@ -392,9 +394,9 @@ static void TranslateTable(Table& tab)
             }
         }}
 
+        ///*hash_set<std::string>&,
         const
-        lambda void(hash_set<std::string>&,
-                    unsigned, Table&, unsigned&,
+        lambda void(unsigned, Table&, unsigned&,
                     std::string&,
                     const lambda bool (IntType,IntType) (unsigned,IntType)&
                    )
@@ -405,7 +407,7 @@ static void TranslateTable(Table& tab)
         lambda void(const std::string& val,
                     const lambda bool (IntType,IntType) (unsigned,IntType) test)
         {
-            bool needs_check = __ref(done_sets).find(val) != __ref(done_sets).end();
+            //bool needs_check = __ref(done_sets).find(val) != __ref(done_sets).end();
             
             unsigned freq = 0;
             for(unsigned a=0; a < __ctx(size); ++a)
@@ -571,23 +573,27 @@ static void TranslateTable(Table& tab)
 
     std::printf("static struct %s_generator {\n", tab.tab_name.c_str());
 
-#if EXTERNAL_OPERATORS
-    std::printf("  %s operator[] (unsigned index) const;\n", tab.elem_type.c_str());
-#else
-    std::printf("  %s operator[] (unsigned index) const {\n", tab.elem_type.c_str());
-    std::printf("  %s\n", code.c_str());
-    std::printf("\n}\n");
-#endif
+    if(EXTERNAL_OPERATORS)
+    {
+        std::printf("  %s operator[] (unsigned index) const;\n", tab.elem_type.c_str());
+    }
+    else
+    {
+        std::printf("  %s operator[] (unsigned index) const {\n", tab.elem_type.c_str());
+        std::printf("  %s\n", code.c_str());
+        std::printf("\n}\n");
+    }
     std::printf("} %s;\n", tab.tab_name.c_str());
 
-
-#if EXTERNAL_OPERATORS
-    std::printf("%s %s_generator::operator[] (unsigned index) const {\n",
-        tab.elem_type.c_str(),
-        tab.tab_name.c_str());
-    std::printf("  %s\n", code.c_str());
-    std::printf("\n}\n");
-#endif
+    if(EXTERNAL_OPERATORS)
+    {
+        std::printf("%s %s_generator::operator[] (unsigned index) const {\n",
+            tab.elem_type.c_str(),
+            tab.tab_name.c_str());
+        std::printf("  %s\n", code.c_str());
+        std::printf("\n}\n");
+    }
+    //std::printf("/* Amount of data: %u bytes */\n", DataAmount);
 }
 
 static void TranslateTable(const std::string& type,
@@ -606,7 +612,7 @@ static void TranslateTable(const std::string& type,
         int base = 10;
         if(*s == '0' && s[1] == 'x') { base=16; s+=2; }
         else if(*s == '0') { base=8; ++s; }
-        tab.values.push_back(strtol(s, (char**)&s, base));
+        tab.values.push_back(strtol(s, const_cast<char**>(&s), base));
 
         while(*s && *s == ' ' || *s == '\t' || *s == '\r' || *s == '\n') ++s;
         if(*s == ',') { ++s; continue; }
@@ -696,7 +702,7 @@ static void Find(const std::string& pattern)
     std::fwrite(&*begin, 1, end-begin,  stdout);
 }
 
-int main(void)
+int main()
 {
     std::puts("#define __STDC_CONSTANT_MACROS");
     std::puts("#include <stdint.h>");

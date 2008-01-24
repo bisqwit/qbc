@@ -274,6 +274,7 @@ enum QBtoken
     CHR_S,
     CINT,
     CIRCLE,
+    CLEAR,
     CLNG,
     CLOSE,
     CLS,

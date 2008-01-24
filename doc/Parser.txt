@@ -63,10 +63,8 @@ Without lambda, the above snippet would look like this:
     number of items depending on the number of template parameters.
 
 You can still see the boost::spirit based parser
-in roskis/parser-spirit.cc though.
-("Roskis" is Finnish for "garbage bin".)
+in obsolete/parser-spirit.cc though.
 
 An even earlier version of the parser was implemented with Bison.
 However, as the size of the syntax grew, the .y file became hard
-to maintain. It can still be seen
-at http://bisqwit.iki.fi/diary/bd-2006-10-13-qb.y.txt though.
+to maintain. It can still be seen in obsolete/qb.y though.

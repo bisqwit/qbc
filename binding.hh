@@ -63,16 +63,17 @@ TypeP ImplicitlyDefineArray(const std::string& name,
 
 // The DIM statement.
 ctxp ExplicitlyDefine_C(const std::string& name, TypeP type,
-                        bool is_static, bool is_shared);
+                        bool is_static, bool is_shared,
+                        bool was_implicit = false);
 TypeP ExplicitlyDefine(const std::string& name, TypeP type,
-                       bool is_static, bool is_shared);
+                       bool is_static, bool is_shared,
+                       bool was_implicit = false);
 
 // The same SUB/FUNCTION can have a DECLARE and a definition call.
 SubFuncP DefineSubFunc(bool is_declare,
                        const std::string& name,
                        TypeP returntype,
-                       const std::vector<SubRoutine::ParamSpec>& params,
-                       bool is_static=false);
+                       const std::vector<SubRoutine::ParamSpec>& params);
 SubFuncP FindSubFunc(const std::string& name);
 
 void EnterSubFuncScope(const std::string& name);
@@ -91,10 +92,6 @@ void AnalyzeSubParamUsage();
  *       CONST definition may fail if a SUB/FUNCTION exists by the same name.
  *
  * Array definition will always check the $DYNAMIC state, but never allow redefinition.
- *
- * Note:
- *  DIM a!
- *  a% = 5   ' This generates a Duplicate definition
  *
  */
 

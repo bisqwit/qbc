@@ -4,6 +4,8 @@ to handle, because of two reasons:
   and the main program.
 - The error handler may request the same statement to be
   started over again.
+- If ERL is to be supported, every line of the program
+  needs to update the global line number variable.
 
 In QBC, we follow the same idea as is done by the QuickBASIC compiler:
 
@@ -51,7 +53,6 @@ For example, if you have this code:
 	PRINT "a", "b", "c", func(1), func(2)
 and func(1) fails, and you use RESUME to redo the statement,
 it will print "a", "b" and "c" twice.
-
 
 *) Well, according to a strict interpretation of the standard,
 it is Undefined Behavior, but we're down that road from the instant

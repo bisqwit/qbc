@@ -8,6 +8,7 @@ tokcase(WAIT,     "N,N,n");
 tokcase(DEFSEG,   "?=N");
 tokcase(TIME_S,   "=S");
 tokcase(DATE_S,   "=S");
+tokcase(CLEAR,    "n?,n?,n");
 
 tokcase(KILL,     "S");
 tokcase(FILES,    "s");
@@ -32,8 +33,8 @@ tokcase(GET,      "P-P,A"
 tokcase(PUT,      "P,A?,zp"
                   "|"
                   "F?%n?,V");
-tokcase(VIEWPRINT,    "|"
-                      "N ZT N");
+tokcase(VIEWPRINT,    "N ZT N"
+                      "|");
 tokcase(VIEW,           "zs C-C?,n?,n"); // [SCREEN] coord-coord,color,border
 tokcase(PALETTE_USING,  "V");
 tokcase(PALETTE,        "n?,n");

@@ -80,16 +80,15 @@ mContext2 = b.mContext2;
 return *this;
 }
 };
-template <typename T1, typename T2, typename T3, typename T4, typename T5, typename T6, typename T7, typename T8, typename T9>
-struct lambda_template_6_2_const
+template <typename T1, typename T2, typename T3, typename T4, typename T5, typename T6, typename T7, typename T8>
+struct lambda_template_5_2_const
 {
-  T1 (lambda_template_6_2_const::*mFn) (T8, T9)const;
+  T1 (lambda_template_5_2_const::*mFn) (T7, T8)const;
   T2 mContext1;
   T3 mContext2;
   T4 mContext3;
   T5 mContext4;
   T6 mContext5;
-  T7 mContext6;
 
   typedef T1 result_type;
   typedef T2 context_type_1;
@@ -97,33 +96,31 @@ struct lambda_template_6_2_const
   typedef T4 context_type_3;
   typedef T5 context_type_4;
   typedef T6 context_type_5;
-  typedef T7 context_type_6;
-  typedef T8 argument_type_1;
-  typedef T9 argument_type_2;
-  typedef T8 first_argument_type;
-  typedef T9 second_argument_type;
+  typedef T7 argument_type_1;
+  typedef T8 argument_type_2;
+  typedef T7 first_argument_type;
+  typedef T8 second_argument_type;
 
   // Constructor
-  lambda_template_6_2_const (T1 (lambda_template_6_2_const::*fn) (T8, T9)const, T2 c1, T3 c2, T4 c3, T5 c4, T6 c5, T7 c6)
-   : mFn(fn), mContext1 (c1), mContext2 (c2), mContext3 (c3), mContext4 (c4), mContext5 (c5), mContext6 (c6)
+  lambda_template_5_2_const (T1 (lambda_template_5_2_const::*fn) (T7, T8)const, T2 c1, T3 c2, T4 c3, T5 c4, T6 c5)
+   : mFn(fn), mContext1 (c1), mContext2 (c2), mContext3 (c3), mContext4 (c4), mContext5 (c5)
   { }
 
   // Forwarding function
-  T1 operator() (T8 p1, T9 p2)const
+  T1 operator() (T7 p1, T8 p2)const
   {
     return (this->*mFn)(p1, p2);
   }
 
-  T1 fn4 (T8, T9)const;
-lambda_template_6_2_const() {}
-lambda_template_6_2_const& operator= (lambda_template_6_2_const const &b) {
+  T1 fn4 (T7, T8)const;
+lambda_template_5_2_const() {}
+lambda_template_5_2_const& operator= (lambda_template_5_2_const const &b) {
 mFn = b.mFn;
 mContext1 = b.mContext1;
 mContext2 = b.mContext2;
 mContext3 = b.mContext3;
 mContext4 = b.mContext4;
 mContext5 = b.mContext5;
-mContext6 = b.mContext6;
 return *this;
 }
 };
@@ -162,14 +159,14 @@ struct lambda_generator_3
   }
 };
 
-template <typename T1, typename T8, typename T9>
+template <typename T1, typename T7, typename T8>
 struct lambda_generator_4
 {
-  template <typename T2, typename T3, typename T4, typename T5, typename T6, typename T7>
-  static lambda_template_6_2_const <T1, T2 &, T3, T4 &, T5 &, T6 &, T7 &, T8, T9>
-  generate(T2 &p1, T3 p2, T4 &p3, T5 &p4, T6 &p5, T7 &p6)
+  template <typename T2, typename T3, typename T4, typename T5, typename T6>
+  static lambda_template_5_2_const <T1, T2, T3 &, T4 &, T5 &, T6 &, T7, T8>
+  generate(T2 p1, T3 &p2, T4 &p3, T5 &p4, T6 &p5)
   {
-    return lambda_template_6_2_const <T1, T2 &, T3, T4 &, T5 &, T6 &, T7 &, T8, T9> (&lambda_template_6_2_const <T1, T2 &, T3, T4 &, T5 &, T6 &, T7 &, T8, T9>::fn4, p1, p2, p3, p4, p5, p6);
+    return lambda_template_5_2_const <T1, T2, T3 &, T4 &, T5 &, T6 &, T7, T8> (&lambda_template_5_2_const <T1, T2, T3 &, T4 &, T5 &, T6 &, T7, T8>::fn4, p1, p2, p3, p4, p5);
   }
 };
 
@@ -230,7 +227,7 @@ struct lambda_generator_8
 #include "hash.hh"
 #include "rangeset.hh"
 
-#define EXTERNAL_OPERATORS 1
+static bool EXTERNAL_OPERATORS = true;
 
 typedef signed long long IntType;
 
@@ -556,6 +553,8 @@ static void TranslateTable(Table& tab)
     
     /* PASS 2: Offset expressions */
     
+    //size_t DataAmount = 0;
+    
     hash_set<std::string> done_sets;
     for(;;)
     {
@@ -605,8 +604,9 @@ static void TranslateTable(Table& tab)
             }
         }}
 
-        lambda_template_6_2_const<void, hash_set<std::string> &, unsigned, Table &, unsigned &, std::string &, lambda_template_2_2_const<bool, IntType, IntType, unsigned, IntType>  &, const std::string &, lambda_template_2_2_const<bool, IntType, IntType, unsigned, IntType> > DoTesting =
-        lambda_generator_4<void, const std::string &, lambda_template_2_2_const<bool, IntType, IntType, unsigned, IntType> >::generate(done_sets, size, tab, most_freq, most_freq_val, most_freq_test);
+        ///*hash_set<std::string>&,
+        lambda_template_5_2_const<void, unsigned, Table &, unsigned &, std::string &, lambda_template_2_2_const<bool, IntType, IntType, unsigned, IntType>  &, const std::string &, lambda_template_2_2_const<bool, IntType, IntType, unsigned, IntType> > DoTesting =
+        lambda_generator_4<void, const std::string &, lambda_template_2_2_const<bool, IntType, IntType, unsigned, IntType> >::generate(size, tab, most_freq, most_freq_val, most_freq_test);
         
         for(IntType diffs=-100; diffs<=100; ++diffs)
         for(IntType  muls=2; muls<=4; ++muls)
@@ -754,23 +754,27 @@ static void TranslateTable(Table& tab)
 
     std::printf("static struct %s_generator {\n", tab.tab_name.c_str());
 
-#if EXTERNAL_OPERATORS
-    std::printf("  %s operator[] (unsigned index) const;\n", tab.elem_type.c_str());
-#else
-    std::printf("  %s operator[] (unsigned index) const {\n", tab.elem_type.c_str());
-    std::printf("  %s\n", code.c_str());
-    std::printf("\n}\n");
-#endif
+    if(EXTERNAL_OPERATORS)
+    {
+        std::printf("  %s operator[] (unsigned index) const;\n", tab.elem_type.c_str());
+    }
+    else
+    {
+        std::printf("  %s operator[] (unsigned index) const {\n", tab.elem_type.c_str());
+        std::printf("  %s\n", code.c_str());
+        std::printf("\n}\n");
+    }
     std::printf("} %s;\n", tab.tab_name.c_str());
 
-
-#if EXTERNAL_OPERATORS
-    std::printf("%s %s_generator::operator[] (unsigned index) const {\n",
-        tab.elem_type.c_str(),
-        tab.tab_name.c_str());
-    std::printf("  %s\n", code.c_str());
-    std::printf("\n}\n");
-#endif
+    if(EXTERNAL_OPERATORS)
+    {
+        std::printf("%s %s_generator::operator[] (unsigned index) const {\n",
+            tab.elem_type.c_str(),
+            tab.tab_name.c_str());
+        std::printf("  %s\n", code.c_str());
+        std::printf("\n}\n");
+    }
+    //std::printf("/* Amount of data: %u bytes */\n", DataAmount);
 }
 
 static void TranslateTable(const std::string& type,
@@ -789,7 +793,7 @@ static void TranslateTable(const std::string& type,
         int base = 10;
         if(*s == '0' && s[1] == 'x') { base=16; s+=2; }
         else if(*s == '0') { base=8; ++s; }
-        tab.values.push_back(strtol(s, (char**)&s, base));
+        tab.values.push_back(strtol(s, const_cast<char**>(&s), base));
 
         while(*s && *s == ' ' || *s == '\t' || *s == '\r' || *s == '\n') ++s;
         if(*s == ',') { ++s; continue; }
@@ -879,7 +883,7 @@ static void Find(const std::string& pattern)
     std::fwrite(&*begin, 1, end-begin,  stdout);
 }
 
-int main(void)
+int main()
 {
     std::puts("#define __STDC_CONSTANT_MACROS");
     std::puts("#include <stdint.h>");
@@ -933,22 +937,22 @@ T1 lambda_template_2_2_const<T1, T2, T3, T4, T5>::fn7 (T4 a, T5 val)const
 
 
 }
-template <typename T1, typename T2, typename T3, typename T4, typename T5, typename T6, typename T7, typename T8, typename T9>
-T1 lambda_template_6_2_const<T1, T2, T3, T4, T5, T6, T7, T8, T9>::fn4 (T8 val, T9 test)const
+template <typename T1, typename T2, typename T3, typename T4, typename T5, typename T6, typename T7, typename T8>
+T1 lambda_template_5_2_const<T1, T2, T3, T4, T5, T6, T7, T8>::fn4 (T7 val, T8 test)const
 {
-            bool needs_check = mContext1.find(val) != mContext1.end();
+            //bool needs_check = __ref(done_sets).find(val) != __ref(done_sets).end();
             
             unsigned freq = 0;
-            for(unsigned a=0; a < mContext2; ++a)
+            for(unsigned a=0; a < mContext1; ++a)
             {
-                if(mContext3.handled[a]) continue;
-                if(test(a, mContext3.values[a])) ++freq;
+                if(mContext2.handled[a]) continue;
+                if(test(a, mContext2.values[a])) ++freq;
             }
-            if(freq > mContext4)
+            if(freq > mContext3)
             {
-                mContext4      = freq;
-                mContext5  = val;
-                mContext6 = test;
+                mContext3      = freq;
+                mContext4  = val;
+                mContext5 = test;
             }
         
 

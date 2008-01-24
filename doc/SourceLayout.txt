@@ -114,3 +114,14 @@ MISC
 	qblib/
 		The function and macro library used and required by
 		the C++ programs produced by QBC.
+	
+	makediff.php
+		Creates diffs for the webpage for comparing different releases.
+	docmaker.php
+		Converts progdesc.php into README.html
+	progdesc.php
+		The source of README.html; though for regenerating
+		the document it requires some additional PHP script
+		that is not provided.
+	depfun.mak
+		Dependency tracking and archival functions for Makefile.

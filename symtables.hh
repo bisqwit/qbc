@@ -177,6 +177,12 @@ struct Scope: public ptrable
         Check UTYPE.
           Match? Fail if had a suffix. Otherwise, accept.
         Had suffix? Check by suffix.
+        
+        Otherwise, check if in Utypes.
+          If the symbol was declared using DIM...AS,
+          this gets the explicit type. DEFtype is the
+          last resort.
+        
         Otherwise, check by DEFtype.
     *******/
     

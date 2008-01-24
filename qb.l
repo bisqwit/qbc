@@ -265,6 +265,7 @@ RESTORE    Return RESTORE;
 READ       Return READ;
 CALL       Return CALL;
 END        Return END;
+CLEAR      Return CLEAR;
 	
 	/* Something */
 "DEF SEG"  Return DEFSEG;

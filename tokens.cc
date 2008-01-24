@@ -39,6 +39,7 @@ case CHDIR: return "CHDIR";
 case CHR_S: return "CHR$";
 case CINT: return "CINT";
 case CIRCLE: return "CIRCLE";
+case CLEAR: return "CLEAR";
 case CLNG: return "CLNG";
 case CLOSE: return "CLOSE";
 case CLS: return "CLS";

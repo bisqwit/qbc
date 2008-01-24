@@ -1,0 +1,41 @@
+CPPDEBUG=-g -pipe
+
+# Options for compiling, generally.
+CPPFLAGS=-DVERSION=\"$(VERSION)\" $(CPPDEBUG)
+#         -fmessage-length=0
+
+# C specific warnings
+CCOPTS=$(WARNINGS) $(CWARNINGS)
+# C++ specific warnings
+CXXOPTS=$(WARNINGS) $(CXXWARNINGS)
+
+
+# Optimization
+OPTIM=-O3
+#-march=pentiumpro
+
+# Flags.
+CFLAGS=$(OPTIM) $(CCOPTS)
+CXXFLAGS=$(OPTIM) $(CXXOPTS)
+#-fno-rtti
+
+#LDFLAGS=-pg -ax
+LDFLAGS=-g
+
+#####
+# These options were set by ./configure
+# at Fri Jan 18 20:26:06 EET 2008
+# for Linux chii 2.6.23.1 #1 SMP Wed Oct 31 02:24:16 EET 2007 x86_64 GNU/Linux
+# To change, run ./configure again.
+#
+CC=gcc
+CPP=cpp
+CXX=g++
+OPTIM += 
+CPPFLAGS +=  -DHASH_MAP=0
+LDFLAGS += 
+WARNINGS +=  -Wall -Wundef -Wcast-qual -Wpointer-arith -Wconversion -Wwrite-strings -Wsign-compare -Wredundant-decls -Winit-self -Wextra -Wcast-align -Wformat
+CWARNINGS +=  -Waggregate-return -Wshadow -Winline -Wstrict-prototypes -Wmissing-prototypes
+CXXWARNINGS +=  -Woverloaded-virtual
+
+

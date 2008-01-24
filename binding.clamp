@@ -241,7 +241,7 @@ int DefineConstant(const std::string& name, exprp p)
     if(HasTypeSuffix(name))
     {
         TypeP target_type = CreateTypeTemplate(name);
-        TypeP orig_type   = p->get_type();
+        TypeP orig_type   = p->GetType();
         if(*target_type != *orig_type)
         {
             switch(target_type->Type)
@@ -277,7 +277,11 @@ int DefineConstant(const std::string& name, exprp p)
 static const VarContext VarFinder
     (const std::string& name,
      const lambda int(const TypeFlagSet&)
-       const & CheckTypeInfo,
+       const & CheckTypeInfo, /* return values:
+                               *    1 = matches rule (definition)
+                               *    2 = matches rule (global)
+                               *    3 = matches both
+                               */
      const lambda const ScopeVarListType& (const Scope::ScopeDef&)
        const & GetList
     )
@@ -333,6 +337,9 @@ found_context:
         }
         else if(!typesuffix)
         {
+            /*
+             FIXME: First check explicitly typed variables
+            */
             typesuffix = DefVarType[ toupper(name[0]) - 'A' ];
             goto recheck_typesuffix;
         }
@@ -376,7 +383,7 @@ TypeP ImplicitlyDefineScalar(const std::string& name, bool is_static, bool is_sh
     dprintf(dp_declare, "Implicit scalar: %s\n", name.c_str());
 #endif
     TypeP type = CreateTypeTemplate(name);
-    return ExplicitlyDefine(name, type, is_static, is_shared);
+    return ExplicitlyDefine(name, type, is_static, is_shared, true);
 }
 
 TypeP ImplicitlyDefineArray(const std::string& name,
@@ -394,21 +401,23 @@ TypeP ImplicitlyDefineArray(const std::string& name,
                             std::make_pair((long)(starting_index),
                                            (unsigned)(ending_index-starting_index+1))
                            );
-    return ExplicitlyDefine(name, type, is_static, is_shared);
+    return ExplicitlyDefine(name, type, is_static, is_shared, true);
 }
 
 TypeP ExplicitlyDefine(const std::string& name, TypeP type,
                        bool is_static,
-                       bool is_shared)
+                       bool is_shared,
+                       bool was_implicit)
 {
-    ctxp res = ExplicitlyDefine_C(name,type,is_static,is_shared);
+    ctxp res = ExplicitlyDefine_C(name,type,is_static,is_shared, was_implicit);
     if(!res)return 0;
     return res->type;
 }
 
 ctxp ExplicitlyDefine_C(const std::string& name, TypeP type,
                         bool is_static,
-                        bool is_shared)
+                        bool is_shared,
+                        bool was_implicit)
 {
     const std::string basename = BasUCASE(StripTypeSuffix(name));
     
@@ -456,9 +465,11 @@ ctxp ExplicitlyDefine_C(const std::string& name, TypeP type,
     
     if(is_array)
     {
-        if(type->arraytype != TypeInfo::ParamArray)
-            type->arraytype = DynamicMode ? TypeInfo::DynamicArray : TypeInfo::StaticArray;
-
+        if(was_implicit)
+        {
+            if(type->arraytype != TypeInfo::ParamArray)
+                type->arraytype = DynamicMode ? TypeInfo::DynamicArray : TypeInfo::StaticArray;
+        }
         scope->usage[basename].is_array  = true;
         
         if(is_shared) scope->usage[basename].is_global_array = true;
@@ -484,6 +495,11 @@ ctxp ExplicitlyDefine_C(const std::string& name, TypeP type,
             case TypeInfo::String:   definer(__ctx(scope)->String); break;
             case TypeInfo::UserType: definer(__ctx(scope)->Utype); break;
         }
+        if(!HasTypeSuffix(__ctx(name)))
+            definer(__ctx(scope)->Utype); /* Explicit type: Add to Utypes,
+                                           * so that it is matched when type suffix
+                                           * is omitted.
+                                           */
     }
      (const lambda void(Scope::ScopeDef& d)
       {
@@ -498,8 +514,7 @@ ctxp ExplicitlyDefine_C(const std::string& name, TypeP type,
 SubFuncP DefineSubFunc(bool is_declare,
                        const std::string& name,
                        TypeP returntype,
-                       const std::vector<SubRoutine::ParamSpec>& params,
-                       bool is_static)
+                       const std::vector<SubRoutine::ParamSpec>& params)
 {
     const std::string basename = BasUCASE(StripTypeSuffix(name));
     
@@ -581,8 +596,6 @@ SubFuncP DefineSubFunc(bool is_declare,
             if(names.find(name) != names.end()) return 0;
             names.insert(name);
         }
-    
-        sub->is_static  = is_static;
     }
     return sub;
 }

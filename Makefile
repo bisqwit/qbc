@@ -1,8 +1,8 @@
-VERSION=0.4.4
+VERSION=0.4.5
 
 include Makefile.sets
 
-all: qb
+all: qb qblib/libqblib.so
 
 ARCHFILES=\
 	qb.l \
@@ -58,25 +58,32 @@ ARCHFILES=\
 	constablecom/Makefile \
 	constablecom/example.in \
 	constablecom/example.out \
+	constablecom/Makefile.sets \
+	constablecom/progdesc.php \
+	constablecom/COPYING \
+	constablecom/depfun.mak \
+	constablecom/docmaker.php \
+	constablecom/makediff.php \
+	constablecom/README.html \
 	\
 	qblib/qblib.hh qblib/qblib.cc \
 	qblib/data.cc qblib/data.hh \
 	qblib/error.cc qblib/error.hh \
+	qblib/exec.cc qblib/exec.hh \
 	qblib/gosub.cc qblib/gosub.hh \
+	qblib/gfx.cc qblib/gfx.hh \
 	qblib/dynarray.hh qblib/dynarray.tcc \
 	qblib/magicarray.hh qblib/magicarray.tcc \
 	qblib/autoptr.hh \
 	qblib/types.hh \
 	qblib/string.hh \
-	qblib/stream.hh qblib/stream.cc \
+	qblib/stream.cc qblib/stream.hh \
 	qblib/print.cc \
 	qblib/printusing.cc \
 	qblib/input.cc qblib/input.hh \
-	qblib/exec.hh \
 	qblib/time.hh \
 	qblib/numconv.hh \
 	qblib/rand.hh \
-	qblib/gfx.hh \
 	qblib/play.hh \
 	\
 	qblib/basfun.cc qblib/basfun.hh \
@@ -95,7 +102,9 @@ ARCHFILES=\
 	doc/Error.txt \
 	doc/clamp.txt \
 	doc/Parser.txt \
-	roskis/parser-spirit.cc \
+	doc/VarNames.txt \
+	obsolete/parser-spirit.cc \
+	obsolete/qb.y \
 	\
 	Makefile.sets \
         progdesc.php COPYING
@@ -114,12 +123,18 @@ OBJS = \
 	dprintf.o
 
 LIBOBJS = \
-	qblib/data.o qblib/error.o qblib/gosub.o \
-	qblib/stream.o \
+	qblib/basfun.o \
+	qblib/data.o \
+	qblib/error.o \
+	qblib/exec.o \
+	qblib/gfx.o \
+	qblib/gosub.o \
+	qblib/input.o \
 	qblib/print.o \
 	qblib/printusing.o \
-	qblib/input.o \
-	qblib/qblib.o
+	qblib/qblib.o \
+	qblib/stream.o \
+	qblib/stringfun.o
 
 qb: $(OBJS)
 	g++ $(CPPDEBUG) -o $@ $^

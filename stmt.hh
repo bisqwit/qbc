@@ -6,6 +6,7 @@
 #include "autoptr"
 #include "tokens.hh"
 #include "expr.hh"
+#include "lexer.hh"
 
 typedef autoptr<class stmt> stmtp;
 
@@ -19,8 +20,9 @@ public:
 class stmt: public ptrable
 {
     stmtp prev;
+    LexLocation lexloc;
 public:
-    stmt();
+    stmt(const LexLocation& ll);
     virtual ~stmt();
     
     void set_prev(stmtp p) { prev=p; }
@@ -33,6 +35,8 @@ public:
 
     virtual void ForEachSubStmt(stmt_visitor& func) { func.stmt_visit(prev); }
     virtual void ForEachSubExpr(expr_visitor& ) {  }
+
+    const LexLocation& GetLoc() const { return lexloc; }
 };
 
 class stmt_if: public stmt
@@ -45,6 +49,8 @@ public:
              > elseifp;
     stmtp elsep;
 public:
+    stmt_if(const LexLocation& ll): stmt(ll) { }
+
     virtual void Compile();
     virtual bool MayErr() const
     {
@@ -63,6 +69,8 @@ public:
         std::pair<exprp, stmtp>
              > cases;
 public:
+    stmt_select(const LexLocation& ll): stmt(ll) { }
+
     virtual void Compile();
     virtual bool MayErr() const { return ref->MayErr(); }
     
@@ -78,6 +86,8 @@ public:
     exprp postcondition;
     stmtp bodyp;
 public:
+    stmt_doloop(const LexLocation& ll): stmt(ll) { }
+
     virtual void Compile();
     virtual bool MayErr() const { return (precondition&&precondition->MayErr())
                                      || (postcondition&&postcondition->MayErr()); }
@@ -92,6 +102,8 @@ public:
     exprp begin, end, step;
     stmtp bodyp;
 public:
+    stmt_for(const LexLocation& ll): stmt(ll) { }
+
     virtual void Compile();
     virtual bool MayErr() const { return var->MayErr()
                                      || (begin&&begin->MayErr())
@@ -118,7 +130,8 @@ public:
     //                    RESUME and RETURN
     exprp param;
     
-    stmt_labelref(QBtoken tok, exprp l=0) : token(tok), label(l), param(0) { }
+    stmt_labelref(const LexLocation& ll, QBtoken tok, exprp l=0) :
+        stmt(ll), token(tok), label(l), param(0) { }
     
     void set_label(exprp l) { label=l; }
     
@@ -142,7 +155,7 @@ class stmt_read: public stmt
 {
     exprp target;
 public:
-    stmt_read(exprp t) : target(t) { }
+    stmt_read(const LexLocation& ll, exprp t) : stmt(ll), target(t) { }
 public:
     virtual void Compile();
 
@@ -154,7 +167,7 @@ class stmt_let: public stmt
     exprp target;
     exprp value;
 public:
-    stmt_let(exprp t, exprp v): target(t), value(v) { }
+    stmt_let(const LexLocation& ll, exprp t, exprp v): stmt(ll), target(t), value(v) { }
 public:
     virtual void Compile();
     virtual bool MayErr() const { return target->MayErr() || value->MayErr(); }
@@ -174,7 +187,7 @@ public:
     
     // Note: When parsing the USING format, SPC/TAB/CRLF do not consume a pattern.
 public:
-    stmt_print() : is_lprint(false) { }
+    stmt_print(const LexLocation& ll) : stmt(ll), is_lprint(false) { }
     
     void SetFile(exprp p)       { target = p; }
     void SetLPRINT()            { is_lprint = true; }
@@ -209,7 +222,7 @@ public:
     bool keep_cursor;
     std::list<exprp> params;
 public:
-    stmt_input() : is_linput(false), keep_cursor(false) { }
+    stmt_input(const LexLocation& ll) : stmt(ll), is_linput(false), keep_cursor(false) { }
     
     void SetFile(exprp p)   { source = p; }
     void SetLINEINPUT()     { is_linput = true; }
@@ -232,12 +245,12 @@ class stmt_fileopen: public stmt
     int locking;
     exprp reclen;
 public:
-    stmt_fileopen(exprp fn, exprp mstr, int ac, int lk, exprp rl) 
-        : filename(fn), mode_str(mstr), access(ac), locking(lk), reclen(rl)
+    stmt_fileopen(const LexLocation& ll, exprp fn, exprp mstr, int ac, int lk, exprp rl)
+        : stmt(ll), filename(fn), mode_str(mstr), access(ac), locking(lk), reclen(rl)
     {
     }
-    stmt_fileopen(exprp fn, QBtoken md, int ac, int lk, exprp rl) 
-        : filename(fn), mode(md), access(ac), locking(lk), reclen(rl)
+    stmt_fileopen(const LexLocation& ll, exprp fn, QBtoken md, int ac, int lk, exprp rl) 
+        : stmt(ll), filename(fn), mode(md), access(ac), locking(lk), reclen(rl)
     {
     }
 public:
@@ -252,8 +265,8 @@ class stmt_redim: public stmt
     exprp target;
     std::vector<std::pair<exprp, exprp> > dimensions;
 public:
-    stmt_redim(exprp t, const std::vector<std::pair<exprp, exprp> >& d)
-        : target(t), dimensions(d)
+    stmt_redim(const LexLocation& ll, exprp t, const std::vector<std::pair<exprp, exprp> >& d)
+        : stmt(ll), target(t), dimensions(d)
     {
     }
 public:
@@ -267,7 +280,7 @@ class stmt_erase: public stmt
 {
     exprp target;
 public:
-    stmt_erase(exprp t) : target(t)
+    stmt_erase(const LexLocation& ll, exprp t) : stmt(ll), target(t)
     {
     }
 public:
@@ -282,9 +295,9 @@ class stmt_subcall: public stmt
     std::string name;
     std::vector<exprp> params;
 public:
-    stmt_subcall(const std::string& n) : name(n) { }
-    stmt_subcall(const std::string& n,
-                 const std::vector<exprp>& p) : name(n), params(p) { }
+    stmt_subcall(const LexLocation& ll, const std::string& n) : stmt(ll), name(n) { }
+    stmt_subcall(const LexLocation& ll, const std::string& n,
+                 const std::vector<exprp>& p) : stmt(ll), name(n), params(p) { }
 public:
     const std::string& getname() const { return name; }
 
@@ -298,9 +311,9 @@ class stmt_label: public stmt
 {
     long double label;
 public:
-    stmt_label() : label(0) { }
-    stmt_label(long double f) : label(f) { }
-    stmt_label(long long int i) : label(i) { }
+    stmt_label(const LexLocation& ll) : stmt(ll), label(0) { }
+    stmt_label(const LexLocation& ll, long double f) : stmt(ll), label(f) { }
+    stmt_label(const LexLocation& ll, long long int i) : stmt(ll), label(i) { }
 
 public:
     virtual void Compile();
@@ -319,8 +332,11 @@ class stmt_lib_stmt: public stmt
 public:
     /* Note: Params must not be written into */
     
-    stmt_lib_stmt(QBtoken t, const std::string& p=""): token(t), pattern(p) {}
-    stmt_lib_stmt(QBtoken t,exprp p): token(t), pattern() { params.push_back(p); }
+    stmt_lib_stmt(const LexLocation& ll, QBtoken t, const std::string& p="")
+        : stmt(ll), token(t), pattern(p) {}
+    stmt_lib_stmt(const LexLocation& ll, QBtoken t,exprp p)
+        : stmt(ll), token(t), pattern()
+        { params.push_back(p); }
     
     void set_params(const std::vector<exprp>& p) { params=p; }
     void set_lvalue_map(const std::vector<bool>& l) { lvaluemap=l; }

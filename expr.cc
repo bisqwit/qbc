@@ -22,7 +22,7 @@ static const std::string TypeToString(TypeP p)
 
 tristate expr::is_num() const
 {
-    TypeP t = get_type();
+    TypeP t = GetType();
 #ifdef BINDING_DEBUG
     //dprintf(dp_declare, "is_num? %s\n", t?TypeToString(t).c_str():"NULL");
 #endif
@@ -32,7 +32,7 @@ tristate expr::is_num() const
 
 tristate expr::is_string() const
 {
-    TypeP t = get_type();
+    TypeP t = GetType();
 #ifdef BINDING_DEBUG
     //dprintf(dp_declare, "is_string? %s\n", t?TypeToString(t).c_str():"NULL");
 #endif
@@ -51,9 +51,9 @@ long double   expr_number::get_f() const { return is_int() ? int_val : float_val
 long long int expr_number::get_i() const { return is_int() ? int_val : BasCINT(float_val); }
 
 
-TypeP expr_unary::get_type() const 
+TypeP expr_unary::GetType() const 
 {
-    TypeP t = p->get_type();
+    TypeP t = p->GetType();
     if(t && token == NOT)
         return t->Type == TypeInfo::Long  ?  t  :  TypeInt;
     return t;
@@ -71,7 +71,7 @@ exprp expr_unary::optimized()
     return expr::optimized();
 }
 
-TypeP expr_binary::get_type() const
+TypeP expr_binary::GetType() const
 {
     // choices:
     //   OR, XOR, AND, comparisons, plus, minus, MOD, '\\', mul, div, '^'
@@ -87,8 +87,8 @@ TypeP expr_binary::get_type() const
             result_integer = maybe; break;
         default: break;
     }
-    TypeP a = p0->get_type(); if(!a) return a;
-    TypeP b = p1->get_type(); if(!b) return b;
+    TypeP a = p0->GetType(); if(!a) return a;
+    TypeP b = p1->GetType(); if(!b) return b;
     
     if(result_integer.is_true())
     {
@@ -214,7 +214,7 @@ exprp expr_builtin_numeric::optimized()
     return expr::optimized();
 }
 
-TypeP expr_builtin_numeric::get_type() const
+TypeP expr_builtin_numeric::GetType() const
 {
     switch(token)
     {

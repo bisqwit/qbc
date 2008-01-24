@@ -99,7 +99,7 @@ const std::string TypeInfo::Dump() const
                 char Buf[64];
                 sprintf(Buf, "%ld TO %ld",
                     (long)(dimensions[a].first),
-                    (long)(dimensions[a].second - dimensions[a].first - 1));
+                    (long)(dimensions[a].first + dimensions[a].second - 1));
                 res += Buf;
             }
             res += ")";

@@ -21,6 +21,7 @@
 #define CPP_ARRAY_NAME(x)  (std::string(x)+"_a")
 
 static bool DoResumeHandling = true; /* FIXME: Make a commandline option or something */
+static bool DoERLhandling    = true;
 
 std::vector<std::string> global_data;
 
@@ -97,20 +98,34 @@ static const std::string CompileStringConst
     if(esc == '"' && defs != StrCompileConstOnly && contains_nul_char)
     {
         std::stringstream res2;
-        res2 << "std::string(" << result << ", " << str.size() << ")";
+        
+        const bool emit_gcc_code = true;
+        
+        if(emit_gcc_code)
+        {
+            res2 << "({ static const std::string tmp"; // GCC only
+            res2 << "(" << result << ", " << str.size() << ")";
+            res2 << "; tmp; })";
+        }
+        else
+        {
+            res2 << "std::string";
+            res2 << "(" << result << ", " << str.size() << ")";
+        }
         result = res2.str();
     }
     return result;
 }
 
-enum VarDeclType { Init_Var, Param_Ref, Param_Copy, Param_Const };
+enum VarDeclType { Init_Var, Param_Ref, Param_Copy, Param_Const, Type_Member, Clear_Var };
 
 static struct
 {
     std::string resulting_name;
     
     void operator() (std::ostream& out, const std::string& name,
-                     TypeP typep, VarDeclType decl_type = Init_Var
+                     TypeP typep,
+                     VarDeclType decl_type = Init_Var
                     )
     {
         assert(typep);
@@ -122,48 +137,97 @@ static struct
         {
             case TypeInfo::NotArray:
             {
-                bool const_ref = false;
-                if(decl_type == Param_Const)
-                    const_ref = !type.is_num();
+                if(decl_type == Clear_Var)
+                {
+                    out << (resulting_name=base.second);
+                }
+                else
+                {
+                    bool const_ref = false;
+                    if(decl_type == Param_Const)
+                        const_ref = !type.is_num();
 
-                if(const_ref) out << "const ";
-                out << base.first << ' ';
-                if(decl_type == Param_Ref || const_ref) out << "&";
-                out << (resulting_name=base.second);
+                    if(const_ref) out << "const ";
+                    out << base.first << ' ';
+                    if(decl_type == Param_Ref || const_ref) out << "&";
+                    out << (resulting_name=base.second);
+                }
+                
+                if(decl_type == Init_Var || decl_type == Clear_Var)
+                {
+                    switch(type.Type)
+                    {
+                        case TypeInfo::Integer:
+                        case TypeInfo::Long:
+                            out << " = 0";
+                            break;
+                        case TypeInfo::Single:
+                        case TypeInfo::Double:
+                            out << " = 0.0";
+                            break;
+                        case TypeInfo::String:
+                            if(decl_type == Clear_Var)
+                                out << ".clear()";
+                            break;
+                        default:
+                            out << " = " << base.first << "()";
+                    }
+                }
                 break;
             }
             case TypeInfo::StaticArray:
             {
-                out << base.first << ' ';
-                if(decl_type == Param_Copy)
+                if(decl_type == Clear_Var)
                 {
-                    fprintf(stderr, "Warning: BYVAL Array parameters not supported\n");
+                    expr_var *t = new expr_var(name);
+                    t->set_type(typep);
+                    stmt_erase e(LexLocation(), t);
+                    e.Compile();
                 }
-                out << (resulting_name=CPP_ARRAY_NAME(base.second));
-                for(unsigned a=0; a<type.dimensions.size(); ++a)
-                    out << (!a ? "[" : "][") << type.dimensions[a].second;
-                out << "]";
+                else
+                {
+                    out << base.first << ' ';
+                    if(decl_type == Param_Copy)
+                    {
+                        fprintf(stderr, "Warning: BYVAL Array parameters not supported\n");
+                    }
+                    out << (resulting_name=CPP_ARRAY_NAME(base.second));
+                    for(unsigned a=0; a<type.dimensions.size(); ++a)
+                        out << (!a ? "[" : "][") << type.dimensions[a].second;
+                    out << "]";
+                    
+                    if(decl_type == Init_Var)
+                        out << " = { }";
+                }
                 break;
             }
             case TypeInfo::DynamicArray:
             {
-                if(decl_type == Param_Const) out << "const ";
-                out << "BAS_DYNARRAY<" << base.first << ", " << type.dimensions.size() << "> ";
-                if(decl_type == Param_Ref
-                || decl_type == Param_Const) out << '&';
-                out << (resulting_name=CPP_ARRAY_NAME(base.second));
-                
-                if(decl_type == Init_Var)
+                if(decl_type == Clear_Var)
                 {
-                    out << "(empty_struct()";
-                    for(unsigned a=0; a<type.dimensions.size(); ++a)
+                    out << (resulting_name=CPP_ARRAY_NAME(base.second));
+                    out << ".Erase()";
+                }
+                else
+                {
+                    if(decl_type == Param_Const) out << "const ";
+                    out << "BAS_DYNARRAY<" << base.first << ", " << type.dimensions.size() << "> ";
+                    if(decl_type == Param_Ref
+                    || decl_type == Param_Const) out << '&';
+                    out << (resulting_name=CPP_ARRAY_NAME(base.second));
+                    
+                    if(decl_type == Init_Var)
                     {
-                        out << ", "
-                            << type.dimensions[a].first
-                            << ','
-                            << type.dimensions[a].second;
+                        out << "(empty_struct()";
+                        for(unsigned a=0; a<type.dimensions.size(); ++a)
+                        {
+                            out << ", "
+                                << type.dimensions[a].first
+                                << ','
+                                << type.dimensions[a].second;
+                        }
+                        out << ')';
                     }
-                    out << ')';
                 }
                 break;
             }
@@ -196,7 +260,8 @@ static void CompileTypeDefs(const Scope& scope)
         for(unsigned a=0; a<p->size(); ++a)
         {
             std::cout << "  ";
-            CompileVarDeclaration(std::cout, CPP_MEMBER_NAME((*p)[a].first), (*p)[a].second );
+            CompileVarDeclaration(std::cout, CPP_MEMBER_NAME((*p)[a].first), (*p)[a].second,
+                Type_Member);
             std::cout << ";\n";
         }
         
@@ -204,7 +269,9 @@ static void CompileTypeDefs(const Scope& scope)
     }
 }
 
-static void CompileVars(const ScopeVarListType& vars, tristate shared_only, bool implicit_static=false)
+static void CompileVars(const ScopeVarListType& vars, tristate shared_only,
+                        bool UtypesOnly = false,
+                        VarDeclType decl_type = Init_Var)
 {
     for(ScopeVarListType::const_iterator i = vars.begin(); i != vars.end(); ++i)
     {
@@ -212,28 +279,50 @@ static void CompileVars(const ScopeVarListType& vars, tristate shared_only, bool
         assert(ctx);
         if(!shared_only.is_maybe() && ctx->is_shared != shared_only) continue;
         if(ctx->param_index >= 0) continue;
-
-        if(ctx->is_static || implicit_static) std::cout << "static ";
         
-        CompileVarDeclaration(std::cout, i->first, ctx->type);
+        if(UtypesOnly && ctx->type->Type != TypeInfo::UserType) continue;
+
+        if(ctx->is_static) std::cout << "static ";
+        
+        CompileVarDeclaration(std::cout, i->first, ctx->type, decl_type);
         std::cout << ";\n";
     }
 }
 
-static void CompileVars(const Scope& scope, tristate shared_only, bool implicit_static=false)
+static void CompileVars(const Scope& scope, tristate shared_only)
 {
-    CompileVars(scope.Utype  .scalars, shared_only, implicit_static);
-    CompileVars(scope.Utype  .arrays, shared_only, implicit_static);
-    CompileVars(scope.Int    .scalars, shared_only, implicit_static);
-    CompileVars(scope.Int    .arrays, shared_only, implicit_static);
-    CompileVars(scope.Single .scalars, shared_only, implicit_static);
-    CompileVars(scope.Single .arrays, shared_only, implicit_static);
-    CompileVars(scope.Double .scalars, shared_only, implicit_static);
-    CompileVars(scope.Double .arrays, shared_only, implicit_static);
-    CompileVars(scope.Long   .scalars, shared_only, implicit_static);
-    CompileVars(scope.Long   .arrays, shared_only, implicit_static);
-    CompileVars(scope.String .scalars, shared_only, implicit_static);
-    CompileVars(scope.String .arrays, shared_only, implicit_static);
+    /* When emitting Utypes, ignore non-Utypes (explicitly typed variables) */
+    CompileVars(scope.Utype  .scalars, shared_only, true);
+    CompileVars(scope.Utype   .arrays, shared_only, true);
+    
+    CompileVars(scope.Int    .scalars, shared_only);
+    CompileVars(scope.Int     .arrays, shared_only);
+    CompileVars(scope.Single .scalars, shared_only);
+    CompileVars(scope.Single  .arrays, shared_only);
+    CompileVars(scope.Double .scalars, shared_only);
+    CompileVars(scope.Double  .arrays, shared_only);
+    CompileVars(scope.Long   .scalars, shared_only);
+    CompileVars(scope.Long    .arrays, shared_only);
+    CompileVars(scope.String .scalars, shared_only);
+    CompileVars(scope.String  .arrays, shared_only);
+}
+
+static void EmitClearVars(const Scope& scope)
+{
+    /* When emitting Utypes, ignore non-Utypes (explicitly typed variables) */
+    CompileVars(scope.Utype  .scalars, maybe, true, Clear_Var);
+    CompileVars(scope.Utype   .arrays, maybe, true, Clear_Var);
+    
+    CompileVars(scope.Int    .scalars, maybe, false, Clear_Var);
+    CompileVars(scope.Int     .arrays, maybe, false, Clear_Var);
+    CompileVars(scope.Single .scalars, maybe, false, Clear_Var);
+    CompileVars(scope.Single  .arrays, maybe, false, Clear_Var);
+    CompileVars(scope.Double .scalars, maybe, false, Clear_Var);
+    CompileVars(scope.Double  .arrays, maybe, false, Clear_Var);
+    CompileVars(scope.Long   .scalars, maybe, false, Clear_Var);
+    CompileVars(scope.Long    .arrays, maybe, false, Clear_Var);
+    CompileVars(scope.String .scalars, maybe, false, Clear_Var);
+    CompileVars(scope.String  .arrays, maybe, false, Clear_Var);
 }
 
 static void CompileSubFunc(const std::string& name, const SubRoutine& sub, bool decl_only)
@@ -293,28 +382,36 @@ static void CompileCode(stmtp codep)
     
     bool ERR_State = false;
     
+    static unsigned long LabelCounter = 0;
+    
     for(std::list<stmtp>::iterator
         j, i = stack.begin(); i != stack.end(); i=j)
     {
         j=i; ++j;
         codep = *i;
         
-        if(DoResumeHandling && codep->MayErr())
-            { if(!ERR_State) { std::cout << "B_ERR_BEGIN_PRE()\n"; ERR_State = true; }
-              std::cout << "B_ERR_BEGIN()\n";
-            }
-        else
-            { if(ERR_State) std::cout << "B_ERR_OVER_POST()\n"; ERR_State = false; }
+        char NextLabel[512];
+        std::sprintf(NextLabel, "L_%lu", LabelCounter++);
+        
+        std::cout << "B_ERR_SETPOS("
+                  << NextLabel << ','
+                  << codep->GetLoc().line << ','
+                  << codep->GetLoc().col  << ','
+                  << CompileStringConst(codep->GetLoc().filename, StrCompileConstOnly)
+                  << ");\n";
+        
+        std::cout << "#line "
+            << codep->GetLoc().line
+            << ' '
+            << CompileStringConst(codep->GetLoc().filename, StrCompileConstOnly)
+            << "\n";
         
         codep->Compile();
         
-        if(ERR_State)
-            { std::cout << "B_ERR_OVER()\n"; }
+        std::cout << NextLabel << ":; ";
         
         stack.erase(i);
     }
-    if(ERR_State)
-        std::cout << "B_ERR_OVER_POST()\n";
 }
 
 static const std::string GenerateLabelName(long double lab)
@@ -343,7 +440,7 @@ static void CompileExpr(exprp e,
     
     if(defs == exprdef_cast_to_int)
     {
-        TypeP type = e->get_type();
+        TypeP type = e->GetType();
         if(type && type->is_num())
         {
             if(type->Type != TypeInfo::Integer
@@ -420,15 +517,23 @@ void Compile(stmtp main_codep,
     }
     
     CompileTypeDefs(*scope);
-    CompileVars(*scope, true, true); // shared only
-    CompileSubDefs(*scope);
 
+    std::cout << "/* These are global */\n";
+    CompileVars(*scope, true); // shared only
+
+    std::cout << "/* These are local to this module */\n";
+    std::cout << "static void B_StmtCLEAR(int=-1, int=-1, int=-1);\n";
+    CompileSubDefs(*scope);
+    
+    std::cout << "namespace {\n";
+    
     std::cout << "/* These are local to main() */\n";
-    CompileVars(*scope, false, false); // local only
+    CompileVars(*scope, false); // local only
+    std::cout << "}\n";
 
     std::cout << "int main(int argc, char**argv)\n";
     std::cout << "{\n";
-    std::cout << "B_ERR_HEADER();\n";
+    std::cout << "B_ERR_FRAME_BEGIN();\n";
     CompileCode(main_codep);
     std::cout << "}\n";
 
@@ -446,6 +551,8 @@ void Compile(stmtp main_codep,
         
         CompileSubFunc(i->first, *sub, false);
         std::cout << "{\n";
+
+        std::cout << "B_ERR_FRAME_BEGIN();\n";
         
         if(sub->returntype)
         {
@@ -454,7 +561,7 @@ void Compile(stmtp main_codep,
             std::cout << ";\n";
         }
         
-        CompileVars(*subscope, false, sub->is_static); // local only
+        CompileVars(*subscope, false/*, sub->is_static*/); // local only
         CompileCode(sub->code);
         
         std::cout << "subfunc_exit:; \n";
@@ -465,6 +572,13 @@ void Compile(stmtp main_codep,
         }
         std::cout << "}\n";
     }
+    
+    /* Create a B_StmtCLEAR function */
+    SetCurrentScope(scope);
+    std::cout << "static void B_StmtCLEAR(int ds, int x, int ss)\n{\n";
+    EmitClearVars(*scope);
+    std::cout << "B_CLEAR(ds,x,ss);\n";
+    std::cout << "}\n";
 }
 
 void stmt_if::Compile()
@@ -532,7 +646,7 @@ void stmt_doloop::Compile()
 void stmt_for::Compile()
 {
     static unsigned ForCounter=0;
-    char ForTempName[64]; sprintf(ForTempName, "FORTEMP%u", ForCounter++);
+    char ForTempName[64]; sprintf(ForTempName, "F_%u", ForCounter++);
     
     bool nonconst_step = true;
     QBtoken step_operator = (QBtoken)'<';
@@ -551,7 +665,7 @@ void stmt_for::Compile()
     std::pair<std::string, std::string> ForTemp;
     if(nonconst_step)
     {
-        ForTemp = GetTypeBaseNames(*step->get_type(), ForTempName);
+        ForTemp = GetTypeBaseNames(*step->GetType(), ForTempName);
     }
     
     std::cout << "{ __label__ for_exit;\n";
@@ -562,7 +676,7 @@ void stmt_for::Compile()
         std::cout << ";\n";
     }
     std::cout << "for(";
-        stmt_let(var, begin).Compile(); // it appends a semicolon, too.
+        stmt_let(LexLocation(), var, begin).Compile(); // it appends a semicolon, too.
         if(nonconst_step)
         {
             std::cout << "(" << ForTempName << " < 0 ? (";
@@ -619,7 +733,7 @@ void stmt_let::Compile()
                 if(expr_var* svar = dynamic_cast<expr_var*>(&*bin->p0))
                 {
                     if(tvar->getname() == svar->getname()
-                    && *tvar->get_type() == *svar->get_type()
+                    && *tvar->GetType() == *svar->GetType()
                     && !tvar->isarray() && !svar->isarray())
                     {
                         std::cout << ' ' << op << ' ' << cast1;
@@ -713,9 +827,9 @@ void stmt_select::Compile()
     else
     {
         static unsigned SwitchCounter=0;
-        char SwitchTempName[64]; sprintf(SwitchTempName, "SWITCHTEMP%u", SwitchCounter++);
+        char SwitchTempName[64]; sprintf(SwitchTempName, "S_%u", SwitchCounter++);
         std::pair<std::string, std::string> SwitchTemp;
-        SwitchTemp = GetTypeBaseNames(*ref->get_type(), SwitchTempName);
+        SwitchTemp = GetTypeBaseNames(*ref->GetType(), SwitchTempName);
         
         bool first = true;
         std::cout << "{ const " << SwitchTemp.first << " " << SwitchTemp.second
@@ -749,9 +863,9 @@ void stmt_select::Compile()
 void stmt_print::Compile()
 {
     static unsigned UsingCounter=0;
-    char TempName[64]; sprintf(TempName, "PTEMP%u", UsingCounter++);
-    std::string OutTempName="OUT"+std::string(TempName),
-              UsingTempName="USING"+std::string(TempName);
+    char TempName[64]; sprintf(TempName, "%u", UsingCounter++);
+    std::string OutTempName="O_"+std::string(TempName),
+              UsingTempName="U_"+std::string(TempName);
 
     std::cout << "{ PrintStreamBase& " << OutTempName << " = ";
     if(target)
@@ -831,8 +945,8 @@ void stmt_print::Compile()
 void stmt_input::Compile()
 {
     static unsigned UsingCounter=0;
-    char TempName[64]; sprintf(TempName, "PTEMP%u", UsingCounter++);
-    std::string InTempName="IN"+std::string(TempName);
+    char TempName[64]; sprintf(TempName, "%u", UsingCounter++);
+    std::string InTempName="I_"+std::string(TempName);
 
     std::cout << "{ InputStreamBase& " << InTempName << " = ";
     if(source)
@@ -1025,25 +1139,43 @@ void stmt_erase::Compile()
     assert(v);
     const std::string& name = v->getname();
     std::pair<std::string, std::string>
-        base = GetTypeBaseNames(*v->get_type(), BasUCASE(StripTypeSuffix(name)));
+        base = GetTypeBaseNames(*v->GetType(), BasUCASE(StripTypeSuffix(name)));
     VarContext ctx = FindArrayType(name);
     if(!ctx) fprintf(stderr, "Cannot find definition of '%s'\n", name.c_str());
     TypeP type = ctx.info->type;
     switch(type->arraytype)
     {
-        case TypeInfo::NotArray: std::cout << "/* ERASE eaten by grue? */\n"; break;
+        case TypeInfo::NotArray:
+            std::cout << "/* ERASE eaten by grue? */\n";
+            break;
         case TypeInfo::StaticArray:
         {
-            for(unsigned a=0; a<type->dimensions.size(); ++a)
-                std::cout << "for(unsigned EraTmp" << a << "=0; EraTmp" << a
-                          << "<"
-                          << type->dimensions[a].second
-                          << "; ++EraTmp" << a
-                          << ")\n";
-            std::cout << CPP_ARRAY_NAME(base.second);
-            for(unsigned a=0; a<type->dimensions.size(); ++a)
-                std::cout << "[EraTmp" << a << ']';
-            std::cout << " = " << base.first << "();\n";
+            if(type->dimensions.size() != 1)
+            {
+                std::cout << "{ " << base.first << "* E_0p = &";
+                std::cout << CPP_ARRAY_NAME(base.second);
+                size_t size = 1;
+                for(unsigned a=0; a<type->dimensions.size(); ++a)
+                {
+                    size *= type->dimensions[a].second;
+                    std::cout << "[0]";
+                }
+                std::cout << ";\nfor(unsigned E_0=0; E_0 < " << size << "; ++E_0)"
+                             "\n\tE_0p[E_0] = " << base.first << "(); }\n";
+            }
+            else
+            {
+                for(unsigned a=0; a<type->dimensions.size(); ++a)
+                    std::cout << "for(unsigned E_" << a << "=0; E_" << a
+                              << "<"
+                              << type->dimensions[a].second
+                              << "; ++E_" << a
+                              << ")\n";
+                std::cout << CPP_ARRAY_NAME(base.second);
+                for(unsigned a=0; a<type->dimensions.size(); ++a)
+                    std::cout << "[E_" << a << ']';
+                std::cout << " = " << base.first << "();\n";
+            }
             break;
         }
         case TypeInfo::DynamicArray:
@@ -1079,7 +1211,7 @@ static void CompileFunctionCall
             if(expr_var* v = dynamic_cast<expr_var*>(&*params[a]))
                 if(v->isarray())
                 {
-                    const TypeInfo& vtype = *v->get_type();
+                    const TypeInfo& vtype = *v->GetType();
 
                     if(vtype.arraytype == TypeInfo::ParamArray)
                     {
@@ -1097,7 +1229,7 @@ static void CompileFunctionCall
                     }
                     
                     static unsigned RefCounter=0;
-                    char TempName[64]; sprintf(TempName, "ArrTmp%u", RefCounter++);
+                    char TempName[64]; sprintf(TempName, "A_%u", RefCounter++);
 
                     CompileVarDeclaration(std::cout, TempName,
                                           paramdefs[a].type,
@@ -1151,7 +1283,7 @@ static void CompileFunctionCall
                 }
                 
                 static unsigned RefCounter=0;
-                char TempName[64]; sprintf(TempName, "RefTmp%u", RefCounter++);
+                char TempName[64]; sprintf(TempName, "R_%u", RefCounter++);
 
                 CompileVarDeclaration(std::cout, TempName,
                                       paramdefs[a].type,
@@ -1198,7 +1330,7 @@ static const std::vector<SubRoutine::ParamSpec>
             if(paramno >= paramdefs.size()) paramdefs.resize(paramno+1); } while(0)
         #define PTYPE() do { \
             if(params[paramno]) \
-                paramdefs[paramno].type = params[paramno]->get_type(); \
+                paramdefs[paramno].type = params[paramno]->GetType(); \
             else \
                 fprintf(stderr, "param %u is empty\n", paramno); \
             } while(0)
