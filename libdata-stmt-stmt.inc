@@ -1,5 +1,7 @@
 tokcase(MID_S,    "(V,N?,N)=S");
      /* system commands */
+tokcase(STOP,      "");
+tokcase(END,       "");
 tokcase(SYSTEM,   "");
 tokcase(SHELL,    "s");
 tokcase(POKE,     "N,N");
@@ -9,6 +11,7 @@ tokcase(DEFSEG,   "?=N");
 tokcase(TIME_S,   "=S");
 tokcase(DATE_S,   "=S");
 tokcase(CLEAR,    "n?,n?,n");
+tokcase(BEEP,     "");
 
 tokcase(KILL,     "S");
 tokcase(FILES,    "s");
@@ -16,6 +19,7 @@ tokcase(SEEK,     "F,N");
 tokcase(CHDIR,    "S");
 tokcase(MKDIR,    "S");
 tokcase(RMDIR,    "S");
+tokcase(ERROR,    "N");
 
      /* graphics commands */
 tokcase(LOCATE,   "n?,n?,n?,n?,n");  // row,col, cursor_{vis,start,stop}

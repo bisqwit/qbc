@@ -251,7 +251,8 @@ public:
     void set_pattern(const std::string& p) { pattern=p; }
     
     QBtoken GetToken() const { return token; }
-    exprp   GetParam(int n=0) const { return params[n]; }
+    exprp   GetParam(int n=0) const { return n < params.size() ? params[n] : (exprp)0; }
+    exprp&  GetParamRef(int n=0) { return params[n]; }
     
     virtual TypeP GetType() const { return TypeStr; }
 
@@ -361,6 +362,11 @@ public:
     virtual void Compile(ExprCompileDefs defs);
     virtual bool MayErr() const
     {
+        if(type && (
+          type->arraytype == TypeInfo::DynamicArray
+       || type->arraytype == TypeInfo::ParamArray
+         )) return true;
+        
         for(unsigned a=0; a<indexes.size(); ++a)
             if(indexes[a]->MayErr()) return true;
         return false;

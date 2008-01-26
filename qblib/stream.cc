@@ -1,9 +1,10 @@
 #include <cstdio>
 #include <cstring>
 
-#include <qblib/stream.hh>
-#include <qblib/error.hh>
-#include <qblib/input.hh>
+#include "stream.hh"
+#include "error.hh"
+#include "input.hh"
+#include "gfx.hh" 
 
 #include <map>
 
@@ -11,20 +12,27 @@
 class QbFPstream: public PrintStreamBase
 {
     FILE* fp;
+    int xpos;
 public:
-    QbFPstream(int fd) : fp(fdopen(fd, "wb")) { }
+    QbFPstream(int fd) : fp(fdopen(fd, "wb")), xpos(0) { }
     
     virtual unsigned GetXpos() const
     {
+        return xpos;
     }
     virtual unsigned GetXsize() const
     {
+        return 65535;
     }
     virtual void DoCRLF()
     {
+        fputc('\n', fp);
     }
-    virtual void Write(const void* buf, unsigned n)
+    virtual void Write(const void* buf, size_t n)
     {
+        size_t res = fwrite(buf, 1, n, fp);
+        // FIXME: error checking
+        fflush(fp);
     }
 };
 
@@ -54,11 +62,16 @@ public:
         if(InputError) return false;
     }
 
-    virtual BAS_STR Input_N(unsigned n)
+    virtual BAS_STR Input_N(size_t n)
     {
         BAS_STR buf(n, '\0');
         size_t res = fread(&buf[0], 1, n, fp);
-        
+        if(res == 0)
+        {
+            if(ferror(fp)) { clearerr(fp); B_ERROR_Errno(); }
+        }
+        buf.erase(buf.begin() + res, buf.end());
+        return buf;
     }
 
     virtual int InputChar()
@@ -82,19 +95,19 @@ public:
     
     virtual unsigned GetXpos() const
     {
-        return 0; // FIXME
+        return B_FuncPOS();
     }
     virtual unsigned GetXsize() const
     {
-        return 80;
+        return B_FuncWIDTH();
     }
     virtual void DoCRLF()
     {
-        std::printf("\n");
+        GFX_OutS("\r", 1);
     }
-    virtual void Write(const void* buf, unsigned n)
+    virtual void Write(const void* buf, size_t n)
     {
-        std::fwrite(buf, 1, n, stdout);
+        GFX_OutS( (const char*) buf, n);
     }
 
     virtual void ReadLine(BAS_STR& target)
@@ -125,7 +138,7 @@ public:
         return true;
     }
 
-    virtual BAS_STR Input_N(unsigned n)
+    virtual BAS_STR Input_N(size_t n)
     {
         // No echoing
         // FIXME
@@ -189,9 +202,4 @@ InputStreamBase& GET_STDIN()
     static bool tty_in = isatty(0);
     if(!tty_in) { static QbFIstream in(0); return in; }
     return cons;
-}
-
-
-const BAS_STR B_FuncINKEY_S()
-{
 }

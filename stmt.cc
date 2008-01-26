@@ -52,6 +52,30 @@ static bool IsEntirelyIntegerCase(exprp exp)
     || type->Type == TypeInfo::Long);
 }
 
+bool stmt_select::IsEntirelyGotoCase() const
+{
+    for(std::list<std::pair<exprp,stmtp> >::const_iterator
+        c = cases.begin(); c != cases.end(); ++c)
+    {
+        const stmtp& s = c->second;
+        const stmt_labelref* l = dynamic_cast<const stmt_labelref*> (&*s);
+        if(!l || l->token != GOTO) return false;
+    }
+    return true;
+}
+
+bool stmt_select::IsEntirelyGosubCase() const
+{
+    for(std::list<std::pair<exprp,stmtp> >::const_iterator
+        c = cases.begin(); c != cases.end(); ++c)
+    {
+        const stmtp& s = c->second;
+        const stmt_labelref* l = dynamic_cast<const stmt_labelref*> (&*s);
+        if(!l || l->token != GOSUB) return false;
+    }
+    return true;
+}
+
 void stmt_print::OptimizeTail()
 {
     std::string buffered_string;

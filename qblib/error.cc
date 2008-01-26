@@ -1,6 +1,8 @@
 #include "error.hh"
+#include "exec.hh"
 
 #include <cstring>
+#include <errno.h>
 
 /* This table of error messages comes almost directly
  * from QuickBASIC. Most of the messages are obsolete,
@@ -80,88 +82,93 @@ static const char* const ErrorMessages[] =
     "Rename across disks", //74,
     "Path/File access error", //75,
     "Path not found", //76,
-    "Deadlock" //77,
+    "Deadlock", //77,
+    
+    "Too many open files", // 78 (QBC)
 };
 
-std::vector<jmp_buf_wrapper> ErrorFrameStack;
-jmp_buf_wrapper ErrorFrame;
 void* ErrorHandler = 0;
-void* ErrorReturnAddress = 0;
+void* ActualResumeSpot = 0;
+void* StartResumingSpot = 0;
+
 int B_ERR_VALUE;
-const B_ERROR_LOCATION_TYPE* B_ERROR_LOCATION = 0;
-const B_ERROR_LOCATION_TYPE* B_CURRENT_LOCATION = 0;
+int B_ERL_VALUE;
 
 void B_RESUME_FAILTEST()
 {
-    if(!B_ERROR_LOCATION || ErrorFrameStack.empty())
-    {
-        B_ERROR(20);/* RESUME WITHOUT ERROR*/
-    }
+    if(!StartResumingSpot) B_ERROR(20);/* RESUME WITHOUT ERROR*/
+}
+void B_RESUME_Init()
+{
+    B_RESUME_FAILTEST(); ActualResumeSpot = ResumeRepeatKind;
+}
+void B_RESUMENEXT_Init()
+{
+    B_RESUME_FAILTEST(); ActualResumeSpot = ResumeNextKind;
+}
+void B_RESUMETO_Init(void*target)
+{
+    B_RESUME_FAILTEST(); ActualResumeSpot = target;
+}
+void B_RESUME_Dispatch()
+{
+    B_ERR_VALUE = B_ERL_VALUE = 0;
+    if(ActualResumeSpot == ResumeRepeatKind) throw B_ResumeRepeatEv();
+    if(ActualResumeSpot == ResumeNextKind)   throw B_ResumeNextEv();
+    throw B_ResumeMainEv();
 }
 
-/* RESUME and RESUMENEXT may return into a subprogram, but also to main program */
-void B_RESUME()
+void* B_ERROR_Init(const B_ERROR_PACKET& err)
 {
-    B_RESUME_FAILTEST();
+    B_ERL_VALUE = err.line;
     
-    ErrorReturnAddress = B_ERROR_LOCATION->resumerepeat;
-    B_ERROR_LOCATION = 0; B_ERR_VALUE = 0; // clear error status
-    longjmp(ErrorFrame, 1);
-}
-
-void B_RESUME_NEXT()
-{
-    B_RESUME_FAILTEST();
-
-    ErrorReturnAddress = B_ERROR_LOCATION->resumenext;
-    B_ERROR_LOCATION = 0; B_ERR_VALUE = 0; // clear error status
-    longjmp(ErrorFrame, 1);
-}
-
-void B_RESUME_TO_do(void* label)
-{
-    B_RESUME_FAILTEST();
-    
-    /* Rewind error frame stack until at main */
-    while(ErrorFrameStack.size() > 1) B_ERR_POP();
-    
-    ErrorReturnAddress = label;
-    B_ERROR_LOCATION = 0; B_ERR_VALUE = 0; // clear error status
-    longjmp(ErrorFrame, 1);
-}
-
-void B_ERR_PUSH()
-{
-    ErrorFrameStack.push_back(ErrorFrame);
-}
-
-void B_ERR_POP()
-{
-    ErrorFrame = ErrorFrameStack.back();
-    ErrorFrameStack.pop_back();
-}
-
-void B_ERROR(BAS_INT code)
-{
-    if(B_ERROR_LOCATION || !ErrorHandler)
+    if(!ErrorHandler)
     {
         const BAS_INT NumMessages = sizeof(ErrorMessages) / sizeof(*ErrorMessages);
-        int print_code = code;
+        int code = B_ERR_VALUE;
         if(code < 1
         || code > NumMessages
-        || !ErrorMessages[code-1]) print_code = 21; // Unprintable error
-        
-        static const B_ERROR_LOCATION_TYPE dummy_err = {0,0, 0,0,"<unknown>"};
-        const B_ERROR_LOCATION_TYPE* e = B_ERROR_LOCATION ? B_ERROR_LOCATION : &dummy_err;
+        || !ErrorMessages[code-1]) code = 21; // Unprintable error
         
         fprintf(stderr, "%s (error %d) at %s:%d:%d\n",
-            ErrorMessages[print_code-1], (int)code,
-            e->file, e->line, e->col);
-        exit(code);
+            ErrorMessages[code-1], (int)B_ERR_VALUE,
+            err.file, (int)B_ERL_VALUE, err.col);
+        B_StmtSYSTEM(code);
     }
     
-    B_ERROR_LOCATION = B_CURRENT_LOCATION;
-    B_ERR_VALUE = code;
-    
-    goto *ErrorHandler;
+    StartResumingSpot = err.resumespot;
+    if(!ErrorHandler)
+    {
+        ActualResumeSpot = ResumeNextKind;
+        return err.resumespot;
+    }
+    return ErrorHandler;
+}
+
+int B_ERROR_TranslateErrno()
+{
+    switch(errno)
+    {
+        case EPERM:  return(70);  // permission denied
+        case EACCES: return(75);  // path/file access error
+        case EEXIST: return(58);  // file already exists
+        case EFAULT: return(57);  // seg fault? FIXME ("Device I/O error")
+        case ENAMETOOLONG:
+        case EFBIG:  return(15);  // string too long
+        case EISDIR: return(75);  // path/file access error
+        case ELOOP:  return(16);  // too many loops (string formula too complex)
+        case ENFILE:
+        case EMFILE: return(78);  // too many open files
+        case ENODEV: return(71);  // disk not ready? no device
+        case ENXIO:  return(71);  // disk not ready? no device
+        case ENOENT: return(53);  // file not found
+        case ENOSPC: return(61);  // disk full
+        case ENOTDIR: return(75);  // path/file access error
+        case EROFS:  return(75);  // -"- (read only filesystem)
+        case ETXTBSY: return(55);  // file already open
+        case EIO: return(57);  // device I/O error
+        case ENOMEM: return(7); // Out of memory
+        default:  break;
+    }
+    return(21); // unprintable
 }

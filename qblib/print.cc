@@ -21,6 +21,11 @@ PrintStreamBase& PrintStreamBase::operator<< (const BAS_STR& v)
 {
     WriteWithFitCheck(v); return *this;
 }
+PrintStreamBase& PrintStreamBase::operator<< (const long long int v)
+{
+    return (*this) << (BAS_DBL)v;
+}
+
 PrintStreamBase& PrintStreamBase::operator<< (const char* v)
 {
     WriteWithFitCheck(v); return *this;
@@ -30,7 +35,7 @@ PrintStreamBase& PrintStreamBase::operator<< (const char v)
     WriteWithFitCheck(&v, 1); return *this;
 
 }
-void PrintStreamBase::WriteWithFitCheck(const void* buf, unsigned n)
+void PrintStreamBase::WriteWithFitCheck(const void* buf, size_t n)
 {
     CheckFit(n);
     Write(buf, n);

@@ -249,7 +249,7 @@ namespace
                                                    (unsigned)(10+(1-option_base))));
             type->arraytype = create_dynamic ? TypeInfo::DynamicArray : TypeInfo::StaticArray;
             
-            if(!create_dynamic)
+            //if(!create_dynamic)
             {
                 /* Create the specific dimensions. */
                 for(unsigned a=0; a<dim_exprs.size(); ++a)
@@ -258,7 +258,7 @@ namespace
                     expr_number* end   = dynamic_cast<expr_number*> (&*dim_exprs[a].second->optimized());
                     
                     long long int min = begin->get_i(), count = end->get_i() - min + 1;
-                    if(min < 0 || count < 0) throw InvalidateAction("Invalid function call");
+                    if(count < 0) throw InvalidateAction("Invalid function call");
                     
                     type->dimensions[a].first  = min;
                     type->dimensions[a].second = count;
@@ -2026,13 +2026,13 @@ public:
                                         dynamic_cast<expr_builtin_string*> (&*param);
                                     if(s) /* Smart translations for several nn$ builtins */
                                     {
-                                        if(s->GetToken() == STR_S)
+                                        if(s->GetToken() == STR_S && !was_using)
                                         {
                                             /* STR$(num) prints a space and num */
                                             print_stmt->AppendSpace();
                                             param = s->GetParam();
                                         }
-                                        else if(s->GetToken() == LTRIM_S)
+                                        else if(s->GetToken() == LTRIM_S && !was_using)
                                         {
                                             expr_builtin_string* s2 =
                                                 dynamic_cast<expr_builtin_string*> (&*s->GetParam());
@@ -2124,7 +2124,8 @@ public:
                         LambdaExpectNumExpr(__ref(expr), break);
                         
                         autoptr<stmt_select> select_stmt = new stmt_select(lexloc);
-                        select_stmt->ref = ctx.exp_result;
+                        select_stmt->ref =
+                            new expr_binary((QBtoken)'-', ctx.exp_result, new expr_number(1));
                         
                         bool is_goto = false;
                         if(tk(GOSUB).parse(scan)) is_goto=false;
@@ -2830,11 +2831,17 @@ static bool ParseLibItem(QB_parser& parser, scanner_t& scan, QBtoken tok,
 
 /************************************/
 
-int main(void)
+int main(int argc, char** argv)
 {
     /*setbuf(stdin,NULL);*/
+    const char* fn = 0;
+    FILE* fp = stdin;
+    if(argv[1])
+    {
+        fp = fopen(fn = argv[1], "rt");
+    }
     
-    yyStartFile(stdin, "<stdin>");
+    yyStartFile(fp, fn ? fn : "<stdin>");
     
     Lex<QBtoken> lexer;
     scanner_t scan(lexer.begin(), lexer.end());

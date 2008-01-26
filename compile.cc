@@ -57,7 +57,8 @@ enum StrCompileDefs
 };
 static const std::string CompileStringConst
    (const std::string&str,
-    StrCompileDefs defs = StrCompileMultipurpose)
+    StrCompileDefs defs = StrCompileMultipurpose,
+    bool CareAboutNuls = true)
 {
     char esc = '"';
     if(defs == StrCompilePrinting && str.size() == 1)
@@ -95,7 +96,7 @@ static const std::string CompileStringConst
         result += str[a];
     }
     result += esc;
-    if(esc == '"' && defs != StrCompileConstOnly && contains_nul_char)
+    if(esc == '"' && defs != StrCompileConstOnly && contains_nul_char && CareAboutNuls)
     {
         std::stringstream res2;
         
@@ -390,15 +391,7 @@ static void CompileCode(stmtp codep)
         j=i; ++j;
         codep = *i;
         
-        char NextLabel[512];
-        std::sprintf(NextLabel, "L_%lu", LabelCounter++);
-        
-        std::cout << "B_ERR_SETPOS("
-                  << NextLabel << ','
-                  << codep->GetLoc().line << ','
-                  << codep->GetLoc().col  << ','
-                  << CompileStringConst(codep->GetLoc().filename, StrCompileConstOnly)
-                  << ");\n";
+        bool HasErrorHandler = codep->MayErr();
         
         std::cout << "#line "
             << codep->GetLoc().line
@@ -406,9 +399,21 @@ static void CompileCode(stmtp codep)
             << CompileStringConst(codep->GetLoc().filename, StrCompileConstOnly)
             << "\n";
         
+        if(HasErrorHandler)
+        {
+            std::cout << "B_ERR_STMT_BEGIN(); ";
+        }
+        
         codep->Compile();
         
-        std::cout << NextLabel << ":; ";
+        if(HasErrorHandler)
+        {
+            std::cout << "B_ERR_STMT_END("
+                      << codep->GetLoc().line << ','
+                      << codep->GetLoc().col  << ','
+                      << CompileStringConst(codep->GetLoc().filename, StrCompileConstOnly)
+                      << ");\n";
+        }
         
         stack.erase(i);
     }
@@ -522,6 +527,7 @@ void Compile(stmtp main_codep,
     CompileVars(*scope, true); // shared only
 
     std::cout << "/* These are local to this module */\n";
+    std::cout << "template<bool insub>\n";
     std::cout << "static void B_StmtCLEAR(int=-1, int=-1, int=-1);\n";
     CompileSubDefs(*scope);
     
@@ -533,8 +539,13 @@ void Compile(stmtp main_codep,
 
     std::cout << "int main(int argc, char**argv)\n";
     std::cout << "{\n";
-    std::cout << "B_ERR_FRAME_BEGIN();\n";
+    std::cout << "B_LibInit();\n";
+    std::cout << "B_ERR_FRAME_MAIN_BEGIN();\n";
     CompileCode(main_codep);
+    
+    std::cout << "return 0;\n";
+
+    std::cout << "B_ERR_FRAME_MAIN_END();\n";
     std::cout << "}\n";
 
     /* Compile subs */
@@ -552,7 +563,7 @@ void Compile(stmtp main_codep,
         CompileSubFunc(i->first, *sub, false);
         std::cout << "{\n";
 
-        std::cout << "B_ERR_FRAME_BEGIN();\n";
+        std::cout << "B_ERR_FRAME_SUB_BEGIN();\n";
         
         if(sub->returntype)
         {
@@ -562,22 +573,27 @@ void Compile(stmtp main_codep,
         }
         
         CompileVars(*subscope, false/*, sub->is_static*/); // local only
+        
         CompileCode(sub->code);
         
         std::cout << "subfunc_exit:; \n";
 
         if(sub->returntype)
-        {
             std::cout << "    return " << FunctionReturnVarName << ";\n";
-        }
+        else
+            std::cout << "    return;\n";
+        
+        std::cout << "B_ERR_FRAME_SUB_END();\n";
+        
         std::cout << "}\n";
     }
     
     /* Create a B_StmtCLEAR function */
     SetCurrentScope(scope);
+    std::cout << "template<bool insub>\n";
     std::cout << "static void B_StmtCLEAR(int ds, int x, int ss)\n{\n";
     EmitClearVars(*scope);
-    std::cout << "B_CLEAR(ds,x,ss);\n";
+    std::cout << "B_CLEAR(ds,x,ss, insub);\n";
     std::cout << "}\n";
 }
 
@@ -649,7 +665,7 @@ void stmt_for::Compile()
     char ForTempName[64]; sprintf(ForTempName, "F_%u", ForCounter++);
     
     bool nonconst_step = true;
-    QBtoken step_operator = (QBtoken)'<';
+    QBtoken step_operator = LESSOREQUAL;
     
     if(!step)
         nonconst_step = false;
@@ -658,7 +674,7 @@ void stmt_for::Compile()
         if(expr_number* num = dynamic_cast<expr_number*> (&*step))
         {
             nonconst_step = false;
-            if(num < 0) step_operator = (QBtoken)'>';
+            if(num->get_i() < 0) step_operator = GREATEROREQUAL;
         }
     }
     
@@ -681,10 +697,10 @@ void stmt_for::Compile()
         {
             std::cout << "(" << ForTempName << " < 0 ? (";
             //negative step?
-                CompileExpr(var); std::cout << " > "; CompileExpr(end);
+                CompileExpr(var); std::cout << " >= "; CompileExpr(end);
             std::cout << ") : (";
             //positive step?
-                CompileExpr(var); std::cout << " < "; CompileExpr(end);
+                CompileExpr(var); std::cout << " <= "; CompileExpr(end);
             std::cout << ')';
         }
         else
@@ -805,24 +821,55 @@ void stmt_select::Compile()
 {
     if(IsEntirelyIntegerCase())
     {
+        bool gosubcase = IsEntirelyGosubCase();
+        bool had_caseelse = false;
+        
+        if(gosubcase)
+        {
+            std::cout << "{ __label__ gosub_return; B_GOSUB_Push(&&gosub_return); ";
+            /* GCC already optimizes switch-case-gotos as jump tables.
+             * GOSUB is not much different; we just need to push a return
+             * address beforehand. We utilize GCC's existing ability, and
+             * turn all GOSUBs into GOTOs.
+             */
+        }
+        
         std::cout << "switch(";
         CompileExpr(ref, exprdef_cast_to_int);
         std::cout << ")\n{\n";
+        
         for(std::list<
             std::pair<exprp, stmtp>
                  >::const_iterator i = cases.begin(); i != cases.end(); ++i)
         {
+            if(gosubcase)
+            {
+                stmt_labelref* l = dynamic_cast<stmt_labelref*> (&*i->second);
+                if(l && l->token == GOSUB) l->token = GOTO; // transform the GOSUBs to GOTOs
+            }
+            
             if(dynamic_cast<expr_caseelse*>(&*i->first))
             {
                 std::cout << "default:\n";
                 CompileCode(i->second);
+                had_caseelse = true;
                 break;
             }
             CompileCaseTest(i->first, "?", true);
             CompileCode(i->second);
             std::cout << "break;\n";
         }
+        
+        if(gosubcase && !had_caseelse)
+        {
+            std::cout << "default: B_RETURN_TO(gosub_return);\n";
+        }
+        
         std::cout << "}\n";
+        if(gosubcase)
+        {
+            std::cout << "gosub_return:; }\n";
+        }
     }
     else
     {
@@ -881,13 +928,13 @@ void stmt_print::Compile()
     {
         std::cout << "GET_STDOUT()";
     }
-    std::cout << ";\n";
+    std::cout << "; ";
     
     if(using_string)
     {
         std::cout << "UsingFormatter " << UsingTempName << "(";
         CompileExpr(using_string);
-        std::cout << ");\n";
+        std::cout << "); ";
     }
     
     bool outputting = false;
@@ -904,7 +951,7 @@ void stmt_print::Compile()
                     std::cout << UsingTempName << ".DoParam(" << OutTempName
                               << ", ";
                     CompileExpr(i->second);
-                    std::cout << ");\n";
+                    std::cout << "); ";
                 }
                 else
                 {
@@ -914,25 +961,25 @@ void stmt_print::Compile()
                 }
                 break;
             case SPC: // SPC function
-                if(outputting) { std::cout << ";\n"; outputting=false; }
+                if(outputting) { std::cout << "; "; outputting=false; }
                 std::cout << OutTempName << ".DoSPC("; CompileExpr(i->second);
-                std::cout << ");\n";
+                std::cout << "); ";
                 break;
             case TAB: // TAB function
-                if(outputting) { std::cout << ";\n"; outputting=false; }
+                if(outputting) { std::cout << "; "; outputting=false; }
                 if(i->second)
                 {
                     std::cout << OutTempName << ".DoTAB("; CompileExpr(i->second);
-                    std::cout << ");\n";
+                    std::cout << "); ";
                 }
                 else
                 {
-                    std::cout << OutTempName << ".DoNextTAB();\n";
+                    std::cout << OutTempName << ".DoNextTAB(); ";
                 }
                 break;
             case CRLF: // terminator
-                if(outputting) { std::cout << ";\n"; outputting=false; }
-                std::cout << OutTempName << ".DoCRLF();\n";
+                if(outputting) { std::cout << "; "; outputting=false; }
+                std::cout << OutTempName << ".DoCRLF(); ";
                 break;
             default: assert(!"unexpected print operator");
         }
@@ -1012,8 +1059,6 @@ void stmt_labelref::Compile()
     {
         case EXITDO: std::cout << "goto do_exit;\n"; break;
         case EXITFOR: std::cout << "goto for_exit;\n"; break;
-        case END: std::cout << "B_END();\n"; break;
-        case STOP: std::cout << "B_STOP();\n"; break;
         case EXITSUB:
         case EXITFUNCTION:
         case EXITDEF: std::cout << "goto subfunc_exit;\n"; break;
@@ -1297,7 +1342,20 @@ static void CompileFunctionCall
         }
     }
     
-    std::cout << functionname << '(';
+    std::cout << functionname;
+
+    if(functionname == "B_StmtCLEAR")
+    {
+        // special case
+        bool in_sub = &*GetCurrentScope() != &*GetRootScope();
+        
+        if(in_sub)
+            std::cout << "<true>";
+        else
+            std::cout << "<false>";
+    }
+    
+    std::cout << '(';
     for(unsigned a=0; a<params.size(); ++a)
     {
         if(a) std::cout << ", ";
@@ -1308,10 +1366,11 @@ static void CompileFunctionCall
             CompileExpr(params[a], exprdef_nothingparticular);
     }
     std::cout << ')';
-    
+
     if(has_temps)
     {
-        std::cout << ";\n})";
+        std::cout << ";\n";
+        std::cout << "})";
     }
 }
 
@@ -1417,6 +1476,7 @@ DoParams:
     std::vector<exprp> plist = params;
     std::vector<SubRoutine::ParamSpec> paramdefs
         = CreateParamDefsFromPattern(pattern, plist);
+
     CompileFunctionCall(
         funcname,
         plist,
@@ -1463,6 +1523,39 @@ void expr_unary::Compile(ExprCompileDefs defs)
     CompileExpr(p, subdefs);
     std::cout << ')';
 }
+
+static void OptimizeStringComparison(exprp& param, int& offset, int& sizelimit)
+{
+    expr_builtin_string* e = dynamic_cast<expr_builtin_string*>(&*param);
+    if(!e) return;
+    
+    expr_number* n1 = dynamic_cast<expr_number*> (&*e->GetParam(1));
+    expr_number* n2 = dynamic_cast<expr_number*> (&*e->GetParam(2));
+    
+    if(e->GetToken() == LEFT_S && n1)
+    {
+        OptimizeStringComparison(e->GetParamRef(0), offset, sizelimit);
+        
+        int left = n1->get_i(); // - offset;
+        if(sizelimit == -1 || left < sizelimit) sizelimit = left;
+    }
+    else if(e->GetToken() == MID_S && n1 && (!e->GetParam(2) || n2))
+    {
+        OptimizeStringComparison(e->GetParamRef(0), offset, sizelimit);
+        
+        int mid_pos = n1->get_i() - 1, mid_len = n2 ? n2->get_i() : -1;
+        
+        offset += mid_pos;
+        if(sizelimit != -1) sizelimit = std::max(0, sizelimit - mid_pos);
+        
+        if(mid_len != -1)
+            if(sizelimit == -1 || mid_len < sizelimit) sizelimit = mid_len;
+    }
+    else return;
+    
+    param = e->GetParam(0);
+}
+
 void expr_binary::Compile(ExprCompileDefs defs)
 {
     std::string fucast, funame, cast0, op, cast1, finish;
@@ -1508,6 +1601,116 @@ void expr_binary::Compile(ExprCompileDefs defs)
         case MOD:             funame = "BasMODop"; op=","; finish=""; break;
         default: assert(!"unexpected expr_binary token");
     }
+    
+    if(p0->GetType()->is_string()
+    && p1->GetType()->is_string())
+    {
+        int gt=0, eq=-1;
+        switch(token)
+        {
+            case (QBtoken)'>':   gt=1, eq=0; break;
+            case (QBtoken)'<':   gt=-1,eq=0; break;
+            case (QBtoken)'=':   gt=0, eq=1; break;
+            case NOTEQUAL:       gt=0, eq=0; break;
+            case LESSOREQUAL:    gt=-1,eq=1; break;
+            case GREATEROREQUAL: gt=1, eq=1; break;
+            default:  goto not_string_compare;
+        }
+        if(eq != -1)
+        {
+            /*
+            Due to optimization, it shouldn't be possible for both
+            strings to be constants. If the lefthand side is a constant,
+            swap the operands so that the lefthand side is an actual
+            object.
+            */
+            if(p0->is_const())
+            {
+                std::swap(p0, p1);
+                gt = -gt;
+            }
+
+            /* Compile into BAS_STR().compare() */
+            
+            std::cout << fucast << funame << "(";
+            
+            int lhs_offset = 0, lhs_size = -1;
+            int rhs_offset = 0, rhs_size = -1;
+            OptimizeStringComparison(p0, lhs_offset, lhs_size);
+            OptimizeStringComparison(p1, rhs_offset, rhs_size);
+            
+            if(lhs_offset == 0 && lhs_size == -1
+            && (rhs_offset != 0 || rhs_size != -1))
+            {
+                if(!p1->is_const())
+                {
+                    /* Swap them again to get less parameters */
+                    std::swap(p0, p1);
+                    gt = -gt;
+                    std::swap(lhs_offset, rhs_offset);
+                    std::swap(lhs_size,   rhs_size);
+                }
+            }
+            
+            op = "";
+            if(gt != 0)            op += (gt > 0  ? '>' : '<');
+            else                   op += (eq != 0 ? '=' : '!');
+            if(eq != 0 || gt == 0) op += '=';
+            
+            if(expr_string* s = dynamic_cast<expr_string*> (&*p0))
+            {
+                if(lhs_size == -1 || s->get().size() < lhs_size)
+                    lhs_size = s->get().size();
+            }
+            if(expr_string* s = dynamic_cast<expr_string*> (&*p1))
+            {
+                if(rhs_size == -1 || s->get().size() < rhs_size)
+                    rhs_size = s->get().size();
+            }
+            
+            
+            std::cout << cast0;
+            
+            if(expr_string* s = dynamic_cast<expr_string*> (&*p0))
+                std::cout << CompileStringConst(s->get(), StrCompileConstOnly, false);
+            else
+                CompileExpr(p0, subdefs);
+            
+            std::cout << ".compare(";
+                if(lhs_offset != 0
+                || lhs_size   != -1
+                || rhs_offset != 0
+                || rhs_size   != -1) std::cout << lhs_offset << ", ";
+                if(lhs_size  != -1) std::cout << lhs_size << ", ";
+                else if(rhs_offset != 0
+                     || rhs_size   != -1)
+                     {
+                         std::cout << "std::string::npos, ";
+                     }
+                
+                std::cout << cast1;
+                
+                bool rhs_const = false;
+                if(expr_string* s = dynamic_cast<expr_string*> (&*p1))
+                {
+                    std::cout << CompileStringConst(s->get(), StrCompileConstOnly, false);
+                    rhs_const = true;
+                }
+                else
+                    CompileExpr(p1, subdefs);
+                
+                if(rhs_offset != 0 || (!rhs_const && rhs_size  != -1))
+                    std::cout << ", " << rhs_offset;
+                
+                if(rhs_size  != -1) std::cout << ", " << rhs_size;
+            std::cout << ")" << op << "0";
+            
+            std::cout << finish << ")";
+            return;
+        }
+    not_string_compare:;
+    }
+    
     std::cout << fucast << funame << "("
               << cast0; CompileExpr(p0, subdefs);
     std::cout << ' ' << op << ' '

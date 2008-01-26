@@ -55,7 +55,13 @@ public:
     virtual bool MayErr() const
     {
         /* FIXME: Error may happen in elseifs too */
-        return condition->MayErr();
+        if(condition->MayErr()) return true;
+        for(std::list<std::pair<exprp,stmtp> >::const_iterator
+            i = elseifp.begin(); i != elseifp.end(); ++i)
+        {
+            if(i->first->MayErr()) return true;
+        }
+        return false;
     }
 
     virtual void ForEachSubStmt(stmt_visitor& func);
@@ -75,6 +81,8 @@ public:
     virtual bool MayErr() const { return ref->MayErr(); }
     
     bool IsEntirelyIntegerCase() const;
+    bool IsEntirelyGotoCase() const;
+    bool IsEntirelyGosubCase() const;
 
     virtual void ForEachSubStmt(stmt_visitor& func);
     virtual void ForEachSubExpr(expr_visitor& func);
@@ -134,6 +142,16 @@ public:
         stmt(ll), token(tok), label(l), param(0) { }
     
     void set_label(exprp l) { label=l; }
+
+    virtual bool MayErr() const
+    {
+        return token == RESTORE
+            || token == STOP
+            || token == END
+            || token == RESUME
+            || token == RETURN
+            || (param && param->MayErr());
+    }
     
     void set_params(const std::vector<exprp>& p)
     {
@@ -158,7 +176,7 @@ public:
     stmt_read(const LexLocation& ll, exprp t) : stmt(ll), target(t) { }
 public:
     virtual void Compile();
-
+    
     virtual void ForEachSubStmt(stmt_visitor& func);
     virtual void ForEachSubExpr(expr_visitor& func);
 };
@@ -300,6 +318,13 @@ public:
                  const std::vector<exprp>& p) : stmt(ll), name(n), params(p) { }
 public:
     const std::string& getname() const { return name; }
+
+    virtual bool MayErr() const
+    {
+        for(size_t a=0, b=params.size(); a<b; ++a)
+            if(params[a]->MayErr()) return true;
+        return false;
+    }
 
     virtual void Compile();
 

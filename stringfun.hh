@@ -1,3 +1,6 @@
+#ifndef bqtQBlibStringFunHH
+#define bqtQBlibStringFunHH
+
 #include <string>
 
 const std::string RTrim(const std::string& b, char with);
@@ -7,3 +10,5 @@ const std::string RTrim(const std::string& s);
 const std::string LCase(const std::string& s);
 const std::string UCase(const std::string& s);
 const std::string Trim(const std::string& s);
+
+#endif

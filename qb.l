@@ -326,6 +326,7 @@ WIDTH      Return WIDTH;
 WIDTH\ +\# Return WIDTH_F;
 
 	/* Other */
+BEEP       Return BEEP;
 LET        Return LET;
 ON         Return ON;
 OFF        Return OFF;

@@ -5,6 +5,10 @@
 
 #include <sstream>
 #include <string>
+#include <cstdio> // for size_t
+#include <vector>
+
+#include <stdint.h>
 
 class PrintStreamBase
 {
@@ -17,10 +21,11 @@ public:
     PrintStreamBase& operator<< (const BAS_SGN v);
     PrintStreamBase& operator<< (const BAS_DBL v);
     PrintStreamBase& operator<< (const BAS_STR& v);
+    PrintStreamBase& operator<< (const long long int v);
     PrintStreamBase& operator<< (const char* v);
     PrintStreamBase& operator<< (const char v);
     
-    virtual void Write(const void* buf, unsigned n) = 0;
+    virtual void Write(const void* buf, size_t n) = 0;
     
     // DoCRLF is not the same as either '\r' nor '\n'.
     // Only on terminal, '\r' and '\n' both produce the same as DoCRLF().
@@ -36,7 +41,7 @@ public:
     void DoNextTAB();
 private:
     bool CheckFit(int n_columns); // no const, it may print CRLF
-    void WriteWithFitCheck(const void* buf, unsigned n);
+    void WriteWithFitCheck(const void* buf, size_t n);
     void WriteWithFitCheck(const std::string& s)
         { WriteWithFitCheck(s.data(), s.size()); }
     void Write(const std::string& s)
@@ -57,7 +62,7 @@ public:
     virtual void ReadLine(BAS_STR& target) = 0;
     
     // INPUT$  (console and file)
-    virtual BAS_STR Input_N(unsigned n) = 0;
+    virtual BAS_STR Input_N(size_t n) = 0;
     
     virtual void BeginInput() = 0;
     virtual void InputTo(BAS_INT& target) = 0;
@@ -93,60 +98,69 @@ extern InputStreamBase& GET_STREAM_INPUT(int filenumber);
 class UsingFormatter
 {
 private:
-    BAS_STR format;
-    unsigned pos;
+    struct FormatItem
+    {
+        enum SignType
+        {
+            NormalSignLeft,    // number slot or -
+            AlwaysSignLeft,    // + or -
+            NegativeSignRight, // - or space (fill_char does not affect)
+            AlwaysSignRight    // + or -
+        };
+
+        enum { Literal, String, Numeric } type;
+        // For literals
+        std::string literal;
+        // For strings
+        int         length; // -1=entire string
+        // For numeric
+        union
+        {
+            struct
+            {
+                /* Note: These fields are so constructed that 0 is a sensible
+                 *       default for each field. */
+                unsigned    num_leading_chars       : 8;
+                unsigned    num_trailing_chars      : 8;
+                unsigned    scientific              : 2; // 0, 2 or 3
+                bool        fill_stars              : 1; // 0=spaces, 1=stars
+                bool        decimal_point           : 1;
+                bool        comma_every_third_digit : 1;
+                bool        leading_dollar          : 1; // note: prints $ instead of last space
+                SignType    sign_type               : 2;
+                                            //       note: goes _after_ SignLeft
+            };
+            uint_least32_t numdata;
+        };
+    };
+    std::vector<FormatItem> format;
+    size_t pos;
 public:
-    explicit UsingFormatter(const BAS_STR& f): format(f), pos(0) {}
+    explicit UsingFormatter(const BAS_STR& f);
+    ~UsingFormatter();
     
     /* Note: DoParam() can execute B_ERROR(13) (Type mismatch) */
     void DoParam(PrintStreamBase& out, const BAS_LNG v);
     void DoParam(PrintStreamBase& out, const BAS_DBL v);
     void DoParam(PrintStreamBase& out, const BAS_STR& v);
     void DoParam(PrintStreamBase& out, const BAS_INT v) { DoParam(out, BAS_LNG(v)); }
-    void DoParam(PrintStreamBase& out, const BAS_SGN v) { DoParam(out, BAS_DBL(v)); }
+    void DoParam(PrintStreamBase& out, const BAS_SGN v);
     void DoParam(PrintStreamBase& out, const char* v) { DoParam(out, BAS_STR(v)); }
     void DoParam(PrintStreamBase& out, const char v) { DoParam(out, BAS_STR(1,v)); }
 
-private:
-    void EatLiterals(PrintStreamBase& out);
-    void Error();
+    void DoParam(PrintStreamBase& out, const BAS_DBL v, char ExpChar);
     
-    struct FormatAnalysis
-    {
-      union
-      {
-        struct {
-          char fill;     // ' ' or '*'
-          char currency; // '\0' or '$'
-          int plus:12;       // force '+' even when positive?
-          bool string:    1; // type: string
-          bool numfmt:    1; // type: number
-          bool trailsign: 1; // put sign at end of number?
-          bool comma:     1; // commas every 3 digits in integer part?
-          int science:    2; // scientific formatting: 0, 2 or 3 or exponent digits
-        };
-        unsigned flags;
-      };
-      union
-      {
-        struct { short decim_left; short decim_right; };
-        int str_length; // -1 = whole string
-      };
-    };
-    
-    FormatAnalysis ReadFormat(PrintStreamBase& out);
-    
-    void NumPrepare(std::stringstream& tmp, FormatAnalysis& form, PrintStreamBase& out);
-    void NumPostpare(std::stringstream& tmp, FormatAnalysis& form, PrintStreamBase& out);
 
-#undef nextc
-    char nextc();
-#undef eof
-    bool eof() const;
-#undef ungetc
-    void ungetc();
-    int n_avail() const { return format.size() - pos; }
-    
+private:
+    const FormatItem& GetFormat();
+    void FlushLiterals(PrintStreamBase& out, bool allow_wrap);
+
+    void CreateFormat(const BAS_STR& f);
+    static void OutputNonscientific(
+        PrintStreamBase& out,
+        const BAS_DBL v,
+        const UsingFormatter::FormatItem& format);
+
 private:
     UsingFormatter(const UsingFormatter&);
     void operator=(const UsingFormatter&);
@@ -157,7 +171,5 @@ static inline const BAS_STR B_FuncINPUT_S(int n)
     { return GET_STDIN().Input_N(n); }
 static inline const BAS_STR B_FuncINPUT_S(int n, int filenumber)
     { return GET_STREAM_INPUT(filenumber).Input_N(n); }
-
-const BAS_STR B_FuncINKEY_S();
 
 #endif

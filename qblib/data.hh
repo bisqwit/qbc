@@ -3,7 +3,6 @@
 
 #include <qblib/types.hh>
 #include <qblib/basfun.hh>
-#undef B_ERROR
 #include <qblib/error.hh>
 
 #define B_RESTORE(n) DATA_PTR=(n)

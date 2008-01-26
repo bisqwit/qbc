@@ -44,4 +44,6 @@ Special symbols created by compiler:
 	for_exit:     Scoped label for nearest EXIT FOR target
 	do_exit:      Scoped label for nearest EXIT DO target
 	subfunc_exit: Label for EXIT SUB / EXIT FUNCTION target
-	L_{number}:   Label for RESUME NEXT target
+	Repeat_Main:  Label for global RESUME target (from qblib)
+	Repeat_Label: Scoped label for local RESUME target (from qblib)
+	gosub_return: Scoped label for RETURN target (from qblib and ON..GOSUB)

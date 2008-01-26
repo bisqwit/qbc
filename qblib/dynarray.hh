@@ -1,6 +1,9 @@
-#include <vector>
+#ifndef bqtQBlibDynArrayHH
+#define bqtQBlibDynArrayHH
 
-#include "qblib.hh"
+#include <qblib/types.hh>
+
+#include <vector>
 
 template<typename T>
 class BAS_MAGICARRAY_ImplSTATIC;
@@ -29,3 +32,5 @@ private:
 };
 
 #include "dynarray.tcc"
+
+#endif

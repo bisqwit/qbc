@@ -196,6 +196,10 @@ qbc has been written by Joel Yliluoma, a.k.a.
 <a href=\"http://iki.fi/bisqwit/\">Bisqwit</a>,<br>
 and is distributed under the terms of the
 <a href=\"http://www.gnu.org/licenses/licenses.html#GPL\">General Public License</a> (GPL).
+ <p>
+If you utilize qbc or parts of it for any purpose, the author
+wishes to hear of it (and possibly participate), but it is not
+mandatory for using this software.
 
 ", '1.1. Documentation' => "
 

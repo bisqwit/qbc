@@ -43,4 +43,6 @@ tokcase(RND,          "(N)"
 tokcase(PLAY,         "(N)"); // TODO: param can be ignored
 tokcase(POS,          "(X)"); // TODO: param can be ignored
 
-tokcase(SCREEN,       "(N,N?,n)");
+tokcase(SCREEN,       "(N,N,N)"
+                      "|"
+                      "(N,N)");

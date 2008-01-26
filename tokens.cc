@@ -29,6 +29,7 @@ case APPEND: return "APPEND";
 case AS: return "AS";
 case ASC: return "ASC";
 case ATN: return "ATN";
+case BEEP: return "BEEP";
 case BINARY: return "BINARY";
 case BYVAL: return "BYVAL";
 case CALL: return "CALL";

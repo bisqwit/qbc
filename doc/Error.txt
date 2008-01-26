@@ -7,58 +7,114 @@ to handle, because of two reasons:
 - If ERL is to be supported, every line of the program
   needs to update the global line number variable.
 
-In QBC, we follow the same idea as is done by the QuickBASIC compiler:
+Our method of handling errors is as follows:
 
-If the code contains ON ERROR statements, every statement that can fail,
-is prefixed by a B_ERR_BEGIN() macro and suffixed by a B_ERR_OVER() macro.
-Yes, this induces overhead, but it is the only£ way to implement this feature
-when you cannot do asm-level tricks such as those done by a compiler when
-it implements try...catch.
+For every statement, we set up two levels of try...catch constructs.
+The basic structure of every statement is as follows:
+      Repeat_Label:
+	try
+	{
+	  try
+	  {
+	    /* statement here */
+	  }
+	  catch(B_ErrorEv)
+	  {
+	      B_ERL_VALUE = /* source line of that statement */;
+	      StartResumingSpot = &&ResumeSpot;
+	      goto* ErrorHandler;
+	    ResumeSpot:
+	      B_RESUME_Dispatch();
+	  }
+	}
+	catch(B_ResumeRepeatEv) { goto Repeat_Label; }
+	catch(B_ResumeNextEv)   { /* do nothing */   }
 
-B_ERR_BEGIN() sets a setjmp(ErrorSpot) that allows one of these three
-conditions to happen:
-	0: No error happened (normal setjmp() return), begin executing statement
-	1: Error happened, but RESUME was issued to repeat the statement.
-	2: Error happened, and RESUME NEXT was issued to skip the statement.
-B_ERR_OVER() restores the condition that was before B_ERR_BEGIN().
+When an error is triggered, the following happens:
+	B_ERR_VALUE = /* error code */;
+	throw B_ErrorEv();
 
-B_ERR_BEGIN_PRE() will push the existing ErrorSpot into an error handler stack
-and B_ERR_OVER_POST() will pop it from there, allowing error frames to be set
-recursively. These macroes are invoked at the boundaries of basic blocks
-(start of a function, end of a function, before and after a label, etc.)
+This ensures that the first thing that happens, is that any possible
+library routines that were active when the error was triggered, are
+first exited gracefully. (Doing that _first_ is not really required,
+but it is the side effect of the more important motive: set up the
+line number and resumespot in a controlled scope).
+Then, the ErrorHandler (set by ON_ERROR_GOTO)
+will be activated, **within the same stackframe**. This is safe#,
+because main() does not have any local variables, assuming that the
+error handler does not leak and does issue a RESUME eventually.
 
-B_ERROR() is the routine that handles the ERROR statement and runtime errors.
-If an error occurred, it will jump to the Error handler set by ON ERROR,
-**without unwinding the stack**. This allows preserving the calling function
-stack frame in case the RESUME tatement is used to return to that spot.
-Note: main() never has any local variables (they are declared global instead),
-so jumping into the middle of main() with a mismatching stack frame cannot
-do harm*, unless your error handler leaks (fails to execute a RESUME).
+The error handler will eventually issue a RESUME statement, which
+does the following:
+	ActualResumeSpot = /* resume target */;
+	goto* StartResumingSpot;
 
-B_ERR_HEADER() will be called once in the beginning of the main() routine.
-It sets up a longjmp() target that can be used by RESUME <label> to safely
-unwind the stack and return to some spot within the main() routine.
+This ensures that the execution returns to the same scope where
+the error was first caught. The stack pointer is still unchanged.
+When an exception gets thrown, it will be caught in its right scope.
+B_RESUME_Dispatch() throws a B_ResumeRepeatEv(), B_ResumeNextEv()
+or a B_ResumeMainEv(), depending on the contents of ActualResumeSpot.
 
-The RESUME statement will produce one of the three possible outcomes:
+Finally, the main() routine is wrapped within the following structure:
+  Repeat_Main: try {
+      if(ActualResumeSpot) goto* ActualResumeSpot;
+      /* main code is here */
+  } catch(B_ResumeMainEv) { goto Repeat_Main; }
 
-	RESUME without parameters will longjmp() to ErrorSpot, with value 1.
-	RESUME NEXT will longjmp() to ErrorSpot, with value 2.
-	RESUME <label> will unwind the stack using longjmp() to return to
-	  main(), and then asks SafeReturnToMain() to jump to the
-	  actual ResumeTarget using goto*, a GCC extension.
+The reason why it is NOT implemented as this:
+  try {
+      /* main code is here */
+  } catch(B_ResumeMainEv) { goto* ActualResumeSpot; }
+is that it is not permitted (according to GCC) to jump into the middle
+of a try {} structure from the outside. By first jumping to Repeat_Main,
+and letting the execution re-enter the try{} construct gracefully, the
+problem is avoided.
+
+Surrounding each and every statement in a try ... catch block
+(or two of them!) may sound like a lot of overhead for the code,
+but actually, exceptions are optimized with an assumption that
+they never occur. Thus they incur no runtime overhead£ until
+the event that it does really happen. There are no per-statement
+calls to some library routine.
 
 
-Note that this matches how QuickBASIC works.
+By the way, there are four types of RESUMEs:
+
+   RESUME
+     This asks to repeat the same statement that caused the error.
+     It is indicated by B_ResumeRepeatEv.
+     
+   RESUME NEXT
+     This asks to skip the statement that caused the error, and
+     continue from the next one.
+     It is indicated by B_ResumeNextEv.
+     
+   RESUME <label>
+     This asks to exit all subroutines that were active and return
+     to main(), at the specified spot.
+     It is indicated by B_ResumeMainEv.
+     
+   CLEAR
+     This forgets any errors ever happened. If an error handler
+     was active when it was called, it will issue a RESUME NEXT
+     statement automatically. This is currently wrong.
+
+
+Note that this usage of RESUME matches how QuickBASIC works.
 For example, if you have this code:
 	PRINT "a", "b", "c", func(1), func(2)
 and func(1) fails, and you use RESUME to redo the statement,
 it will print "a", "b" and "c" twice.
 
-*) Well, according to a strict interpretation of the standard,
-it is Undefined Behavior, but we're down that road from the instant
-we use goto* anyway. We're relying on the behavior of GCC, which is
-based on the most sensible behavior in the situation.
+#) Well, according to any source, it is Undefined Behavior. We're
+   relying on the exact behavior of GCC, which is based on the
+   most sensible behavior in the situation. Even valgrind has no
+   complaints with this.
+   If this some day becomes a trouble, we will have to compile
+   two copies of main(): One for normal execution, and one for
+   error handling. The error handling starts automatically
+   from the error handler and acts like a sub. It will generate
+   millions of unreachable code warnings.
 
-£) You could use a platform-specific coroutine library, though. It would
-   require instantiating a custom stack for a subroutine called from
-   main(), so the stacks can be swapped when an error happens.
+£) Not completely true: Because of the possibility of arbitrary
+   branching, it will render register variables mostly powerless.

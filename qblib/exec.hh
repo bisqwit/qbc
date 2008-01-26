@@ -1,5 +1,21 @@
-#include "qblib.hh"
+#ifndef bqtQBlibExecHH
+#define bqtQBlibExecHH
 
-void B_END(); 
-void B_STOP();
-void B_CLEAR(int ds_size, int, int ss_size);
+#include <qblib/types.hh>
+
+extern "C" {
+
+void B_StmtSYSTEM(int code = 0) __attribute__((noreturn));
+void B_StmtEND(int code = 0)    __attribute__((noreturn));
+void B_StmtSTOP();
+
+void B_CLEAR(int ds_size, int, int ss_size, bool in_sub);
+
+void B_LibInit();
+void B_LibDone();
+
+void B_StmtBEEP();
+
+}
+
+#endif

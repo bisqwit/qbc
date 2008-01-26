@@ -245,18 +245,11 @@ exprp expr_builtin_string::optimized()
         : 0;
 
 #if 0
-
         /* Pure functions: functions that only depend on their parameter;
          * can be calculated at compile-time. */
-        return (token == LTRIM_S
-             || token == RTRIM_S
-             || token == LCASE_S
-             || token == UCASE_S
-             || token == INSTR
+        return (token == INSTR
              || token == MID_S
-             || token == RIGHT_S
              || token == STRING_S
-             || token == CHR_S
              || token == HEX_S
              || token == MKD_S
              || token == MKI_S
@@ -264,18 +257,20 @@ exprp expr_builtin_string::optimized()
              || token == MKS_S
              || token == OCT_S
              || token == SPACE_S
-             || token == STR_S
                );
 #endif
     switch(token)
     {
-        case LTRIM_S: if(s0) return new expr_string(BasLTRIM(s0->get()));
-        case RTRIM_S: if(s0) return new expr_string(BasRTRIM(s0->get()));
-        case LCASE_S: if(s0) return new expr_string(BasLCASE(s0->get()));
-        case UCASE_S: if(s0) return new expr_string(BasUCASE(s0->get()));
+        case LTRIM_S: if(s0) return new expr_string(BasLTRIM(s0->get())); break;
+        case RTRIM_S: if(s0) return new expr_string(BasRTRIM(s0->get())); break;
+        case LCASE_S: if(s0) return new expr_string(BasLCASE(s0->get())); break;
+        case UCASE_S: if(s0) return new expr_string(BasUCASE(s0->get())); break;
         
-        case STR_S: if(n0) return new expr_string(BasSTRs(n0->get_f()));
-        case CHR_S: if(n0) return new expr_string(BasCHRs(n0->get_i()));
+        case STR_S: if(n0) return new expr_string(BasSTRs(n0->get_f())); break;
+        case CHR_S: if(n0) return new expr_string(BasCHRs(n0->get_i())); break;
+        
+        case LEFT_S: if(s0 && n1) return new expr_string(BasLEFTs(s0->get(), n1->get_i())); break;
+        case RIGHT_S: if(s0 && n1) return new expr_string(BasRIGHTs(s0->get(), n1->get_i())); break;
         
         default: break;
     }

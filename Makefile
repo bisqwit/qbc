@@ -1,4 +1,4 @@
-VERSION=0.4.5
+VERSION=0.5.0
 
 include Makefile.sets
 
@@ -28,7 +28,7 @@ ARCHFILES=\
 	libdata-stmt-stmt.inc \
 	\
 	expr.cc expr.hh \
-	basfun.cc basfun.hh \
+	basfun.cc basfun.hh error.hh \
 	compile.cc compile.hh \
 	stringfun.cc stringfun.hh \
 	typenameof.hh \
@@ -70,25 +70,32 @@ ARCHFILES=\
 	qblib/data.cc qblib/data.hh \
 	qblib/error.cc qblib/error.hh \
 	qblib/exec.cc qblib/exec.hh \
+	qblib/ioemu.cc qblib/ioemu.hh \
 	qblib/gosub.cc qblib/gosub.hh \
 	qblib/gfx.cc qblib/gfx.hh \
 	qblib/dynarray.hh qblib/dynarray.tcc \
 	qblib/magicarray.hh qblib/magicarray.tcc \
+	qblib/bstringfun.cc qblib/bstringfun.hh \
+	qblib/rand.cc qblib/rand.hh \
+	qblib/time.cc qblib/time.hh \
 	qblib/autoptr.hh \
 	qblib/types.hh \
 	qblib/string.hh \
 	qblib/stream.cc qblib/stream.hh \
+	qblib/numconv.cc qblib/numconv.hh \
 	qblib/print.cc \
 	qblib/printusing.cc \
 	qblib/input.cc qblib/input.hh \
-	qblib/time.hh \
-	qblib/numconv.hh \
-	qblib/rand.hh \
+	qblib/gfx_api.hh \
+	qblib/gfx_term.cc qblib/gfx_term.hh \
+	qblib/gfx_gfx.cc qblib/gfx_gfx.hh \
 	qblib/play.hh \
+	qblib/depfun.mak \
 	\
 	qblib/basfun.cc qblib/basfun.hh \
 	qblib/stringfun.cc qblib/stringfun.hh \
-	qblib/bstringfun.hh \
+	\
+	qblib/fmopl.c qblib/fmopl.h \
 	\
 	doc/Statements.txt \
 	doc/ToFigureOut.txt \
@@ -117,6 +124,10 @@ OPTIM=-O1
 
 CPPFLAGS += -Iqblib -I.
 
+CPPFLAGS += -DHAS_YM3812=1
+CPPFLAGS += -DHAS_Y8950=0
+CPPFLAGS += -DHAS_YM3526=0
+
 OBJS = \
 	qb.lex.o parser.o expr.o binding.o stringfun.o \
 	tokens.o stmt.o basfun.o symtables.o compile.o \
@@ -124,17 +135,25 @@ OBJS = \
 
 LIBOBJS = \
 	qblib/basfun.o \
+	qblib/bstringfun.o \
 	qblib/data.o \
 	qblib/error.o \
 	qblib/exec.o \
+	qblib/ioemu.o \
 	qblib/gfx.o \
+	qblib/gfx_term.o \
+	qblib/gfx_gfx.o \
 	qblib/gosub.o \
 	qblib/input.o \
+	qblib/numconv.o \
 	qblib/print.o \
 	qblib/printusing.o \
 	qblib/qblib.o \
+	qblib/rand.o \
 	qblib/stream.o \
-	qblib/stringfun.o
+	qblib/stringfun.o \
+	qblib/time.o \
+	qblib/fmopl.o
 
 qb: $(OBJS)
 	g++ $(CPPDEBUG) -o $@ $^
@@ -174,6 +193,11 @@ distclean: clean
 realclean: distclean
 
 include depfun.mak
+
+
+#qblib/.depend: FORCE
+#	@make -C qblib -fdepfun.mak dep
+#include qblib/.depend
 
 FORCE: ;
 .PHONY:

@@ -4,6 +4,8 @@
 #include <vector>
 #include <utility>
 
+#include <qblib/error.hh>
+
 template<typename T>
 class BAS_MAGICARRAY_ImplBase: public ptrable
 {
@@ -42,8 +44,6 @@ public:
 private:
     autoptr<BAS_MAGICARRAY_ImplBase<T> > impl;
 };
-
-extern void B_ERROR(BAS_INT code);
 
 template<typename T>
 class BAS_MAGICARRAY_ImplSTATIC: public BAS_MAGICARRAY_ImplBase<T>

@@ -44,7 +44,7 @@ void BAS_MAGICARRAY_ImplSTATIC<T>::InitDims(va_list ap)
     for(unsigned a=0; a<dims.size(); ++a)
     {
         dims[a].first  = va_arg(ap, int);
-        dims[a].second = va_arg(ap, unsigned);
+        dims[a].second = va_arg(ap, unsigned) - dims[a].first + 1;
     }
 }
 
@@ -57,15 +57,27 @@ T& BAS_MAGICARRAY_ImplSTATIC<T>::Index(unsigned numdims, va_list ap)
         B_ERROR(9); /* subscript out of range */
     }
     unsigned res_index = 0;
+    //unsigned res_mul   = 1;
     for(unsigned a=0; a<num_dims; ++a)
     {
         int req_index = va_arg(ap, int);
         if(req_index < dims[a].first) goto trouble;
+        
         req_index -= dims[a].first;
-        if(req_index >= dims[a].second) goto trouble;
+        
+        if(req_index >= (int)dims[a].second) goto trouble;
+        
+        //res_index += req_index * res_mul;
+        //res_mul   *= dims[a].second;
+        
+        res_index *= dims[a].second;
         res_index += req_index;
-        if(a+1 < num_dims) res_index *= dims[a].second;
     }
+    
+    //a + adim*(b + bdim*(c))
+    
+    //(((a)*bdim + b)*adim + a)
+    
     return data[res_index];
 }
 

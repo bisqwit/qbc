@@ -1,6 +1,7 @@
-#include "stringfun.hh"
+#ifndef bqtQBlibBasFunHH
+#define bqtQBlibBasFunHH
 
-#define B_ERROR(n) fprintf(stderr, "Error %d\n", n);
+#include "stringfun.hh"
 
 long long int BasCLNG(long double a);
 long long int BasCINT(long double a);
@@ -19,3 +20,9 @@ const std::string BasUCASE(const std::string& s);
 
 const std::string BasSTRs(long double a);
 const std::string BasCHRs(long long int a);
+
+const std::string BasLEFTs(const std::string& s, int count);
+const std::string BasRIGHTs(const std::string& s, int count);
+const std::string BasMIDs(const std::string& s, int pos, int count=-1);
+
+#endif

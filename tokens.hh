@@ -264,6 +264,7 @@ enum QBtoken
     AS,
     ASC,
     ATN,
+    BEEP,
     BINARY,
     BYVAL,
     CALL,

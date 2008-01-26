@@ -17,6 +17,12 @@ public:
     BAS_STR(unsigned n, char c) : std::string(n, c) { }
 
     using std::string::operator=;
+    /*
+    ~BAS_STR()
+    {
+        fprintf(stderr, "BAS_STR (%s)destructs\n", c_str()); fflush(stderr);
+    }
+    */
 };
 
 #endif

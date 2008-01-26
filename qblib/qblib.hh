@@ -20,6 +20,7 @@
 #include <qblib/gosub.hh>
 #include <qblib/stream.hh>
 #include <qblib/exec.hh>
+#include <qblib/ioemu.hh>
 #include <qblib/bstringfun.hh>
 
 #include <qblib/time.hh>

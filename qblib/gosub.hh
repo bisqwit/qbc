@@ -1,13 +1,17 @@
 #include <vector>
+
 extern std::vector<void*> GosubStack;
 
+void B_GOSUB_Push(void* label);
+void* B_GOSUB_Pop();
+
+#define B_GOSUB_ptr(ptr) \
+    { __label__ gosub_return; B_GOSUB_Push(&&gosub_return); \
+      goto* ptr; gosub_return:; }
+
 #define B_GOSUB(label) \
-    { __label__ gosub_return; GosubStack.push_back(&&gosub_return); \
+    { __label__ gosub_return; B_GOSUB_Push(&&gosub_return); \
       goto label; gosub_return:; }
-#define B_RETURN() \
-    { if(GosubStack.empty()) B_ERROR(3);/* RETURN WITHOUT GOSUB*/ \
-      else { void* ret = GosubStack.back(); GosubStack.pop_back(); \
-             goto *ret; } }
-#define B_RETURN_TO(label) \
-    { if(GosubStack.empty()) B_ERROR(3);/* RETURN WITHOUT GOSUB*/ \
-      else { GosubStack.pop_back(); goto label; } }
+
+#define B_RETURN()         { goto* (B_GOSUB_Pop());     }
+#define B_RETURN_TO(label) { B_GOSUB_Pop(); goto label; }

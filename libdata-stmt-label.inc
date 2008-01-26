@@ -4,8 +4,6 @@ tokcase(EXITDO,       "");
 tokcase(EXITFOR,      "");
 tokcase(EXITSUB,      "");
 tokcase(EXITFUNCTION, "");
-tokcase(STOP,         "");
-tokcase(END,          "");
 tokcase(RESUMENEXT,   "");
 tokcase(RESUME,       "r");
 tokcase(ON_ERROR,     "ZO r");

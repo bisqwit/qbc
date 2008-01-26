@@ -5,6 +5,8 @@
 using namespace std;
 
 #include "basfun.hh"
+#include "error.hh"
+
 long long int BasMODop(long long int a, long long int b)
 {
     bool nega = a < 0;
@@ -27,7 +29,8 @@ long long int BasCINT(long double a)
 }
 long long int BasCLNG(long double a)
 {
-    if(a > 0x7FFFFFFFL || a < -0x80000000UL) { B_ERROR(6); /* OVERFLOW */ }
+    if(a >=  2147483647.5
+    || a <  -2147483648.0) { B_ERROR(6); /* OVERFLOW */ }
     return (long long int)floorl(a + 0.5);
 }
 
@@ -104,4 +107,26 @@ const std::string BasCHRs(long long int a)
     std::string s;
     s += (char)a;
     return s;
+}
+
+
+const std::string BasLEFTs(const std::string& s, int count)
+{
+    if(count < 0) B_ERROR(5);
+    if((size_t)count >= s.size()) return s;
+    return s.substr(0, count);
+}
+
+const std::string BasRIGHTs(const std::string& s, int count)
+{
+    if(count < 0) B_ERROR(5);
+    if((size_t)count >= s.size()) return s;
+    return s.substr(s.size()-count, count);
+}
+
+const std::string BasMIDs(const std::string& s, int pos, int count)
+{
+    if(pos <= 0 || count < 0) B_ERROR(5);
+    if((size_t)pos > s.size()) return "";
+    return s.substr(pos-1, count);
 }
