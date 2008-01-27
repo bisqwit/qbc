@@ -334,6 +334,8 @@ void UsingFormatter::CreateFormat(const BAS_STR& f)
         
         if(1) // numeric processing
         {
+            size_t saved_spos = spos;
+            
             #define RequireNextC(n) \
                 do { spos += n; if(spos >= slen) goto IllCall; \
                    } while(0)
@@ -416,18 +418,22 @@ void UsingFormatter::CreateFormat(const BAS_STR& f)
                     break;
             }
         DoneNumFmt:;
+            //fprintf(stderr, "DoneNumFmt(%s)\n", s+spos);
             if(tmp.numdata != 0) // if something was filled
             {
                 if(tmp.num_leading_chars == 0
                 && tmp.num_trailing_chars == 0)
                 {
                     // illegal pattern.
-                    goto IllCall;
+                    spos = saved_spos;
                 }
-                FlushLiteral();
-                tmp.type = FormatItem::Numeric;
-                format.push_back(tmp);
-                continue; // accept
+                else
+                {
+                    FlushLiteral();
+                    tmp.type = FormatItem::Numeric;
+                    format.push_back(tmp);
+                    continue; // accept
+                }
             }
             #undef AcquireNextC
             #undef RequireNextC
@@ -442,6 +448,7 @@ void UsingFormatter::CreateFormat(const BAS_STR& f)
     }
     FlushLiteral();
   #if 0
+    fprintf(stderr, "%u format items\n",(unsigned)format.size());
     for(size_t n=0; n<format.size(); ++n)
     {
         FormatItem& fmt = format[n];
@@ -472,6 +479,7 @@ void UsingFormatter::CreateFormat(const BAS_STR& f)
                fprintf(stderr, "[%d]: eh?\r\n", (int)n);
         }
     }
+    fflush(stderr);
   #endif
 }
 

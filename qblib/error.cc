@@ -133,7 +133,8 @@ void* B_ERROR_Init(const B_ERROR_PACKET& err)
         fprintf(stderr, "%s (error %d) at %s:%d:%d\n",
             ErrorMessages[code-1], (int)B_ERR_VALUE,
             err.file, (int)B_ERL_VALUE, err.col);
-        B_StmtSYSTEM(code);
+        //B_StmtSYSTEM(code);
+        B_StmtSTOP();
     }
     
     StartResumingSpot = err.resumespot;

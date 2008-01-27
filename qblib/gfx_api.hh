@@ -47,6 +47,12 @@ public:
     }
     void SetViewPrint(int from, int to)
     {
+        if(from == -1 && to == -1)
+        {
+            from = 1;
+            to = GetWinSize().second;
+        }
+        
         ViewPrint.first = from;
         ViewPrint.second = to;
         std::pair<int,int> pos = GetCursorPos();

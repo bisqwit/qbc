@@ -27,6 +27,10 @@ finished. But it is being developed, in hopes it will
 one day enable running complicated DOS-specific QuickBASIC programs
 such as <a href=\"http://bisqwit.iki.fi/src/nesmpaku.bas\">this</a>,
 under Linux.
+ <p>
+UPDATE 2008-01-27: First significant milestone: It actually compiles
+the BAS file linked above and runs it successfully (with only a few
+visual glitches)! Microsoft Nibbles also runs, with similar constraints.
 
 <!--
 Several ideas are, what this should become.
@@ -86,7 +90,8 @@ Several ideas are, what this should become.
 
 <ul>
  <li>Compiler is almost finished.</li>
- <li>Runtime library implementation has been started.</li>
+ <li>Runtime library implementation is being developed;
+     simple programs already run.</li>
 </ul>
 
 ", '1.1. Features not omitted' => "
@@ -117,9 +122,15 @@ Some of these features require emulation of
 PC-style hardware without direct hardware access.
 
 <ul>
- <li><code>DEF SEG &amp;HB800</code>/<code>PEEK</code>/<code>POKE</code> support for direct video access in text mode</li>
- <li><code>IN</code>/<code>OUT</code> support to ports &amp;H388 - &amp;H389 for AdLib support</li>
- <li><code>SCREEN</code> 12/13, <code>PSET</code> and other drawing stuff</li>
+ <li><code>DEF SEG &amp;HB800</code>/<code>PEEK</code>/<code>POKE</code> support for direct video access in text mode
+   (<b>SUPPORTED</b>)
+  </li>
+ <li><code>IN</code>/<code>OUT</code> support to ports &amp;H388 - &amp;H389 for AdLib support
+   (<b>SUPPORTED</b>)
+  </li>
+ <li><code>SCREEN</code> 12/13, <code>PSET</code> and other drawing stuff
+   (Will be there, through libSDL)
+  </li>
 </ul>
 
 ", '1.1. Features not considered to be supported' => "

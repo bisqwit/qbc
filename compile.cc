@@ -129,6 +129,12 @@ static struct
                      VarDeclType decl_type = Init_Var
                     )
     {
+        if(!typep)
+        {
+            std::cout << "/* " << name << " has no type? */";
+        }
+        std::cout << std::flush;
+        
         assert(typep);
         const TypeInfo& type = *typep;
 
@@ -270,7 +276,7 @@ static void CompileTypeDefs(const Scope& scope)
     }
 }
 
-static void CompileVars(const ScopeVarListType& vars, tristate shared_only,
+static void ProcessScopeVars(const ScopeVarListType& vars, tristate shared_only,
                         bool UtypesOnly = false,
                         VarDeclType decl_type = Init_Var)
 {
@@ -290,40 +296,32 @@ static void CompileVars(const ScopeVarListType& vars, tristate shared_only,
     }
 }
 
-static void CompileVars(const Scope& scope, tristate shared_only)
+static void ProcessScopeVars(const Scope& scope, tristate shared_only, VarDeclType decl_type)
 {
     /* When emitting Utypes, ignore non-Utypes (explicitly typed variables) */
-    CompileVars(scope.Utype  .scalars, shared_only, true);
-    CompileVars(scope.Utype   .arrays, shared_only, true);
+    ProcessScopeVars(scope.Utype  .scalars, shared_only, true, decl_type);
+    ProcessScopeVars(scope.Utype   .arrays, shared_only, true, decl_type);
     
-    CompileVars(scope.Int    .scalars, shared_only);
-    CompileVars(scope.Int     .arrays, shared_only);
-    CompileVars(scope.Single .scalars, shared_only);
-    CompileVars(scope.Single  .arrays, shared_only);
-    CompileVars(scope.Double .scalars, shared_only);
-    CompileVars(scope.Double  .arrays, shared_only);
-    CompileVars(scope.Long   .scalars, shared_only);
-    CompileVars(scope.Long    .arrays, shared_only);
-    CompileVars(scope.String .scalars, shared_only);
-    CompileVars(scope.String  .arrays, shared_only);
+    ProcessScopeVars(scope.Int    .scalars, shared_only, false, decl_type);
+    ProcessScopeVars(scope.Int     .arrays, shared_only, false, decl_type);
+    ProcessScopeVars(scope.Single .scalars, shared_only, false, decl_type);
+    ProcessScopeVars(scope.Single  .arrays, shared_only, false, decl_type);
+    ProcessScopeVars(scope.Double .scalars, shared_only, false, decl_type);
+    ProcessScopeVars(scope.Double  .arrays, shared_only, false, decl_type);
+    ProcessScopeVars(scope.Long   .scalars, shared_only, false, decl_type);
+    ProcessScopeVars(scope.Long    .arrays, shared_only, false, decl_type);
+    ProcessScopeVars(scope.String .scalars, shared_only, false, decl_type);
+    ProcessScopeVars(scope.String  .arrays, shared_only, false, decl_type);
+}
+
+static void CompileVars(const Scope& scope, tristate shared_only)
+{
+    ProcessScopeVars(scope, shared_only, Init_Var);
 }
 
 static void EmitClearVars(const Scope& scope)
 {
-    /* When emitting Utypes, ignore non-Utypes (explicitly typed variables) */
-    CompileVars(scope.Utype  .scalars, maybe, true, Clear_Var);
-    CompileVars(scope.Utype   .arrays, maybe, true, Clear_Var);
-    
-    CompileVars(scope.Int    .scalars, maybe, false, Clear_Var);
-    CompileVars(scope.Int     .arrays, maybe, false, Clear_Var);
-    CompileVars(scope.Single .scalars, maybe, false, Clear_Var);
-    CompileVars(scope.Single  .arrays, maybe, false, Clear_Var);
-    CompileVars(scope.Double .scalars, maybe, false, Clear_Var);
-    CompileVars(scope.Double  .arrays, maybe, false, Clear_Var);
-    CompileVars(scope.Long   .scalars, maybe, false, Clear_Var);
-    CompileVars(scope.Long    .arrays, maybe, false, Clear_Var);
-    CompileVars(scope.String .scalars, maybe, false, Clear_Var);
-    CompileVars(scope.String  .arrays, maybe, false, Clear_Var);
+    ProcessScopeVars(scope, maybe, Clear_Var);
 }
 
 static void CompileSubFunc(const std::string& name, const SubRoutine& sub, bool decl_only)
@@ -372,6 +370,7 @@ static void CompileSubDefs(const Scope& scope)
         i = scope.subroutines.begin(); i != scope.subroutines.end(); ++i)
     {
         SubFuncP sub = i->second; assert(sub);
+        std::cout << "/* DECL OF SUB " << i->first << " */\n" << std::flush;
         CompileSubFunc(i->first, *sub, true);
     }
 }
@@ -380,10 +379,6 @@ static void CompileCode(stmtp codep)
 {
     std::list<stmtp> stack;
     while(codep) { stack.push_front(codep); codep=codep->get_prev(); }
-    
-    bool ERR_State = false;
-    
-    static unsigned long LabelCounter = 0;
     
     for(std::list<stmtp>::iterator
         j, i = stack.begin(); i != stack.end(); i=j)
@@ -491,9 +486,10 @@ PLAN:
 NOTES:
     Constants are not defined. They are compiled!
 
-TODO:
-    SHARED imports?
-    
+FIXME:
+    How to do individually imported globals?
+    (SHARED clause within SUBs, works like global in PHP)
+
 */
 void Compile(stmtp main_codep,
              const std::vector<std::string>& global_data)
@@ -552,13 +548,23 @@ void Compile(stmtp main_codep,
     for(hash_map<std::string, SubFuncP>::const_iterator
         i = scope->subroutines.begin(); i != scope->subroutines.end(); ++i)
     {
+        std::cout << "\n\n";
+        
+        std::cout << "/* BODY OF SUB " << i->first << " */\n" << std::flush;
+        
         SubFuncP sub = i->second; assert(sub);
         ScopeP subscope = sub->sub_scope;
+        
+        if(!&*subscope)
+        {
+            fprintf(stderr, "SUB %s scope missing\n",
+                i->first.c_str());
+            continue;
+        }
+        
         SetCurrentScope(subscope);
         
         VerifyLabels(*subscope);
-        
-        std::cout << "\n\n";
         
         CompileSubFunc(i->first, *sub, false);
         std::cout << "{\n";
@@ -576,7 +582,8 @@ void Compile(stmtp main_codep,
         
         CompileCode(sub->code);
         
-        std::cout << "subfunc_exit:; \n";
+        std::cout << "goto subfunc_exit; subfunc_exit:; \n";
+        // the goto above supresses a gcc warning.
 
         if(sub->returntype)
             std::cout << "    return " << FunctionReturnVarName << ";\n";
@@ -587,6 +594,8 @@ void Compile(stmtp main_codep,
         
         std::cout << "}\n";
     }
+    
+    std::cout << "\n\n";
     
     /* Create a B_StmtCLEAR function */
     SetCurrentScope(scope);
@@ -657,10 +666,16 @@ void stmt_doloop::Compile()
     }
     else
         std::cout << "}";
-    std::cout << " do_exit:; }\n";
+    std::cout << " goto do_exit; do_exit:; }\n";
+    // the goto above supresses a gcc warning.
 }
 void stmt_for::Compile()
 {
+    bool dummyloop = !bodyp;
+    /* Dummy loop? It's probably for delay purposes.
+     * Let's make a delay then!
+     */
+
     static unsigned ForCounter=0;
     char ForTempName[64]; sprintf(ForTempName, "F_%u", ForCounter++);
     
@@ -684,7 +699,12 @@ void stmt_for::Compile()
         ForTemp = GetTypeBaseNames(*step->GetType(), ForTempName);
     }
     
-    std::cout << "{ __label__ for_exit;\n";
+    if(!dummyloop) std::cout << "{ __label__ for_exit;\n";
+    else
+    {
+        std::cout << "{ unsigned long loop_iterations = 0;";
+    }
+    
     if(nonconst_step)
     {
         std::cout << "const " << ForTemp.first << " " << ForTempName << " = ";
@@ -701,7 +721,7 @@ void stmt_for::Compile()
             std::cout << ") : (";
             //positive step?
                 CompileExpr(var); std::cout << " <= "; CompileExpr(end);
-            std::cout << ')';
+            std::cout << "))";
         }
         else
         {
@@ -719,7 +739,18 @@ void stmt_for::Compile()
             { std::cout << " += "; CompileExpr(step); }
     std::cout << ")\n{\n";
         CompileCode(bodyp);
-    std::cout << "} for_exit:; }\n";
+        if(dummyloop) std::cout << "++loop_iterations;";
+    std::cout << "} ";
+
+    if(!dummyloop)
+    {
+        std::cout << "goto for_exit; for_exit:; }\n";
+        // the goto above supresses a gcc warning.
+    }
+    else
+    {
+        std::cout << "B_DummyLoop(loop_iterations); }\n";
+    }
 }
 void stmt_let::Compile()
 {
@@ -1007,13 +1038,18 @@ void stmt_input::Compile()
     }
     std::cout << ";\n";
 
-    if(!is_linput && !source && !prompt) prompt = new expr_string("? ");
+    if(!is_linput && !source && !prompt) prompt = new expr_string("");
     
     if(!source && !is_linput)  std::cout << "for(;;) {";
     
+    prompt = new expr_binary((QBtoken)'+', prompt,
+                             new expr_string("? "));
+    prompt = prompt->optimized();
+    
     if(!source && prompt)
         { std::cout << "GET_STDOUT() << ";
-          CompileExpr(prompt, exprdef_may_produce_char_from_string);
+          CompileExpr(prompt,
+                      exprdef_may_produce_char_from_string);
           std::cout << ";\n"; }
     
     if(!is_linput)
@@ -1169,10 +1205,11 @@ void stmt_redim::Compile()
             std::cout << ".Redim(" << dimensions.size();
             for(unsigned a=0; a<dimensions.size(); ++a)
             {
-                std::cout << ", ";
+                std::cout << ", (int)(";
                 CompileExpr(dimensions[a].first, exprdef_cast_to_int);
-                std::cout << ',';
+                std::cout << "), (int)(";
                 CompileExpr(dimensions[a].second, exprdef_cast_to_int);
+                std::cout << ")";
             }
             std::cout << ");\n";
             break;
@@ -1343,7 +1380,7 @@ static void CompileFunctionCall
     }
     
     std::cout << functionname;
-
+    
     if(functionname == "B_StmtCLEAR")
     {
         // special case
@@ -1435,7 +1472,7 @@ static const std::vector<SubRoutine::ParamSpec>
             case 'V': // lvalue
                 EP(); PTYPE(); SetByRef(); ++paramno;
                 break;
-            case 'A': // array target (GET, PUT)
+            case 'A': // array target or source (GET, PUT, PALETTE USING)
                 EP(); PTYPE(); SetByRef(); ++paramno;
                 break;
             case 'L': // label
@@ -1502,6 +1539,7 @@ void expr_number::Compile(ExprCompileDefs defs)
     {
         std::cout.precision(20);
         std::cout << get_f();
+        /* FIXME: Prevent integer overflows */
     }
 }
 void expr_unary::Compile(ExprCompileDefs defs)
@@ -1597,7 +1635,7 @@ void expr_binary::Compile(ExprCompileDefs defs)
         case (QBtoken)'\\':   op = "/"; subdefs = exprdef_cast_to_int; break;
         case (QBtoken)'*':    op = "*"; break;
         case (QBtoken)'/':    op = "/"; cast1 = "(BAS_DBL)"; break;
-        case (QBtoken)'^':    funame = "std::pow"; op=","; finish=""; break;
+        case (QBtoken)'^':    funame = "pow"; op=","; finish=""; break;
         case MOD:             funame = "BasMODop"; op=","; finish=""; break;
         default: assert(!"unexpected expr_binary token");
     }

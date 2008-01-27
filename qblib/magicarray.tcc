@@ -9,6 +9,16 @@ T& BAS_MAGICARRAY<T>::Index(unsigned numdims, ...)
 }
 
 template<typename T>
+const T& BAS_MAGICARRAY<T>::Index(unsigned numdims, ...) const
+{
+    va_list ap;
+    va_start(ap,numdims);
+    const T& res = impl->Index(numdims, ap);
+    va_end(ap);
+    return res;
+}
+
+template<typename T>
 void BAS_MAGICARRAY<T>::Redim(unsigned numdims, ...)
 {
     va_list ap;
@@ -53,7 +63,6 @@ T& BAS_MAGICARRAY_ImplSTATIC<T>::Index(unsigned numdims, va_list ap)
 {
     if(numdims != num_dims)
     {
-     trouble:
         B_ERROR(9); /* subscript out of range */
     }
     unsigned res_index = 0;
@@ -61,11 +70,23 @@ T& BAS_MAGICARRAY_ImplSTATIC<T>::Index(unsigned numdims, va_list ap)
     for(unsigned a=0; a<num_dims; ++a)
     {
         int req_index = va_arg(ap, int);
-        if(req_index < dims[a].first) goto trouble;
+        
+        /*fprintf(stderr, "[%u] %d, first=%d size=%d\n",
+            a, req_index,
+            dims[a].first,
+            dims[a].second);*/
+        
+        if(req_index < dims[a].first)
+        {
+            B_ERROR(9);
+        }
         
         req_index -= dims[a].first;
         
-        if(req_index >= (int)dims[a].second) goto trouble;
+        if(req_index >= (int)dims[a].second)
+        {
+            B_ERROR(9);
+        }
         
         //res_index += req_index * res_mul;
         //res_mul   *= dims[a].second;
@@ -79,6 +100,14 @@ T& BAS_MAGICARRAY_ImplSTATIC<T>::Index(unsigned numdims, va_list ap)
     //(((a)*bdim + b)*adim + a)
     
     return data[res_index];
+}
+
+template<typename T>
+const T& BAS_MAGICARRAY_ImplSTATIC<T>::Index(unsigned numdims, va_list ap) const
+{
+     BAS_MAGICARRAY_ImplSTATIC<T>& t =
+        const_cast<BAS_MAGICARRAY_ImplSTATIC<T>& > (*this);
+     return t.Index(numdims, ap);
 }
 
 template<typename T>

@@ -12,6 +12,8 @@
 #include <sched.h> // for sched_yield()
 #include <sys/time.h>
 
+#include <SDL.h>
+
 #include "error.hh"
 #include "gfx.hh"
 #include "ioemu.hh"
@@ -22,6 +24,7 @@ static bool DO_VGA_PALETTE_EMULATION = true;
 static bool DO_VGA_TEXTMODE_EMULATION = true;
 static bool DO_VGA_MODE13_EMULATION = true;
 static bool DO_ADLIB_EMULATION = true;
+static bool DO_BIOSMEM_EMULATION = true;
 
 class IOEmulator
 {
@@ -48,12 +51,20 @@ public:
             // Do transparent text mode poke emulation
             int offs = addr - 0xB8000;
             
-            int wid = B_FuncWIDTH();
-            int colorflag = offs % 2; offs /= 2;
-            int x = offs % wid; offs /= wid;
-            int y = offs;
+            // Cannot use B_FuncWIDTH() here, because the terminal
+            // width may be random but code usually assumes that
+            // we have a width of 80, because that's how DOS works.
             
-            result = B_FuncSCREEN(x+1, y+1, colorflag);
+            int wid = 80;//B_FuncWIDTH();
+            
+            int y = offs / (wid*2);
+            int x = (offs / 2) % wid;
+            int colorflag = offs % 2;
+            
+            //fprintf(stderr, "DoPEEK(%d,%d)\n",x,y);
+            
+            if(y < 25 && x < 80)
+                result = B_FuncSCREEN(y+1, x+1, colorflag);
             return true;
         }
         return false;
@@ -65,12 +76,15 @@ public:
             // Do transparent text mode poke emulation
             int offs = addr - 0xB8000;
             
-            int wid = B_FuncWIDTH();
-            int colorflag = offs % 2; offs /= 2;
-            int x = offs % wid; offs /= wid;
-            int y = offs;
+            int wid = 80;//B_FuncWIDTH();
+
+            int y = offs / (wid*2);
+            int x = (offs / 2) % wid;
+            int colorflag = offs % 2;
             
-            B_ScreenPOKE(x+1,y+1,colorflag, value);
+            //Afprintf(stderr, "DoPEEK(%d,%d)\n",x,y);
+            if(y < 25 && x < 80)
+                B_ScreenPOKE(x+1,y+1,colorflag, value);
             return true;
         }
         return false;
@@ -81,31 +95,83 @@ static class VGA_Mode13_Emulator: public IOEmulator
 {
 } VGA_Mode13_Emulator;
 
+static class BIOSMEM_Emulator: public IOEmulator
+{
+public:
+    virtual bool DoPEEK(int addr, int& result)
+    {
+        if(addr >= 0x400 && addr <= 0x4FF) { result = 0; return true; }
+        return false;
+    }
+    virtual bool DoPOKE(int addr, int value)
+    {
+        if(addr >= 0x400 && addr <= 0x4FF) return true;
+        return false;
+    }
+} BIOSMEM_Emulator;
+
 
 extern "C" {
 #include "fmopl.h"
 }
 
+extern "C" {
+static void AdlibMixCallback(void*,Uint8*,int);
+}
 static class VGA_Adlib_Emulator: public IOEmulator
 {
 private:
-    static const unsigned rate = 48000;
+    unsigned rate;
+    SDL_AudioSpec desired;
+    
     int opl;
     int oplregno, oplretval;
     double samplepos;
-    FILE* fo;
     
 #define OPLNew(x,r)  YM3812Init(1, (x),(r))
 #define OPLResetChip YM3812ResetChip
 #define OPLWrite     YM3812Write
 #define OPLUpdateOne YM3812UpdateOne
+private:
+    void Init()
+    {
+        int i = SDL_Init(SDL_INIT_AUDIO);
+        fprintf(stderr, "SDL_Init: %d\n", i);
+        
+        memset(&desired,0,sizeof(desired));
+        desired.freq     = rate;
+        desired.format   = AUDIO_S16LSB;
+        desired.channels = 1;
+        desired.samples  = 512;
+        desired.callback = AdlibMixCallback;
+        desired.userdata = (void*)this;
+        int o = SDL_OpenAudio(&desired, &desired);
+        fprintf(stderr, "OpenAudio: %d\n",o);
+        perror("");
+        
+        SDL_PauseAudio(0);
+        
+        rate = desired.freq;
+
+        opl = OPLNew(1789772*2, rate);
+        if(opl < 0) return;
+        
+        OPLResetChip(opl);
+    }
 public:
     VGA_Adlib_Emulator()
-        : opl(-1), oplregno(0), oplretval(0),
-          samplepos(0), fo(0) { }
+        : rate(48000),
+          opl(-1), oplregno(0), oplretval(0),
+          samplepos(0)
+    {
+    }
     
     virtual bool DoINP(int port, int& result)
     {
+        class AudioLock { public:
+          AudioLock() { SDL_LockAudio(); }
+          ~AudioLock() { SDL_UnlockAudio(); } } Lock;
+        
         if(port < 0x388 || port > 0x38B || opl < 0 || !DO_ADLIB_EMULATION) return false;
         result = oplretval;
         return true;
@@ -113,16 +179,17 @@ public:
     
     virtual bool DoOUT(int port, int value)
     {
+        class AudioLock { public:
+          AudioLock() { SDL_LockAudio(); }
+          ~AudioLock() { SDL_UnlockAudio(); } } Lock;
+        
         if(port < 0x388 || port > 0x38B || !DO_ADLIB_EMULATION) return false;
         int ind = port-0x388;
         
-        if(opl < 0)
+        if(opl < 0) Init();
         {
-            opl = OPLNew(1789772*2, rate);
             if(opl < 0) return false;
             
-            OPLResetChip(opl);
-            fo = popen("ssh oktober ecat -mr48000", "w");
         }
         OPLWrite(opl, ind, value);
         if(!(ind & 1)) oplregno = value;
@@ -130,9 +197,14 @@ public:
                             else if(value == 0x21) oplretval = 0xC0; }
         return true;
     }
-
+    
+    void Mix(Uint8*p, int l)
+    {
+        OPLUpdateOne(opl, (short*)p, l/2);
+    }
     virtual void Tick(double time_elapsed)
     {
+        /*
         if(!DO_ADLIB_EMULATION || opl < 0) return;
         
         samplepos += time_elapsed * rate;
@@ -143,8 +215,13 @@ public:
         OPLUpdateOne(opl, &buf[0], n_samples);
         
         fwrite(&buf[0], 2, n_samples, fo);
+        */
     }
 } VGA_Adlib_Emulator;
+static void AdlibMixCallback(void*u,Uint8*p,int l)
+{
+    VGA_Adlib_Emulator.Mix(p, l);
+}
 
 
 /************/
@@ -209,6 +286,7 @@ int B_FuncPEEK(int addr)
     { int res;
       if(VGA_Textmode_Emulator.DoPEEK(addr,res)) return res;
       if(VGA_Mode13_Emulator.DoPEEK(addr,res)) return res;
+      if(BIOSMEM_Emulator.DoPEEK(addr,res)) return res;
     }
     B_ERROR(70); // Permission denied
 }
@@ -219,6 +297,7 @@ void B_StmtPOKE(int addr, int value)
 
     { if(VGA_Textmode_Emulator.DoPOKE(addr,value)) return;
       if(VGA_Mode13_Emulator.DoPOKE(addr,value)) return;
+      if(BIOSMEM_Emulator.DoPOKE(addr,value)) return;
     }
     
     B_ERROR(70); // Permission denied

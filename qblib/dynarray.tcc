@@ -1,4 +1,5 @@
 #include "error.hh"
+#include <stdarg.h>
 
 template<typename T,unsigned Ndims>
 BAS_DYNARRAY<T,Ndims>::BAS_DYNARRAY(empty_struct e, ...)
@@ -10,6 +11,7 @@ BAS_DYNARRAY<T,Ndims>::BAS_DYNARRAY(empty_struct e, ...)
     va_end(ap);
     RedimUpdate();
 }
+
 
 template<typename T,unsigned Ndims>
 T& BAS_DYNARRAY<T,Ndims>::Index(unsigned numdims, ...)
@@ -26,6 +28,25 @@ T& BAS_DYNARRAY<T,Ndims>::DoIndex(unsigned numdims, va_list ap)
 {
     return BAS_MAGICARRAY_ImplSTATIC<T>::Index(numdims, ap);
 }
+
+
+template<typename T,unsigned Ndims>
+const T& BAS_DYNARRAY<T,Ndims>::Index(unsigned numdims, ...) const
+{
+    va_list ap;
+    va_start(ap,numdims);
+    const T& res = DoIndex(numdims, ap);
+    va_end(ap);
+    return res;
+}
+
+template<typename T,unsigned Ndims>
+const T& BAS_DYNARRAY<T,Ndims>::DoIndex(unsigned numdims, va_list ap) const
+{
+    return BAS_MAGICARRAY_ImplSTATIC<T>::Index(numdims, ap);
+}
+
+
 
 template<typename T,unsigned Ndims>
 void BAS_DYNARRAY<T,Ndims>::Redim(unsigned numdims, ...)

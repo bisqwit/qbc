@@ -30,13 +30,8 @@ void B_StmtSYSTEM(int code)
 
 void B_StmtSTOP()
 {
-/*
     B_LibDone();
-    std::abort();
-*/
-    int p;
-    fprintf(stderr, "SP=%p\r\n", &p);
-    fflush(stderr);
+    throw "STOP";
 }
 
 void B_CLEAR(int ds_size,int,int ss_size, bool in_sub)
@@ -61,7 +56,7 @@ void B_CLEAR(int ds_size,int,int ss_size, bool in_sub)
         /* This is wrong. It should return to where CLEAR
          * was issued, not to where the error occurred.
          */
-        B_RESUMENEXT();
+        B_RESUME_NEXT();
     }
 }
 
@@ -70,3 +65,12 @@ void B_StmtBEEP()
     GET_STDOUT() << (char)7;
 }
 
+
+void B_DummyLoop(unsigned long n_iterations)
+{
+    /* If the code uses dummy loops, let's
+     * pretend we're a slow computer.
+     * This makes Nibbles play nice.
+     */
+    usleep(n_iterations * 100);
+}

@@ -58,6 +58,9 @@ long double BasVAL(const std::string& s)
     else
         result = strtoll(beginpos, &endpos, base);
    
+    /*fprintf(stderr, "strtold: result(%lf)begin(%s)end(%s)\n",
+        (double)result, beginpos, endpos);*/
+   
     if(*endpos == '%')
     {
         for(; beginpos < endpos; ++beginpos)

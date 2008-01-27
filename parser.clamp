@@ -28,7 +28,7 @@ class QB_parser;
 
 namespace
 {
-    unsigned option_base = 1;
+    unsigned option_base = 0;
     
     SubFuncP in_sub = 0;
     bool in_block = false;
@@ -47,7 +47,7 @@ namespace
         stmtp stm_result;
         TypeP typ_result;
     public:
-        Context()
+        Context(): exp_result(0), stm_result(0), typ_result(0)
         {
         }
     };
@@ -60,7 +60,15 @@ namespace
     }
     void SetStmt(stmtp new_stm)
     {
-        if(new_stm && ctx.stm_result) new_stm->set_prev(ctx.stm_result);
+        if(new_stm && ctx.stm_result)
+        {
+            stmtp prev_getter = new_stm;
+            while(prev_getter->get_prev())
+            {
+                prev_getter = prev_getter->get_prev();
+            }
+            prev_getter->set_prev(ctx.stm_result);
+        }
         ctx.stm_result = new_stm;
     }
     void SetStmt(stmtp new_stm, stmtp prev)
@@ -257,6 +265,8 @@ namespace
                     expr_number* begin = dynamic_cast<expr_number*> (&*dim_exprs[a].first->optimized());
                     expr_number* end   = dynamic_cast<expr_number*> (&*dim_exprs[a].second->optimized());
                     
+                    if(!begin || !end) continue;
+                    
                     long long int min = begin->get_i(), count = end->get_i() - min + 1;
                     if(count < 0) throw InvalidateAction("Invalid function call");
                     
@@ -278,7 +288,7 @@ namespace
             e->set_type(type);
             e->setwholearray();
             SetStmt(new stmt_redim(lexloc, e, dim_exprs));
-            fprintf(stderr, "redim stmt created\n");
+            //fprintf(stderr, "redim stmt created\n");
         }
         
         return true;
@@ -1683,6 +1693,7 @@ public:
                     case READ:
                         do {
                             LambdaExpectSubRule(__ref(var_target), return false);
+                            
                             SetStmt(new stmt_read(lexloc, ctx.exp_result));
                         } while(tk(',').parse(scan));
                         return true;
@@ -2721,6 +2732,12 @@ static bool ParseLibItem(QB_parser& parser, scanner_t& scan, QBtoken tok,
             case 'A': case 'a':
             {
                 /* TODO */
+                /* array name, possibly with starting offset */
+                MatchType='A';
+                if(!parser.expr.parse(scan))
+                { if(*defs=='A')goto Failed; goto IgnoreFail; }
+                MATCH(); params.push_back(ctx.exp_result); break;
+                break;
             }
             case ',': case '-':
             case '=': case '(':

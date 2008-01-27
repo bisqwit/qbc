@@ -13,6 +13,8 @@ public:
     virtual ~BAS_MAGICARRAY_ImplBase() {}
 
     virtual T& Index(unsigned numdims, va_list ap) = 0;
+    virtual const T& Index(unsigned numdims, va_list ap) const = 0;
+
     virtual void Redim(unsigned numdims, va_list ap) = 0;
     virtual void Erase() = 0;
     virtual long Lbound(unsigned dimindex) const = 0;
@@ -37,6 +39,8 @@ public:
     BAS_MAGICARRAY(BAS_MAGICARRAY& data) : impl(data.impl) { }
     
     T& Index(unsigned numdims, ...);
+    const T& Index(unsigned numdims, ...) const;
+
     void Redim(unsigned numdims, ...);
     void Erase()                         { impl->Erase(); }
     long Lbound(unsigned dimindex) const { return impl->Lbound(dimindex); }
@@ -54,6 +58,8 @@ public:
     void InitDims(va_list ap);
 public:
     virtual T& Index(unsigned numdims, va_list ap);
+    virtual const T& Index(unsigned numdims, va_list ap) const;
+    
     virtual void Redim(unsigned, va_list)
         { B_ERROR(10); /* duplicate definition */ }
     virtual void Erase();
@@ -75,6 +81,10 @@ public:
         : data(d) { }
 
     virtual T& Index(unsigned numdims, va_list ap)
+    {
+        return data.DoIndex(numdims, ap);
+    }
+    virtual const T& Index(unsigned numdims, va_list ap) const
     {
         return data.DoIndex(numdims, ap);
     }

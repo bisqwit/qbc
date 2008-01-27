@@ -2,12 +2,15 @@
 #include <stdio.h>
 #include <math.h>
 
+#include "gfx.hh"
 #include "time.hh"
 #include "error.hh"
 #include "ioemu.hh"
 
 BAS_SGN B_FuncTIMER()
 {
+    B_RerenderTextScreen();
+
     struct timeval tv;
     gettimeofday(&tv, 0);
     

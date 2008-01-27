@@ -45,11 +45,20 @@ public:
 
     virtual void ReadLine(BAS_STR& target)
     {
+        target = "";
+        for(;;)
+        {
+            int c = InputChar();
+            if(c == '\r') continue;
+            if(c == '\n' || c == -1) break;
+            target += (char) c;
+        }
     }
 
     virtual void BeginInput()
     {
         InputError = false;
+        GotEOL     = false;
         // File:
         //   Do nothing. InputTo reads file.
     }
@@ -58,8 +67,8 @@ public:
     {
         // File:
         //   Return false if InputTo failed, true otherwise.
-
         if(InputError) return false;
+        return !FinishInput();
     }
 
     virtual BAS_STR Input_N(size_t n)
@@ -76,6 +85,11 @@ public:
 
     virtual int InputChar()
     {
+     retry:;
+        int res = fgetc(fp);
+        if(res == '\r') goto retry;
+        if(res == EOF || res == '\n') { GotEOL = true; return -1; }
+        return res;
     }
 
     virtual void GotOverflow()
@@ -112,16 +126,76 @@ public:
 
     virtual void ReadLine(BAS_STR& target)
     {
-        // FIXME
+        target = "";
+        int strpos  = 0;
+        int curspos = B_FuncPOS();
+        bool insertmode = true;
+        for(;;)
+        {
+            BAS_STR inkey = B_FuncINKEY_S(true);
+            if(inkey == "\n" || inkey == "\r") break;
+            if(inkey[0] == '\0')
+                switch(inkey[1])
+                {
+                    case 'K': // left
+                        if(strpos > 0) { --strpos; --curspos; goto relocate; }
+                        break;
+                    case 'M': // right
+                        if(strpos < target.size())
+                                       { ++strpos; ++curspos; goto relocate; }
+                        break;
+                    case 'O': // end
+                        curspos += target.size() - strpos;
+                        strpos = target.size(); goto relocate;
+                    case 'Q': // home
+                        curspos -= strpos; strpos = 0; goto relocate;
+                    default: continue;
+                }
+            else if(inkey.size() == 1)
+                switch(inkey[0])
+                {
+                    case 8: // backspace
+                        if(strpos > 0)
+                            { target.erase(--strpos, 1); --curspos;
+                              B_StmtLOCATE(-1, curspos);
+                              GFX_OutS(&target[strpos], target.size()-strpos);
+                              GFX_OutS(" ", 1);
+                              goto relocate;
+                            }
+                        continue;
+                }
+
+            target.insert(strpos, inkey);
+
+            GFX_OutS(&target[strpos], target.size()-strpos);
+
+            if(insertmode)
+            {
+                strpos += inkey.size();
+                curspos += inkey.size();
+            }
+            else
+                target.erase(strpos + inkey.size(), inkey.size());
+        relocate:
+            B_StmtLOCATE(-1, curspos);
+        }
+        
+        if(strpos != target.size())
+        {
+            curspos += target.size() - strpos;
+            strpos = target.size();
+            B_StmtLOCATE(-1, curspos);
+        }
+        // note: does not go to next line.
     }
 
     virtual void BeginInput()
     {
         InputError = false;
+        GotEOL     = false;
         // Console:
         //   Read line into buffer. InputTo queries buffer.
-        //   FIXME: should keep cursor on same line.
-        ReadLine(InputLineBuffer);
+        ReadLine(InputLineBuffer); // note: keeps cursor on same line
         InputLineBufferPos=0;
     }
 
@@ -133,15 +207,16 @@ public:
         //   Return true otherwise.
 
         if(InputError) return false;
-        IgnoreBlankInput();
-        if(InputLineBufferPos < InputLineBuffer.size()) return false;
-        return true;
+        return !FinishInput();
     }
 
     virtual BAS_STR Input_N(size_t n)
     {
         // No echoing
-        // FIXME
+        // FIXME: Don't take control chars.
+        BAS_STR res;
+        for(; n > 0; --n) res += B_FuncINKEY_S(true);
+        return res;
     }
 
     virtual int InputChar()
@@ -150,6 +225,7 @@ public:
         {
             return InputLineBuffer[InputLineBufferPos++];
         }
+        GotEOL = true;
         return -1;
     }
 

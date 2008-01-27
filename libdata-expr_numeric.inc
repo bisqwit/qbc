@@ -4,6 +4,7 @@ tokcase(CDBL,         "(N)");
 tokcase(CINT,         "(N)");
 tokcase(CLNG,         "(N)");
 tokcase(COS,          "(N)");
+tokcase(SIN,          "(N)");
 tokcase(CSNG,         "(N)");
 tokcase(EXP,          "(N)");
 tokcase(FIX,          "(N)");
@@ -46,3 +47,7 @@ tokcase(POS,          "(X)"); // TODO: param can be ignored
 tokcase(SCREEN,       "(N,N,N)"
                       "|"
                       "(N,N)");
+
+tokcase(INSTR,        "(N,S,S)"
+                      "|"
+                      "(S,S)");

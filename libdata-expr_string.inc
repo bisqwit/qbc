@@ -30,7 +30,4 @@ tokcase(STRING_S,     "(N,S)"
                       "|"
                       "(N,N)");
 tokcase(INPUT_S,      "(N?,f)");
-tokcase(INSTR,        "(N,S,S)"
-                      "|"
-                      "(S,S)");
 tokcase(MID_S,        "(S,N?,N)");

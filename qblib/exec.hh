@@ -16,6 +16,8 @@ void B_LibDone();
 
 void B_StmtBEEP();
 
+void B_DummyLoop(unsigned long n_iterations);
+
 }
 
 #endif

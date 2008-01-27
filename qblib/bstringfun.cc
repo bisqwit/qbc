@@ -57,5 +57,19 @@ const BAS_STR B_FuncHEX_S(BAS_DBL d)
 BAS_INT B_FuncASC(const BAS_STR& s)
 {
     if(s.empty()) B_ERROR(5); // illegal function call
-    return s[0];
+    return (unsigned char) s[0];
+}
+
+int B_FuncINSTR(         const std::string& haystack, const std::string& needle)
+{
+    return B_FuncINSTR(1, haystack, needle);
+}
+
+int B_FuncINSTR(int pos, const std::string& haystack, const std::string& needle)
+{
+    if(pos < 0) B_ERROR(5);
+    std::string::size_type p = haystack.find(needle, pos-1);
+    if(p == haystack.npos)
+        return needle.empty() && pos <= haystack.size() ? pos : 0;
+    return p+1;
 }

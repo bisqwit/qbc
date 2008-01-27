@@ -1,4 +1,4 @@
-VERSION=0.5.0
+VERSION=0.5.1
 
 include Makefile.sets
 
@@ -72,12 +72,14 @@ ARCHFILES=\
 	qblib/exec.cc qblib/exec.hh \
 	qblib/ioemu.cc qblib/ioemu.hh \
 	qblib/gosub.cc qblib/gosub.hh \
-	qblib/gfx.cc qblib/gfx.hh \
+	qblib/gfx.cc qblib/gfx.hh qblib/gfx.tcc \
 	qblib/dynarray.hh qblib/dynarray.tcc \
 	qblib/magicarray.hh qblib/magicarray.tcc \
 	qblib/bstringfun.cc qblib/bstringfun.hh \
 	qblib/rand.cc qblib/rand.hh \
 	qblib/time.cc qblib/time.hh \
+	qblib/play.cc qblib/play.hh \
+	qblib/math.cc qblib/math.hh \
 	qblib/autoptr.hh \
 	qblib/types.hh \
 	qblib/string.hh \
@@ -89,7 +91,6 @@ ARCHFILES=\
 	qblib/gfx_api.hh \
 	qblib/gfx_term.cc qblib/gfx_term.hh \
 	qblib/gfx_gfx.cc qblib/gfx_gfx.hh \
-	qblib/play.hh \
 	qblib/depfun.mak \
 	\
 	qblib/basfun.cc qblib/basfun.hh \
@@ -120,13 +121,16 @@ ARCHDIR=archives/
 ARCHNAME=qbc-$(VERSION)
 
 CPPDEBUG=-g -fPIC
-OPTIM=-O1
+OPTIM=-O1 -fno-inline
 
 CPPFLAGS += -Iqblib -I.
 
 CPPFLAGS += -DHAS_YM3812=1
 CPPFLAGS += -DHAS_Y8950=0
 CPPFLAGS += -DHAS_YM3526=0
+
+CPPFLAGS   += `sdl-config --cflags`
+LIB_LDLIBS += `sdl-config --libs` -lslang
 
 OBJS = \
 	qb.lex.o parser.o expr.o binding.o stringfun.o \
@@ -146,6 +150,8 @@ LIBOBJS = \
 	qblib/gosub.o \
 	qblib/input.o \
 	qblib/numconv.o \
+	qblib/play.o \
+	qblib/math.o \
 	qblib/print.o \
 	qblib/printusing.o \
 	qblib/qblib.o \
@@ -159,7 +165,7 @@ qb: $(OBJS)
 	g++ $(CPPDEBUG) -o $@ $^
 
 qblib/libqblib.so: $(LIBOBJS)
-	g++ -shared -o $@ $(LIBOBJS)
+	g++ -shared -o $@ $(LIBOBJS) $(LIB_LDLIBS)
 
 parser.cpp: parser.clamp clamp/clamp
 	@rm -f "$@"
@@ -188,6 +194,8 @@ clean:
 	rm -f qb.tab.cc qb.tab.h qb.output
 	rm -f qb.lex.cc
 	rm -f $(LIBOBJS)
+	make -C constablecom clean
+	make -C clamp/bisq clean
 distclean: clean
 	rm -f *~ core
 realclean: distclean

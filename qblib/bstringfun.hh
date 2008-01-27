@@ -16,6 +16,10 @@ const BAS_STR B_FuncHEX_S(BAS_LNG i);
 const BAS_STR B_FuncHEX_S(long long i);
 BAS_INT B_FuncASC(const BAS_STR& s);
 
+
+int B_FuncINSTR(         const std::string& haystack, const std::string& needle);
+int B_FuncINSTR(int pos, const std::string& haystack, const std::string& needle);
+
 static inline const BAS_STR B_FuncHEX_S(BAS_SGN d) { return B_FuncHEX_S(BAS_DBL(d)); }
 static inline const BAS_STR B_FuncHEX_S(BAS_INT i) { return B_FuncHEX_S(BAS_LNG(i)); }
 static inline const BAS_STR B_FuncSTR_S(BAS_LNG l) { return B_FuncSTR_S((long long int)l); }
@@ -29,5 +33,7 @@ static inline const BAS_STR B_FuncLTRIM_S(const BAS_STR& s) { return LTrim(s); }
 static inline const BAS_STR B_FuncRTRIM_S(const BAS_STR& s) { return RTrim(s); }
 static inline const BAS_STR B_FuncUCASE_S(const BAS_STR& s) { return UCase(s); }
 static inline const BAS_STR B_FuncLCASE_S(const BAS_STR& s) { return LCase(s); }
+
+static inline long B_FuncLEN(const BAS_STR& s) { return s.size(); }
 
 #endif

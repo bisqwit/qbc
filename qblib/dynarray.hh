@@ -17,6 +17,9 @@ public:
     T& Index(unsigned numdims, ...);
     T& DoIndex(unsigned numdims, va_list ap);
     
+    const T& Index(unsigned numdims, ...) const;
+    const T& DoIndex(unsigned numdims, va_list ap) const;
+
     void Redim(unsigned numdims, ...);
     void DoRedim(unsigned numdims, va_list ap);
     

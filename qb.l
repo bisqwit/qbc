@@ -37,7 +37,17 @@ static std::list<saved_yy_context> contexts;
 
 #define YY_INPUT(buf,result,max_size) \
   { \
-    int c; do c = fgetc(yyin); while(c == '\r'); \
+    int c; do c = fgetc(yyin); while(c == '\r' || c == ''); \
+    if(c == '_') \
+    { \
+        do { c = fgetc(yyin); } while(c == '\r');\
+        if(c != '\n') \
+        { \
+            ungetc(c, yyin);\
+            c = '_'; \
+        } \
+        else c = fgetc(yyin); \
+    } \
     if(c == EOF) result=YY_NULL; \
     else { \
       if(c == '\n')      { ++current_context.loc.line; current_context.loc.col=1; } \
@@ -327,6 +337,7 @@ WIDTH\ +\# Return WIDTH_F;
 
 	/* Other */
 BEEP       Return BEEP;
+SLEEP      Return SLEEP;
 LET        Return LET;
 ON         Return ON;
 OFF        Return OFF;
@@ -383,6 +394,7 @@ CINT       Return CINT;
 CHR\$      Return CHR_S;
 CLNG       Return CLNG;
 COS        Return COS;
+SIN        Return SIN;
 CSNG       Return CSNG;
 EXP        Return EXP;
 FIX        Return FIX;

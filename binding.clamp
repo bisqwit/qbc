@@ -10,7 +10,7 @@
 #include "compile.hh"
 #include "dprintf.hh"
 
-static char DefVarType[26+1] = "!!!!!!!!!!!!!!!!!!!!!!!!!!";
+static char DefVarType[26+1] = "!!!!!!!!!!!!!!!!!!!!!!!!!!"; // = DEFSNG A-Z
 static bool DynamicMode = false;
 static ScopeP RootScope = new Scope;
 static ScopeP CurrentScope = RootScope;
@@ -584,7 +584,19 @@ SubFuncP DefineSubFunc(bool is_declare,
     }
     
     for(unsigned a=0; a<params.size(); ++a)
-        sub->params[a].name = BasUCASE(StripTypeSuffix(sub->params[a].name));
+    {
+        const std::string oldname = sub->params[a].name;
+        
+        sub->params[a].name = BasUCASE(StripTypeSuffix(params[a].name));
+
+        if(!first_def && oldname != sub->params[a].name)
+        {
+            fprintf(stderr, "Warning: Param %u name changed from %s to %s\n",
+                a,
+                oldname.c_str(),
+                sub->params[a].name.c_str());
+        }
+    }
 
     if(!is_declare)
     {

@@ -145,8 +145,7 @@ public:
 
     virtual bool MayErr() const
     {
-        return token == RESTORE
-            || token == STOP
+        return token == STOP
             || token == END
             || token == RESUME
             || token == RETURN

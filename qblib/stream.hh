@@ -81,7 +81,7 @@ public:
          only if an InputTo was unsatisfied.
      */
     
-    static inline const char* GetRedoMsg() { return "\n?Redo from start;\n"; }
+    static inline const char* GetRedoMsg() { return "\n?Redo from start\n"; }
 
 private:
     InputStreamBase(const InputStreamBase&);

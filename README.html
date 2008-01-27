@@ -23,7 +23,7 @@ SMALL    {font-size:70%}
   <h1>QuickBasic compiler clone</h1>
   <h2 class=level2> 0. Contents </h2>
   
-  This is the documentation of qbc-0.5.0.
+  This is the documentation of qbc-0.5.1.
 <div class=toc><table cellspacing=0 cellpadding=0 class=toc><tr><td width="50%" valign=middle align=left nowrap class=toc>&nbsp;&nbsp;&nbsp;1. <a href="#h0">Purpose</a><br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;1.1. <a href="#h1">Project status</a><br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;1.2. <a href="#h2">Features not omitted</a><br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;1.3. <a href="#h3">Features supported if possible</a><br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;1.4. <a href="#h4">Features not considered to be supported</a><br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;1.5. <a href="#h5">Features which are gained for free</a><br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;1.5.1. <a href="#h6">Memory allocation</a><br></td>
 <td width="50%" valign=middle align=left nowrap class=toc>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;1.5.2. <a href="#h7">Hardware services</a><br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;1.6. <a href="#h8">Extra features</a><br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;1.6.1. <a href="#h9">Multitasking</a><br>&nbsp;&nbsp;&nbsp;2. <a href="#h10">Copying</a><br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;2.1. <a href="#h11">Documentation</a><br>&nbsp;&nbsp;&nbsp;3. <a href="#h12">Requirements</a><br>&nbsp;&nbsp;&nbsp;4. <a href="#h13">&quot;I want to start programming&quot;</a><br>&nbsp;&nbsp;&nbsp;5. <a href="#download">Downloading</a><br></td>
 </tr></table></div><H2 id="h0" class="level2"><a name="h0"></a>1. Purpose</H2><div class="level2" id="divh0">
@@ -41,6 +41,10 @@ finished. But it is being developed, in hopes it will
 one day enable running complicated DOS-specific QuickBASIC programs
 such as <a href="http://bisqwit.iki.fi/src/nesmpaku.bas">this</a>,
 under Linux.
+ <p>
+UPDATE 2008-01-27: First significant milestone: It actually compiles
+the BAS file linked above and runs it successfully (with only a few
+visual glitches)! Microsoft Nibbles also runs, with similar constraints.
 
 <!--
 Several ideas are, what this should become.
@@ -100,7 +104,8 @@ Several ideas are, what this should become.
 
 <ul>
  <li>Compiler is almost finished.</li>
- <li>Runtime library implementation has been started.</li>
+ <li>Runtime library implementation is being developed;
+     simple programs already run.</li>
 </ul>
 
 </div><H3 id="h2" class="level3"><a name="h2"></a>1.2. Features not omitted</H3><div class="level3" id="divh2">
@@ -131,9 +136,15 @@ Some of these features require emulation of
 PC-style hardware without direct hardware access.
 
 <ul>
- <li><code>DEF SEG &amp;HB800</code>/<code>PEEK</code>/<code>POKE</code> support for direct video access in text mode</li>
- <li><code>IN</code>/<code>OUT</code> support to ports &amp;H388 - &amp;H389 for AdLib support</li>
- <li><code>SCREEN</code> 12/13, <code>PSET</code> and other drawing stuff</li>
+ <li><code>DEF SEG &amp;HB800</code>/<code>PEEK</code>/<code>POKE</code> support for direct video access in text mode
+   (<b>SUPPORTED</b>)
+  </li>
+ <li><code>IN</code>/<code>OUT</code> support to ports &amp;H388 - &amp;H389 for AdLib support
+   (<b>SUPPORTED</b>)
+  </li>
+ <li><code>SCREEN</code> 12/13, <code>PSET</code> and other drawing stuff
+   (Will be there, through libSDL)
+  </li>
 </ul>
 
 </div><H3 id="h4" class="level3"><a name="h4"></a>1.4. Features not considered to be supported</H3><div class="level3" id="divh4">
@@ -240,9 +251,9 @@ go and see <a href="http://www.darkbasic.com/">DarkBasic</a>.
    is at <a href="http://iki.fi/bisqwit/source/qbc.html">http://iki.fi/bisqwit/source/qbc.html</a>.<br>
    Check there for new versions.
 </div> <p align=right><small>Generated from
-       <tt>progdesc.php</tt> (last updated: Sat, 26 Jan 2008 20:30:21 +0200)<br>
+       <tt>progdesc.php</tt> (last updated: Sun, 27 Jan 2008 04:24:30 +0200)<br>
   with <tt>docmaker.php</tt> (last updated: Sun, 12 Jun 2005 06:08:02 +0300)<br>
-  at Sat, 26 Jan 2008 20:30:23 +0200</small>
+  at Sun, 27 Jan 2008 04:52:32 +0200</small>
  </p>
 </body>
 </html>

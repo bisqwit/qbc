@@ -62,10 +62,10 @@ void B_RESUMETO_Init(void*);
 void B_RESUME_Dispatch() __attribute((noreturn));
 
 #define B_RESUME()         do { B_RESUME_Init();          goto* StartResumingSpot; } while(0)
-#define B_RESUMENEXT()     do { B_RESUMENEXT_Init();      goto* StartResumingSpot; } while(0)
+#define B_RESUME_NEXT()    do { B_RESUMENEXT_Init();      goto* StartResumingSpot; } while(0)
 #define B_RESUME_TO(label) do { B_RESUMETO_Init(&&label); goto* StartResumingSpot; } while(0)
 
-#define B_StmtERROR(code) do { B_ERR_VALUE=(code); throw B_ErrorEv(); } while(0)
+#define B_StmtERROR(code) do { /*throw "ERROR";*/ B_ERR_VALUE=(code); throw B_ErrorEv(); } while(0)
 #define B_ERROR(code) B_StmtERROR(code)
 
 #define ON_ERROR_GOTO(label) ErrorHandler=&&label

@@ -25,6 +25,7 @@
 
 #include <qblib/time.hh>
 #include <qblib/rand.hh>
+#include <qblib/math.hh>
 #include <qblib/numconv.hh>
 
 #include <qblib/gfx.hh>

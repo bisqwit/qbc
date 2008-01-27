@@ -4,6 +4,7 @@ tokcase(STOP,      "");
 tokcase(END,       "");
 tokcase(SYSTEM,   "");
 tokcase(SHELL,    "s");
+tokcase(SLEEP,    "n");
 tokcase(POKE,     "N,N");
 tokcase(OUT,      "N,N");
 tokcase(WAIT,     "N,N,n");
@@ -40,7 +41,7 @@ tokcase(PUT,      "P,A?,zp"
 tokcase(VIEWPRINT,    "N ZT N"
                       "|");
 tokcase(VIEW,           "zs C-C?,n?,n"); // [SCREEN] coord-coord,color,border
-tokcase(PALETTE_USING,  "V");
+tokcase(PALETTE_USING,  "A");
 tokcase(PALETTE,        "n?,n");
 tokcase(LINE,           "p-P?,n?,zl?,n");  // coord-coord, color, B/BF, style (16-bit intmask)
 tokcase(WIDTH_LPRINT, "N");

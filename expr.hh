@@ -86,6 +86,7 @@ public:
     expr_number() : type(TypeInt), int_val(0), float_val(0) { }
     expr_number(long long int i) : type(), int_val(), float_val() { InitIntImpl(i); }
     expr_number(long int i)      : type(), int_val(), float_val() { InitIntImpl(i); }
+    expr_number(unsigned long i) : type(), int_val(), float_val() { InitIntImpl(i); }
     expr_number(int i)           : type(), int_val(), float_val() { InitIntImpl(i); }
     expr_number(long long int i, TypeP t) : type(t),int_val(i),float_val(i) {}
     expr_number(long int i, TypeP t)      : type(t),int_val(i),float_val(i) {}
