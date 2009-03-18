@@ -220,8 +220,7 @@ can be found in the source package in the doc/ directory.
 ", '1. Requirements' => "
 
 At least these GNU tools are required: flex, gcc, make.<br>
-It also utilizes <a href=\"http://home.clara.net/raoulgough/clamp/index.html\"
->clamp</a> (C++ lambda preprocessor), but it is included in the archive.<br>
+Intel compiler ICC is also required, due to C++0X lambda expressions that are used..<br>
 boost::regex and boost::smart_ptr are also required.
 
 ", '1. "I want to start programming"' => "

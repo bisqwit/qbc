@@ -71,7 +71,7 @@ template<typename C, int N2> struct getcasevalue
 {
     static const int value = getcasevalue<typename C::parent_t,N2-1>::value;
 };
-template<>template<typename C> struct getcasevalue<C,0>
+/*template<>*/template<typename C> struct getcasevalue<C,0>
 {
     static const int value = C::value;
 };
@@ -82,7 +82,7 @@ template<typename C, int N2,typename ScannerT> struct caseparse
         { return caseparse<typename C::parent_t,N2-1,ScannerT>()
                     ( (typename C::parent_t&)(c) , scan ); }
 };
-template<>template<typename C,typename ScannerT> struct caseparse<C,0,ScannerT>
+/*template<>*/template<typename C,typename ScannerT> struct caseparse<C,0,ScannerT>
 {
     bool operator() (const C&c, ScannerT& scan)const
         { return c.ref.parse(scan); }
@@ -134,13 +134,13 @@ struct ClikeCaseParserCaseAppend
     inline const std::string operator() (Toktype d)
         { return GetTokenName(d) + ", "; }
 };
-template<>template<typename Toktype>
+/*template<>*/template<typename Toktype>
 struct ClikeCaseParserCaseAppend<1,Toktype>
 {
     inline const std::string operator() (Toktype d)
         { return GetTokenName(d) + " or "; }
 };
-template<>template<typename Toktype>
+/*template<>*/template<typename Toktype>
 struct ClikeCaseParserCaseAppend<0,Toktype>
 {
     inline const std::string operator() (Toktype d)

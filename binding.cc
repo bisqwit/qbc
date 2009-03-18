@@ -1,6 +1,7 @@
 #include <cstdio>
 #include <cctype>
 #include <algorithm>
+#include <functional>
 
 #include "assert.h"
 
@@ -111,10 +112,10 @@ long double DeclareAsLabelInCurrentScope(const std::string& varname, bool is_def
     
     try {
         /* Find from an existing scope */
-        ForEachScope(const lambda void(const Scope& scope)
+        ForEachScope( [&varname] (const Scope& scope)
         {
             hash_map<std::string, long double>::const_iterator
-                i = scope.labelnames.find(__ref(varname));
+                i = scope.labelnames.find(varname);
             if(i != scope.labelnames.end())
             {
                 //if(&scope == &*RootScope && __ctx(is_definition)) throw (long double)-1;
@@ -135,10 +136,10 @@ bool AnchorLabelHere(const long double l)
 {
     /* Find from an existing scope */
     try {
-        ForEachScope(const lambda void(Scope& scope)
+        ForEachScope( [l] (Scope& scope)
         {
             std::map<long double, LabelDef>::iterator
-                i = scope.labels.find(__ctx(l));
+                i = scope.labels.find(l);
             if(i != scope.labels.end())
             {
                 if(i->second.defined)
@@ -171,10 +172,10 @@ UtypeP FindUserType(const std::string& name)
     
     try
     {
-        ForEachScope(const lambda void(const Scope& scope)
+        ForEachScope( [&basename] (const Scope& scope)
         {
             hash_map<std::string, UtypeP>::const_iterator
-                i = scope.types.find(__ref(basename));
+                i = scope.types.find(basename);
             if(i != scope.types.end())
             {
                 throw i->second;
@@ -204,10 +205,10 @@ exprp FindConstant(const std::string& name)
     
     try
     {
-        ForEachScope(const lambda void(const Scope& scope)
+        ForEachScope( [&basename] (const Scope& scope)
         {
             hash_map<std::string, exprp>::const_iterator
-                i = scope.constants.find(__ref(basename));
+                i = scope.constants.find(basename);
             if(i != scope.constants.end())
             {
                 throw i->second;
@@ -224,10 +225,10 @@ int DefineConstant(const std::string& name, exprp p)
     
     try
     {
-        ForEachScope(const lambda void(const Scope& scope)
+        ForEachScope( [&basename] (const Scope& scope)
         {
             hash_map<std::string, TypeFlagSet>::const_iterator
-                i = scope.usage.find(__ref(basename));
+                i = scope.usage.find(basename);
             if(i != scope.usage.end())
             {
                 const TypeFlagSet& tf = i->second;
@@ -274,15 +275,18 @@ int DefineConstant(const std::string& name, exprp p)
     return 1;
 }
 
+template<typename Lambda1, typename Lambda2>
 static const VarContext VarFinder
     (const std::string& name,
-     const lambda int(const TypeFlagSet&)
+      Lambda1
+    //reference_closure<int, const TypeFlagSet&>
        const & CheckTypeInfo, /* return values:
                                *    1 = matches rule (definition)
                                *    2 = matches rule (global)
                                *    3 = matches both
                                */
-     const lambda const ScopeVarListType& (const Scope::ScopeDef&)
+       Lambda2
+    //reference_closure<const ScopeVarListType&, const Scope::ScopeDef&>
        const & GetList
     )
 {
@@ -351,11 +355,12 @@ VarContext FindScalarType(const std::string& name)
 {
     return VarFinder(
         name,
-        const lambda int(const TypeFlagSet& set)
+        [] (const TypeFlagSet& set)
         {
             return set.is_scalar*1 + set.is_global_scalar*2;
         },
-        const lambda const ScopeVarListType& (const Scope::ScopeDef& set)
+        
+        [] (const Scope::ScopeDef& set) -> const ScopeVarListType&
         {
             return set.scalars;
         }
@@ -366,11 +371,12 @@ VarContext FindArrayType(const std::string& name)
 {
     return VarFinder(
         name,
-        const lambda int(const TypeFlagSet& set)
+        [] (const TypeFlagSet& set)
         {
             return set.is_array*1 + set.is_global_array*2;
         },
-        const lambda const ScopeVarListType& (const Scope::ScopeDef& set)
+        
+        [] (const Scope::ScopeDef& set) -> const ScopeVarListType&
         {
             return set.arrays;
         }
@@ -443,15 +449,15 @@ ctxp ExplicitlyDefine_C(const std::string& name, TypeP type,
     // If it's a const or a subroutine in any scope, bail out
     try
     {
-        ForEachScope(const lambda void(const Scope& scope)
+        ForEachScope( [&basename,is_array] (const Scope& scope)
         {
             hash_map<std::string, TypeFlagSet>::const_iterator
-                i = scope.usage.find(__ref(basename));
+                i = scope.usage.find(basename);
             if(i != scope.usage.end())
             {
                 const TypeFlagSet& tf = i->second;
                 if(tf.is_subroutine) throw false;
-                if(!__ctx(is_array) && tf.is_const) throw false;
+                if(!is_array && tf.is_const) throw false;
             }
         });
     } catch(bool b) { return 0; }
@@ -480,34 +486,26 @@ ctxp ExplicitlyDefine_C(const std::string& name, TypeP type,
         
         if(is_shared) scope->usage[basename].is_global_scalar = true;
     }
-
-    const lambda void
-        (const lambda void(bool,const std::string&, ctxp) (Scope::ScopeDef&)
-           definer
-        )
-    {
-        switch(__ctx(type)->Type)
-        {
-            case TypeInfo::Integer:  definer(__ctx(scope)->Int); break;
-            case TypeInfo::Single:   definer(__ctx(scope)->Single); break;
-            case TypeInfo::Double:   definer(__ctx(scope)->Double); break;
-            case TypeInfo::Long:     definer(__ctx(scope)->Long); break;
-            case TypeInfo::String:   definer(__ctx(scope)->String); break;
-            case TypeInfo::UserType: definer(__ctx(scope)->Utype); break;
-        }
-        if(!HasTypeSuffix(__ctx(name)))
-            definer(__ctx(scope)->Utype); /* Explicit type: Add to Utypes,
-                                           * so that it is matched when type suffix
-                                           * is omitted.
-                                           */
-    }
-     (const lambda void(Scope::ScopeDef& d)
-      {
-          (__ctx(is_array) ? d.arrays : d.scalars)
-            [__ref(basename)] = __ctx(context);
-      }
-     );
     
+    auto definer = [&basename,context,is_array] (Scope::ScopeDef& d)
+      {
+          (is_array ? d.arrays : d.scalars) [basename] = context;
+      };
+    
+    switch(type->Type)
+    {
+        case TypeInfo::Integer:  definer(scope->Int); break;
+        case TypeInfo::Single:   definer(scope->Single); break;
+        case TypeInfo::Double:   definer(scope->Double); break;
+        case TypeInfo::Long:     definer(scope->Long); break;
+        case TypeInfo::String:   definer(scope->String); break;
+        case TypeInfo::UserType: definer(scope->Utype); break;
+    }
+    if(!HasTypeSuffix(name))
+        definer(scope->Utype); /* Explicit type: Add to Utypes,
+                                * so that it is matched when type suffix
+                                * is omitted.
+                                */
     return context;
 }
 
@@ -628,10 +626,10 @@ static void ImportSubScope(ScopeP& subscope, ScopeVarListType& tab, const T& act
 static void ImportSubScope(ScopeP& subscope, Scope::ScopeDef& def)
 {
     ImportSubScope(subscope, def.scalars,
-        const lambda void (TypeFlagSet& s) { s.is_global_scalar=true; } );
+        [] (TypeFlagSet& s) { s.is_global_scalar=true; } );
 
     ImportSubScope(subscope, def.arrays,
-        const lambda void (TypeFlagSet& s) { s.is_global_array=true; } );
+        [] (TypeFlagSet& s) { s.is_global_array=true; } );
 }
 
 class SubParamUsageAnalyzer: public stmt_visitor, public expr_visitor

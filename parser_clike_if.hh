@@ -9,7 +9,7 @@ public:
 };
 
 /* Only the if_p<> that has CPy in the else branch, can redefine an else branch */
-template<> template<typename A,typename B>
+/*template<>*/ template<typename A,typename B>
 class ElPa<A,B,CPy>
 {
     const IfPa<A,B,CPy>& if_p;

@@ -1,221 +1,3 @@
-//
-// clamp generated lambda templates
-// parser $Id: $
-// code generator $Id: $
-//
-
-namespace {
-template <typename T1, typename T2, typename T3>
-struct lambda_template_1_1_const
-{
-  T1 (lambda_template_1_1_const::*mFn) (T3)const;
-  T2 mContext1;
-
-  typedef T1 result_type;
-  typedef T2 context_type_1;
-  typedef T3 argument_type_1;
-  typedef T3 argument_type;
-
-  // Constructor
-  lambda_template_1_1_const (T1 (lambda_template_1_1_const::*fn) (T3)const, T2 c1)
-   : mFn(fn), mContext1 (c1)
-  { }
-
-  // Forwarding function
-  T1 operator() (T3 p1)const
-  {
-    return (this->*mFn)(p1);
-  }
-
-  T1 fn1 (T3)const;
-
-  T1 fn8 (T3)const;
-lambda_template_1_1_const() {}
-lambda_template_1_1_const& operator= (lambda_template_1_1_const const &b) {
-mFn = b.mFn;
-mContext1 = b.mContext1;
-return *this;
-}
-};
-template <typename T1, typename T2, typename T3, typename T4, typename T5>
-struct lambda_template_2_2_const
-{
-  T1 (lambda_template_2_2_const::*mFn) (T4, T5)const;
-  T2 mContext1;
-  T3 mContext2;
-
-  typedef T1 result_type;
-  typedef T2 context_type_1;
-  typedef T3 context_type_2;
-  typedef T4 argument_type_1;
-  typedef T5 argument_type_2;
-  typedef T4 first_argument_type;
-  typedef T5 second_argument_type;
-
-  // Constructor
-  lambda_template_2_2_const (T1 (lambda_template_2_2_const::*fn) (T4, T5)const, T2 c1, T3 c2)
-   : mFn(fn), mContext1 (c1), mContext2 (c2)
-  { }
-
-  // Forwarding function
-  T1 operator() (T4 p1, T5 p2)const
-  {
-    return (this->*mFn)(p1, p2);
-  }
-
-  T1 fn2 (T4, T5)const;
-
-  T1 fn3 (T4, T5)const;
-
-  T1 fn5 (T4, T5)const;
-
-  T1 fn6 (T4, T5)const;
-
-  T1 fn7 (T4, T5)const;
-lambda_template_2_2_const() {}
-lambda_template_2_2_const& operator= (lambda_template_2_2_const const &b) {
-mFn = b.mFn;
-mContext1 = b.mContext1;
-mContext2 = b.mContext2;
-return *this;
-}
-};
-template <typename T1, typename T2, typename T3, typename T4, typename T5, typename T6, typename T7, typename T8>
-struct lambda_template_5_2_const
-{
-  T1 (lambda_template_5_2_const::*mFn) (T7, T8)const;
-  T2 mContext1;
-  T3 mContext2;
-  T4 mContext3;
-  T5 mContext4;
-  T6 mContext5;
-
-  typedef T1 result_type;
-  typedef T2 context_type_1;
-  typedef T3 context_type_2;
-  typedef T4 context_type_3;
-  typedef T5 context_type_4;
-  typedef T6 context_type_5;
-  typedef T7 argument_type_1;
-  typedef T8 argument_type_2;
-  typedef T7 first_argument_type;
-  typedef T8 second_argument_type;
-
-  // Constructor
-  lambda_template_5_2_const (T1 (lambda_template_5_2_const::*fn) (T7, T8)const, T2 c1, T3 c2, T4 c3, T5 c4, T6 c5)
-   : mFn(fn), mContext1 (c1), mContext2 (c2), mContext3 (c3), mContext4 (c4), mContext5 (c5)
-  { }
-
-  // Forwarding function
-  T1 operator() (T7 p1, T8 p2)const
-  {
-    return (this->*mFn)(p1, p2);
-  }
-
-  T1 fn4 (T7, T8)const;
-lambda_template_5_2_const() {}
-lambda_template_5_2_const& operator= (lambda_template_5_2_const const &b) {
-mFn = b.mFn;
-mContext1 = b.mContext1;
-mContext2 = b.mContext2;
-mContext3 = b.mContext3;
-mContext4 = b.mContext4;
-mContext5 = b.mContext5;
-return *this;
-}
-};
-
-
-template <typename T1, typename T3>
-struct lambda_generator_1
-{
-  template <typename T2>
-  static lambda_template_1_1_const <T1, T2 &, T3>
-  generate(T2 &p1)
-  {
-    return lambda_template_1_1_const <T1, T2 &, T3> (&lambda_template_1_1_const <T1, T2 &, T3>::fn1, p1);
-  }
-};
-
-template <typename T1, typename T4, typename T5>
-struct lambda_generator_2
-{
-  template <typename T2, typename T3>
-  static lambda_template_2_2_const <T1, T2, T3, T4, T5>
-  generate(T2 p1, T3 p2)
-  {
-    return lambda_template_2_2_const <T1, T2, T3, T4, T5> (&lambda_template_2_2_const <T1, T2, T3, T4, T5>::fn2, p1, p2);
-  }
-};
-
-template <typename T1, typename T4, typename T5>
-struct lambda_generator_3
-{
-  template <typename T2, typename T3>
-  static lambda_template_2_2_const <T1, T2, T3, T4, T5>
-  generate(T2 p1, T3 p2)
-  {
-    return lambda_template_2_2_const <T1, T2, T3, T4, T5> (&lambda_template_2_2_const <T1, T2, T3, T4, T5>::fn3, p1, p2);
-  }
-};
-
-template <typename T1, typename T7, typename T8>
-struct lambda_generator_4
-{
-  template <typename T2, typename T3, typename T4, typename T5, typename T6>
-  static lambda_template_5_2_const <T1, T2, T3 &, T4 &, T5 &, T6 &, T7, T8>
-  generate(T2 p1, T3 &p2, T4 &p3, T5 &p4, T6 &p5)
-  {
-    return lambda_template_5_2_const <T1, T2, T3 &, T4 &, T5 &, T6 &, T7, T8> (&lambda_template_5_2_const <T1, T2, T3 &, T4 &, T5 &, T6 &, T7, T8>::fn4, p1, p2, p3, p4, p5);
-  }
-};
-
-template <typename T1, typename T4, typename T5>
-struct lambda_generator_5
-{
-  template <typename T2, typename T3>
-  static lambda_template_2_2_const <T1, T2, T3, T4, T5>
-  generate(T2 p1, T3 p2)
-  {
-    return lambda_template_2_2_const <T1, T2, T3, T4, T5> (&lambda_template_2_2_const <T1, T2, T3, T4, T5>::fn5, p1, p2);
-  }
-};
-
-template <typename T1, typename T4, typename T5>
-struct lambda_generator_6
-{
-  template <typename T2, typename T3>
-  static lambda_template_2_2_const <T1, T2, T3, T4, T5>
-  generate(T2 p1, T3 p2)
-  {
-    return lambda_template_2_2_const <T1, T2, T3, T4, T5> (&lambda_template_2_2_const <T1, T2, T3, T4, T5>::fn6, p1, p2);
-  }
-};
-
-template <typename T1, typename T4, typename T5>
-struct lambda_generator_7
-{
-  template <typename T2, typename T3>
-  static lambda_template_2_2_const <T1, T2, T3, T4, T5>
-  generate(T2 p1, T3 p2)
-  {
-    return lambda_template_2_2_const <T1, T2, T3, T4, T5> (&lambda_template_2_2_const <T1, T2, T3, T4, T5>::fn7, p1, p2);
-  }
-};
-
-template <typename T1, typename T3>
-struct lambda_generator_8
-{
-  template <typename T2>
-  static lambda_template_1_1_const <T1, T2 &, T3>
-  generate(T2 &p1)
-  {
-    return lambda_template_1_1_const <T1, T2 &, T3> (&lambda_template_1_1_const <T1, T2 &, T3>::fn8, p1);
-  }
-};
-
-} /* anonymous namespace */
-
 #include <stdint.h>
 #include <boost/regex.hpp>
 #include <string>
@@ -533,7 +315,7 @@ struct Table
     {
         return CreateCaseRule(handled, dontcareset,
                               false, plain_numbers,
-             lambda_generator_1<unsigned, unsigned>::generate(values)
+                              [this] (unsigned a) -> unsigned { return values[a]; }
                              );
     }
 };
@@ -555,13 +337,47 @@ static void TranslateTable(Table& tab)
     
     //size_t DataAmount = 0;
     
+    struct most_freq_test_type
+    {
+        IntType dummy, dummy2;
+        enum { test1, test2, testmul, testand, testor } test_type;
+
+        most_freq_test_type() { }
+        
+        typedef struct {} Test1Tag;
+        most_freq_test_type(IntType v,Test1Tag) : dummy(v),test_type(test1) { }
+        typedef struct {} Test2Tag;
+        most_freq_test_type(IntType v,Test2Tag) : dummy(v),test_type(test2) { }
+        typedef struct {} TestMulTag;
+        most_freq_test_type(IntType muls,IntType diffs,TestMulTag)
+            : dummy(muls),dummy2(diffs),test_type(testmul) { }
+        typedef struct {} TestAndTag;
+        most_freq_test_type(IntType ands,IntType diffs,TestAndTag)
+            : dummy(ands),dummy2(diffs),test_type(testand) { }
+        typedef struct {} TestOrTag;
+        most_freq_test_type(IntType ors,IntType diffs,TestOrTag)
+            : dummy(ors),dummy2(diffs),test_type(testor) { }
+
+        bool operator() (unsigned a,IntType val) const
+        {
+            switch(test_type)
+            {
+                case test1: return val == a + dummy;
+                case test2: return val == dummy;
+                case testmul: return val == a*dummy + dummy2;
+                case testand: return val == ( a*dummy2 ) & dummy;
+                case testor: return val == ( a*dummy2 ) | dummy;
+            }
+            return false;
+        }
+    };
+    
     hash_set<std::string> done_sets;
     for(;;)
     {
-        typedef lambda_template_2_2_const<bool, IntType, IntType, unsigned, IntType> Tester;
-    
         std::string most_freq_val;
-        Tester      most_freq_test;
+        most_freq_test_type most_freq_test;
+
         unsigned most_freq=0;
         
         {std::map<IntType, unsigned> offs_freqs;
@@ -576,11 +392,9 @@ static void TranslateTable(Table& tab)
             if(freq > most_freq)
             {
                 std::stringstream tmp; tmp << "index + " << value;
-                IntType dummy=0;
                 
                 most_freq_val  = tmp.str();
-                most_freq_test =
-                    lambda_generator_2<bool, unsigned, IntType>::generate(dummy, value);
+                most_freq_test = most_freq_test_type(value, most_freq_test_type::Test1Tag());
                 most_freq = freq;
             }
         }}
@@ -598,15 +412,32 @@ static void TranslateTable(Table& tab)
                 std::stringstream tmp; tmp << value;
                 IntType dummy=0;
                 most_freq_val  = tmp.str();
-                most_freq_test =
-                    lambda_generator_3<bool, unsigned, IntType>::generate(dummy, value);
+                most_freq_test = most_freq_test_type(value, most_freq_test_type::Test2Tag());
                 most_freq = freq;
             }
         }}
 
         ///*hash_set<std::string>&,
-        lambda_template_5_2_const<void, unsigned, Table &, unsigned &, std::string &, lambda_template_2_2_const<bool, IntType, IntType, unsigned, IntType>  &, const std::string &, lambda_template_2_2_const<bool, IntType, IntType, unsigned, IntType> > DoTesting =
-        lambda_generator_4<void, const std::string &, lambda_template_2_2_const<bool, IntType, IntType, unsigned, IntType> >::generate(size, tab, most_freq, most_freq_val, most_freq_test);
+        auto DoTesting =
+            [&,size]
+            (const std::string& val,
+             const most_freq_test_type& test)
+        {
+            //bool needs_check = (done_sets).find(val) != (done_sets).end();
+            
+            unsigned freq = 0;
+            for(unsigned a=0; a < size; ++a)
+            {
+                if(tab.handled[a]) continue;
+                if(test(a, tab.values[a])) ++freq;
+            }
+            if(freq > most_freq)
+            {
+                most_freq      = freq;
+                most_freq_val  = val;
+                most_freq_test = test;
+            }
+        };
         
         for(IntType diffs=-100; diffs<=100; ++diffs)
         for(IntType  muls=2; muls<=4; ++muls)
@@ -614,8 +445,7 @@ static void TranslateTable(Table& tab)
             std::stringstream s;
             s << "index * " << muls << " + " << diffs;
             DoTesting(s.str(),
-                      lambda_generator_5<bool, unsigned, IntType>::generate(muls, diffs)
-                     );
+                      most_freq_test_type(muls,diffs, most_freq_test_type::TestMulTag()));
         }
 #if 0
         for(IntType diffs=0; diffs<=60; ++diffs)
@@ -624,8 +454,7 @@ static void TranslateTable(Table& tab)
             std::stringstream s;
             s << "(index + " << diffs << ") & " << ands;
             DoTesting(s.str(),
-                      lambda_generator_6<bool, unsigned, IntType>::generate(diffs, ands)
-                     );
+                      most_freq_test_type(ands,diffs, most_freq_test_type::TestAndTag()));
         }
         for(IntType diffs=0; diffs<=60; ++diffs)
         for(IntType ors=1; ors<=256; ors<4 ? ++ors : ors<<=1)
@@ -633,8 +462,7 @@ static void TranslateTable(Table& tab)
             std::stringstream s;
             s << "(index + " << diffs << ") | " << ors;
             DoTesting(s.str(),
-                      lambda_generator_7<bool, unsigned, IntType>::generate(diffs, ors)
-                     );
+                      most_freq_test_type(ors,diffs, most_freq_test_type::TestOrTag()));
         }
 #endif
         
@@ -685,7 +513,8 @@ static void TranslateTable(Table& tab)
                 IfRangeSet tmp = 
                     CreateCaseRule(methods[b].coverage, covered_backup,
                                    true, methods[a].rule_type,
-                                   lambda_generator_8<const std::string &, unsigned>::generate(methods[b])
+                                   [&methods,b] (unsigned) -> const std::string&
+                                     { return methods[b].formula; }
                                   );
                 unsigned com = 0;
                 for(unsigned c=0; c<tmp.size(); ++c)
@@ -708,7 +537,7 @@ static void TranslateTable(Table& tab)
     std::string code;
     /*
     std::sort(ranges.begin(), ranges.end(),
-              const lambda bool(const IfRangeComparison&a, const IfRangeComparison& b)
+              [] (const IfRangeComparison&a, const IfRangeComparison& b)
               { return a.lower < b.lower; } );
     */
     
@@ -889,73 +718,3 @@ int main()
     std::puts("#include <stdint.h>");
     Find("static $T $N?[?$D?]?=?{?$A?}?;");
 }
-template <typename T1, typename T2, typename T3>
-T1 lambda_template_1_1_const<T1, T2, T3>::fn1 (T3 a)const
-{ return mContext1[a]; 
-
-
-}
-template <typename T1, typename T2, typename T3>
-T1 lambda_template_1_1_const<T1, T2, T3>::fn8 (T3)const
-{ return mContext1.formula; 
-
-
-}
-template <typename T1, typename T2, typename T3, typename T4, typename T5>
-T1 lambda_template_2_2_const<T1, T2, T3, T4, T5>::fn2 (T4 a, T5 val)const
-{
-                        if(mContext1){} // dummy
-                        return val == a + mContext2;
-                    
-
-
-}
-template <typename T1, typename T2, typename T3, typename T4, typename T5>
-T1 lambda_template_2_2_const<T1, T2, T3, T4, T5>::fn3 (T4, T5 val)const
-{
-                        if(mContext1){} // dummy
-                        return val == mContext2;
-                    
-
-
-}
-template <typename T1, typename T2, typename T3, typename T4, typename T5>
-T1 lambda_template_2_2_const<T1, T2, T3, T4, T5>::fn5 (T4 a, T5 val)const
-{ return val == ((a * mContext1) + mContext2); 
-
-
-}
-template <typename T1, typename T2, typename T3, typename T4, typename T5>
-T1 lambda_template_2_2_const<T1, T2, T3, T4, T5>::fn6 (T4 a, T5 val)const
-{ return val == ((a + mContext1) & mContext2); 
-
-
-}
-template <typename T1, typename T2, typename T3, typename T4, typename T5>
-T1 lambda_template_2_2_const<T1, T2, T3, T4, T5>::fn7 (T4 a, T5 val)const
-{ return val == ((a + mContext1) | mContext2); 
-
-
-}
-template <typename T1, typename T2, typename T3, typename T4, typename T5, typename T6, typename T7, typename T8>
-T1 lambda_template_5_2_const<T1, T2, T3, T4, T5, T6, T7, T8>::fn4 (T7 val, T8 test)const
-{
-            //bool needs_check = __ref(done_sets).find(val) != __ref(done_sets).end();
-            
-            unsigned freq = 0;
-            for(unsigned a=0; a < mContext1; ++a)
-            {
-                if(mContext2.handled[a]) continue;
-                if(test(a, mContext2.values[a])) ++freq;
-            }
-            if(freq > mContext3)
-            {
-                mContext3      = freq;
-                mContext4  = val;
-                mContext5 = test;
-            }
-        
-
-
-}
-

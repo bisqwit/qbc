@@ -1,4 +1,4 @@
-VERSION=0.5.1
+VERSION=0.6.0
 
 include Makefile.sets
 
@@ -6,7 +6,7 @@ all: qb qblib/libqblib.so
 
 ARCHFILES=\
 	qb.l \
-	parser.clamp \
+	parser.cc \
 	parser_lexiterator.hh \
 	parser.hh \
 	 parser_meat.hh \
@@ -18,7 +18,7 @@ ARCHFILES=\
 	  parser_clike_doforwhile.hh \
 	 parser_lambda.hh \
 	 parser_nonterminal.hh \
-	binding.clamp binding.hh \
+	binding.cc binding.hh \
 	symtables.cc symtables.hh \
 	lexer.hh tokens.cc tokens.hh \
 	\
@@ -37,18 +37,6 @@ ARCHFILES=\
 	dprintf.cc dprintf.hh \
 	tristate autoptr blocksetting \
 	\
-	clamp/bisq/clamp.y \
-	clamp/bisq/clamp_support.cc \
-	clamp/bisq/clamp_support.hh \
-	clamp/bisq/clamplex.h \
-	clamp/bisq/clamplex.lex \
-	clamp/bisq/CodeGen.cc \
-	clamp/bisq/CodeGen.hh \
-	clamp/bisq/Makefile \
-	clamp/bisq/index.html \
-	clamp/bisq/readme.txt \
-	\
-	constablecom/main.clamp \
 	constablecom/main.cc \
 	constablecom/hash.hh \
 	constablecom/range.hh \
@@ -108,7 +96,6 @@ ARCHFILES=\
 	doc/SourceLayout.txt \
 	doc/Gosub.txt \
 	doc/Error.txt \
-	doc/clamp.txt \
 	doc/Parser.txt \
 	doc/VarNames.txt \
 	obsolete/parser-spirit.cc \
@@ -162,24 +149,10 @@ LIBOBJS = \
 	qblib/fmopl.o
 
 qb: $(OBJS)
-	g++ $(CPPDEBUG) -o $@ $^
+	$(CXX) $(CPPDEBUG) -o $@ $^                   $(LDFLAGS) $(LDLIBS)
 
 qblib/libqblib.so: $(LIBOBJS)
-	g++ -shared -o $@ $(LIBOBJS) $(LIB_LDLIBS)
-
-parser.cpp: parser.clamp clamp/clamp
-	@rm -f "$@"
-	clamp/clamp "$<" "$@"
-	chmod -w "$@"
-
-binding.cpp: binding.clamp clamp/clamp
-	@rm -f "$@"
-	clamp/clamp "$<" "$@"
-	chmod -w "$@"
-
-clamp/clamp: FORCE
-	make -C clamp/bisq clamp
-	ln clamp/bisq/clamp -f clamp/clamp
+	$(CXX) -shared -o $@ $(LIBOBJS) $(LIB_LDLIBS) $(LDFLAGS)
 
 constablecom/constablecom: FORCE
 	make -C constablecom constablecom
@@ -195,7 +168,6 @@ clean:
 	rm -f qb.lex.cc
 	rm -f $(LIBOBJS)
 	make -C constablecom clean
-	make -C clamp/bisq clean
 distclean: clean
 	rm -f *~ core
 realclean: distclean
