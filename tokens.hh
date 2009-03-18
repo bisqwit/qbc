@@ -402,6 +402,7 @@ enum QBtoken
     PALETTE_USING,
     PEEK,
     PLAY,
+    PMAP,
     POINT,
     POKE,
     POS,
@@ -464,6 +465,7 @@ enum QBtoken
     WIDTH,
     WIDTH_F,
     WIDTH_LPRINT,
+    WINDOW,
     WRITE,
     XOR
 };

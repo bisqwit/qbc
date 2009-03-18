@@ -29,7 +29,7 @@
  *
  *   Virtual and non-virtual classes are supported.
  *
- * autoptr.hh version 1.3.10
+ * autoptr.hh version 1.3.11
  *
  * The difference to boost::shared_ptr<> is that
  * my autoptr does not keep two pointers around.
@@ -101,10 +101,9 @@ public:
 class ptrable
 {
     mutable unsigned long _ptr_ref_num;
-public:
-    /* These are not really public, but I don't know
-     * how to make them accessible to autoptr<> only.
-     */
+private:
+    template<typename> friend class autoptr;
+
     inline void _ptr_got_you() const
     {
      /* This ifdef is not really required, but it avoids
@@ -136,6 +135,9 @@ public:
     
     /* Copied element has no referrals, for the same reason. */
     ptrable(const ptrable &) : _ptr_ref_num(0) { }
+    
+    /* */
+    ptrable& operator=(const ptrable& ) { /* No changes to referrals */ return *this; }
     
     /* ptrable does not need to contain a virtual destructor,
      * because even though classes may be derived from ptrable,

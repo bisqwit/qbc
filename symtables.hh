@@ -5,6 +5,7 @@
 #include "autoptr"
 #include <map>
 #include <set>
+#include <vector>
 
 typedef autoptr<struct TypeInfo> TypeP;
 typedef autoptr<struct UserType> UtypeP;

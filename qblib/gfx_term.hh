@@ -46,15 +46,21 @@ public:
     virtual void ClearEntireScreen();
     virtual void ClearText(int firstline, int lastline);
     
-    virtual void ClearGFXport()
-    {
-        // does nothing
-    }
-
     void SizeChanged(const std::pair<int,int>& oldsize);
     void ReRenderVpage();
     void ScrollRegion(int firstline, int lastline, int direction);
 
+    virtual void ValidateColor(int color);
+
+    virtual void ClearGFXport() { } // nop
+    virtual void SetPalette(int index, int value)
+    {
+        /* TODO */
+    }
+    virtual void Hline(int,int,int,int) { B_ERROR(5); }
+    virtual void Vline(int,int,int,int) { B_ERROR(5); }
+    virtual int GetPixel(int,int) { B_ERROR(5); }
+    virtual void SetPixel(int,int,int) { B_ERROR(5); }
 };
 
 void Term_Init();

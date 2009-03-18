@@ -38,33 +38,39 @@ void B_StmtSCREEN(int mode,int color=-1,int apage=-1,int vpage=-1);
 
 /* Graphics */
 
+/* Note: Coordinates are passed as double, because the WINDOW
+ * statement can be used to scale the pixels.
+ */
 void B_StmtPALETTE(int index, int value);
 
-void B_StmtLINE(bool step1, int x1,int y1,
-                bool step2, int x2,int y2,
+void B_StmtLINE(bool step1, double x1,double y1,
+                bool step2, double x2,double y2,
                 int color=-1, int fill=-1, int style=-1);
 
-void B_StmtCIRCLE(bool step, int x,int y, int radius, int color=-1, int start=-1, int end=-1, double aspect=-1);
+void B_StmtCIRCLE(bool step, double x,double y, double radius, int color=-1, double start=-1, double end=-1, double aspect=-1);
 
-void B_StmtPSET(bool step, int x,int y, int color=-1);
-void B_StmtPRESET(bool step, int x,int y, int color=-1);
-int B_FuncPOINT(int x,int y);
+void B_StmtPSET(bool step, double x,double y, int color=-1);
+void B_StmtPRESET(bool step, double x,double y, int color=-1);
+int B_FuncPOINT(double x,double y);
 int B_FuncPOINT(int whattoreport);
 
-void B_StmtPAINT(bool step, int x,int y, int paint=-1,         int border=-1,int background=-1);
-void B_StmtPAINT(bool step, int x,int y, const BAS_STR& paint, int border=-1,int background=-1);
+void B_StmtPAINT(bool step, double x,double y, int paint=-1,         int border=-1);
+void B_StmtPAINT(bool step, double x,double y, const BAS_STR& paint, int border=-1, const BAS_STR& background = "");
 
 template<typename Data>
 void B_StmtPALETTE_USING(Data& data);
 
 template<typename Data>
-void B_StmtPUT(bool step, int x,int y, Data& data, int putstyle=-1);
+void B_StmtPUT(bool step, double x,double y, Data& data, int putstyle=-1);
 
 template<typename Data>
-void B_StmtGET(bool step1, int x1,int y1,
-               bool step2, int x2,int y2, Data& data);
+void B_StmtGET(bool step1, double x1,double y1,
+               bool step2, double x2,double y2, Data& data);
 
 void B_StmtDRAW(const BAS_STR& commands);
+
+void B_StmtWINDOW(bool screen, double x1,double y1, double x2,double y2);
+void B_StmtWINDOW();
 
 void B_RerenderTextScreen();
 

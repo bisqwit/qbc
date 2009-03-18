@@ -74,3 +74,47 @@ void B_DummyLoop(unsigned long n_iterations)
      */
     usleep(n_iterations * 100);
 }
+
+const BAS_STR B_FuncVARPTR_S(int typetag, unsigned long offs)
+{
+    BAS_STR result;
+    result += (char)typetag;
+    for(unsigned n=0; n<sizeof(offs); ++n)
+    {
+        result += (char)( (offs >> (n*8)) & 0xFF );
+    }
+    return result;
+}
+
+long double VARPTR_ReadNum(const char* s)
+{
+    unsigned long offs = 0;
+    for(unsigned n=0; n<sizeof(offs); ++n)
+    {
+        offs |= ((unsigned long)((unsigned char)s[n+1])) << (n*8);
+    }
+    switch(s[0])
+    {
+        case VARPTR_TAG_INT: return *reinterpret_cast<const BAS_INT*>(offs);
+        case VARPTR_TAG_SGN: return *reinterpret_cast<const BAS_SGN*>(offs);
+        case VARPTR_TAG_DBL: return *reinterpret_cast<const BAS_DBL*>(offs);
+        case VARPTR_TAG_LNG: return *reinterpret_cast<const BAS_LNG*>(offs);
+        default: B_ERROR(5);
+    }
+    return 0;
+}
+
+const BAS_STR& VARPTR_ReadStr(const char* s)
+{
+    unsigned long offs = 0;
+    for(unsigned n=0; n<sizeof(offs); ++n)
+    {
+        offs |= ((unsigned long)((unsigned char)s[n+1])) << (n*8);
+    }
+    switch(s[0])
+    {
+        case VARPTR_TAG_STR: break;
+        default: B_ERROR(5);
+    }
+    return *reinterpret_cast<const BAS_STR*>(offs);
+}

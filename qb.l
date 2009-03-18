@@ -334,6 +334,8 @@ CLS        Return CLS;
 WIDTH      Return WIDTH;
 "WIDTH LPRINT" Return WIDTH_LPRINT;
 WIDTH\ +\# Return WIDTH_F;
+WINDOW     Return WINDOW;
+PMAP       Return PMAP;
 
 	/* Other */
 BEEP       Return BEEP;

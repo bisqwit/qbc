@@ -47,6 +47,7 @@ tokcase(POS,          "(X)"); // TODO: param can be ignored
 tokcase(SCREEN,       "(N,N,N)"
                       "|"
                       "(N,N)");
+tokcase(PMAP,         "(N,N)");
 
 tokcase(INSTR,        "(N,S,S)"
                       "|"

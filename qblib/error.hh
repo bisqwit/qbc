@@ -19,11 +19,6 @@ typedef struct { void* resumespot;
                  int line, col;
                } B_ERROR_PACKET;
 
-extern void* ErrorHandler;
-extern void* ActualResumeSpot;
-extern void* StartResumingSpot;
-extern int B_ERR_VALUE, B_ERL_VALUE;
-
 static void* const ResumeRepeatKind = ((void*)(0UL));
 static void* const ResumeNextKind   = ((void*)(1UL));
 
@@ -55,6 +50,12 @@ static void* const ResumeNextKind   = ((void*)(1UL));
 
 
 extern "C" {
+
+extern void* ErrorHandler;
+extern void* ActualResumeSpot;
+extern void* StartResumingSpot;
+extern int B_ERR_VALUE, B_ERL_VALUE;
+
 void B_RESUME_FAILTEST();
 void B_RESUME_Init();
 void B_RESUMENEXT_Init();

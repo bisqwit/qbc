@@ -119,57 +119,52 @@ void B_StmtSCREEN(int mode,int color,int apage,int vpage)
         int cm=0, pm=0;   // color mode, palette mode
         int p=0; // pages
         
+        unsigned cpmode = 0;
+        
         switch(mode)
         {
             case 1:
                 // pal: 0x00,0x3B,0x3D,0x3F
-                w=40; h=25; xs=320; ys=200; fc=3; bc=0; p=1; break;
+                w=40; h=25; xs=320; ys=200; fc=3; bc=0; p=1; cpmode = CM_CGA + PM_EGA; break;
             case 2:
                 // pal: 0x00,0x3F
-                w=80; h=25; xs=640; ys=200; fc=1; bc=0; p=1; break;
+                w=80; h=25; xs=640; ys=200; fc=1; bc=0; p=1; cpmode = CM_Mono + PM_EGA; break;
             case 3:
-                w=80; h=25; xs=720; ys=348; fc=1; bc=0; p=2; break;
+                w=80; h=25; xs=720; ys=348; fc=1; bc=0; p=2; cpmode = CM_Mono + PM_Mono; break;
             case 4:
-                w=80; h=25; xs=640; ys=400; fc=1; bc=0; p=1; break;
+                w=80; h=25; xs=640; ys=400; fc=1; bc=0; p=1; cpmode = CM_Mono + PM_EGA; break;
             case 7:
-                w=40; h=25; xs=320; ys=200; fc=15;bc=0; p=8; break;
+                w=40; h=25; xs=320; ys=200; fc=15;bc=0; p=8; cpmode = CM_EGA + PM_EGA; break;
             case 8:
-                w=80; h=25; xs=640; ys=200; fc=15;bc=0; p=4; break;
+                w=80; h=25; xs=640; ys=200; fc=15;bc=0; p=4; cpmode = CM_EGA + PM_EGA; break;
             case 9:
                 // color mapping: 0123 -> 0145
-                w=80; h=25; xs=640; ys=350; fc=15;bc=0; p=2; break;
+                w=80; h=25; xs=640; ys=350; fc=15;bc=0; p=2; cpmode = CM_EGA + PM_EGA64; break;
             case 10:
                 // pal: 0,8,0,0,24,24,0,0,0,8,0,0,0,24,0,0
                 // color mapping: 0123 -> 0145
-                w=80; h=25; xs=640; ys=350; fc=3; bc=0; p=2; break;
+                w=80; h=25; xs=640; ys=350; fc=3; bc=0; p=2; cpmode = CM_S10 + PM_S10; break;
             case 11:
                 // pal: 0,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,0
-                w=80; h=30; xs=640; ys=480; fc=1; bc=0; p=1; break;
+                w=80; h=30; xs=640; ys=480; fc=1; bc=0; p=1; cpmode = CM_Mono + PM_VGA; break;
             case 12:
                 // pal: 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16
-                w=80; h=30; xs=640; ys=480; fc=15;bc=0; p=1; break;
+                w=80; h=30; xs=640; ys=480; fc=15;bc=0; p=1; cpmode = CM_EGA + PM_VGA; break;
             case 13:
                 // pal: 256 colors
-                w=40; h=25; xs=320; ys=200; fc=15;bc=0; p=1; break;
+                w=40; h=25; xs=320; ys=200; fc=15;bc=0; p=1; cpmode = CM_S13 + PM_VGA; break;
             default:
                 B_ERROR(5); // Illegal function call
         }
         
-        /*
         GraphicScreen* gfx = dynamic_cast<GraphicScreen*>(CurScreen);
         if(!gfx) { delete CurScreen; CurScreen = gfx = new GraphicScreen; }
         
-        gfx->SetGFXresolution(xs,ys, p);
+        gfx->SetGFXresolution(xs,ys, cpmode);
+        gfx->SetPages(p);
         gfx->SetWinSize(std::pair<int,int>(w,h), false);
         gfx->SetColor(fc,bc);
-        */
     }
-    // SCREEN 0: 40 x 25, 40 x 43, 40 x 50, 80 x 25, 80 x 43, or 80 x 50 text
-    // 64 colors assigned to any of 16 attributes (with EGA or VGA)
-    // Depending on the text resolution and adapter, 8 video memory pages
-    //      (0-7), 4 pages (0-3), 2 pages (0-1), or 1 page (0)
-    
-    // SCREEN 1: 320x200 gfx, 40x25
     
     CurScreen->SetWinSize(oldwidth, true); // try to approximate the same size
     if(apage >= 0) CurScreen->SetAPage(apage);
@@ -232,4 +227,64 @@ void B_StmtLOCATE(int row,int col)
 void B_ScreenPOKE(int x,int y, int colorflag, int value)
 {
     CurScreen->ScreenPOKE(x,y,colorflag,value);
+}
+
+
+void B_StmtPALETTE(int index, int value)
+{
+    CurScreen->SetPalette(index, value);
+}
+
+void B_StmtLINE(bool step1, double x1,double y1,
+                bool step2, double x2,double y2,
+                int color, int fill, int style)
+{
+    std::pair<int,int> coord1 = CurScreen->TranslateCoord(step1,x1,y1);
+    std::pair<int,int> coord2 = CurScreen->TranslateCoord(step2,x2,y2);
+
+    if(color==-1) color=CurScreen->GetFGC();
+    
+    if(fill==1)
+        CurScreen->Rectangle(coord1.first,coord1.second,
+                             coord2.first,coord2.second,
+                             color,style);
+    else if(fill==2)
+        CurScreen->FilledRectangle(coord1.first,coord1.second,
+                                   coord2.first,coord2.second,
+                                   color);
+    else
+        CurScreen->Line(coord1.first,coord1.second,
+                        coord2.first,coord2.second,
+                        color,style);
+}
+
+void B_StmtCIRCLE(bool step, double x,double y, double radius, int color, double start, double end, double aspect)
+{
+    std::pair<int,int> coord = CurScreen->TranslateCoord(step,x,y);
+    int scaled_radius = radius;
+    Screen::CircleRenderer r(coord.first,coord.second, scaled_radius, CurScreen);
+    if(start  != -1) r.SetBeginAngle(start);
+    if(end    != -1) r.SetEndAngle(end);
+    if(aspect != -1) r.SetAspect(aspect);
+    if(color==-1) color=CurScreen->GetFGC();
+    r.Render(color);
+}
+
+void B_StmtPSET(bool step,double x,double y, int color)
+{
+    if(color==-1) color=CurScreen->GetFGC();
+    std::pair<int,int> coord = CurScreen->TranslateCoord(step,x,y);
+    CurScreen->SetPixel(coord.first,coord.second, color);
+}
+
+void B_StmtPRESET(bool step,double x,double y, int color)
+{
+    if(color == -1) color = CurScreen->GetBGC();
+    B_StmtPSET(step,x,y, color);
+}
+
+int B_FuncPOINT(double x,double y)
+{
+    std::pair<int,int> coord = CurScreen->TranslateCoord(false,x,y);
+    return CurScreen->GetPixel(coord.first,coord.second);
 }

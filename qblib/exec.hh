@@ -18,6 +18,41 @@ void B_StmtBEEP();
 
 void B_DummyLoop(unsigned long n_iterations);
 
+const BAS_STR B_FuncVARPTR_S(int typetag, unsigned long offs);
+
+long double VARPTR_ReadNum(const char* s);
+const BAS_STR& VARPTR_ReadStr(const char* s);
+
 }
+
+template<typename T>
+static inline int B_FuncVARSEG(const T& t)
+    { return 0; }
+
+template<typename T>
+static inline unsigned long B_FuncVARPTR(const T& t)
+    { return reinterpret_cast<unsigned long>(&t); }
+
+#define VARPTR_LENGTH (1 + (sizeof(unsigned long)))
+
+#define VARPTR_TAG_INT 2
+static inline const BAS_STR B_FuncVARPTR_S(const BAS_INT& s)
+  { return B_FuncVARPTR_S(VARPTR_TAG_INT, B_FuncVARPTR(s)); }
+
+#define VARPTR_TAG_SGN 4
+static inline const BAS_STR B_FuncVARPTR_S(const BAS_SGN& s)
+  { return B_FuncVARPTR_S(VARPTR_TAG_SGN, B_FuncVARPTR(s)); }
+
+#define VARPTR_TAG_DBL 8
+static inline const BAS_STR B_FuncVARPTR_S(const BAS_DBL& s)
+  { return B_FuncVARPTR_S(VARPTR_TAG_DBL, B_FuncVARPTR(s)); }
+
+#define VARPTR_TAG_LNG 20
+static inline const BAS_STR B_FuncVARPTR_S(const BAS_LNG& s)
+  { return B_FuncVARPTR_S(VARPTR_TAG_LNG, B_FuncVARPTR(s)); }
+
+#define VARPTR_TAG_STR 3
+static inline const BAS_STR B_FuncVARPTR_S(const BAS_STR& s)
+  { return B_FuncVARPTR_S(VARPTR_TAG_STR, B_FuncVARPTR(s)); }
 
 #endif

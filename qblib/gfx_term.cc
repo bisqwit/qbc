@@ -245,10 +245,15 @@ void TerminalScreen::OutS(const char* buffer, size_t nbytes)
 
 void TerminalScreen::SetColor(int fg, int bg, int border)
 {
-    if(fg > 15 || bg > 15) B_ERROR(5); // illegal function call
+    //if(fg > 15 || bg > 15) B_ERROR(5); // illegal function call
     if(fg >= 0) fgc = fg;
     if(bg >= 0) bgc = bg;
     SLsmg_set_color(fgc + (bgc*16));
+}
+
+void TerminalScreen::ValidateColor(int color)
+{
+    if(color > 15 || color < 0) B_ERROR(5); // illegal function call
 }
 
 void TerminalScreen::ClearEntireScreen()

@@ -167,6 +167,7 @@ case PALETTE: return "PALETTE";
 case PALETTE_USING: return "PALETTE USING";
 case PEEK: return "PEEK";
 case PLAY: return "PLAY";
+case PMAP: return "PMAP";
 case POINT: return "POINT";
 case POKE: return "POKE";
 case POS: return "POS";
@@ -229,6 +230,7 @@ case WAIT: return "WAIT";
 case WIDTH: return "WIDTH";
 case WIDTH_F: return "WIDTH_F";
 case WIDTH_LPRINT: return "WIDTH LPRINT";
+case WINDOW: return "WINDOW";
 case WRITE: return "WRITE";
 case XOR: return "XOR";
     }

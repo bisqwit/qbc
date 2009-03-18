@@ -26,7 +26,9 @@ tokcase(ERROR,    "N");
 tokcase(LOCATE,   "n?,n?,n?,n?,n");  // row,col, cursor_{vis,start,stop}
 tokcase(SCREEN,   "n?,n?,n?,n");     // mode,colorswitch,apage,vpage
 tokcase(COLOR,    "n?,n?,n");        // fg,bg,border
-tokcase(PAINT,    "P?,x?,n?,s");     // coord, pattern/paint, bordercolor, background
+tokcase(PAINT,    "P,S?,n?,s"
+                  "|"
+                  "P?,n?,n"); // coord, pattern/paint, bordercolor, background
 tokcase(CIRCLE,   "P,N?,n?,n?,n?,n"); // coord, radius, color, start, end, aspect
 tokcase(PSET,     "P?,n"); //coord,color
 tokcase(PRESET,   "P?,n");
@@ -49,7 +51,8 @@ tokcase(WIDTH_F,  "N");
 tokcase(WIDTH,    "S,N"
                   "|"
                   "n?,n");
-
+tokcase(WINDOW,   "zs C-C"
+                  "|");
 
      /* event commands */
 tokcase(PLAY,     "ZK"

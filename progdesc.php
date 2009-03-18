@@ -219,7 +219,7 @@ can be found in the source package in the doc/ directory.
 
 ", '1. Requirements' => "
 
-At least these GNU tools are required: flex, gcc, make.<br>
+At least these GNU tools are required: flex, bison, gcc, make, libslang and libSDL.<br>
 Intel compiler ICC is also required, due to C++0X lambda expressions that are used..<br>
 boost::regex and boost::smart_ptr are also required.
 

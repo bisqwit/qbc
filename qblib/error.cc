@@ -85,6 +85,7 @@ static const char* const ErrorMessages[] =
     "Deadlock", //77,
     
     "Too many open files", // 78 (QBC)
+    "Stack overflow", // 79 (QBC)
 };
 
 void* ErrorHandler = 0;
