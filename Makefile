@@ -119,6 +119,8 @@ CPPFLAGS += -DHAS_YM3526=0
 CPPFLAGS   += `sdl-config --cflags`
 LIB_LDLIBS += `sdl-config --libs` -lslang
 
+CXXFLAGS += -g
+
 OBJS = \
 	qb.lex.o parser.o expr.o binding.o stringfun.o \
 	tokens.o stmt.o basfun.o symtables.o compile.o \
