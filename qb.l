@@ -302,6 +302,7 @@ FILES      Return FILES;
 CHDIR      Return CHDIR;
 MKDIR      Return MKDIR;
 RMDIR      Return RMDIR;
+FIELD      Return FIELD;
 
 	/* Other I/O stuff */
 "LINE INPUT"  Return LINEINPUT;

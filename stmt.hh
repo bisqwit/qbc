@@ -193,6 +193,16 @@ public:
     virtual void ForEachSubExpr(expr_visitor& func);
 };
 
+class stmt_field: public stmt // FIELD
+{
+public:
+    exprp target; // file number
+    std::list<std::pair<exprp/*width*/, exprp/*target*/> > params;
+public:
+    stmt_field(const LexLocation& ll, exprp p) : stmt(ll), target(p) { }
+    void AddParam(exprp w, exprp t) { params.push_back(std::make_pair(w,t) ); }
+};
+
 class stmt_print: public stmt // PRINT, LPRINT, PRINT #, WRITE #, PRINT USING.
 {
 public:

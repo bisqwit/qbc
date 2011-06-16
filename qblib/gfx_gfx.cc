@@ -103,8 +103,8 @@ void GraphicScreen::SetGFXresolution(int xs,int ys, unsigned cpmode)
              *   F8..FF: black
              */
             for(unsigned n=1; n<16; ++n) mode13palette[n] = egacolors[n];
-            for(unsigned n=17; n<32; ++n) { int gray = (n-16)*255/15;
-                                            SDL_Color c = { gray,gray,gray, 0 };
+            for(unsigned n=17; n<32; ++n) { int gray = (n-16)*255/15; Uint8 g=gray;
+                                            SDL_Color c = { g,g,g, 0 };
                                             mode13palette[n] = c; }
             for(unsigned n=32, lightness=0; lightness<3; ++lightness)
                 for(unsigned whiteness=0; whiteness<3; ++whiteness)

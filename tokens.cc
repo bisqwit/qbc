@@ -89,6 +89,7 @@ case EXITFOR: return "EXITFOR";
 case EXITFUNCTION: return "EXITFUNCTION";
 case EXITSUB: return "EXITSUB";
 case EXP: return "EXP";
+case FIELD: return "FIELD";
 case FILEATTR: return "FILEATTR";
 case FILENUM: return "#n";
 case FILES: return "FILES";

@@ -324,6 +324,7 @@ enum QBtoken
     EXITFUNCTION,
     EXITSUB,
     EXP,
+    FIELD,
     FILEATTR,
     FILENUM,
     FILES,

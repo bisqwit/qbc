@@ -417,7 +417,7 @@ static void TranslateTable(Table& tab)
             }
         }}
 
-        ///*hash_set<std::string>&,
+        ///*std::set<std::string>&,
         auto DoTesting =
             [&,size]
             (const std::string& val,

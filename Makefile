@@ -119,7 +119,7 @@ CPPFLAGS += -DHAS_YM3526=0
 CPPFLAGS   += `sdl-config --cflags`
 LIB_LDLIBS += `sdl-config --libs` -lslang
 
-CXXFLAGS += -g
+CXXFLAGS += -g -std=gnu++0x
 
 OBJS = \
 	qb.lex.o parser.o expr.o binding.o stringfun.o \
@@ -148,7 +148,8 @@ LIBOBJS = \
 	qblib/stream.o \
 	qblib/stringfun.o \
 	qblib/time.o \
-	qblib/fmopl.o
+	qblib/fmopl.o \
+	qblib/Blip_Buffer.o
 
 qb: $(OBJS)
 	$(CXX) $(CPPDEBUG) -o $@ $^                   $(LDFLAGS) $(LDLIBS)

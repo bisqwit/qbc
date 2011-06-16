@@ -35,7 +35,7 @@ public:
     }
     const iterator& pos() const { return cur; }
     void revert(iterator i) { cur=i; if(!eof()) info = cur.GetInfo(); }
-    
+
     template<typename ActionT>
     void act(const ActionT& act, const iterator& begin, const iterator& end)
     {
@@ -45,10 +45,10 @@ public:
 #endif
         act(begin,end);
     }
-    
+
     const LocT GetLoc() const { return cur.GetLoc(); }
     const InfoT& GetInfo() const { return info; }
-    
+
 private:
     iterator cur,last;
     InfoT info;
@@ -65,7 +65,7 @@ class parser
 {
 public:
     typedef DerivedT embed_t;
-    
+
     DerivedT& derived()
     {
         return *static_cast<DerivedT*>(this);
@@ -75,24 +75,24 @@ public:
     {
         return *static_cast<DerivedT const*>(this);
     }
-    
+
     template<typename ActionT>
     Actn<DerivedT,ActionT> operator[] (const ActionT& func) const
     {
         return Actn<DerivedT,ActionT> (derived(), func);
     }
-    
+
     Expecter<DerivedT> expected() const
     {
         return Expecter<DerivedT> (derived());
     }
-    
+
     template<typename ScannerT>
     bool parse(ScannerT& scan) const
     {
         return derived().parse(scan);
     }
-    
+
     /* */
     //static const std::string what() { return "something"; }
 
@@ -121,7 +121,7 @@ public:
     InvalidateAction() : msg()                      { }
     InvalidateAction(const char*s) : msg(s)         { }
     InvalidateAction(const std::string& s) : msg(s) { }
-    
+
     const std::string what() const { return msg.empty()?"Parse error":msg; }
 };
 
@@ -134,7 +134,7 @@ class Actn: public parser<Actn<ParserT,ActionT> >
 public:
     Actn(const ParserT& p, const ActionT& a)
         : base_t(),opt(p.derived()),act(a) { }
-    
+
     template<typename ScannerT>
     bool parse(ScannerT& scan) const
     {

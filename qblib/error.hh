@@ -69,8 +69,8 @@ void B_RESUME_Dispatch() __attribute((noreturn));
 #define B_StmtERROR(code) do { /*throw "ERROR";*/ B_ERR_VALUE=(code); throw B_ErrorEv(); } while(0)
 #define B_ERROR(code) B_StmtERROR(code)
 
-#define ON_ERROR_GOTO(label) ErrorHandler=&&label
-#define ON_ERROR_GOTO_NOWHERE() ErrorHandler=0
+#define ON_ERROR_GOTO(label)    ErrorHandler = &&label
+#define ON_ERROR_GOTO_NOWHERE() ErrorHandler = 0
 
 void* B_ERROR_Init(const B_ERROR_PACKET& err);
 int B_ERROR_TranslateErrno();

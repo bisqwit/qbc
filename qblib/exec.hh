@@ -55,4 +55,6 @@ static inline const BAS_STR B_FuncVARPTR_S(const BAS_LNG& s)
 static inline const BAS_STR B_FuncVARPTR_S(const BAS_STR& s)
   { return B_FuncVARPTR_S(VARPTR_TAG_STR, B_FuncVARPTR(s)); }
 
+/* QB64 uses BYTE=1, INT64=5, FLOAT=6, BIT=64+n , but for now we don't support them */
+
 #endif

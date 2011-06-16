@@ -1,11 +1,10 @@
 #ifndef bqtHashHH
 #define bqtHashHH
-
 /* Set to 0 if you have compilation problems
  * with hash_set or hash_map
  */
 #ifndef USE_HASHMAP
-#define USE_HASHMAP 1
+#define USE_HASHMAP 0
 #endif
 
 
@@ -14,8 +13,8 @@
 #include <string>
 #include <utility>
 
-#include <ext/hash_map>
-#include <ext/hash_set>
+#include <tr1/unordered_map>
+#include <tr1/unordered_set>
 using namespace __gnu_cxx;
 
 using std::basic_string;
@@ -29,15 +28,20 @@ struct BitSwapHashFon
   }
 };
 
-namespace __gnu_cxx
-{
+namespace BisqHash {
+  template<typename T>
+  struct hash
+  {
+    size_t operator() (const T& t) const { return t; }
+  };
+  
   template<typename T>
   struct hash<basic_string<T> >
   {
     size_t operator() (const basic_string<T> &s) const
     {
         unsigned h=0;
-        for(unsigned a=0,b=s.size(); a<b; ++a)
+        for(size_t a=0,b=s.size(); a<b; ++a)
         {
             unsigned c = s[a];
             c=h^c;
@@ -46,14 +50,14 @@ namespace __gnu_cxx
         return h;
     }
   };
-  
+#if 1
 #ifndef WIN32
   template<> struct hash<std::wstring>
   {
     size_t operator() (const std::wstring &s) const
     {
         unsigned h=0;
-        for(unsigned a=0,b=s.size(); a<b; ++a)
+        for(size_t a=0,b=s.size(); a<b; ++a)
         {
             unsigned c = s[a];
             c=h^c;
@@ -63,7 +67,6 @@ namespace __gnu_cxx
     }
   };
 #endif
-
   template<> struct hash<wchar_t>
   {
     size_t operator() (wchar_t n) const
@@ -79,6 +82,7 @@ namespace __gnu_cxx
         return (n * 33818641UL);
     }
   };
+#endif
   template<> struct hash<unsigned long long>
   {
     size_t operator() (unsigned long long n) const
@@ -96,6 +100,19 @@ namespace __gnu_cxx
      }
   };
 }
+
+template<typename K,typename V>
+class hash_map: public std::tr1::unordered_map<K,V, BisqHash::hash<K> >
+{
+};
+template<typename K>
+class hash_set: public std::tr1::unordered_set<K, BisqHash::hash<K> >
+{
+};
+//#define hash_map std::tr1::unordered_map
+//#define hash_set std::tr1::unordered_set
+
+
 
 #else
 

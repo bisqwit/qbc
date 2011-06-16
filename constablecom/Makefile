@@ -11,6 +11,8 @@ ARCHFILES=\
 	rangeset.hh rangeset.tcc \
         Makefile.sets progdesc.php COPYING
 		
+CXXFLAGS += -std=c++0x
+
 LDLIBS += -lboost_regex
 
 constablecom: main.o
