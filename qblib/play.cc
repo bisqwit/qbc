@@ -4,6 +4,7 @@
 #include "play.hh"
 #include "error.hh"
 #include "exec.hh"
+#include "stream.hh"
 
 #include "Blip_Buffer.h"
 
@@ -195,6 +196,7 @@ namespace
                             case 'L': case 'l': Rhythm = 8; break;
                             default: B_ERROR(5);
                         }
+                        break;
                     case 'N': case 'n':
                         ++ParsePosition;
                         Notenum = (int) ParseNumber();
@@ -375,4 +377,18 @@ void B_StmtPLAY(const BAS_STR& pattern, const BAS_STR& p2, const BAS_STR& p3)
     parsers[1].Feed(p2);
     parsers[2].Feed(p3);
     IteratePlay();
+}
+
+void B_StmtSOUND(int freq, int duration/*PIT ticks*/)
+{
+}
+
+void B_StmtNOISE(int mode/*0..7*/, int volume/*0..15*/, int duration/*PIT ticks*/)
+{
+}
+
+void B_StmtBEEP()
+{
+    //GET_STDOUT() << char(7);
+    B_StmtSOUND(400, 6);
 }

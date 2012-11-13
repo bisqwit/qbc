@@ -13,6 +13,8 @@ tokcase(TIME_S,   "=S");
 tokcase(DATE_S,   "=S");
 tokcase(CLEAR,    "n?,n?,n");
 tokcase(BEEP,     "");
+tokcase(NOISE,    "n,n,n");
+tokcase(SOUND,    "n,n");
 
 tokcase(KILL,     "S");
 tokcase(FILES,    "s");

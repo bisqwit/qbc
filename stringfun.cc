@@ -4,15 +4,15 @@
 
 const std::string RTrim(const std::string& b, char with)
 {
-    unsigned size = b.size();
+    std::string::size_type size = b.size();
     while(size > 0 && b[size-1] == with)--size;
     return b.substr(0, size);
 }
 
 const std::string LTrim(const std::string& b, char with)
 {
-    unsigned strip=0;
-    for(unsigned a=0; a<b.size() && b[a]==with; ++a)++strip;
+    std::string::size_type strip=0;
+    for(std::string::size_type a=0; a<b.size() && b[a]==with; ++a)++strip;
     return b.substr(strip);
 }
 
@@ -45,16 +45,14 @@ const std::string Trim(const std::string& s)
 const std::string LCase(const std::string& s)
 {
     std::string result = s;
-    for(unsigned a=0; a<result.size(); ++a)
-        result[a] = std::tolower(result[a]);
+    for(auto& c: result) c = std::tolower(c);
     return result;
 }
 
 const std::string UCase(const std::string& s)
 {
     std::string result = s;
-    for(unsigned a=0; a<result.size(); ++a)
-        result[a] = std::toupper(result[a]);
+    for(auto& c: result) c = std::toupper(c);
     return result;
 }
 

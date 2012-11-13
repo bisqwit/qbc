@@ -37,7 +37,7 @@ class expr: public ptrable
 public:
     expr();
     virtual ~expr();
-    
+
     tristate is_num() const;
     tristate is_string() const;
     virtual TypeP GetType() const = 0;
@@ -66,7 +66,7 @@ public:
 
     virtual TypeP GetType() const { return TypeStr; }
     virtual bool is_const() const  { return true; }
-    
+
     const std::string& get() const { return value; }
 
     virtual void Compile(ExprCompileDefs defs);
@@ -139,7 +139,7 @@ public:
 class expr_binary: public expr
 {
 public:
-    QBtoken token; 
+    QBtoken token;
     exprp p0, p1;
 public:
 	expr_binary(QBtoken tok, exprp a, exprp b) : token(tok), p0(a), p1(b) { }
@@ -165,7 +165,7 @@ public:
     expr_label(long long int i) : label(i) { }
 
     virtual TypeP GetType() const { return 0; }
-    
+
     long double get_label() const { return label; }
 
     virtual void Compile(ExprCompileDefs defs);
@@ -184,11 +184,11 @@ public:
     expr_userfun(const std::string& n,
                  TypeP t,
                  const std::vector<exprp>& p) : name(n), type(t), params(p) { }
-    
+
     const std::string& getname() const { return name; }
-    
+
     virtual TypeP GetType() const { return type; }
-    
+
     friend class expr_var;
 
     virtual void Compile(ExprCompileDefs defs);
@@ -218,7 +218,7 @@ public:
     void set_params(const std::vector<exprp>& p) { params=p; }
     void set_lvalue_map(const std::vector<bool>& l) { lvaluemap=l; }
     void set_pattern(const std::string& p) { pattern=p; }
-    
+
     virtual TypeP GetType() const;
 
     virtual exprp optimized();
@@ -250,11 +250,11 @@ public:
     void set_params(const std::vector<exprp>& p) { params=p; }
     void set_lvalue_map(const std::vector<bool>& l) { lvaluemap=l; }
     void set_pattern(const std::string& p) { pattern=p; }
-    
+
     QBtoken GetToken() const { return token; }
     exprp   GetParam(int n=0) const { return n < params.size() ? params[n] : (exprp)0; }
     exprp&  GetParamRef(int n=0) { return params[n]; }
-    
+
     virtual TypeP GetType() const { return TypeStr; }
 
     virtual exprp optimized();
@@ -337,27 +337,27 @@ public:
     expr_var(const std::string& n)
         : name(n), indexes(), array_as_whole(false),
           member(), type() { }
-    
+
     virtual TypeP GetType() const { return type; }
     virtual bool is_const() const { return false; }
-    
+
     void addindex(exprp p) { indexes.push_back(p); }
     void addmember(autoptr<expr_var> m) { member = m; }
-    
+
     bool hasmember() const { return member; }
     bool hasindexes() const { return !indexes.empty(); }
     unsigned numindexes() const { return indexes.size(); }
     bool iswholearray() const { return array_as_whole; }
     void setwholearray(bool b=true) { array_as_whole = b; }
-    
+
     bool isarray() const { return iswholearray() || hasindexes(); }
-    
+
     const std::string& getname() const { return name; }
     const autoptr<expr_var>& getmember() const { return member; }
     const exprp& getindex(unsigned n) const { return indexes[n]; }
-    
+
     void set_type(TypeP t) { type=t; }
-    
+
     autoptr<expr_userfun> convert_to_functioncall(TypeP type) const;
 
     virtual void Compile(ExprCompileDefs defs);
@@ -367,7 +367,7 @@ public:
           type->arraytype == TypeInfo::DynamicArray
        || type->arraytype == TypeInfo::ParamArray
          )) return true;
-        
+
         for(unsigned a=0; a<indexes.size(); ++a)
             if(indexes[a]->MayErr()) return true;
         return false;

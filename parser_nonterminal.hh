@@ -36,7 +36,7 @@ static void DumpStack(const std::string& newname, bool pop=false)
     static std::list<std::string> stack;
     if(pop) stack.pop_back();
     else stack.push_back(newname);
-    
+
     const unsigned maxlen = 130;
     unsigned len = 0;
     for(std::list<std::string>::const_iterator
@@ -57,7 +57,7 @@ template<typename ScannerT, typename EnterContext=NopActor, typename ExitContext
 class rule: public parser<rule<ScannerT,EnterContext,ExitContext> >
 {
     typedef rule_a<ScannerT> abs_t;
-    
+
     /* pointer 1, so that this object can be copied before assigning,
      * and it'll work (pointers will share the same target)
      *   i.e. rule a, b;
@@ -66,14 +66,14 @@ class rule: public parser<rule<ScannerT,EnterContext,ExitContext> >
      */
     /* pointer 2, so that virtual may do its work
     */
-    
+
     typedef ptrable_autoptr<abs_t> ptr2_t;
     typedef autoptr<ptr2_t> ptr1_t;
     //typedef boost::shared_ptr<abs_t> ptr2_t;
     //typedef boost::shared_ptr<ptr2_t> ptr1_t;
-    
+
     ptr1_t pars;
-    
+
 public:
     rule() : pars(new ptr2_t())
     {
@@ -81,7 +81,12 @@ public:
     rule(const rule& b) : pars(b.pars)
     {
     }
-    
+    template<typename A>
+    rule(const parser<A>& parser) : pars( new ptr2_t() )
+    {
+        (*pars).reset( new rule_c<ScannerT, A> (parser) );
+    }
+
     template<typename A>
     rule<ScannerT,EnterContext,ExitContext>&
     operator=(const parser<A>& parser)
@@ -89,9 +94,9 @@ public:
         (*pars).reset( new rule_c<ScannerT, A> (parser) );
         return *this;
     }
-    
+
     void setname(const std::string& name) { (*pars)->name = name; }
-    
+
     bool parse(ScannerT& scan) const
     {
         EnterContext() ();

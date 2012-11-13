@@ -46,7 +46,7 @@ namespace __gnu_cxx
         return h;
     }
   };
-  
+
 #ifndef WIN32
   template<> struct hash<std::wstring>
   {
@@ -86,7 +86,7 @@ namespace __gnu_cxx
         return (n * 33818641UL);
     }
   };
-  
+
   template<typename A,typename B> struct hash<std::pair<A,B> >
   {
      size_t operator() (const std::pair<A,B>& p) const

@@ -11,7 +11,7 @@ struct LexLocation
     int col;
     std::string filename;
 
-public:    
+public:
     const std::string stringify() const;
 };
 

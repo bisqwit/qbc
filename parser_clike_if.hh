@@ -15,7 +15,7 @@ class ElPa<A,B,CPy>
     const IfPa<A,B,CPy>& if_p;
 public:
     ElPa(const IfPa<A,B,CPy>& i) : if_p(i) { }
-    
+
     template<typename D>
     IfPa<A,B, Expecter<D> >
     operator[] (const parser<D>& d) const
@@ -38,11 +38,11 @@ class IfPa: public parser<IfPa<A,B,C> >
     const A opt_if;
     const B opt_then;
     const C opt_else;
-    
+
     friend class ElPa<A,B,C>;
 public:
     const ElPa<A,B,C> else_p;
-public:    
+public:
     IfPa(const parser<A>& a, const parser<B>& b)
         : base_t(), opt_if(a.derived()), opt_then(b.derived()), opt_else(),
           else_p(*this) { }

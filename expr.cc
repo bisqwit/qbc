@@ -51,7 +51,7 @@ long double   expr_number::get_f() const { return is_int() ? int_val : float_val
 long long int expr_number::get_i() const { return is_int() ? int_val : BasCINT(float_val); }
 
 
-TypeP expr_unary::GetType() const 
+TypeP expr_unary::GetType() const
 {
     TypeP t = p->GetType();
     if(t && token == NOT)
@@ -75,7 +75,7 @@ TypeP expr_binary::GetType() const
 {
     // choices:
     //   OR, XOR, AND, comparisons, plus, minus, MOD, '\\', mul, div, '^'
-    
+
     tristate result_integer = false;
     switch(token)
     {
@@ -89,7 +89,7 @@ TypeP expr_binary::GetType() const
     }
     TypeP a = p0->GetType(); if(!a) return a;
     TypeP b = p1->GetType(); if(!b) return b;
-    
+
     if(result_integer.is_true())
     {
         if(a->Type == TypeInfo::Long) return a;
@@ -105,7 +105,7 @@ TypeP expr_binary::GetType() const
         if(a_int_level && b_int_level)
             return max(a_int_level,b_int_level)==2 ? TypeLng : TypeInt;
     }
-    
+
     if(a->Type == TypeInfo::String || b->Type == TypeInfo::String) return TypeStr;
     if(a->Type == TypeInfo::Single && b->Type == TypeInfo::Single) return TypeSng;
     if(a->Type == TypeInfo::UserType || b->Type == TypeInfo::UserType) return 0;
@@ -148,7 +148,7 @@ exprp expr_binary::optimized()
         #undef stringop
         default: break;
     }
-    
+
     expr_number* n0 = dynamic_cast<expr_number*> (&*p0);
     expr_number* n1 = dynamic_cast<expr_number*> (&*p1);
     switch(token)
@@ -158,7 +158,7 @@ exprp expr_binary::optimized()
         case '-': numberop(expr_number,-,);
         case '*': numberop(expr_number,*,);
         case '/': numberop(expr_number,/,);
-        
+
         case '^': if(n0&&n1) return new expr_number(std::pow(n0->get_f(), n1->get_f())); break;
 
         case '<':            numberop(expr_number,<,?-1:0);
@@ -167,17 +167,17 @@ exprp expr_binary::optimized()
         case LESSOREQUAL:    numberop(expr_number,<=,?-1:0);
         case GREATEROREQUAL: numberop(expr_number,>=,?-1:0);
         case NOTEQUAL:       numberop(expr_number,!=,?-1:0);
-        
+
         case MOD: if(n0&&n1) return new expr_number(BasMODop(n0->get_i(), n1->get_i()));
-        
+
         case XOR: if(n0&&n1) return new expr_number(n0->get_i() ^ n1->get_i());
         case OR:  if(n0&&n1) return new expr_number(n0->get_i() | n1->get_i());
         case AND: if(n0&&n1) return new expr_number(n0->get_i() & n1->get_i());
-        
+
         case '\\': if(n0&&n1) return new expr_number(BasINT(n0->get_i() / n1->get_i()));
-        
+
         #undef numberop
-        
+
         default: break;
     }
     return expr::optimized();
@@ -193,7 +193,7 @@ exprp expr_builtin_numeric::optimized()
         params.size() >= 1
         ? dynamic_cast<expr_string*> (&*params[0])
         : 0;
-    
+
     switch(token)
     {
         case ABS: if(n0) return new expr_number(fabsl(n0->get_f()));
@@ -265,13 +265,13 @@ exprp expr_builtin_string::optimized()
         case RTRIM_S: if(s0) return new expr_string(BasRTRIM(s0->get())); break;
         case LCASE_S: if(s0) return new expr_string(BasLCASE(s0->get())); break;
         case UCASE_S: if(s0) return new expr_string(BasUCASE(s0->get())); break;
-        
+
         case STR_S: if(n0) return new expr_string(BasSTRs(n0->get_f())); break;
         case CHR_S: if(n0) return new expr_string(BasCHRs(n0->get_i())); break;
-        
+
         case LEFT_S: if(s0 && n1) return new expr_string(BasLEFTs(s0->get(), n1->get_i())); break;
         case RIGHT_S: if(s0 && n1) return new expr_string(BasRIGHTs(s0->get(), n1->get_i())); break;
-        
+
         default: break;
     }
     return expr::optimized();

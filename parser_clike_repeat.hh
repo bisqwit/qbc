@@ -5,7 +5,7 @@ class RptPa: public parser<RptPa<A> >
     const unsigned min;
     const unsigned trail;
     const A opt;
-public:    
+public:
     RptPa(unsigned mi,unsigned ma,const parser<A>& a)
         : base_t(), min(mi),trail(ma-mi), opt(a.derived()) { }
     template<typename ScannerT>

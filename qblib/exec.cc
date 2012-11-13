@@ -60,12 +60,6 @@ void B_CLEAR(int ds_size,int,int ss_size, bool in_sub)
     }
 }
 
-void B_StmtBEEP()
-{
-    GET_STDOUT() << (char)7;
-}
-
-
 void B_DummyLoop(unsigned long n_iterations)
 {
     /* If the code uses dummy loops, let's

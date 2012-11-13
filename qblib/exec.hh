@@ -14,8 +14,6 @@ void B_CLEAR(int ds_size, int, int ss_size, bool in_sub);
 void B_LibInit();
 void B_LibDone();
 
-void B_StmtBEEP();
-
 void B_DummyLoop(unsigned long n_iterations);
 
 const BAS_STR B_FuncVARPTR_S(int typetag, unsigned long offs);

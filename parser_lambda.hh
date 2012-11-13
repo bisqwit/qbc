@@ -27,7 +27,7 @@ public:
         scan.revert(it);
         return false;
     }
-    
+
     const std::string what() const
     {
         return name.empty() ? "lambda_tok_parser" : name;
@@ -72,7 +72,7 @@ public:
         scan.revert(it);
         return false;
     }
-    
+
     const std::string what() const
     {
         return name.empty() ? "lambda_parser" : name;

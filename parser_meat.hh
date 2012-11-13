@@ -20,7 +20,7 @@ public:
         const std::string expname = GetTokenName((QBtoken)val);
         dprintf(dp_rulematch, "Is it %s?\n", expname.c_str());
 #endif
-      
+
         if(scan.eof())
         {
 #ifdef PARSER_DEBUG
@@ -46,7 +46,7 @@ public:
         scan.revert(it);
         return false;
     }
-    
+
     const std::string what() const
     {
         return GetTokenName((QBtoken)val);
@@ -109,7 +109,7 @@ static const struct digit_p: public parser<digit_p>
     typedef parser<digit_p> base_t;
 public:
     digit_p() : base_t() { }
-  
+
     template<typename ScannerT>
     static bool parse(ScannerT& scan)
     {

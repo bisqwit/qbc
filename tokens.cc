@@ -5,7 +5,7 @@ const std::string GetTokenName(QBtoken tok)
     unsigned ch = (unsigned)tok;
     if(ch <= 256)
     {
-        if(ch < 32 || ch >= 127) 
+        if(ch < 32 || ch >= 127)
         {
         literal:
             char Buf[32]; sprintf(Buf, "(char)%u", ch);
@@ -148,6 +148,7 @@ case MKL_S: return "MKL$";
 case MKS_S: return "MKS$";
 case MOD: return "MOD";
 case NEXT: return "NEXT";
+case NOISE: return "NOISE";
 case NOT: return "NOT";
 case NOTEQUAL: return "<>";
 case NUMBER: return "number";
@@ -199,6 +200,7 @@ case SHELL: return "SHELL";
 case SIN: return "SIN";
 case SINGLE: return "SINGLE";
 case SLEEP: return "SLEEP";
+case SOUND: return "SOUND";
 case SPACE_S: return "SPACE$";
 case SPC: return "SPC";
 case SQR: return "SQR";

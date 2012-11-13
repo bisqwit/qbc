@@ -12,12 +12,12 @@ long long int BasMODop(long long int a, long long int b)
     bool nega = a < 0;
     if(nega) a = -a;
     if(b < 0) b = -b;
-    
+
     if(b == 0)
     {
         B_ERROR(11); // Division by zero
     }
-    
+
     long long int result = a % b;
     return nega ? -result : result;
 }
@@ -57,10 +57,10 @@ long double BasVAL(const std::string& s)
         result = strtold(beginpos, &endpos);
     else
         result = strtoll(beginpos, &endpos, base);
-   
+
     /*fprintf(stderr, "strtold: result(%lf)begin(%s)end(%s)\n",
         (double)result, beginpos, endpos);*/
-   
+
     if(*endpos == '%')
     {
         for(; beginpos < endpos; ++beginpos)
@@ -86,7 +86,7 @@ long double BasVAL(const std::string& s)
     inv:
         B_ERROR(5); // Invalid function call
     }
-    
+
     return result;
 }
 

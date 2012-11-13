@@ -7,7 +7,7 @@ class Lex
 {
 private:
     static const long eof_pos = -1;
-    
+
     struct LexResultRec
     {
         LexLocation loc;
@@ -19,7 +19,7 @@ private:
         LexResultRec(const LexLocation&l, T t, const LexerResult& r)
             : loc(l),tok(t),info(r) { }
     };
-    
+
 public:
     class iterator
     {
@@ -31,11 +31,11 @@ public:
             : parent(ref.parent), pos(ref.pos)
             { if(parent) parent->referrer_list.insert(this); }
         ~iterator()
-            { if(parent) { 
+            { if(parent) {
               parent->referrer_list.erase(this);
               parent->updatepos();
             } }
-        
+
         const T& operator* () const { return parent->get(pos); }
         iterator& operator++() { inc(); return *this; }
         iterator operator++(int) { iterator tmp(*this); inc(); return tmp; }
@@ -44,7 +44,7 @@ public:
 
         typedef LexLocation LocType;
         typedef LexerResult InfoType;
-        
+
         const LocType GetLoc() const
         {
             if(!parent) return LexLocation();
@@ -61,23 +61,23 @@ public:
         iterator(Lex& obj, long p)
             : parent(&obj), pos(p)
             { parent->referrer_list.insert(this); }
-        
+
         void inc()
         {
             ++pos;
-            parent->updatepos(); 
+            parent->updatepos();
             if(parent->eof(pos)) { pos = eof_pos; }
         }
     };
-    
+
     iterator begin() { return iterator(*this, 0); }
     iterator end()   { return iterator(); }
-    
+
     Lex()
         : elements(), referrer_list(), minimum(0), supplementable(true)
     {
     }
-    
+
 private:
     bool eof(long pos) const
     {
@@ -111,7 +111,7 @@ private:
             ++i)
         {
             if((*i)->pos == eof_pos) continue; // ignore EOFs
-            
+
             if(first) { first=false; smallest_pos = biggest_pos = (*i)->pos; continue; }
             if((*i)->pos < smallest_pos) smallest_pos = (*i)->pos;
             if((*i)->pos >  biggest_pos)  biggest_pos = (*i)->pos;
@@ -130,21 +130,21 @@ private:
             elements.erase(elements.begin(), elements.begin() + excess);
             minimum = smallest_pos;
         }
-        
+
         long need_size = (biggest_pos - minimum) - elements.size() + 1;
         try {
             while(need_size > 0 && supplementable)
             {
                 T tok;
-                
+
                 #define Gt() do { \
                      LexResultRec p = GetToken(); \
                      tok=p.tok; \
                      elements.push_back(p); --need_size; \
                    } while(0)
-                
+
                 Gt();
-                
+
 #if 1 /* QuickBasic FOR-NEXT shortcut syntax */
                 if(tok == NEXT)
                 {
@@ -155,16 +155,16 @@ private:
                         {
                             Gt();
                             if(tok != (T)',') break;
-                            
+
                             Gt();
                             if(tok != IDENTIFIER) break;
-                            
+
                           //LexResultRec& prev1 = elements[elements.size()-1];
                             LexResultRec& prev2 = elements[elements.size()-2];
-                            
+
                             /* Change the comma to NEXT */
                             prev2.tok = NEXT;
-                            
+
                             /* And insert a COLONCHAR before it */
                             elements.insert(elements.end() - 2,
                                 LexResultRec(prev2.loc, COLONCHAR));
@@ -178,7 +178,7 @@ private:
         {
         }
     }
-    
+
     LexResultRec GetToken()
     {
         LexLocation loc = yyGetLocation();
@@ -186,7 +186,7 @@ private:
 #ifdef LEXER_DEBUG
         dprintf(dp_lexer, "Token[%ld]: %s\n",
             (long)(elements.size()+minimum),
-            GetTokenName(tok).c_str());    
+            GetTokenName(tok).c_str());
 #endif
         if(!tok) { supplementable = false; throw EOF; }
         return LexResultRec(loc, tok, yylval);

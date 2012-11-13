@@ -21,12 +21,12 @@ void SetDefVarType(char begin, char end, char type)
 {
     begin = std::toupper(begin);
     end   = std::toupper(end);
-    
+
     if(begin > end) { std::swap(begin, end); }
-    
+
     /* TODO */
     fprintf(stderr, "DEF-%c characters %c-%c\n", type, begin, end);
-    
+
     while(begin<=end)
         DefVarType[begin++ - 'A'] = type;
 }
@@ -76,7 +76,7 @@ TypeP CreateTypeTemplate(const std::string& name)
 {
     TypeP result;
     if(name.empty()) return result;
-    
+
     char suff = CalcTypeSuffix(name);
     switch(suff)
     {
@@ -109,7 +109,7 @@ const ScopeP& GetRootScope()
 long double DeclareAsLabelInCurrentScope(const std::string& varname, bool is_definition)
 {
     static long double LabelCounter = 0.5;
-    
+
     try {
         /* Find from an existing scope */
         ForEachScope( [&varname] (const Scope& scope)
@@ -169,7 +169,7 @@ bool AnchorLabelHere(const long double l)
 UtypeP FindUserType(const std::string& name)
 {
     const std::string basename = BasUCASE(StripTypeSuffix(name));
-    
+
     try
     {
         ForEachScope( [&basename] (const Scope& scope)
@@ -182,7 +182,7 @@ UtypeP FindUserType(const std::string& name)
             }
         });
     } catch(UtypeP p) { return p; }
-    
+
     return (UserType*)0;
 }
 
@@ -191,18 +191,18 @@ bool DefineUserType(const std::string& name, UtypeP type)
     if(FindUserType(name)) return false;
 
     const std::string basename = BasUCASE(StripTypeSuffix(name));
-    
+
     ScopeP scope = GetRootScope();
-    
+
     scope->types[basename] = type;
-    
+
     return true;
 }
 
 exprp FindConstant(const std::string& name)
 {
     const std::string basename = BasUCASE(StripTypeSuffix(name));
-    
+
     try
     {
         ForEachScope( [&basename] (const Scope& scope)
@@ -215,14 +215,14 @@ exprp FindConstant(const std::string& name)
             }
         });
     } catch(exprp p) { return p; }
-    
+
     return (expr*)0;
 }
 
 int DefineConstant(const std::string& name, exprp p)
 {
     const std::string basename = BasUCASE(StripTypeSuffix(name));
-    
+
     try
     {
         ForEachScope( [&basename] (const Scope& scope)
@@ -236,9 +236,9 @@ int DefineConstant(const std::string& name, exprp p)
             }
         });
     } catch(int b) { return b; }
-    
+
     ScopeP scope = GetCurrentScope();
-    
+
     if(HasTypeSuffix(name))
     {
         TypeP target_type = CreateTypeTemplate(name);
@@ -271,7 +271,7 @@ int DefineConstant(const std::string& name, exprp p)
     }
     scope->constants[basename] = p;
     scope->usage[basename].is_const = true;
-    
+
     return 1;
 }
 
@@ -291,10 +291,10 @@ static const VarContext VarFinder
     )
 {
     const std::string basename = BasUCASE(StripTypeSuffix(name));
-    
+
     VarContext result;
     result.is_global = false;
-    
+
     ScopeP scope = GetCurrentScope();
 
 recheck_context:
@@ -359,7 +359,7 @@ VarContext FindScalarType(const std::string& name)
         {
             return set.is_scalar*1 + set.is_global_scalar*2;
         },
-        
+
         [] (const Scope::ScopeDef& set) -> const ScopeVarListType&
         {
             return set.scalars;
@@ -375,7 +375,7 @@ VarContext FindArrayType(const std::string& name)
         {
             return set.is_array*1 + set.is_global_array*2;
         },
-        
+
         [] (const Scope::ScopeDef& set) -> const ScopeVarListType&
         {
             return set.arrays;
@@ -426,7 +426,7 @@ ctxp ExplicitlyDefine_C(const std::string& name, TypeP type,
                         bool was_implicit)
 {
     const std::string basename = BasUCASE(StripTypeSuffix(name));
-    
+
 #ifdef BINDING_DEBUG
     dprintf(dp_declare, "Defining '%s' as '%s'%s%s\n",
         name.c_str(),
@@ -435,7 +435,7 @@ ctxp ExplicitlyDefine_C(const std::string& name, TypeP type,
         is_shared ? " (shared)":""
     );
 #endif
-    
+
     bool is_array = type->is_array();
     if(is_array)
     {
@@ -461,14 +461,14 @@ ctxp ExplicitlyDefine_C(const std::string& name, TypeP type,
             }
         });
     } catch(bool b) { return 0; }
-    
+
     ScopeP scope = GetCurrentScope();
 
     ctxp context = new VarContextDef;
     context->type      = type;
     context->is_static = is_static;
     context->is_shared = is_shared;
-    
+
     if(is_array)
     {
         if(was_implicit)
@@ -477,21 +477,21 @@ ctxp ExplicitlyDefine_C(const std::string& name, TypeP type,
                 type->arraytype = DynamicMode ? TypeInfo::DynamicArray : TypeInfo::StaticArray;
         }
         scope->usage[basename].is_array  = true;
-        
+
         if(is_shared) scope->usage[basename].is_global_array = true;
     }
     else
     {
         scope->usage[basename].is_scalar = true;
-        
+
         if(is_shared) scope->usage[basename].is_global_scalar = true;
     }
-    
+
     auto definer = [&basename,context,is_array] (Scope::ScopeDef& d)
       {
           (is_array ? d.arrays : d.scalars) [basename] = context;
       };
-    
+
     switch(type->Type)
     {
         case TypeInfo::Integer:  definer(scope->Int); break;
@@ -515,28 +515,28 @@ SubFuncP DefineSubFunc(bool is_declare,
                        const std::vector<SubRoutine::ParamSpec>& params)
 {
     const std::string basename = BasUCASE(StripTypeSuffix(name));
-    
+
     ScopeP scope = GetRootScope();
     TypeFlagSet& typeset = scope->usage[basename];
-    
+
     bool first_def = !typeset.is_subroutine;
-    
+
     // Not first definition?
     if(!first_def)
     {
         if(is_declare) return 0;        // DECLARE should be the first mention!
         if(typeset.has_body) return 0;  // Anything is useless after the sub has a body
     }
-    
+
     if(typeset.is_const || typeset.is_scalar) return 0;
-    
+
     if(!returntype && HasTypeSuffix(name)) return 0; // TODO: Should be caught by parser
-    
+
     typeset.is_subroutine = true;
-    
+
     SubFuncP& sub = scope->subroutines[basename];
     if(!sub) sub = new SubRoutine;
-    
+
     if(first_def)
     {
         sub->returntype = returntype;
@@ -551,7 +551,7 @@ SubFuncP DefineSubFunc(bool is_declare,
             fprintf(stderr, "Return type not matching\n");
             return 0;
         }
-        
+
         /* Check that the parameter types still match */
         for(unsigned a=0; a<params.size(); ++a)
         {
@@ -565,7 +565,7 @@ SubFuncP DefineSubFunc(bool is_declare,
                 fprintf(stderr, "Param %u: No type?\n", a);
                 return 0;
             }
-            
+
             if(!sub->params[a].type)
             {
                 fprintf(stderr, "Param %u refined as %s\n", a, params[a].type->Dump().c_str());
@@ -580,11 +580,11 @@ SubFuncP DefineSubFunc(bool is_declare,
             }
         }
     }
-    
+
     for(unsigned a=0; a<params.size(); ++a)
     {
         const std::string oldname = sub->params[a].name;
-        
+
         sub->params[a].name = BasUCASE(StripTypeSuffix(params[a].name));
 
         if(!first_def && oldname != sub->params[a].name)
@@ -643,22 +643,22 @@ private:
     void AnalyzeExpr(exprp expr, tristate write_target)
     {
         if(!expr) return;
-        
+
         if(!write_target.is_false())
         {
             /* Maybe or definitely a write target */
-            
+
             if(expr_var* var = dynamic_cast<expr_var*> (&*expr))
             {
                 const std::string& name = var->getname();
-                
+
                 VarContext ctx = var->isarray()
                     ? FindArrayType(name)
                     : FindScalarType(name);
 
                 dprintf(dp_param_tracking, "Write into '%s'%s\n", name.c_str(),
                     write_target.is_maybe() ? " (maybe)" : "");
-                
+
                 if(!ctx)
                 {
                     dprintf(dp_param_tracking, "- Just what is '%s' anyway?\n", name.c_str());
@@ -668,7 +668,7 @@ private:
                     if(ctx.info->param_index >= 0)
                     {
                         unsigned a = ctx.info->param_index;
-                        
+
                         if(write_target.is_maybe())
                         {
                             dprintf(dp_param_tracking, "- Param %u passed to %p[%u]\n", a,
@@ -690,7 +690,7 @@ private:
     void AnalyzeCode(stmtp stmt)
     {
         if(!stmt) return;
-        
+
         stmt->ForEachSubStmt(*this);
         stmt->ForEachSubExpr(*this);
     }
@@ -713,10 +713,10 @@ public:
     {
         sub = subp;
         report = &sub->params_usage;
-        
+
         report->report.clear();
         report->report.resize(sub->params.size());
-        
+
         AnalyzeCode(subp->code);
     }
 };
@@ -726,32 +726,32 @@ void EnterSubFuncScope(const std::string& name)
     const std::string basename = BasUCASE(StripTypeSuffix(name));
     ScopeP rootscope = GetRootScope();
     assert(&*GetCurrentScope() == &*rootscope);
-    
+
     fprintf(stderr, "Enter sub '%s' (%s)\n", name.c_str(), basename.c_str());
-    
+
     TypeFlagSet& typeset = rootscope->usage[basename];
     assert(typeset.is_subroutine);
     assert(!typeset.has_body);
     assert(CurrentSubBaseName.empty());
-    
+
     CurrentSubBaseName = basename;
-    
+
     SubFuncP subdata = rootscope->subroutines[basename];
-    
+
     typeset.has_body = true;
-    
+
     ScopeP& subscope =
         rootscope->subroutines[basename]->sub_scope = new Scope;
-    
+
     ImportSubScope(subscope, rootscope->Utype);
     ImportSubScope(subscope, rootscope->Int);
     ImportSubScope(subscope, rootscope->Single);
     ImportSubScope(subscope, rootscope->Double);
     ImportSubScope(subscope, rootscope->Long);
     ImportSubScope(subscope, rootscope->String);
-    
+
     CurrentScope = subscope;
-    
+
     for(unsigned a=0; a<subdata->params.size(); ++a)
     {
         const SubRoutine::ParamSpec& p = subdata->params[a];
@@ -771,15 +771,15 @@ void ExitSubFuncScope(const std::string& name, stmtp code)
     ScopeP curscope = GetCurrentScope();
     assert(&*curscope != &*rootscope);
     assert(basename == CurrentSubBaseName);
-    
+
     fprintf(stderr, "Exiting sub '%s' (%s)\n", name.c_str(), basename.c_str());
-    
+
     assert(rootscope->subroutines.find(basename) != rootscope->subroutines.end());
     assert(rootscope->subroutines[basename]);
 
     SubFuncP sub = rootscope->subroutines[basename];
     sub->code = code;
-    
+
     CurrentScope = rootscope;
     CurrentSubBaseName.clear();
 }
@@ -787,11 +787,11 @@ void ExitSubFuncScope(const std::string& name, stmtp code)
 SubFuncP FindSubFunc(const std::string& name)
 {
     const std::string basename = BasUCASE(StripTypeSuffix(name));
-    
+
     ScopeP rootscope = GetRootScope();
     if(rootscope->usage[basename].is_subroutine)
         return rootscope->subroutines[basename];
-    
+
     return 0;
 }
 
@@ -803,7 +803,7 @@ const std::string GetCurrentSubBaseName()
 void AnalyzeSubParamUsage()
 {
     ScopeP old_scope = CurrentScope;
-    
+
     { SubParamUsageAnalyzer analyzer;
     for(hash_map<std::string, SubFuncP>::const_iterator
         i = RootScope->subroutines.begin();
@@ -824,7 +824,7 @@ void AnalyzeSubParamUsage()
         for(unsigned a=0; a<sub.params.size(); ++a)
             sub.params[a].was_modified = false;
     }
-    
+
     for(;;)
     {
         bool changes = false;
@@ -836,11 +836,11 @@ void AnalyzeSubParamUsage()
             const std::string& subname = i->first;
             SubRoutine& sub = *i->second;
             dprintf(dp_param_tracking, "Checking sub %s\n", subname.c_str());
-            
+
             for(unsigned a=0; a<sub.params_usage.report.size(); ++a)
             {
                 if(sub.params[a].was_modified) continue;
-                
+
                 SubParamUsageReport::ParamUsage& param_report
                     = sub.params_usage.report[a];
                 if(param_report.AssignedTo)
@@ -860,7 +860,7 @@ void AnalyzeSubParamUsage()
                         {
                             dprintf(dp_param_tracking, "%s:%u was modified (proxy)\n",
                                 subname.c_str(), a);
-                            
+
                             sub.params[a].was_modified = true;
                             changes = true;
                         }

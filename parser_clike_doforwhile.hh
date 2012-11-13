@@ -7,12 +7,12 @@ class WhPa: public parser<WhPa<is_while, A,B> >
     const typename B::embed_t opt2;
     const Actor1 act1;
     const Actor2 act2;
-public:    
+public:
     WhPa(const A& a, const B& b,
          Actor1 ac1=Actor1(),
          Actor2 ac2=Actor2())
         : base_t(), opt1(a.derived()), opt2(b.derived()), act1(ac1), act2(ac2) { }
-    
+
     template<typename ScannerT>
     bool parse(ScannerT& scan) const
     {
@@ -83,7 +83,7 @@ class DoPa
     const A& ref;
 public:
     DoPa(const parser<A>& a) : ref(a.derived()) { }
-    
+
     template<typename B>
     WhPa<false,B,Expecter<A> > while_p(const parser<B>& b)
       { return WhPa<false,B,Expecter<A> >(b.derived(), ref.expected()); }
@@ -92,7 +92,7 @@ static const class DoPg
 {
 public:
     DoPg() { }
-    
+
     template<typename B>
     DoPa<B> operator[] (const parser<B>& b) const
       { return DoPa<B>(b); }

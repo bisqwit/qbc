@@ -24,13 +24,13 @@ class stmt: public ptrable
 public:
     stmt(const LexLocation& ll);
     virtual ~stmt();
-    
+
     void set_prev(stmtp p) { prev=p; }
-    
+
     const stmtp& get_prev() const { return prev; }
-    
+
     virtual bool MayErr() const { return true; }
-    
+
     virtual void Compile();
 
     virtual void ForEachSubStmt(stmt_visitor& func) { func.stmt_visit(prev); }
@@ -79,7 +79,7 @@ public:
 
     virtual void Compile();
     virtual bool MayErr() const { return ref->MayErr(); }
-    
+
     bool IsEntirelyIntegerCase() const;
     bool IsEntirelyGotoCase() const;
     bool IsEntirelyGosubCase() const;
@@ -137,10 +137,10 @@ public:
     //                    ON_TIMER, ON_KEY, ON_PLAY
     //                    RESUME and RETURN
     exprp param;
-    
+
     stmt_labelref(const LexLocation& ll, QBtoken tok, exprp l=0) :
         stmt(ll), token(tok), label(l), param(0) { }
-    
+
     void set_label(exprp l) { label=l; }
 
     virtual bool MayErr() const
@@ -151,17 +151,17 @@ public:
             || token == RETURN
             || (param && param->MayErr());
     }
-    
+
     void set_params(const std::vector<exprp>& p)
     {
-        if(p.size() >= 1) 
+        if(p.size() >= 1)
         label = p.size() >= 1 ? p[p.size()-1] : (exprp)0; // last param
         param = p.size() >= 2 ? p[0]          : (exprp)0;
     }
 
     void set_lvalue_map(const std::vector<bool>& ) {}
     void set_pattern(const std::string&) { }
-    
+
 public:
     virtual void Compile();
 
@@ -175,7 +175,7 @@ public:
     stmt_read(const LexLocation& ll, exprp t) : stmt(ll), target(t) { }
 public:
     virtual void Compile();
-    
+
     virtual void ForEachSubStmt(stmt_visitor& func);
     virtual void ForEachSubExpr(expr_visitor& func);
 };
@@ -209,13 +209,13 @@ public:
     exprp target;
     bool is_lprint; // Printer?
     exprp using_string;
-    
+
     std::list<std::pair<QBtoken, exprp> > params;
-    
+
     // Note: When parsing the USING format, SPC/TAB/CRLF do not consume a pattern.
 public:
     stmt_print(const LexLocation& ll) : stmt(ll), is_lprint(false) { }
-    
+
     void SetFile(exprp p)       { target = p; }
     void SetLPRINT()            { is_lprint = true; }
     void SetFormat(exprp p)     { using_string = p; }
@@ -250,7 +250,7 @@ public:
     std::list<exprp> params;
 public:
     stmt_input(const LexLocation& ll) : stmt(ll), is_linput(false), keep_cursor(false) { }
-    
+
     void SetFile(exprp p)   { source = p; }
     void SetLINEINPUT()     { is_linput = true; }
     void SetPrompt(exprp p) { prompt = p; }
@@ -276,7 +276,7 @@ public:
         : stmt(ll), filename(fn), mode_str(mstr), access(ac), locking(lk), reclen(rl)
     {
     }
-    stmt_fileopen(const LexLocation& ll, exprp fn, QBtoken md, int ac, int lk, exprp rl) 
+    stmt_fileopen(const LexLocation& ll, exprp fn, QBtoken md, int ac, int lk, exprp rl)
         : stmt(ll), filename(fn), mode(md), access(ac), locking(lk), reclen(rl)
     {
     }
@@ -365,13 +365,13 @@ class stmt_lib_stmt: public stmt
     std::string pattern;
 public:
     /* Note: Params must not be written into */
-    
+
     stmt_lib_stmt(const LexLocation& ll, QBtoken t, const std::string& p="")
         : stmt(ll), token(t), pattern(p) {}
     stmt_lib_stmt(const LexLocation& ll, QBtoken t,exprp p)
         : stmt(ll), token(t), pattern()
         { params.push_back(p); }
-    
+
     void set_params(const std::vector<exprp>& p) { params=p; }
     void set_lvalue_map(const std::vector<bool>& l) { lvaluemap=l; }
     void set_pattern(const std::string& p) { pattern=p; }

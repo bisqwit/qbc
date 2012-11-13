@@ -28,12 +28,12 @@ struct VarContext
 {
     // Pointer to the definition. 0 = not defined.
     ctxp info;
-    
+
     // True if it's imported using SHARED
     bool is_global;
-    
+
     VarContext(): info(),is_global(false) {}
-    
+
     operator bool() const { return info; }
 };
 

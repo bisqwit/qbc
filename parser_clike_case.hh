@@ -25,7 +25,7 @@ public:
     typedef CLst_1<val,A> parent_t;
     //^incorrect, but will prevent a horde of ugly warnings
     // if the number of switchcases does not match
-    
+
     static const int value = val;
     static const int depth = 1;
     const A ref;
@@ -33,7 +33,7 @@ public:
     CLst_1(const A& r)  : ref(r.derived())
     {
     }
-    
+
     const Seq<TKn, A>
     makeparser() const
     {
@@ -59,7 +59,7 @@ public:
     CLst_2(const parser<A>& r, const parent& p) : parent(p), ref(r.derived())
     {
     }
-    
+
     caseparser<N,this_t> makeparser() const
     {
         return caseparser<N,this_t> (*this);
@@ -80,7 +80,7 @@ template<typename C, int N2,typename ScannerT> struct caseparse
 {
     bool operator() (const C&c, ScannerT& scan)const
         { return caseparse<typename C::parent_t,N2-1,ScannerT>()
-                    ( (typename C::parent_t&)(c) , scan ); }
+                    ( (const typename C::parent_t&)(c) , scan ); }
 };
 /*template<>*/template<typename C,typename ScannerT> struct caseparse<C,0,ScannerT>
 {
@@ -113,7 +113,7 @@ static void PARSER_CLIKE_REPORT_CASELIST_OPTIONS(const std::basic_string<CharT>&
     dprintf(dp_rulematch, "Is it %s?\n", opts.c_str());
 }
 #else
-# define PARSER_CLIKE_REPORT_CASEMATCH(d)   
+# define PARSER_CLIKE_REPORT_CASEMATCH(d)
 # define PARSER_CLIKE_REPORT_CASENOMATCH(d)
 # define PARSER_CLIKE_REPORT_CASELIST_OPTIONS(opts)
 #endif
@@ -177,7 +177,7 @@ struct ClikeCaseParserCaseAppend<0,Toktype>
       } \
       static const std::string what() \
       { \
-          return ""BOOST_PP_REPEAT_FROM_TO_##z(0, N, PARSER_CLIKE_CASE_WHATFUNC, N); \
+          return "" BOOST_PP_REPEAT_FROM_TO_##z(0, N, PARSER_CLIKE_CASE_WHATFUNC, N); \
       } \
   };
 
@@ -193,7 +193,7 @@ public:
     CaseP(const parser<A>& a) : ref(a.derived())
     {
     }
-    
+
     template<int val2, typename A2>
     const CLst_2<2, val,A, CLst_1<val2,A2> >
     operator, (const CaseP<val2, A2>& nextcase) const
@@ -201,7 +201,7 @@ public:
         return CLst_2<2, val,A, CLst_1<val2,A2> >
                 (ref, nextcase.makecase());
     }
-    
+
     /*
     template<typename T>
     CaseP<val,A> operator, (const T& t) const
@@ -246,7 +246,7 @@ static struct
     {
         return a.makeparser();
     }
-    
+
     template<int val,typename A>
     Seq<TKn,A>
     operator[] (const CaseP<val,A>& a) const

@@ -5,7 +5,7 @@ class Rep0n: public parser<Rep0n<A> >
     const A opt;
 public:
     Rep0n(const parser<A>& a) : base_t(), opt(a.derived()) { }
-    
+
     template<typename ScannerT>
     bool parse(ScannerT& scan) const
     {
@@ -29,7 +29,7 @@ class Rep1n: public parser<Rep1n<A> >
     const A opt;
 public:
     Rep1n(const parser<A>& a) : base_t(),opt(a.derived()) { }
-    
+
     template<typename ScannerT>
     bool parse(ScannerT& scan) const
     {
@@ -74,7 +74,7 @@ class Alt: public parser<Alt<A,B> >
     typedef parser<Alt<A,B> > base_t;
     const A opt1;
     const B opt2;
-public:    
+public:
     Alt(const parser<A>& a, const parser<B>& b)
         : base_t(), opt1(a.derived()), opt2(b.derived()) { }
     template<typename ScannerT>
@@ -83,7 +83,7 @@ public:
         return opt1.parse(scan) || opt2.parse(scan);
     }
 
-    const std::string what() const { return what2join(opt1.what(), opt2.what(), " or "); }
+    const std::string what() const { return base_t::what2join(opt1.what(), opt2.what(), " or "); }
 };
 
 GenBinaryOps(Alt, |)
@@ -96,7 +96,7 @@ class Seq: public parser<Seq<A,B> >
     typedef parser<Seq<A,B> > base_t;
     const A opt1;
     const B opt2;
-public:    
+public:
     Seq(const parser<A>& a, const parser<B>& b)
         : base_t(), opt1(a.derived()), opt2(b.derived()) { }
     template<typename ScannerT>
@@ -108,7 +108,7 @@ public:
         return false;
     }
 
-    const std::string what() const { return what2join(opt1.what(), opt2.what(), " followed by "); }
+    const std::string what() const { return base_t::what2join(opt1.what(), opt2.what(), " followed by "); }
 };
 
 GenBinaryOps(Seq, >>)
@@ -121,7 +121,7 @@ class Union: public parser<Union<A,B> >
     typedef parser<Union<A,B> > base_t;
     const A opt1;
     const B opt2;
-public:    
+public:
     Union(const parser<A>& a, const parser<B>& b)
         : base_t(), opt1(a.derived()), opt2(b.derived()) { }
     template<typename ScannerT>
@@ -133,7 +133,7 @@ public:
         return opt2.parse(scan);
     }
 
-    const std::string what() const { return what2join(opt1.what(), opt2.what(), " and "); }
+    const std::string what() const { return base_t::what2join(opt1.what(), opt2.what(), " and "); }
 };
 template<typename A, typename B>
 class Difference: public parser<Difference<A,B> >
@@ -141,7 +141,7 @@ class Difference: public parser<Difference<A,B> >
     typedef parser<Difference<A,B> > base_t;
     const A opt1;
     const B opt2;
-public:    
+public:
     Difference(const parser<A>& a, const parser<B>& b)
         : base_t(), opt1(a.derived()), opt2(b.derived()) { }
     template<typename ScannerT>
@@ -165,7 +165,7 @@ class Xor: public parser<Xor<A,B> >
     typedef parser<Xor<A,B> > base_t;
     const A opt1;
     const B opt2;
-public:    
+public:
     Xor(const parser<A>& a, const parser<B>& b)
         : base_t(), opt1(a.derived()), opt2(b.derived()) { }
     template<typename ScannerT>
@@ -188,7 +188,7 @@ class InSeq: public parser<InSeq<A,B> >
     typedef parser<InSeq<A,B> > base_t;
     const A opt1;
     const B opt2;
-public:    
+public:
     InSeq(const parser<A>& a, const parser<B>& b)
         : base_t(), opt1(a.derived()), opt2(b.derived()) { }
     template<typename ScannerT>
@@ -215,7 +215,7 @@ class MSeq: public parser<MSeq<A,B> >
     typedef parser<MSeq<A,B> > base_t;
     const A opt1;
     const B opt2;
-public:    
+public:
     MSeq(const parser<A>& a, const parser<B>& b)
         : base_t(), opt1(a.derived()), opt2(b.derived()) { }
     template<typename ScannerT>

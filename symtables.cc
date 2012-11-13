@@ -28,14 +28,14 @@ bool UserType::operator==(const UserType& b)const
         || (b[a].second && *(*this)[a].second != *b[a].second)
           )
             return false;
-     
+
      return Names == b.Names;
 }
 
 bool UserType::DeclareMember(const std::string& name, TypeP p)
 {
     const std::string basename = BasUCASE(StripTypeSuffix(name));
-    
+
     if(Names.find(basename) != Names.end()) return false;
     Names.insert(std::make_pair(basename, size()));
     (*this).push_back(std::make_pair(basename, p));
@@ -45,7 +45,7 @@ bool UserType::DeclareMember(const std::string& name, TypeP p)
 TypeP UserType::GetMember(const std::string& name) const
 {
     const std::string basename = BasUCASE(StripTypeSuffix(name));
-    
+
     hash_map<std::string, unsigned>::const_iterator i = Names.find(basename);
     if(i != Names.end())
     {
@@ -59,7 +59,7 @@ TypeP UserType::GetMember(const std::string& name) const
 const std::string TypeInfo::Dump() const
 {
     std::string Result;
-    
+
     std::string res;
     switch(Type)
     {
@@ -85,7 +85,7 @@ const std::string TypeInfo::Dump() const
         }
     }
     if(fixlength) { char Buf[64];sprintf(Buf, "*%u", fixlength); res += Buf; }
-    
+
     switch(arraytype)
     {
         case TypeInfo::DynamicArray: res = "$DYNAMIC " + res; goto DoArray;

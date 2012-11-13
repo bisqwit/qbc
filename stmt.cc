@@ -21,7 +21,7 @@ void stmt::Compile()
 static bool IsEntirelyIntegerCase(exprp exp)
 {
     if(!exp) return false;
-    
+
     if(dynamic_cast<expr_caseelse*>(&*exp))
     {
         return true;
@@ -39,12 +39,12 @@ static bool IsEntirelyIntegerCase(exprp exp)
     {
         return IsEntirelyIntegerCase(e->min) && IsEntirelyIntegerCase(e->max);
     }
-    
+
     if(!exp->is_const()) return false;
-    
+
     if(expr_number* e = dynamic_cast<expr_number*>(&*exp))
         if(e->is_int()) return true;
-    
+
     TypeP type = exp->GetType();
     if(!type) return false;
     return
@@ -83,7 +83,7 @@ void stmt_print::OptimizeTail()
     {
         std::pair<QBtoken,exprp>& last = params.back();
         if(last.first != (QBtoken)0) break;
-        
+
         if(expr_string* str = dynamic_cast<expr_string*>(&*last.second))
         {
             buffered_string.insert(0, str->get());

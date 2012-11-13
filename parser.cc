@@ -206,13 +206,13 @@ namespace
 
         /*
            At this point, possibilities are:
-   
+
                 previous_def  is_redim  create_dynamic
 
                         NONE        NO              NO
                         NONE        NO             YES
                      DYNAMIC       YES             ---
- 
+
          */
 
 #ifdef BINDING_DEBUG
@@ -373,27 +373,6 @@ typedef rule<scanner_t, Ctx1, Ctx0> rule_t;
 
 class QB_parser: public parser<QB_parser>
 {
-public:
-    rule_t program;
-    rule_t sub_params_decl;
-    rule_t separator, type;
-    rule_t anylabeltarget;
-    rule_t plain_coordinate;
-    rule_t step_coordinate;
-
-    rule_t longstatement;
-    rule_t shortstatement;
-    rule_t colonchars_shortstatements_and_colonchar;
-    rule_t shortif;
-    rule_t casematch, simplestatement;
-
-    rule_t expr_meat,
-           var_target,
-           autofilenum,
-           ambiguous_id;
-
-    rule_t expr, func_param;
-
     #define tk(x) ch_p((QBtoken)(x))
     #define tq(x) ch_p((QBtoken)(x)).expected()
 
@@ -432,6 +411,87 @@ public:
      do { LambdaExpectAnyExpr(expr, ifnot); \
           TypeCheckString(ctx.exp_result); \
         } while(0)
+
+public:
+    rule_t program;
+
+
+    rule_t separator = switch_p [ case_p<COLONCHAR> (eps_p),
+                                  case_p<CRLF> (eps_p)
+                                ];
+
+
+    rule_t type = LambdaTokParser(
+        [] (QBtoken tok, scanner_t& scan) -> bool
+        {
+            switch(tok)
+            {
+                case INTEGER: SetType(new TypeInfo(*TypeInt)); return true;
+                case SINGLE:  SetType(new TypeInfo(*TypeSng)); return true;
+                case DOUBLE:  SetType(new TypeInfo(*TypeDbl)); return true;
+                case LONG:    SetType(new TypeInfo(*TypeLng)); return true;
+                case STRING:
+                {
+                    TypeP t = new TypeInfo(TypeInfo::String);
+                    if((tk('*').parse(scan)))
+                    {
+                        tk(NUMBER).expected().parse(scan);
+                        t->fixlength = BasCINT(scan.GetInfo().number);
+                    }
+                    SetType(t);
+                    return true;
+                }
+                case IDENTIFIER:
+                {
+                    TypeP t = new TypeInfo(TypeInfo::UserType);
+                    const std::string utypename = scan.GetInfo().str;
+                    if(HasTypeSuffix(utypename))
+                        throw InvalidateAction("A type name cannot have a type suffix");
+
+                    t->members   = FindUserType(utypename);
+
+                    if(!t->members)
+                        throw InvalidateAction("Undefined type");
+
+                    t->utypename = BasUCASE(StripTypeSuffix(utypename));
+
+                    SetType(t);
+                    return true;
+                }
+                default: break;
+            }
+            return false;
+        }, "type").expected();
+
+
+    rule_t sub_params_decl =
+        '('
+          >> (
+               (!(tk(BYVAL) | tk(SEG))
+             >> tq(IDENTIFIER).expected()
+             >> if_p(tk(AS)) [ type ]
+                /* if(IsDefinedAsSubFuncVarConst(*$1)) { YYABORT; } */
+               ) % ','
+             )
+     >> ')';
+
+
+    rule_t anylabeltarget;
+    rule_t plain_coordinate;
+    rule_t step_coordinate;
+
+    rule_t longstatement;
+    rule_t shortstatement;
+    rule_t colonchars_shortstatements_and_colonchar;
+    rule_t shortif;
+    rule_t casematch, simplestatement;
+
+    rule_t expr_meat;
+    rule_t var_target;
+    rule_t autofilenum;
+    rule_t ambiguous_id;
+
+    rule_t expr, func_param;
 
     template<typename Lambda1,typename Lambda2>
     bool ParseVarDef(scanner_t& scan, const Lambda1& handle_const, const Lambda2& handle_sub)
@@ -645,63 +705,6 @@ public:
         return true;
     });
 
-    sub_params_decl =
-        '('
-          >> (
-               (!(tk(BYVAL) | tk(SEG))
-             >> tq(IDENTIFIER).expected()
-             >> if_p(tk(AS)) [ type ]
-                /* if(IsDefinedAsSubFuncVarConst(*$1)) { YYABORT; } */
-               ) % ','
-             )
-     >> ')';
-
-    separator = switch_p [ case_p<COLONCHAR> (eps_p),
-                           case_p<CRLF> (eps_p)
-                         ];
-
-    type = LambdaTokParser(
-        [&] (QBtoken tok, scanner_t& scan) -> bool
-        {
-            switch(tok)
-            {
-                case INTEGER: SetType(new TypeInfo(*TypeInt)); return true;
-                case SINGLE:  SetType(new TypeInfo(*TypeSng)); return true;
-                case DOUBLE:  SetType(new TypeInfo(*TypeDbl)); return true;
-                case LONG:    SetType(new TypeInfo(*TypeLng)); return true;
-                case STRING:
-                {
-                    TypeP t = new TypeInfo(TypeInfo::String);
-                    if((tk('*').parse(scan)))
-                    {
-                        tk(NUMBER).expected().parse(scan);
-                        t->fixlength = BasCINT(scan.GetInfo().number);
-                    }
-                    SetType(t);
-                    return true;
-                }
-                case IDENTIFIER:
-                {
-                    TypeP t = new TypeInfo(TypeInfo::UserType);
-                    const std::string utypename = scan.GetInfo().str;
-                    if(HasTypeSuffix(utypename))
-                        throw InvalidateAction("A type name cannot have a type suffix");
-
-                    t->members   = FindUserType(utypename);
-
-                    if(!t->members)
-                        throw InvalidateAction("Undefined type");
-
-                    t->utypename = BasUCASE(StripTypeSuffix(utypename));
-
-                    SetType(t);
-                    return true;
-                }
-                default: break;
-            }
-            return false;
-        }, "type").expected();
-
     /**** LVAL */
     var_target = LambdaParser(
         [this] (scanner_t& scan) -> bool
@@ -757,7 +760,7 @@ public:
         }, "file number");
 
     anylabeltarget = LambdaTokParser(
-        [&] (QBtoken tok, scanner_t& scan) -> bool
+        [this] (QBtoken tok, scanner_t& scan) -> bool
         {
             if(tok == NUMBER)
                 { DoNumericLabelRef(scan); return true; }
@@ -1582,7 +1585,7 @@ public:
                                 >> tq('=') >> (expr)
                         );
                     }
-   
+
                     /* Note: QuickBasic allows CONSTs in control structures.
                      * But they are unconditional.
                      */
@@ -2428,7 +2431,7 @@ public:
 
     expr_meat =
         '(' >> expr >> ')'
-   
+
     |   LambdaTokParser(
         [&] (QBtoken tok, scanner_t& scan) -> bool
         {
@@ -2479,7 +2482,7 @@ public:
                     SetExpr(new expr_lubound(tok, p1, ctx.exp_result));
                     return true;
                 }
- 
+
                 case NUMBER:
                     { DoNumber(scan); return true; }
                 case STRINGCONST:
@@ -2623,15 +2626,15 @@ func_param.setname("func_param");
 // ZO      GOTO                                      (ON ERROR)
 // ZP      XOR/PSET/PRESET/AND/OR, XOR being default (PSET/PRESET)      param: 0/1/2/3/4 [0]
 // ZS      SCREEN                                    (VIEW)
-// ZT      TO                                        (VIEW PRINT)   
+// ZT      TO                                        (VIEW PRINT)
 
 // ,-=()   literals
 // %       any >=1 number of following separated by comma
-// 
+//
 // |       another alternative for entire syntax
 // ?       if next token is not matched, parsing skips successfully
 //         to the next closing parenthesis or end of pattern
-// 
+//
 //
 // spaces are ignored
 template<typename RetType>
