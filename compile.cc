@@ -254,20 +254,17 @@ private:
 
 static void CompileTypeDefs(const Scope& scope)
 {
-    for(hash_map<std::string, UtypeP>::const_iterator
-        i = scope.types.begin();
-        i != scope.types.end();
-        ++i)
+    for(const auto& t: scope.types)
     {
-        UtypeP p = i->second;
+        UtypeP p = t.second;
         assert(p);
 
-        std::cout << "struct " << CPP_UTYPE_TYPENAME(i->first) << " {\n";
+        std::cout << "struct " << CPP_UTYPE_TYPENAME(t.first) << " {\n";
 
-        for(unsigned a=0; a<p->size(); ++a)
+        for(const auto& member: *p)
         {
             std::cout << "  ";
-            CompileVarDeclaration(std::cout, CPP_MEMBER_NAME((*p)[a].first), (*p)[a].second,
+            CompileVarDeclaration(std::cout, CPP_MEMBER_NAME(member.first), member.second,
                 Type_Member);
             std::cout << ";\n";
         }
@@ -280,9 +277,9 @@ static void ProcessScopeVars(const ScopeVarListType& vars, tristate shared_only,
                         bool UtypesOnly = false,
                         VarDeclType decl_type = Init_Var)
 {
-    for(ScopeVarListType::const_iterator i = vars.begin(); i != vars.end(); ++i)
+    for(const auto& v: vars)
     {
-        ctxp ctx = i->second;
+        ctxp ctx = v.second;
         assert(ctx);
         if(!shared_only.is_maybe() && ctx->is_shared != shared_only) continue;
         if(ctx->param_index >= 0) continue;
@@ -291,7 +288,7 @@ static void ProcessScopeVars(const ScopeVarListType& vars, tristate shared_only,
 
         if(ctx->is_static) std::cout << "static ";
 
-        CompileVarDeclaration(std::cout, i->first, ctx->type, decl_type);
+        CompileVarDeclaration(std::cout, v.first, ctx->type, decl_type);
         std::cout << ";\n";
     }
 }
@@ -366,12 +363,11 @@ static void CompileSubFunc(const std::string& name, const SubRoutine& sub, bool 
 
 static void CompileSubDefs(const Scope& scope)
 {
-    for(hash_map<std::string, SubFuncP>::const_iterator
-        i = scope.subroutines.begin(); i != scope.subroutines.end(); ++i)
+    for(const auto& s: scope.subroutines)
     {
-        SubFuncP sub = i->second; assert(sub);
-        std::cout << "/* DECL OF SUB " << i->first << " */\n" << std::flush;
-        CompileSubFunc(i->first, *sub, true);
+        SubFuncP sub = s.second; assert(sub);
+        std::cout << "/* DECL OF SUB " << s.first << " */\n" << std::flush;
+        CompileSubFunc(s.first, *sub, true);
     }
 }
 
@@ -423,10 +419,12 @@ static const std::string GenerateLabelName(long double lab)
         return "L??";
     }
     unsigned lnum = 0;
+
     static std::map<std::pair<const Scope*, long double>, unsigned> ldata;
+
     std::pair<const Scope*, long double> seed(&scope, lab);
-    std::map<std::pair<const Scope*, long double>, unsigned>::const_iterator
-        l = ldata.find(seed);
+
+    auto l = ldata.find(seed);
     if(l != ldata.end()) lnum = l->second;
     else lnum = ldata[seed] = ldata.size() + 1;
     std::stringstream tmp; tmp << 'L' << lnum;
@@ -465,11 +463,10 @@ NormalExprCompile:
 
 static void VerifyLabels(const Scope& scope)
 {
-    for(std::map<long double, LabelDef>::const_iterator
-        i = scope.labels.begin(); i != scope.labels.end(); ++i)
+    for(const auto& l: scope.labels)
     {
-        if(!i->second.defined)
-            fprintf(stderr, "Error: Label %Lg not defined\n", i->first);
+        if(!l.second.defined)
+            fprintf(stderr, "Error: Label %Lg not defined\n", l.first);
     }
 }
 
@@ -545,20 +542,19 @@ void Compile(stmtp main_codep,
     std::cout << "}\n";
 
     /* Compile subs */
-    for(hash_map<std::string, SubFuncP>::const_iterator
-        i = scope->subroutines.begin(); i != scope->subroutines.end(); ++i)
+    for(const auto& s: scope->subroutines)
     {
         std::cout << "\n\n";
 
-        std::cout << "/* BODY OF SUB " << i->first << " */\n" << std::flush;
+        std::cout << "/* BODY OF SUB " << s.first << " */\n" << std::flush;
 
-        SubFuncP sub = i->second; assert(sub);
+        SubFuncP sub = s.second; assert(sub);
         ScopeP subscope = sub->sub_scope;
 
         if(!&*subscope)
         {
             fprintf(stderr, "SUB %s scope missing\n",
-                i->first.c_str());
+                s.first.c_str());
             continue;
         }
 
@@ -566,7 +562,7 @@ void Compile(stmtp main_codep,
 
         VerifyLabels(*subscope);
 
-        CompileSubFunc(i->first, *sub, false);
+        CompileSubFunc(s.first, *sub, false);
         std::cout << "{\n";
 
         std::cout << "B_ERR_FRAME_SUB_BEGIN();\n";
@@ -620,12 +616,12 @@ void stmt_if::Compile()
         std::cout << ") {\n";
             if(thenp) CompileCode(thenp);
         std::cout << "}";
-        for(std::list<std::pair<exprp, stmtp> >::const_iterator
-            i = elseifp.begin(); i != elseifp.end(); ++i)
+
+        for(const auto& e: elseifp)
         {
-            std::cout << " else if("; CompileExpr(i->first, exprdef_pure_condition);
+            std::cout << " else if("; CompileExpr(e.first, exprdef_pure_condition);
             std::cout << ") {\n";
-            if(i->second) CompileCode(i->second);
+            if(e.second) CompileCode(e.second);
             std::cout << "}";
         }
         if(elsep)
@@ -869,25 +865,23 @@ void stmt_select::Compile()
         CompileExpr(ref, exprdef_cast_to_int);
         std::cout << ")\n{\n";
 
-        for(std::list<
-            std::pair<exprp, stmtp>
-                 >::const_iterator i = cases.begin(); i != cases.end(); ++i)
+        for(const auto& c: cases)
         {
             if(gosubcase)
             {
-                stmt_labelref* l = dynamic_cast<stmt_labelref*> (&*i->second);
+                stmt_labelref* l = dynamic_cast<stmt_labelref*> (&*c.second);
                 if(l && l->token == GOSUB) l->token = GOTO; // transform the GOSUBs to GOTOs
             }
 
-            if(dynamic_cast<expr_caseelse*>(&*i->first))
+            if(dynamic_cast<expr_caseelse*>(&*c.first))
             {
                 std::cout << "default:\n";
-                CompileCode(i->second);
+                CompileCode(c.second);
                 had_caseelse = true;
                 break;
             }
-            CompileCaseTest(i->first, "?", true);
-            CompileCode(i->second);
+            CompileCaseTest(c.first, "?", true);
+            CompileCode(c.second);
             std::cout << "break;\n";
         }
 
@@ -914,22 +908,20 @@ void stmt_select::Compile()
                   << " = "; CompileExpr(ref);
         std::cout << ";\n";
 
-        for(std::list<
-            std::pair<exprp, stmtp>
-                 >::const_iterator i = cases.begin(); i != cases.end(); ++i)
+        for(const auto& c: cases)
         {
             if(!first) std::cout << "else ";
-            if(dynamic_cast<expr_caseelse*>(&*i->first))
+            if(dynamic_cast<expr_caseelse*>(&*c.first))
             {
                 std::cout << "{\n";
-                CompileCode(i->second);
+                CompileCode(c.second);
                 std::cout << "} ";
                 break;
             }
             std::cout << "if(";
-            CompileCaseTest(i->first, SwitchTemp.second, false);
+            CompileCaseTest(c.first, SwitchTemp.second, false);
             std::cout << ")\n{\n";
-            CompileCode(i->second);
+            CompileCode(c.second);
             std::cout << "} ";
             first=false;
         }
@@ -970,10 +962,9 @@ void stmt_print::Compile()
 
     bool outputting = false;
 
-    for(std::list<std::pair<QBtoken, exprp> >::const_iterator
-        i = params.begin(); i != params.end(); ++i)
+    for(const auto& p: params)
     {
-        switch(i->first)
+        switch(p.first)
         {
             case (QBtoken)0: // expression param
                 if(using_string)
@@ -981,26 +972,26 @@ void stmt_print::Compile()
                     if(outputting) { std::cout << ";\n"; outputting=false; }
                     std::cout << UsingTempName << ".DoParam(" << OutTempName
                               << ", ";
-                    CompileExpr(i->second);
+                    CompileExpr(p.second);
                     std::cout << "); ";
                 }
                 else
                 {
                     if(!outputting) { outputting=true; std::cout << OutTempName; }
                     std::cout << " << ";
-                    CompileExpr(i->second, exprdef_may_produce_char_from_string);
+                    CompileExpr(p.second, exprdef_may_produce_char_from_string);
                 }
                 break;
             case SPC: // SPC function
                 if(outputting) { std::cout << "; "; outputting=false; }
-                std::cout << OutTempName << ".DoSPC("; CompileExpr(i->second);
+                std::cout << OutTempName << ".DoSPC("; CompileExpr(p.second);
                 std::cout << "); ";
                 break;
             case TAB: // TAB function
                 if(outputting) { std::cout << "; "; outputting=false; }
-                if(i->second)
+                if(p.second)
                 {
-                    std::cout << OutTempName << ".DoTAB("; CompileExpr(i->second);
+                    std::cout << OutTempName << ".DoTAB("; CompileExpr(p.second);
                     std::cout << "); ";
                 }
                 else
@@ -1055,12 +1046,11 @@ void stmt_input::Compile()
     if(!is_linput)
         std::cout << InTempName << ".BeginInput();\n";
 
-    for(std::list<exprp>::const_iterator
-        i = params.begin(); i != params.end(); ++i)
+    for(const auto& p: params)
     {
         std::string method = is_linput ? "ReadLine" : "InputTo";
         std::cout << InTempName << '.' << method
-                  << '('; CompileExpr(*i); std::cout << ");\n";
+                  << '('; CompileExpr(p); std::cout << ");\n";
     }
 
     /* Input error from console results in "?Redo from start"
@@ -1149,8 +1139,7 @@ void stmt_labelref::Compile()
             else
             {
                 const Scope& scope = *GetCurrentScope();
-                std::map<long double, LabelDef>::const_iterator
-                    i = scope.labels.find(lab);
+                auto i = scope.labels.find(lab);
                 if(i != scope.labels.end())
                     std::cout << i->second.dataptr;
 

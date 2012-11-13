@@ -1,10 +1,10 @@
-
 #include <typeinfo>
 #include <cxxabi.h>
+
 template<typename T>
 const std::string typenameof(const T& t)
 {
-    if((void*)&t == (void*)0) return "(null)";
+    if((const void*)&t == nullptr) return "(null)";
     const std::type_info& p = typeid(t);
     return "_Z" + std::string(p.name());
     /*

@@ -2,6 +2,7 @@
 #include <cctype>
 #include <algorithm>
 #include <functional>
+#include <unordered_set>
 
 #include "assert.h"
 
@@ -114,8 +115,7 @@ long double DeclareAsLabelInCurrentScope(const std::string& varname, bool is_def
         /* Find from an existing scope */
         ForEachScope( [&varname] (const Scope& scope)
         {
-            hash_map<std::string, long double>::const_iterator
-                i = scope.labelnames.find(varname);
+            auto i = scope.labelnames.find(varname);
             if(i != scope.labelnames.end())
             {
                 //if(&scope == &*RootScope && __ctx(is_definition)) throw (long double)-1;
@@ -138,8 +138,7 @@ bool AnchorLabelHere(const long double l)
     try {
         ForEachScope( [l] (Scope& scope)
         {
-            std::map<long double, LabelDef>::iterator
-                i = scope.labels.find(l);
+            auto i = scope.labels.find(l);
             if(i != scope.labels.end())
             {
                 if(i->second.defined)
@@ -174,8 +173,7 @@ UtypeP FindUserType(const std::string& name)
     {
         ForEachScope( [&basename] (const Scope& scope)
         {
-            hash_map<std::string, UtypeP>::const_iterator
-                i = scope.types.find(basename);
+            auto i = scope.types.find(basename);
             if(i != scope.types.end())
             {
                 throw i->second;
@@ -207,8 +205,7 @@ exprp FindConstant(const std::string& name)
     {
         ForEachScope( [&basename] (const Scope& scope)
         {
-            hash_map<std::string, exprp>::const_iterator
-                i = scope.constants.find(basename);
+            auto i = scope.constants.find(basename);
             if(i != scope.constants.end())
             {
                 throw i->second;
@@ -227,8 +224,7 @@ int DefineConstant(const std::string& name, exprp p)
     {
         ForEachScope( [&basename] (const Scope& scope)
         {
-            hash_map<std::string, TypeFlagSet>::const_iterator
-                i = scope.usage.find(basename);
+            auto i = scope.usage.find(basename);
             if(i != scope.usage.end())
             {
                 const TypeFlagSet& tf = i->second;
@@ -298,12 +294,11 @@ static const VarContext VarFinder
     ScopeP scope = GetCurrentScope();
 
 recheck_context:
-    hash_map<std::string, TypeFlagSet>::const_iterator
-        i = scope->usage.find(basename);
+    auto i = scope->usage.find(basename);
     if(i != scope->usage.end())
     {
         const TypeFlagSet& tf = i->second;
-        switch(CheckTypeInfo(i->second))
+        switch(CheckTypeInfo(tf))
         {
             case 1: case 3:
                 goto found_context;
@@ -334,7 +329,7 @@ found_context:
             case '$': c = &GetList(scope->String); break;
             default: c =  &GetList(scope->Utype); break;
         }
-        ScopeVarListType::const_iterator j = c->find(basename);
+        auto j = c->find(basename);
         if(j != c->end())
         {
             result.info = j->second;
@@ -451,8 +446,7 @@ ctxp ExplicitlyDefine_C(const std::string& name, TypeP type,
     {
         ForEachScope( [&basename,is_array] (const Scope& scope)
         {
-            hash_map<std::string, TypeFlagSet>::const_iterator
-                i = scope.usage.find(basename);
+            auto i = scope.usage.find(basename);
             if(i != scope.usage.end())
             {
                 const TypeFlagSet& tf = i->second;
@@ -553,27 +547,27 @@ SubFuncP DefineSubFunc(bool is_declare,
         }
 
         /* Check that the parameter types still match */
-        for(unsigned a=0; a<params.size(); ++a)
+        for(std::size_t a=0; a<params.size(); ++a)
         {
             if(params[a].passconvention != sub->params[a].passconvention)
             {
-                fprintf(stderr, "Param %u: Passing convention does not match?\n", a);
+                fprintf(stderr, "Param %u: Passing convention does not match?\n", (unsigned)a);
                 return 0;
             }
             if(!params[a].type)
             {
-                fprintf(stderr, "Param %u: No type?\n", a);
+                fprintf(stderr, "Param %u: No type?\n", (unsigned)a);
                 return 0;
             }
 
             if(!sub->params[a].type)
             {
-                fprintf(stderr, "Param %u refined as %s\n", a, params[a].type->Dump().c_str());
+                fprintf(stderr, "Param %u refined as %s\n", (unsigned)a, params[a].type->Dump().c_str());
                 sub->params[a].type = params[a].type;
             }
             else if(*params[a].type != *sub->params[a].type)
             {
-                fprintf(stderr, "Param %u: Type mismatch? (%s vs %s)\n", a,
+                fprintf(stderr, "Param %u: Type mismatch? (%s vs %s)\n", (unsigned)a,
                     sub->params[a].type->Dump().c_str(),
                     params[a].type->Dump().c_str());
                 return 0;
@@ -581,7 +575,7 @@ SubFuncP DefineSubFunc(bool is_declare,
         }
     }
 
-    for(unsigned a=0; a<params.size(); ++a)
+    for(std::size_t a=0; a<params.size(); ++a)
     {
         const std::string oldname = sub->params[a].name;
 
@@ -590,7 +584,7 @@ SubFuncP DefineSubFunc(bool is_declare,
         if(!first_def && oldname != sub->params[a].name)
         {
             fprintf(stderr, "Warning: Param %u name changed from %s to %s\n",
-                a,
+                (unsigned)a,
                 oldname.c_str(),
                 sub->params[a].name.c_str());
         }
@@ -599,8 +593,8 @@ SubFuncP DefineSubFunc(bool is_declare,
     if(!is_declare)
     {
         /* Check for duplicate parameter names */
-        hash_set<std::string> names;
-        for(unsigned a=0; a<params.size(); ++a)
+        std::unordered_set<std::string> names;
+        for(std::size_t a=0; a<params.size(); ++a)
         {
             const std::string& name = sub->params[a].name;
             if(names.find(name) != names.end()) return 0;
@@ -613,12 +607,11 @@ SubFuncP DefineSubFunc(bool is_declare,
 template<typename T>
 static void ImportSubScope(ScopeP& subscope, ScopeVarListType& tab, const T& act)
 {
-    for(typename ScopeVarListType::const_iterator
-        i = tab.begin(); i != tab.end(); ++i)
+    for(const auto& t: tab)
     {
-        if(i->second->is_shared)
+        if(t.second->is_shared)
         {
-            act(subscope->usage[i->first]);
+            act(subscope->usage[t.first]);
         }
     }
 }
@@ -752,7 +745,7 @@ void EnterSubFuncScope(const std::string& name)
 
     CurrentScope = subscope;
 
-    for(unsigned a=0; a<subdata->params.size(); ++a)
+    for(std::size_t a=0; a<subdata->params.size(); ++a)
     {
         const SubRoutine::ParamSpec& p = subdata->params[a];
         // name, type.. ignore passconvention
@@ -805,39 +798,30 @@ void AnalyzeSubParamUsage()
     ScopeP old_scope = CurrentScope;
 
     { SubParamUsageAnalyzer analyzer;
-    for(hash_map<std::string, SubFuncP>::const_iterator
-        i = RootScope->subroutines.begin();
-        i != RootScope->subroutines.end();
-        ++i)
+    for(const auto& s: RootScope->subroutines)
     {
-        CurrentScope = i->second->sub_scope;
-        analyzer.run_func(i->second);
+        CurrentScope = s.second->sub_scope;
+        analyzer.run_func(s.second);
     } }
 
     /* Optimisticly assume parameters are not modified */
-    for(hash_map<std::string, SubFuncP>::const_iterator
-        i = RootScope->subroutines.begin();
-        i != RootScope->subroutines.end();
-        ++i)
+    for(const auto& s: RootScope->subroutines)
     {
-        SubRoutine& sub = *i->second;
-        for(unsigned a=0; a<sub.params.size(); ++a)
-            sub.params[a].was_modified = false;
+        SubRoutine& sub = *s.second;
+        for(auto& p: sub.params)
+            p.was_modified = false;
     }
 
     for(;;)
     {
         bool changes = false;
-        for(hash_map<std::string, SubFuncP>::const_iterator
-            i = RootScope->subroutines.begin();
-            i != RootScope->subroutines.end();
-            ++i)
+        for(const auto& s: RootScope->subroutines)
         {
-            const std::string& subname = i->first;
-            SubRoutine& sub = *i->second;
+            const std::string& subname = s.first;
+            SubRoutine& sub = *s.second;
             dprintf(dp_param_tracking, "Checking sub %s\n", subname.c_str());
 
-            for(unsigned a=0; a<sub.params_usage.report.size(); ++a)
+            for(std::size_t a=0; a<sub.params_usage.report.size(); ++a)
             {
                 if(sub.params[a].was_modified) continue;
 
@@ -845,21 +829,19 @@ void AnalyzeSubParamUsage()
                     = sub.params_usage.report[a];
                 if(param_report.AssignedTo)
                 {
-                    dprintf(dp_param_tracking, "%s:%u was modified (assign)\n", subname.c_str(), a);
+                    dprintf(dp_param_tracking, "%s:%u was modified (assign)\n", subname.c_str(), (unsigned)a);
                     sub.params[a].was_modified = true;
                     changes = true;
                 }
                 else
                 {
-                    for(std::set<std::pair<SubFuncP, unsigned/*param index*/> >
-                        ::const_iterator i = param_report.PassedAsParam.begin();
-                                         i != param_report.PassedAsParam.end();
-                                         ++i)
+                    /* SubFuncP->unsigned param index */
+                    for(const auto& p: param_report.PassedAsParam)
                     {
-                        if(i->first->params[i->second].was_modified)
+                        if(p.first->params[p.second].was_modified)
                         {
                             dprintf(dp_param_tracking, "%s:%u was modified (proxy)\n",
-                                subname.c_str(), a);
+                                subname.c_str(), (unsigned)a);
 
                             sub.params[a].was_modified = true;
                             changes = true;

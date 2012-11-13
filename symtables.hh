@@ -1,11 +1,13 @@
 #ifndef bqtSymTablesHH
 #define bqtSymTablesHH
 
-#include "hash.hh"
 #include "autoptr"
 #include <map>
 #include <set>
 #include <vector>
+#include <string>
+#include <utility>
+#include <unordered_map>
 
 typedef autoptr<struct TypeInfo> TypeP;
 typedef autoptr<struct UserType> UtypeP;
@@ -60,7 +62,7 @@ struct TypeInfo: public ptrable
 
 struct UserType: public std::vector<std::pair<std::string, TypeP> >, public ptrable
 {
-    hash_map<std::string, unsigned> Names;
+    std::unordered_map<std::string, unsigned> Names;
 
     bool DeclareMember(const std::string& name, TypeP p);
     TypeP GetMember(const std::string& name) const;
@@ -166,7 +168,7 @@ public:
     {}
 };
 
-typedef hash_map<std::string, ctxp> ScopeVarListType;
+typedef std::unordered_map<std::string, ctxp> ScopeVarListType;
 
 struct Scope: public ptrable
 {
@@ -187,11 +189,11 @@ struct Scope: public ptrable
         Otherwise, check by DEFtype.
     *******/
 
-    hash_map<std::string, UtypeP> types;    // Types have no suffix.
-    hash_map<std::string, exprp> constants; // Constants have no suffix.
+    std::unordered_map<std::string, UtypeP> types;    // Types have no suffix.
+    std::unordered_map<std::string, exprp> constants; // Constants have no suffix.
 
     // SUBs, FUNCTIONs, DEFs
-    hash_map<std::string, SubFuncP> subroutines;
+    std::unordered_map<std::string, SubFuncP> subroutines;
 
     struct ScopeDef
     {
@@ -199,10 +201,10 @@ struct Scope: public ptrable
         ScopeVarListType arrays;
     } Utype, Int, Single, Double, Long, String;
 
-    hash_map<std::string, TypeFlagSet> usage;
+    std::unordered_map<std::string, TypeFlagSet> usage;
 
     // Labels...
-    hash_map<std::string, long double> labelnames;
+    std::unordered_map<std::string, long double> labelnames;
     std::map<long double, LabelDef> labels;
 };
 

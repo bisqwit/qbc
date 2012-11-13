@@ -33,7 +33,6 @@ ARCHFILES=\
 	stringfun.cc stringfun.hh \
 	typenameof.hh \
 	stmt.cc stmt.hh \
-	hash.hh \
 	dprintf.cc dprintf.hh \
 	tristate autoptr blocksetting \
 	\
@@ -119,7 +118,8 @@ CPPFLAGS += -DHAS_YM3526=0
 CPPFLAGS   += `sdl-config --cflags`
 LIB_LDLIBS += `sdl-config --libs` -lslang
 
-CXXFLAGS += -g -std=c++11
+CXXFLAGS += -g
+CPPFLAGS += -std=c++11
 
 OBJS = \
 	qb.lex.o parser.o expr.o binding.o stringfun.o \

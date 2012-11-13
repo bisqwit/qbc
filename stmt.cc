@@ -54,10 +54,9 @@ static bool IsEntirelyIntegerCase(exprp exp)
 
 bool stmt_select::IsEntirelyGotoCase() const
 {
-    for(std::list<std::pair<exprp,stmtp> >::const_iterator
-        c = cases.begin(); c != cases.end(); ++c)
+    for(const auto& c: cases)
     {
-        const stmtp& s = c->second;
+        const stmtp& s = c.second;
         const stmt_labelref* l = dynamic_cast<const stmt_labelref*> (&*s);
         if(!l || l->token != GOTO) return false;
     }
@@ -66,10 +65,9 @@ bool stmt_select::IsEntirelyGotoCase() const
 
 bool stmt_select::IsEntirelyGosubCase() const
 {
-    for(std::list<std::pair<exprp,stmtp> >::const_iterator
-        c = cases.begin(); c != cases.end(); ++c)
+    for(const auto& c: cases)
     {
-        const stmtp& s = c->second;
+        const stmtp& s = c.second;
         const stmt_labelref* l = dynamic_cast<const stmt_labelref*> (&*s);
         if(!l || l->token != GOSUB) return false;
     }
@@ -104,10 +102,9 @@ void stmt_print::OptimizeTail()
 
 bool stmt_select::IsEntirelyIntegerCase() const
 {
-    for(std::list<std::pair<exprp, stmtp> >::const_iterator
-        i = cases.begin(); i != cases.end(); ++i)
+    for(const auto& c: cases)
     {
-        if(!::IsEntirelyIntegerCase(i->first)) return false;
+        if(!::IsEntirelyIntegerCase(c.first)) return false;
     }
     return true;
 }
@@ -115,38 +112,30 @@ bool stmt_select::IsEntirelyIntegerCase() const
 void stmt_if::ForEachSubStmt(stmt_visitor& func)
 {
     func.stmt_visit(thenp);
-    for(std::list<
-        std::pair<exprp, stmtp>
-             >::const_iterator i = elseifp.begin(); i != elseifp.end(); ++i)
-        func.stmt_visit(i->second);
+    for(const auto& e: elseifp)
+        func.stmt_visit(e.second);
     func.stmt_visit(elsep);
     stmt::ForEachSubStmt(func);
 }
 void stmt_if::ForEachSubExpr(expr_visitor& func)
 {
     func.expr_visit(condition);
-    for(std::list<
-        std::pair<exprp, stmtp>
-             >::const_iterator i = elseifp.begin(); i != elseifp.end(); ++i)
-        func.expr_visit(i->first);
+    for(const auto& e: elseifp)
+        func.expr_visit(e.first);
     stmt::ForEachSubExpr(func);
 }
 
 void stmt_select::ForEachSubStmt(stmt_visitor& func)
 {
-    for(std::list<
-        std::pair<exprp, stmtp>
-             >::const_iterator i = cases.begin(); i != cases.end(); ++i)
-        func.stmt_visit(i->second);
+    for(const auto& c: cases)
+        func.stmt_visit(c.second);
     stmt::ForEachSubStmt(func);
 }
 void stmt_select::ForEachSubExpr(expr_visitor& func)
 {
     func.expr_visit(ref);
-    for(std::list<
-        std::pair<exprp, stmtp>
-             >::const_iterator i = cases.begin(); i != cases.end(); ++i)
-        func.expr_visit(i->first);
+    for(const auto& c: cases)
+        func.expr_visit(c.first);
     stmt::ForEachSubExpr(func);
 }
 
@@ -217,9 +206,8 @@ void stmt_print::ForEachSubExpr(expr_visitor& func)
 {
     func.expr_visit(target);
     func.expr_visit(using_string);
-    for(std::list<std::pair<QBtoken, exprp> >::const_iterator
-        i = params.begin(); i != params.end(); ++i)
-        func.expr_visit(i->second);
+    for(const auto& p: params)
+        func.expr_visit(p.second);
     stmt::ForEachSubExpr(func);
 }
 
@@ -231,9 +219,8 @@ void stmt_input::ForEachSubExpr(expr_visitor& func)
 {
     func.expr_visit(source);
     func.expr_visit(prompt);
-    for(std::list<exprp>::const_iterator
-        i = params.begin(); i != params.end(); ++i)
-        func.expr_visit(*i, true);
+    for(const auto& p: params)
+        func.expr_visit(p, true);
     stmt::ForEachSubExpr(func);
 }
 
@@ -257,10 +244,10 @@ void stmt_redim::ForEachSubStmt(stmt_visitor& func)
 void stmt_redim::ForEachSubExpr(expr_visitor& func)
 {
     func.expr_visit(target, true);
-    for(unsigned a=0; a<dimensions.size(); ++a)
+    for(const auto& d: dimensions)
     {
-        func.expr_visit(dimensions[a].first);
-        func.expr_visit(dimensions[a].second);
+        func.expr_visit(d.first);
+        func.expr_visit(d.second);
     }
     stmt::ForEachSubExpr(func);
 }
@@ -282,7 +269,7 @@ void stmt_subcall::ForEachSubStmt(stmt_visitor& func)
 }
 void stmt_subcall::ForEachSubExpr(expr_visitor& func)
 {
-    for(unsigned a=0; a<params.size(); ++a)
+    for(std::size_t a=0; a<params.size(); ++a)
     {
         func.set_func_call(name, a);
         func.expr_visit(params[a], maybe);
@@ -307,8 +294,7 @@ void stmt_lib_stmt::ForEachSubStmt(stmt_visitor& func)
 }
 void stmt_lib_stmt::ForEachSubExpr(expr_visitor& func)
 {
-    for(unsigned a=0; a<params.size(); ++a)
-        func.expr_visit(params[a],
-          lvaluemap.size() > a && lvaluemap[a]);
+    for(std::size_t a=0; a<params.size(); ++a)
+        func.expr_visit(params[a], lvaluemap.size() > a && lvaluemap[a]);
     stmt::ForEachSubExpr(func);
 }

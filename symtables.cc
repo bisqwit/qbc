@@ -22,7 +22,7 @@ bool TypeInfo::operator==(const TypeInfo& b) const
 
 bool UserType::operator==(const UserType& b)const
 {
-    for(unsigned a=0; a<size(); ++a)
+    for(std::size_t a=0; a<size(); ++a)
         if( (*this)[a].first   != b[a].first
         || !(*this)[a].second  != !b[a].second
         || (b[a].second && *(*this)[a].second != *b[a].second)
@@ -46,10 +46,10 @@ TypeP UserType::GetMember(const std::string& name) const
 {
     const std::string basename = BasUCASE(StripTypeSuffix(name));
 
-    hash_map<std::string, unsigned>::const_iterator i = Names.find(basename);
+    auto i = Names.find(basename);
     if(i != Names.end())
     {
-        unsigned a = i->second;
+        auto a = i->second;
         if(a < size())
             if( (*this)[a].first == basename) return (*this)[a].second;
     }
@@ -58,8 +58,6 @@ TypeP UserType::GetMember(const std::string& name) const
 
 const std::string TypeInfo::Dump() const
 {
-    std::string Result;
-
     std::string res;
     switch(Type)
     {
@@ -72,7 +70,7 @@ const std::string TypeInfo::Dump() const
         {
             res += "{";
             if(!members) res += "NULL";
-            else for(unsigned a=0; a<members->size(); ++a)
+            else for(std::size_t a=0; a<members->size(); ++a)
             {
                 if(a) res += ',';
                 res += (*members)[a].first;
