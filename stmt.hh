@@ -2,6 +2,7 @@
 #define bqtStmtHH
 
 #include <list>
+#include <functional>
 
 #include "autoptr"
 #include "tokens.hh"
@@ -10,13 +11,6 @@
 
 typedef autoptr<class stmt> stmtp;
 
-class stmt_visitor
-{
-public:
-    virtual ~stmt_visitor() {}
-public:
-    virtual void stmt_visit(stmtp e) = 0;
-};
 class stmt: public ptrable
 {
     stmtp prev;
@@ -33,8 +27,8 @@ public:
 
     virtual void Compile();
 
-    virtual void ForEachSubStmt(stmt_visitor& func) { func.stmt_visit(prev); }
-    virtual void ForEachSubExpr(expr_visitor& ) {  }
+    virtual void ForEachSubStmt(const std::function<void(stmtp)>& func) { func(prev); }
+    virtual void ForEachSubExpr(const expr_visitor& ) {  }
 
     const LexLocation& GetLoc() const { return lexloc; }
 };
@@ -56,16 +50,15 @@ public:
     {
         /* FIXME: Error may happen in elseifs too */
         if(condition->MayErr()) return true;
-        for(std::list<std::pair<exprp,stmtp> >::const_iterator
-            i = elseifp.begin(); i != elseifp.end(); ++i)
+        for(const auto& e: elseifp)
         {
-            if(i->first->MayErr()) return true;
+            if(e.first->MayErr()) return true;
         }
         return false;
     }
 
-    virtual void ForEachSubStmt(stmt_visitor& func);
-    virtual void ForEachSubExpr(expr_visitor& func);
+    virtual void ForEachSubStmt(const std::function<void(stmtp)>& func);
+    virtual void ForEachSubExpr(const expr_visitor& func);
 };
 class stmt_select: public stmt
 {
@@ -84,8 +77,8 @@ public:
     bool IsEntirelyGotoCase() const;
     bool IsEntirelyGosubCase() const;
 
-    virtual void ForEachSubStmt(stmt_visitor& func);
-    virtual void ForEachSubExpr(expr_visitor& func);
+    virtual void ForEachSubStmt(const std::function<void(stmtp)>& func);
+    virtual void ForEachSubExpr(const expr_visitor& func);
 };
 class stmt_doloop: public stmt
 {
@@ -100,8 +93,8 @@ public:
     virtual bool MayErr() const { return (precondition&&precondition->MayErr())
                                      || (postcondition&&postcondition->MayErr()); }
 
-    virtual void ForEachSubStmt(stmt_visitor& func);
-    virtual void ForEachSubExpr(expr_visitor& func);
+    virtual void ForEachSubStmt(const std::function<void(stmtp)>& func);
+    virtual void ForEachSubExpr(const expr_visitor& func);
 };
 class stmt_for: public stmt
 {
@@ -118,8 +111,8 @@ public:
                                      || (end&&end->MayErr())
                                      || (step&&step->MayErr()); }
 
-    virtual void ForEachSubStmt(stmt_visitor& func);
-    virtual void ForEachSubExpr(expr_visitor& func);
+    virtual void ForEachSubStmt(const std::function<void(stmtp)>& func);
+    virtual void ForEachSubExpr(const expr_visitor& func);
 };
 class stmt_labelref: public stmt
 {
@@ -165,8 +158,8 @@ public:
 public:
     virtual void Compile();
 
-    virtual void ForEachSubStmt(stmt_visitor& func);
-    virtual void ForEachSubExpr(expr_visitor& func);
+    virtual void ForEachSubStmt(const std::function<void(stmtp)>& func);
+    virtual void ForEachSubExpr(const expr_visitor& func);
 };
 class stmt_read: public stmt
 {
@@ -176,8 +169,8 @@ public:
 public:
     virtual void Compile();
 
-    virtual void ForEachSubStmt(stmt_visitor& func);
-    virtual void ForEachSubExpr(expr_visitor& func);
+    virtual void ForEachSubStmt(const std::function<void(stmtp)>& func);
+    virtual void ForEachSubExpr(const expr_visitor& func);
 };
 class stmt_let: public stmt
 {
@@ -189,8 +182,8 @@ public:
     virtual void Compile();
     virtual bool MayErr() const { return target->MayErr() || value->MayErr(); }
 
-    virtual void ForEachSubStmt(stmt_visitor& func);
-    virtual void ForEachSubExpr(expr_visitor& func);
+    virtual void ForEachSubStmt(const std::function<void(stmtp)>& func);
+    virtual void ForEachSubExpr(const expr_visitor& func);
 };
 
 class stmt_field: public stmt // FIELD
@@ -236,8 +229,8 @@ private:
 public:
     virtual void Compile();
 
-    virtual void ForEachSubStmt(stmt_visitor& func);
-    virtual void ForEachSubExpr(expr_visitor& func);
+    virtual void ForEachSubStmt(const std::function<void(stmtp)>& func);
+    virtual void ForEachSubExpr(const expr_visitor& func);
 };
 
 class stmt_input: public stmt // INPUT, INPUT #, LINE INPUT, LINE INPUT #
@@ -259,8 +252,8 @@ public:
 public:
     virtual void Compile();
 
-    virtual void ForEachSubStmt(stmt_visitor& func);
-    virtual void ForEachSubExpr(expr_visitor& func);
+    virtual void ForEachSubStmt(const std::function<void(stmtp)>& func);
+    virtual void ForEachSubExpr(const expr_visitor& func);
 };
 
 class stmt_fileopen: public stmt
@@ -283,8 +276,8 @@ public:
 public:
     virtual void Compile();
 
-    virtual void ForEachSubStmt(stmt_visitor& func);
-    virtual void ForEachSubExpr(expr_visitor& func);
+    virtual void ForEachSubStmt(const std::function<void(stmtp)>& func);
+    virtual void ForEachSubExpr(const expr_visitor& func);
 };
 
 class stmt_redim: public stmt
@@ -299,8 +292,8 @@ public:
 public:
     virtual void Compile();
 
-    virtual void ForEachSubStmt(stmt_visitor& func);
-    virtual void ForEachSubExpr(expr_visitor& func);
+    virtual void ForEachSubStmt(const std::function<void(stmtp)>& func);
+    virtual void ForEachSubExpr(const expr_visitor& func);
 };
 
 class stmt_erase: public stmt
@@ -313,8 +306,8 @@ public:
 public:
     virtual void Compile();
 
-    virtual void ForEachSubStmt(stmt_visitor& func);
-    virtual void ForEachSubExpr(expr_visitor& func);
+    virtual void ForEachSubStmt(const std::function<void(stmtp)>& func);
+    virtual void ForEachSubExpr(const expr_visitor& func);
 };
 
 class stmt_subcall: public stmt
@@ -337,8 +330,8 @@ public:
 
     virtual void Compile();
 
-    virtual void ForEachSubStmt(stmt_visitor& func);
-    virtual void ForEachSubExpr(expr_visitor& func);
+    virtual void ForEachSubStmt(const std::function<void(stmtp)>& func);
+    virtual void ForEachSubExpr(const expr_visitor& func);
 };
 
 class stmt_label: public stmt
@@ -353,8 +346,8 @@ public:
     virtual void Compile();
     virtual bool MayErr() const { return false; }
 
-    virtual void ForEachSubStmt(stmt_visitor& func);
-    virtual void ForEachSubExpr(expr_visitor& func);
+    virtual void ForEachSubStmt(const std::function<void(stmtp)>& func);
+    virtual void ForEachSubExpr(const expr_visitor& func);
 };
 
 class stmt_lib_stmt: public stmt
@@ -379,8 +372,8 @@ public:
 public:
     virtual void Compile();
 
-    virtual void ForEachSubStmt(stmt_visitor& func);
-    virtual void ForEachSubExpr(expr_visitor& func);
+    virtual void ForEachSubStmt(const std::function<void(stmtp)>& func);
+    virtual void ForEachSubExpr(const expr_visitor& func);
 };
 
 

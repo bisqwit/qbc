@@ -625,15 +625,15 @@ static void ImportSubScope(ScopeP& subscope, Scope::ScopeDef& def)
         [] (TypeFlagSet& s) { s.is_global_array=true; } );
 }
 
-class SubParamUsageAnalyzer: public stmt_visitor, public expr_visitor
+class SubParamUsageAnalyzer
 {
 private:
     SubFuncP sub;
     SubParamUsageReport* report;
-    SubFuncP callee_func;
-    unsigned callee_param;
 private:
-    void AnalyzeExpr(exprp expr, tristate write_target)
+    void AnalyzeExpr(exprp expr, tristate write_target,
+                     SubFuncP callee_func,
+                     unsigned callee_param)
     {
         if(!expr) return;
 
@@ -678,28 +678,24 @@ private:
                 }
             }
         }
-        expr->ForEachSubExpr(*this);
+        expr->ForEachSubExpr( [this](exprp e, tristate write_target,
+                                     const std::string& name, unsigned param_index)
+                                    { /*AnalyzeExpr(e, write_target,
+                                                  name.empty() ? nullptr : FindSubFunc(name),
+                                                  param_index);*/
+                                    } );
     }
     void AnalyzeCode(stmtp stmt)
     {
         if(!stmt) return;
 
-        stmt->ForEachSubStmt(*this);
-        stmt->ForEachSubExpr(*this);
-    }
-    virtual void set_func_call(const std::string& name, unsigned param_index)
-    {
-        callee_func  = FindSubFunc(name);
-        callee_param = param_index;
-    }
-protected:
-    virtual void stmt_visit(stmtp s)
-    {
-        AnalyzeCode(s);
-    }
-    virtual void expr_visit(exprp e, tristate write_target)
-    {
-        AnalyzeExpr(e, write_target);
+        stmt->ForEachSubStmt( [this](stmtp p) { AnalyzeCode(p); } );
+        stmt->ForEachSubExpr( [this](exprp e, tristate write_target,
+                                     const std::string& name, unsigned param_index)
+                                    { AnalyzeExpr(e, write_target,
+                                                  name.empty() ? nullptr : FindSubFunc(name),
+                                                  param_index);
+                                    } );
     }
 public:
     void run_func(SubFuncP subp)
@@ -785,7 +781,7 @@ SubFuncP FindSubFunc(const std::string& name)
     if(rootscope->usage[basename].is_subroutine)
         return rootscope->subroutines[basename];
 
-    return 0;
+    return nullptr;
 }
 
 const std::string GetCurrentSubBaseName()

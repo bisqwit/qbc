@@ -790,6 +790,7 @@ public:
         }, "step coordinate");
 
     longstatement =
+        /* A label (that does not end in a newline/terminator) */
         LambdaTokParser(
         [&] (QBtoken tok, scanner_t& scan) -> bool
         {
@@ -810,6 +811,7 @@ public:
             }
             return false;
         })
+        /* Or, a statement (that must end in a newline/terminator) */
     | ( LambdaTokParser(
         [this] (QBtoken tok, scanner_t& scan) -> bool
         {

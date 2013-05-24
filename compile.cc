@@ -1115,19 +1115,19 @@ void stmt_labelref::Compile()
             else
                 std::cout << "ON_ERROR_GOTO_NOWHERE();\n";
             break;
-        case ON_PLAY: /* FIXME, not considered */
+        case ON_PLAY: /* FIXME, not fully considered */
             if(label)
                 std::cout << "ON_PLAY_GOTO(" << lname << ");\n";
             else
                 std::cout << "ON_PLAY_GOTO_NOWHERE();\n";
             break;
-        case ON_KEY: /* FIXME, not considered */
+        case ON_KEY: /* FIXME, not fully considered */
             if(label)
                 std::cout << "ON_KEY_GOTO(" << lname << ");\n";
             else
                 std::cout << "ON_KEY_GOTO_NOWHERE();\n";
             break;
-        case ON_TIMER: /* FIXME, not considered */
+        case ON_TIMER: /* FIXME, not fully considered */
             if(label)
                 std::cout << "ON_TIMER_GOTO(" << lname << ");\n";
             else

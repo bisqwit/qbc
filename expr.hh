@@ -5,6 +5,7 @@
 
 #include <string>
 #include <vector>
+#include <functional>
 
 #include "autoptr"
 
@@ -24,14 +25,22 @@ enum ExprCompileDefs
     exprdef_pure_condition
 };
 
-class expr_visitor
+
+/* std::function cannot include default parameters */
+class expr_visitor: public std::function<void(
+                        exprp e, tristate write_target/* = false*/,
+                        const std::string& name/*=""*/, unsigned param_index/*=0*/)>
 {
+    typedef std::function<void(exprp,tristate,const std::string&,unsigned)> parent;
 public:
-    virtual ~expr_visitor() {}
-public:
-    virtual void set_func_call(const std::string& name, unsigned param_index) = 0;
-    virtual void expr_visit(exprp e, tristate write_target = false) = 0;
+    template<typename T>
+    expr_visitor(const T& b) : parent(b) { }
+
+    inline void operator() (exprp e,tristate w=false,const std::string& n="",unsigned p=0) const
+        { parent::operator() (e, w, n,p); }
 };
+
+
 class expr: public ptrable
 {
 public:
@@ -53,7 +62,7 @@ public:
 
     virtual void Compile(ExprCompileDefs defs=exprdef_nothingparticular);
 
-    virtual void ForEachSubExpr(expr_visitor& ) {  }
+    virtual void ForEachSubExpr(const expr_visitor& ) {  }
 };
 
 class expr_string: public expr
@@ -72,7 +81,7 @@ public:
     virtual void Compile(ExprCompileDefs defs);
     virtual bool MayErr() const { return false; }
 
-    virtual void ForEachSubExpr(expr_visitor& func);
+    virtual void ForEachSubExpr(const expr_visitor& func);
 };
 
 class expr_number: public expr
@@ -112,7 +121,7 @@ public:
     virtual void Compile(ExprCompileDefs defs);
     virtual bool MayErr() const { return false; }
 
-    virtual void ForEachSubExpr(expr_visitor& func);
+    virtual void ForEachSubExpr(const expr_visitor& func);
 };
 
 
@@ -133,7 +142,7 @@ public:
 
     virtual bool IsComparison() const { return token==NOT && p->IsComparison(); }
 
-    virtual void ForEachSubExpr(expr_visitor& func);
+    virtual void ForEachSubExpr(const expr_visitor& func);
 };
 
 class expr_binary: public expr
@@ -153,7 +162,7 @@ public:
 
     virtual bool IsComparison() const;
 
-    virtual void ForEachSubExpr(expr_visitor& func);
+    virtual void ForEachSubExpr(const expr_visitor& func);
 };
 
 class expr_label: public expr
@@ -171,7 +180,7 @@ public:
     virtual void Compile(ExprCompileDefs defs);
     virtual bool MayErr() const { return false; }
 
-    virtual void ForEachSubExpr(expr_visitor& func);
+    virtual void ForEachSubExpr(const expr_visitor& func);
 };
 
 class expr_userfun: public expr
@@ -193,7 +202,7 @@ public:
 
     virtual void Compile(ExprCompileDefs defs);
 
-    virtual void ForEachSubExpr(expr_visitor& func);
+    virtual void ForEachSubExpr(const expr_visitor& func);
 };
 
 class expr_builtin_numeric: public expr
@@ -225,7 +234,7 @@ public:
 
     virtual void Compile(ExprCompileDefs defs);
 
-    virtual void ForEachSubExpr(expr_visitor& func);
+    virtual void ForEachSubExpr(const expr_visitor& func);
 };
 
 class expr_builtin_string: public expr
@@ -261,7 +270,7 @@ public:
 
     virtual void Compile(ExprCompileDefs defs);
 
-    virtual void ForEachSubExpr(expr_visitor& func);
+    virtual void ForEachSubExpr(const expr_visitor& func);
 };
 
 /* These can only occur in select-case */
@@ -276,7 +285,7 @@ public:
 
     virtual void Compile(ExprCompileDefs defs);
 
-    virtual void ForEachSubExpr(expr_visitor& func);
+    virtual void ForEachSubExpr(const expr_visitor& func);
 };
 class expr_caseis: public expr
 {
@@ -292,7 +301,7 @@ public:
 
     virtual void Compile(ExprCompileDefs defs);
 
-    virtual void ForEachSubExpr(expr_visitor& func);
+    virtual void ForEachSubExpr(const expr_visitor& func);
 };
 class expr_caserange: public expr
 {
@@ -307,7 +316,7 @@ public:
 
     virtual void Compile(ExprCompileDefs defs);
 
-    virtual void ForEachSubExpr(expr_visitor& func);
+    virtual void ForEachSubExpr(const expr_visitor& func);
 };
 class expr_caseor: public expr
 {
@@ -322,7 +331,7 @@ public:
 
     virtual void Compile(ExprCompileDefs defs);
 
-    virtual void ForEachSubExpr(expr_visitor& func);
+    virtual void ForEachSubExpr(const expr_visitor& func);
 };
 
 
@@ -373,7 +382,7 @@ public:
         return false;
     }
 
-    virtual void ForEachSubExpr(expr_visitor& func);
+    virtual void ForEachSubExpr(const expr_visitor& func);
 };
 
 class expr_returnvalueholder: public expr_var
@@ -385,7 +394,7 @@ public :
     virtual void Compile(ExprCompileDefs defs);
     virtual bool MayErr() const { return false; }
 
-    virtual void ForEachSubExpr(expr_visitor& func);
+    virtual void ForEachSubExpr(const expr_visitor& func);
 };
 
 class expr_lubound: public expr
@@ -407,7 +416,7 @@ public:
 
     virtual void Compile(ExprCompileDefs defs);
 
-    virtual void ForEachSubExpr(expr_visitor& func);
+    virtual void ForEachSubExpr(const expr_visitor& func);
 };
 
 

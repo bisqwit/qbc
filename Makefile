@@ -158,11 +158,11 @@ qblib/libqblib.so: $(LIBOBJS)
 	$(CXX) -shared -o $@ $(LIBOBJS) $(LIB_LDLIBS) $(LDFLAGS)
 
 constablecom/constablecom: FORCE
-	make -C constablecom constablecom
+	$(MAKE) -C constablecom constablecom
 
 qb.lex.cc: qb.l constablecom/constablecom
 	flex -s -Cem -o"$@" $<
-	- make -C constablecom constablecom
+	- $(MAKE) -C constablecom constablecom
 	mv "$@" "$@".tmp && constablecom/constablecom < "$@".tmp > "$@"
 
 clean:
@@ -170,7 +170,7 @@ clean:
 	rm -f qb.tab.cc qb.tab.h qb.output
 	rm -f qb.lex.cc
 	rm -f $(LIBOBJS)
-	make -C constablecom clean
+	$(MAKE) -C constablecom clean
 distclean: clean
 	rm -f *~ core
 realclean: distclean
@@ -179,7 +179,7 @@ include depfun.mak
 
 
 #qblib/.depend: FORCE
-#	@make -C qblib -fdepfun.mak dep
+#	@$(MAKE) -C qblib -fdepfun.mak dep
 #include qblib/.depend
 
 FORCE: ;
