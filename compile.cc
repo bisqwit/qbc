@@ -20,7 +20,12 @@
 #define CPP_STRING_NAME(x) (std::string(x)+"_s")
 #define CPP_ARRAY_NAME(x)  (std::string(x)+"_a")
 
-static bool DoResumeHandling = true; /* FIXME: Make a commandline option or something */
+#define CPP_BYTE_NAME(x)   (std::string(x)+"_b")
+#define CPP_UBYTE_NAME(x)  (std::string(x)+"_B")
+#define CPP_UINT_NAME(x)   (std::string(x)+"_I")
+#define CPP_ULONG_NAME(x)  (std::string(x)+"_U")
+
+static bool DoResumeHandling = false; /* FIXME: Make a commandline option or something */
 static bool DoERLhandling    = true;
 
 std::vector<std::string> global_data;
@@ -43,6 +48,11 @@ static const std::pair<std::string, std::string>
                 : std::make_pair("BAS_STR", CPP_STRING_NAME(name));
         case TypeInfo::UserType:
             return std::make_pair(CPP_UTYPE_TYPENAME(type.utypename), CPP_UTYPE_NAME(name));
+
+        case TypeInfo::Byte:            return std::make_pair("BAS_BYTE",  CPP_BYTE_NAME(name));
+        case TypeInfo::UnsignedByte:    return std::make_pair("BAS_UBYTE", CPP_UBYTE_NAME(name));
+        case TypeInfo::UnsignedInteger: return std::make_pair("BAS_UINT",  CPP_UINT_NAME(name));
+        case TypeInfo::UnsignedLong:    return std::make_pair("BAS_ULONG", CPP_ULONG_NAME(name));
     }
     /* not reached, but keeps compiler happy */
     assert(!"not_reached");
@@ -69,7 +79,7 @@ static const std::string CompileStringConst
     result += esc;
     bool contains_nul_char = false;
     unsigned size_minus = 0;
-    for(unsigned a=0; a<str.size(); ++a)
+    for(std::size_t a=0; a<str.size(); ++a)
     {
         unsigned char c = str[a];
         if((result.size()-size_minus) >= 77 && esc == '"')
@@ -98,22 +108,7 @@ static const std::string CompileStringConst
     result += esc;
     if(esc == '"' && defs != StrCompileConstOnly && contains_nul_char && CareAboutNuls)
     {
-        std::stringstream res2;
-
-        const bool emit_gcc_code = true;
-
-        if(emit_gcc_code)
-        {
-            res2 << "({ static const std::string tmp"; // GCC only
-            res2 << "(" << result << ", " << str.size() << ")";
-            res2 << "; tmp; })";
-        }
-        else
-        {
-            res2 << "std::string";
-            res2 << "(" << result << ", " << str.size() << ")";
-        }
-        result = res2.str();
+        return "std::string(" + result + ", " + std::to_string(str.size()) + ")";
     }
     return result;
 }
@@ -160,7 +155,11 @@ static struct
                     out << (resulting_name=base.second);
                 }
 
-                if(decl_type == Init_Var || decl_type == Clear_Var)
+                if(decl_type == Init_Var)
+                {
+                    out << " { }";
+                }
+                else if(decl_type == Clear_Var)
                 {
                     switch(type.Type)
                     {
@@ -199,7 +198,7 @@ static struct
                         fprintf(stderr, "Warning: BYVAL Array parameters not supported\n");
                     }
                     out << (resulting_name=CPP_ARRAY_NAME(base.second));
-                    for(unsigned a=0; a<type.dimensions.size(); ++a)
+                    for(std::size_t a=0; a<type.dimensions.size(); ++a)
                         out << (!a ? "[" : "][") << type.dimensions[a].second;
                     out << "]";
 
@@ -226,7 +225,7 @@ static struct
                     if(decl_type == Init_Var)
                     {
                         out << "(empty_struct()";
-                        for(unsigned a=0; a<type.dimensions.size(); ++a)
+                        for(std::size_t a=0; a<type.dimensions.size(); ++a)
                         {
                             out << ", "
                                 << type.dimensions[a].first
@@ -309,6 +308,15 @@ static void ProcessScopeVars(const Scope& scope, tristate shared_only, VarDeclTy
     ProcessScopeVars(scope.Long    .arrays, shared_only, false, decl_type);
     ProcessScopeVars(scope.String .scalars, shared_only, false, decl_type);
     ProcessScopeVars(scope.String  .arrays, shared_only, false, decl_type);
+
+    ProcessScopeVars(scope.Byte    .scalars, shared_only, false, decl_type);
+    ProcessScopeVars(scope.Byte     .arrays, shared_only, false, decl_type);
+    ProcessScopeVars(scope.Ubyte   .scalars, shared_only, false, decl_type);
+    ProcessScopeVars(scope.Ubyte    .arrays, shared_only, false, decl_type);
+    ProcessScopeVars(scope.Uint    .scalars, shared_only, false, decl_type);
+    ProcessScopeVars(scope.Uint     .arrays, shared_only, false, decl_type);
+    ProcessScopeVars(scope.Ulong   .scalars, shared_only, false, decl_type);
+    ProcessScopeVars(scope.Ulong    .arrays, shared_only, false, decl_type);
 }
 
 static void CompileVars(const Scope& scope, tristate shared_only)
@@ -336,7 +344,7 @@ static void CompileSubFunc(const std::string& name, const SubRoutine& sub, bool 
 
     std::cout << " " << CPP_SUBFUNC_NAME(name) << "(";
 
-    for(unsigned a=0; a<sub.params.size(); ++a)
+    for(std::size_t a=0; a<sub.params.size(); ++a)
     {
         const SubRoutine::ParamSpec& param = sub.params[a];
         if(a) std::cout << ", ";
@@ -376,8 +384,9 @@ static void CompileCode(stmtp codep)
     std::list<stmtp> stack;
     while(codep) { stack.push_front(codep); codep=codep->get_prev(); }
 
-    for(std::list<stmtp>::iterator
-        j, i = stack.begin(); i != stack.end(); i=j)
+    unsigned discriminator = 0;
+
+    for(std::list<stmtp>::iterator j, i = stack.begin(); i != stack.end(); i=j)
     {
         j=i; ++j;
         codep = *i;
@@ -390,27 +399,31 @@ static void CompileCode(stmtp codep)
             << CompileStringConst(codep->GetLoc().filename, StrCompileConstOnly)
             << "\n";
 
-        if(HasErrorHandler)
+        if(HasErrorHandler && DoResumeHandling)
         {
             std::cout << "B_ERR_STMT_BEGIN(); ";
         }
 
         codep->Compile();
 
-        if(HasErrorHandler)
+        if(HasErrorHandler && DoResumeHandling)
         {
-            std::cout << "B_ERR_STMT_END("
-                      << codep->GetLoc().line << ','
-                      << codep->GetLoc().col  << ','
-                      << CompileStringConst(codep->GetLoc().filename, StrCompileConstOnly)
-                      << ");\n";
+            if(DoERLhandling)
+                std::cout << "B_ERR_STMT_END("
+                          << codep->GetLoc().line << ','
+                          << codep->GetLoc().col  << ','
+                          << CompileStringConst(codep->GetLoc().filename, StrCompileConstOnly)
+                          << ',' << discriminator++
+                          << ");\n";
+            else
+                std::cout << "B_ERR_STMT_END_BRIEF();";
         }
 
         stack.erase(i);
     }
 }
 
-static const std::string GenerateLabelName(long double lab)
+static const std::string GenerateLabelName(const std::string& lab)
 {
     const Scope& scope = *GetCurrentScope();
     if(scope.labels.find(lab) == scope.labels.end())
@@ -418,17 +431,20 @@ static const std::string GenerateLabelName(long double lab)
         fprintf(stderr, "Error: Label not defined in current scope\n");
         return "L??";
     }
+
+    if(lab[0] >= '0' && lab[0] <= '9') return "L" + lab;
+
+    static std::map<std::pair<const Scope*, std::string>, unsigned> ldata;
+    std::pair<const Scope*, std::string> seed(&scope, lab);
+
     unsigned lnum = 0;
-
-    static std::map<std::pair<const Scope*, long double>, unsigned> ldata;
-
-    std::pair<const Scope*, long double> seed(&scope, lab);
-
     auto l = ldata.find(seed);
-    if(l != ldata.end()) lnum = l->second;
-    else lnum = ldata[seed] = ldata.size() + 1;
-    std::stringstream tmp; tmp << 'L' << lnum;
-    return tmp.str();
+    if(l != ldata.end())
+        lnum = l->second;
+    else
+        lnum = ldata[seed] = ldata.size() + 1;
+
+    return "L" + std::to_string(lnum) + "_" + lab;
 }
 
 static void CompileExpr(exprp e,
@@ -439,22 +455,19 @@ static void CompileExpr(exprp e,
     if(defs == exprdef_cast_to_int)
     {
         TypeP type = e->GetType();
-        if(type && type->is_num())
+        if(type && !type->is_integer())
         {
-            if(type->Type != TypeInfo::Integer
-            && type->Type != TypeInfo::Long)
+            if(expr_number* num = dynamic_cast<expr_number*>(&*e))
             {
-                if(expr_number* num = dynamic_cast<expr_number*>(&*e))
-                {
-                    if(num->is_int()) goto NormalExprCompile;
-                }
-
-                std::cout << "BasCLNG(";
-                defs = exprdef_nothingparticular;
-                e->Compile(defs);
-                std::cout << ")";
-                return;
+                if(num->is_int()) goto NormalExprCompile;
             }
+            //std::cout << "/* operand type is " << type->Dump() << " */";
+
+            std::cout << "BasCLNG(";
+            defs = exprdef_nothingparticular;
+            e->Compile(defs);
+            std::cout << ")";
+            return;
         }
     }
 NormalExprCompile:
@@ -466,7 +479,7 @@ static void VerifyLabels(const Scope& scope)
     for(const auto& l: scope.labels)
     {
         if(!l.second.defined)
-            fprintf(stderr, "Error: Label %Lg not defined\n", l.first);
+            fprintf(stderr, "Error: Label %s not defined\n", l.first.c_str());
     }
 }
 
@@ -497,20 +510,30 @@ void Compile(stmtp main_codep,
     VerifyLabels(*scope);
     AnalyzeSubParamUsage();
 
+    if(!DoResumeHandling)
+        std::cout << "#define B_NO_ERROR_HANDLING 1\n";
+
     std::cout << "#include <qblib/qblib.hh>\n";
 
-    std::cout << "static const unsigned DATA_COUNT = " << global_data.size() << ";\n";
+    std::cout << "constexpr std::size_t DATA_COUNT = " << global_data.size() << ";\n";
     if(!global_data.empty())
     {
-        std::cout << "static unsigned DATA_PTR = 0;\n";
+        std::cout << "static std::size_t DATA_PTR = 0;\n";
         std::cout << "static const char* const DATA_TABLE[DATA_COUNT] = {\n";
-        for(unsigned a=0; a<global_data.size(); ++a)
+        unsigned line_length = 0;
+        for(std::size_t a=0; a<global_data.size(); ++a)
         {
             //std::cout << "// " << a << "\n";
-            std::cout << CompileStringConst(global_data[a], StrCompileConstOnly);
+            std::string s = CompileStringConst(global_data[a], StrCompileConstOnly);
+            if(line_length > 0 && line_length + s.size() >= 79)
+                { std::cout << "\n"; line_length = 0; }
+            else if(line_length)
+                { std::cout << ' '; ++line_length; }
+            std::cout << s;
             if(a+1 < global_data.size()) std::cout << ',';
-            std::cout << "\n";
+            line_length += s.size() + 1;
         }
+        if(line_length) std::cout << "\n";
         std::cout << "};\n";
     }
 
@@ -532,7 +555,7 @@ void Compile(stmtp main_codep,
 
     std::cout << "int main(int argc, char**argv)\n";
     std::cout << "{\n";
-    std::cout << "B_LibInit();\n";
+    std::cout << "B_LibInit(argc, argv);\n";
     std::cout << "B_ERR_FRAME_MAIN_BEGIN();\n";
     CompileCode(main_codep);
 
@@ -553,7 +576,7 @@ void Compile(stmtp main_codep,
 
         if(!&*subscope)
         {
-            fprintf(stderr, "SUB %s scope missing\n",
+            fprintf(stderr, "Error: SUB %s scope missing\n",
                 s.first.c_str());
             continue;
         }
@@ -673,7 +696,7 @@ void stmt_for::Compile()
      */
 
     static unsigned ForCounter=0;
-    char ForTempName[64]; sprintf(ForTempName, "F_%u", ForCounter++);
+    std::string ForTempName = "F_" + std::to_string(ForCounter++);
 
     bool nonconst_step = true;
     QBtoken step_operator = LESSOREQUAL;
@@ -741,7 +764,7 @@ void stmt_for::Compile()
     if(!dummyloop)
     {
         std::cout << "goto for_exit; for_exit:; }\n";
-        // the goto above supresses a gcc warning.
+        // The purpose of this "goto" is just to suppress a compiler warning.
     }
     else
     {
@@ -899,7 +922,8 @@ void stmt_select::Compile()
     else
     {
         static unsigned SwitchCounter=0;
-        char SwitchTempName[64]; sprintf(SwitchTempName, "S_%u", SwitchCounter++);
+        std::string SwitchTempName = "S_" + std::to_string(SwitchCounter++);
+
         std::pair<std::string, std::string> SwitchTemp;
         SwitchTemp = GetTypeBaseNames(*ref->GetType(), SwitchTempName);
 
@@ -933,11 +957,15 @@ void stmt_select::Compile()
 void stmt_print::Compile()
 {
     static unsigned UsingCounter=0;
-    char TempName[64]; sprintf(TempName, "%u", UsingCounter++);
-    std::string OutTempName="O_"+std::string(TempName),
-              UsingTempName="U_"+std::string(TempName);
+    std::string OutTempName   = "O_" + std::to_string(UsingCounter);
+    std::string UsingTempName = "U_" + std::to_string(UsingCounter++);
 
-    std::cout << "{ PrintStreamBase& " << OutTempName << " = ";
+    if(using_string)
+    {
+        std::cout << "UsingFormatter "/* << UsingTempName*/ << "(";
+        CompileExpr(using_string);
+        std::cout << ")\n  .DoParam(";
+    }
     if(target)
     {
         std::cout << "GET_STREAM_OUTPUT("; CompileExpr(target);
@@ -951,16 +979,8 @@ void stmt_print::Compile()
     {
         std::cout << "GET_STDOUT()";
     }
-    std::cout << "; ";
 
-    if(using_string)
-    {
-        std::cout << "UsingFormatter " << UsingTempName << "(";
-        CompileExpr(using_string);
-        std::cout << "); ";
-    }
-
-    bool outputting = false;
+    enum { nothing, push, param } mode = using_string?param:push;
 
     for(const auto& p: params)
     {
@@ -969,53 +989,64 @@ void stmt_print::Compile()
             case (QBtoken)0: // expression param
                 if(using_string)
                 {
-                    if(outputting) { std::cout << ";\n"; outputting=false; }
-                    std::cout << UsingTempName << ".DoParam(" << OutTempName
-                              << ", ";
+                    if(mode == push) { std::cout << ";\n"; mode = nothing; }
+                    if(mode != param) std::cout << UsingTempName << ".DoParam(" << OutTempName;
+                    std::cout << ", ";
                     CompileExpr(p.second);
-                    std::cout << "); ";
+                    mode = param;
                 }
                 else
                 {
-                    if(!outputting) { outputting=true; std::cout << OutTempName; }
+                    if(mode == nothing) { std::cout << OutTempName; mode = push;}
                     std::cout << " << ";
                     CompileExpr(p.second, exprdef_may_produce_char_from_string);
                 }
                 break;
             case SPC: // SPC function
-                if(outputting) { std::cout << "; "; outputting=false; }
-                std::cout << OutTempName << ".DoSPC("; CompileExpr(p.second);
-                std::cout << "); ";
-                break;
-            case TAB: // TAB function
-                if(outputting) { std::cout << "; "; outputting=false; }
-                if(p.second)
-                {
-                    std::cout << OutTempName << ".DoTAB("; CompileExpr(p.second);
-                    std::cout << "); ";
-                }
+            {
+                if(mode == param) { std::cout << ")"; mode = push; }
+                if(mode == push)
+                    { std::cout << " << PrintSPCtag{"; CompileExpr(p.second); std::cout << "}"; }
                 else
-                {
-                    std::cout << OutTempName << ".DoNextTAB(); ";
-                }
+                    { std::cout << OutTempName << ".DoSPC("; CompileExpr(p.second); std::cout << ");\n"; }
                 break;
+            }
+            case TAB: // TAB function
+            {
+                if(mode == param) { std::cout << ")"; mode = push; }
+                if(mode == push)
+                    if(p.second)
+                        { std::cout << " << PrintTABtag{"; CompileExpr(p.second); std::cout << "}"; }
+                    else
+                        std::cout << " << PrintNextTABtag{}";
+                else
+                    if(p.second)
+                        { std::cout << OutTempName << ".DoTAB("; CompileExpr(p.second); std::cout << ");"; }
+                    else
+                        std::cout << OutTempName << ".DoNextTAB();\n";
+                break;
+            }
             case CRLF: // terminator
-                if(outputting) { std::cout << "; "; outputting=false; }
-                std::cout << OutTempName << ".DoCRLF(); ";
+            {
+                if(mode == param) { std::cout << ")"; mode = push; }
+                if(mode == push)
+                    std::cout << " << PrintCRLFtag{}";
+                else
+                    std::cout << OutTempName << ".DoCRLF(); ";
                 break;
+            }
             default: assert(!"unexpected print operator");
         }
     }
-
-    if(outputting) { std::cout << "; "; outputting=false; }
-    std::cout << "}\n";
+    if(mode == param) std::cout << "); ";
+    if(mode == push) std::cout << "; ";
+    std::cout << "\n";
 }
 
 void stmt_input::Compile()
 {
     static unsigned UsingCounter=0;
-    char TempName[64]; sprintf(TempName, "%u", UsingCounter++);
-    std::string InTempName="I_"+std::string(TempName);
+    std::string InTempName   = "I_" + std::to_string(UsingCounter++);
 
     std::cout << "{ InputStreamBase& " << InTempName << " = ";
     if(source)
@@ -1072,7 +1103,7 @@ void stmt_input::Compile()
 void stmt_labelref::Compile()
 {
     expr_label* e = 0;
-    long double lab=0;
+    std::string lab;
     std::string lname;
     if(label)
     {
@@ -1152,17 +1183,72 @@ void stmt_labelref::Compile()
 }
 void stmt_label::Compile()
 {
-    long double lab = label;
-    std::string lname = GenerateLabelName(lab);
-    std::cout << lname << ": ;\n";
+    std::string lname = GenerateLabelName(label);
+    std::cout << lname.c_str() << ": ;\n";
 }
 
-void stmt_fileopen::Compile() { stmt::Compile(); }
+void stmt_fileopen::Compile()
+{
+    // B_OPEN(filename,filenumber, mode,     bitmask)
+    // B_OPEN(filename,filenumber, mode,     bitmask, reclen)
+    // B_OPEN(filename,filenumber, mode_str, bitmask)
+    // B_OPEN(filename,filenumber, mode_str, bitmask, reclen)
+
+    // reclen is a runtime parsed integer expression
+    // mode_str is a runtime parsed string variable, expect "R","O","I","A","B"
+    // mode is:
+    //    1 for RANDOM
+    //    2 for INPUT and OUTPUT
+    //    3 for BINARY
+    //    4 for APPEND
+    // bitmask is:
+    //  &3:
+    //    1=reading    (INPUT,         or when overridden by ACCESS: RANDOM,BINARY)
+    //    2=writing    (OUTPUT,APPEND, or when overridden by ACCESS: RANDOM,BINARY)
+    //    3=read+write (RANDOM,BINARY)
+    //    0 = when mode_str is used
+    //  &12=
+    //    0=shared
+    //    4=lock read
+    //    8=lock write
+    //   12=lock read+write
+    std::cout << "B_OPEN("; CompileExpr(filename);
+    std::cout << ","; CompileExpr(filenumber);
+
+    if(access)
+        switch(mode)
+        {
+            case RANDOM: std::cout << ",1/*RANDOM*/"; break;
+            default:
+            case INPUT:
+            case OUTPUT: std::cout << ",2/*IN/OUT*/"; break;
+            case BINARY: std::cout << ",3/*BINARY*/"; break;
+            case APPEND: std::cout << ",4/*APPEND*/"; break;
+        }
+    else
+    {
+        std::cout << ","; CompileExpr(mode_str);
+    }
+
+    std::cout << "," << (access + 4*locking);
+    std::cout << "/*";
+        if(access&1) std::cout << "READ ";
+        if(access&2) std::cout << "WRITE ";
+        if(access&4) std::cout << "LOCKREAD ";
+        if(access&8) std::cout << "LOCKWRITE ";
+    std::cout << "*/";
+
+    if(reclen)
+    {
+        std::cout << ","; CompileExpr(reclen);
+    }
+    std::cout << ");\n";
+}
 
 void stmt_subcall::Compile()
 {
-    exprp e = new expr_userfun(name, 0, params);
-    CompileExpr(e);
+    expr_userfun f(name, 0, params);
+    f.Compile(exprdef_nothingparticular, true);
     std::cout << ";\n";
 }
 void stmt_read::Compile()
@@ -1178,7 +1264,7 @@ void stmt_redim::Compile()
     const std::string& name = v->getname();
 
     VarContext ctx = FindArrayType(name);
-    if(!ctx) fprintf(stderr, "Cannot find definition of '%s'\n", name.c_str());
+    if(!ctx) fprintf(stderr, "Error: Cannot find definition of '%s'\n", name.c_str());
     TypeP type = ctx.info->type;
 
     std::pair<std::string, std::string>
@@ -1192,7 +1278,7 @@ void stmt_redim::Compile()
         case TypeInfo::ParamArray:
             std::cout << CPP_ARRAY_NAME(base.second);
             std::cout << ".Redim(" << dimensions.size();
-            for(unsigned a=0; a<dimensions.size(); ++a)
+            for(std::size_t a=0; a<dimensions.size(); ++a)
             {
                 std::cout << ", (int)(";
                 CompileExpr(dimensions[a].first, exprdef_cast_to_int);
@@ -1212,7 +1298,7 @@ void stmt_erase::Compile()
     std::pair<std::string, std::string>
         base = GetTypeBaseNames(*v->GetType(), BasUCASE(StripTypeSuffix(name)));
     VarContext ctx = FindArrayType(name);
-    if(!ctx) fprintf(stderr, "Cannot find definition of '%s'\n", name.c_str());
+    if(!ctx) fprintf(stderr, "Error: Cannot find definition of '%s'\n", name.c_str());
     TypeP type = ctx.info->type;
     switch(type->arraytype)
     {
@@ -1226,24 +1312,24 @@ void stmt_erase::Compile()
                 std::cout << "{ " << base.first << "* E_0p = &";
                 std::cout << CPP_ARRAY_NAME(base.second);
                 size_t size = 1;
-                for(unsigned a=0; a<type->dimensions.size(); ++a)
+                for(std::size_t a=0; a<type->dimensions.size(); ++a)
                 {
                     size *= type->dimensions[a].second;
                     std::cout << "[0]";
                 }
-                std::cout << ";\nfor(unsigned E_0=0; E_0 < " << size << "; ++E_0)"
+                std::cout << ";\nfor(std::size_t E_0=0; E_0 < " << size << "; ++E_0)"
                              "\n\tE_0p[E_0] = " << base.first << "(); }\n";
             }
             else
             {
-                for(unsigned a=0; a<type->dimensions.size(); ++a)
-                    std::cout << "for(unsigned E_" << a << "=0; E_" << a
+                for(std::size_t a=0; a<type->dimensions.size(); ++a)
+                    std::cout << "for(std::size_t E_" << a << "=0; E_" << a
                               << "<"
                               << type->dimensions[a].second
                               << "; ++E_" << a
                               << ")\n";
                 std::cout << CPP_ARRAY_NAME(base.second);
-                for(unsigned a=0; a<type->dimensions.size(); ++a)
+                for(std::size_t a=0; a<type->dimensions.size(); ++a)
                     std::cout << "[E_" << a << ']';
                 std::cout << " = " << base.first << "();\n";
             }
@@ -1260,7 +1346,8 @@ void stmt_erase::Compile()
 static void CompileFunctionCall
     (const std::string& functionname,
      const std::vector<exprp>& params,
-     const std::vector<SubRoutine::ParamSpec>& paramdefs
+     const std::vector<SubRoutine::ParamSpec>& paramdefs,
+     bool is_statement
        /* Paramdefs components used:
            * type->arraytype == ParamArray
            * passconvention != ByVal
@@ -1272,12 +1359,16 @@ static void CompileFunctionCall
     std::vector<std::pair<bool, std::string> > temps(params.size());
     bool has_temps = false;
 
-    for(unsigned a=0; a<params.size(); ++a)
+    for(std::size_t a=0; a<params.size(); ++a)
     {
         temps[a].first = false;
 
         /* If the parameter needs to be passed by reference */
-        if(paramdefs[a].type->arraytype == TypeInfo::ParamArray)
+        if(!paramdefs[a].type)
+        {
+            fprintf(stderr, "Error: Type of parameter %u of function %s is undefined\n", (unsigned)a, functionname.c_str());
+        }
+        else if(paramdefs[a].type->arraytype == TypeInfo::ParamArray)
         {
             if(expr_var* v = dynamic_cast<expr_var*>(&*params[a]))
                 if(v->isarray())
@@ -1296,11 +1387,14 @@ static void CompileFunctionCall
                     if(!has_temps)
                     {
                         has_temps = true;
-                        std::cout << "({\n"; // gcc extension: statement expressions
+                        if(is_statement)
+                            std::cout << "{";
+                        else
+                            std::cout << "({\n"; // GCC extension: statement expressions
                     }
 
                     static unsigned RefCounter=0;
-                    char TempName[64]; sprintf(TempName, "A_%u", RefCounter++);
+                    std::string TempName = "A_" + std::to_string(RefCounter++);
 
                     CompileVarDeclaration(std::cout, TempName,
                                           paramdefs[a].type,
@@ -1317,11 +1411,11 @@ static void CompileFunctionCall
                         {
                             std::cout << "&";
                             CompileExpr(params[a], exprdef_nothingparticular);
-                            for(unsigned a=0; a<vtype.dimensions.size(); ++a)
+                            for(std::size_t a=0; a<vtype.dimensions.size(); ++a)
                                 std::cout << "[0]";
 
                             std::cout << ", " << vtype.dimensions.size();
-                            for(unsigned a=0; a<vtype.dimensions.size(); ++a)
+                            for(std::size_t a=0; a<vtype.dimensions.size(); ++a)
                                 std::cout << ", " << vtype.dimensions[a].first
                                           << ','  << vtype.dimensions[a].second;
                             break;
@@ -1350,11 +1444,14 @@ static void CompileFunctionCall
                 if(!has_temps)
                 {
                     has_temps = true;
-                    std::cout << "({\n"; // gcc extension: statement expressions
+                    if(is_statement)
+                        std::cout << "{";
+                    else
+                        std::cout << "({\n"; // GCC extension: statement expressions
                 }
 
                 static unsigned RefCounter=0;
-                char TempName[64]; sprintf(TempName, "R_%u", RefCounter++);
+                    std::string TempName = "R_" + std::to_string(RefCounter++);
 
                 CompileVarDeclaration(std::cout, TempName,
                                       paramdefs[a].type,
@@ -1382,7 +1479,7 @@ static void CompileFunctionCall
     }
 
     std::cout << '(';
-    for(unsigned a=0; a<params.size(); ++a)
+    for(std::size_t a=0; a<params.size(); ++a)
     {
         if(a) std::cout << ", ";
 
@@ -1395,8 +1492,10 @@ static void CompileFunctionCall
 
     if(has_temps)
     {
-        std::cout << ";\n";
-        std::cout << "})";
+        if(is_statement)
+            std::cout << "; }";
+        else
+            std::cout << ";\n})";
     }
 }
 
@@ -1417,7 +1516,7 @@ static const std::vector<SubRoutine::ParamSpec>
             if(params[paramno]) \
                 paramdefs[paramno].type = params[paramno]->GetType(); \
             else \
-                fprintf(stderr, "param %u is empty\n", paramno); \
+                fprintf(stderr, "Warning: param %u is empty\n", paramno); \
             } while(0)
         #define SetByVal() do { \
             paramdefs[paramno].was_modified = false; \
@@ -1468,7 +1567,7 @@ static const std::vector<SubRoutine::ParamSpec>
             case 'l':
                 assert(!"Label params should only occur in stmt_labelref");
             default:
-                fprintf(stderr, "pattern '%s': unknown char '%c'\n", pattern.c_str(), *defs);
+                fprintf(stderr, "Internal Error: pattern '%s': unknown char '%c'\n", pattern.c_str(), *defs);
         }
 
         #undef EP
@@ -1495,7 +1594,12 @@ void stmt_lib_stmt::Compile()
 /* #include "libdata-stmt-label.inc" - handled separately */
 #include "libdata-stmt-stmt.inc"
 
-        default: assert(!"unknown stmt_lib_stmt token");
+        case CLOSE: funcname = "B_StmtCLOSE"; goto DoParams;
+        case FIELD: funcname = "B_StmtFIELD"; goto DoParams;
+
+        default:
+            fprintf(stderr, "Internal Error: Unknown stmt_lib_stmt token: %s\n", GetTokenName(token).c_str());
+            assert(!"unknown stmt_lib_stmt token");
     }
     return;
 DoParams:
@@ -1506,7 +1610,8 @@ DoParams:
     CompileFunctionCall(
         funcname,
         plist,
-        paramdefs
+        paramdefs,
+        true
     );
     #undef tokcase
     std::cout << ";\n";
@@ -1523,7 +1628,12 @@ void expr_string::Compile(ExprCompileDefs defs)
 void expr_number::Compile(ExprCompileDefs defs)
 {
     if(is_int())
+    {
         std::cout << get_i();
+        if(type->is_unsigned()) std::cout << 'u';
+        if(type->Type == TypeInfo::Long
+        || type->Type == TypeInfo::UnsignedLong) std::cout << 'l';
+    }
     else
     {
         std::cout.precision(20);
@@ -1595,6 +1705,8 @@ void expr_binary::Compile(ExprCompileDefs defs)
         FinishInteger:
             subdefs = exprdef_cast_to_int;
             break;
+        case qbcSHL: op = "<<"; goto FinishInteger;
+        case qbcSHR: op = ">>"; goto FinishInteger;
         case OR:
             if(defs == exprdef_pure_condition && IsComparison())
                 { op = "||"; subdefs=defs; break; }
@@ -1624,7 +1736,7 @@ void expr_binary::Compile(ExprCompileDefs defs)
         case (QBtoken)'\\':   op = "/"; subdefs = exprdef_cast_to_int; break;
         case (QBtoken)'*':    op = "*"; break;
         case (QBtoken)'/':    op = "/"; cast1 = "(BAS_DBL)"; break;
-        case (QBtoken)'^':    funame = "pow"; op=","; finish=""; break;
+        case (QBtoken)'^':    funame = "std::pow"; op=","; finish=""; break;
         case MOD:             funame = "BasMODop"; op=","; finish=""; break;
         default: assert(!"unexpected expr_binary token");
     }
@@ -1748,6 +1860,11 @@ void expr_binary::Compile(ExprCompileDefs defs)
 
 void expr_userfun::Compile(ExprCompileDefs defs)
 {
+    Compile(defs, false);
+}
+
+void expr_userfun::Compile(ExprCompileDefs defs, bool is_statement)
+{
     std::string basename = BasUCASE(StripTypeSuffix(name));
     SubFuncP subp = FindSubFunc(basename);
     if(!subp)
@@ -1768,7 +1885,8 @@ void expr_userfun::Compile(ExprCompileDefs defs)
     CompileFunctionCall(
         CPP_SUBFUNC_NAME(basename),
         params,
-        paramdefs
+        paramdefs,
+        is_statement
     );
 }
 
@@ -1786,17 +1904,44 @@ static void TranslateBuiltinFunc(
 #include "libdata-expr_numeric.inc"
 #include "libdata-expr_string.inc"
 
-        default: assert(!"unknown expr_builtin token");
+        default:
+            fprintf(stderr, "Internal Error: Unknown expr token: %s\n", GetTokenName(token).c_str());
+            assert(!"unknown expr token");
     }
     return;
 DoParams:
+
+    // Check if we can do special optimizations
+    expr_number* p0n = params.size() >= 1 ? dynamic_cast<expr_number*>(&*params[0]) : nullptr;
+    expr_number* p1n = params.size() >= 2 ? dynamic_cast<expr_number*>(&*params[1]) : nullptr;
+    expr_string* p1s = params.size() >= 2 ? dynamic_cast<expr_string*>(&*params[1]) : nullptr;
+
+    switch(token)
+    {
+        case SPACE_S:
+            if(p0n && p0n->get_i() >= 1)
+                { std::cout << "std::string(" << p0n->get_i() << ", ' ')"; return; }
+            break;
+        case STRING_S:
+            if(p0n && p0n->get_i() >= 1
+            && p1n && p1n->get_i() >= 0 && p1n->get_i() <= 255)
+                { std::cout << "std::string(" << p0n->get_i() << ", char(" << p1n->get_i() << "))"; return; }
+            if(p0n && p0n->get_i() >= 1
+            && p1s && p1s->get().size() >= 1)
+                { std::cout << "std::string(" << p0n->get_i() << ", char(" << (int)p1s->get()[0] << "))"; return; }
+            break;
+        default: ;
+    }
+
+
     std::vector<exprp> plist = params;
     std::vector<SubRoutine::ParamSpec> paramdefs
         = CreateParamDefsFromPattern(pattern, plist);
     CompileFunctionCall(
         funcname,
         plist,
-        paramdefs
+        paramdefs,
+        false
     );
     #undef tokcase
 }
@@ -1819,12 +1964,12 @@ void expr_lubound::Compile(ExprCompileDefs defs)
     const char* bname = kind_u?"Ubound":"Lbound";
 
     expr_var* v = dynamic_cast<expr_var*>(&*var);
-    if(!v) { ae:fprintf(stderr, "%s must only be used on arrays\n",fname); return; }
+    if(!v) { ae:fprintf(stderr, "Error: %s must only be used on arrays\n",fname); return; }
     if(!v->isarray()) goto ae;
 
     const std::string& name = v->getname();
     VarContext ctx = FindArrayType(name);
-    if(!ctx) fprintf(stderr, "Cannot find definition of '%s'\n", name.c_str());
+    if(!ctx) fprintf(stderr, "Error: Cannot find definition of '%s'\n", name.c_str());
     TypeP type = ctx.info->type;
 
     switch(type->arraytype)
@@ -1836,7 +1981,7 @@ void expr_lubound::Compile(ExprCompileDefs defs)
             {
                 long index = e->get_i();
                 if(index < 1 || index > type->dimensions.size())
-                    fprintf(stderr, "Array subscript out of range\n");
+                    fprintf(stderr, "Error: Array subscript out of range\n");
                 else
                     CompileExpr(new expr_number(
                         type->dimensions[index-1].first
@@ -1847,7 +1992,7 @@ void expr_lubound::Compile(ExprCompileDefs defs)
                 std::cout << "({ int bound=0; switch(";
                 CompileExpr(num_index, exprdef_cast_to_int);
                 std::cout << ") {\n";
-                for(unsigned a=0; a<type->dimensions.size(); ++a)
+                for(std::size_t a=0; a<type->dimensions.size(); ++a)
                     std::cout << "case " << (a+1) << ": bound="
                     << (type->dimensions[a].first
                       + (kind_u ? type->dimensions[a].second-1 : 0))
@@ -1892,7 +2037,7 @@ void expr_var::Compile(ExprCompileDefs defs)
             ctx = FindArrayType(name);
         else
             ctx = FindScalarType(name);
-        if(!ctx) fprintf(stderr, "Cannot find definition of '%s'\n", name.c_str());
+        if(!ctx) fprintf(stderr, "Error: Cannot find definition of '%s'\n", name.c_str());
         assert(ctx);
         assert(ctx.info);
         basetype = ctx.info->type;
@@ -1912,7 +2057,7 @@ void expr_var::Compile(ExprCompileDefs defs)
             break;
         case TypeInfo::StaticArray:
             std::cout << CPP_ARRAY_NAME(base.second);
-            for(unsigned a=0; a<indexes.size(); ++a)
+            for(std::size_t a=0; a<indexes.size(); ++a)
             {
                 std::cout << '[';
                 exprp index = indexes[a];
@@ -1932,7 +2077,7 @@ void expr_var::Compile(ExprCompileDefs defs)
             if(!array_as_whole)
             {
                 std::cout << ".Index(" << indexes.size();
-                for(unsigned a=0; a<indexes.size(); ++a)
+                for(std::size_t a=0; a<indexes.size(); ++a)
                 {
                     std::cout << ", ";
                     CompileExpr(indexes[a], exprdef_cast_to_int);

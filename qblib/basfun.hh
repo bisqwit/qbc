@@ -9,6 +9,34 @@ long long int BasINT(long double a);
 long long int BasMODop(long long int a, long long int b);
 long double BasVAL(const std::string& s);
 
+inline long BasCLNG(int a) { return a; }
+inline long BasCLNG(unsigned a) { return a; }
+inline long BasCLNG(short a) { return a; }
+inline long BasCLNG(unsigned short a) { return a; }
+inline long BasCLNG(unsigned char a) { return a; }
+inline long BasCLNG(signed char a) { return a; }
+inline long BasCLNG(long a) { return a; }
+inline long long BasCLNG(unsigned long a) { return a; }
+inline long long BasCLNG(long long a) { return a; }
+
+inline int BasINT(unsigned char a) { return a; }
+inline int BasINT(signed char a) { return a; }
+inline int BasINT(unsigned short a) { return a; }
+inline int BasINT(signed short a) { return a; }
+inline int BasINT(int a) { return a; }
+inline int BasCINT(unsigned char a) { return a; }
+inline int BasCINT(signed char a) { return a; }
+inline int BasCINT(unsigned short a) { return a; }
+inline int BasCINT(signed short a) { return a; }
+inline int BasCINT(int a) { return a; }
+
+inline int BasINT(float a) { return (int)a; }
+
+long long int BasCINT(float a) { return BasCINT( (long double)a ); }
+long long int BasCLNG(float a) { return BasCLNG( (long double)a ); }
+long long int BasCINT(double a) { return BasCINT( (long double)a ); }
+long long int BasCLNG(double a) { return BasCLNG( (long double)a ); }
+
 #define BasCSNG(a) (a)
 #define BasCDBL(a) (a)
 

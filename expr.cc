@@ -15,10 +15,10 @@ expr::~expr()
 {
 }
 
-static const std::string TypeToString(TypeP p)
-{
-    return p->Dump();
-}
+//static const std::string TypeToString(TypeP p)
+//{
+//    return p->Dump();
+//}
 
 tristate expr::is_num() const
 {
@@ -44,18 +44,30 @@ bool expr_number::is_int() const
 {
     if(!type) return false;
     if(type->is_array()) return false;
-    return type->Type == TypeInfo::Integer || type->Type == TypeInfo::Long
+    return type->Type == TypeInfo::Integer
+        || type->Type == TypeInfo::Long
+        || type->Type == TypeInfo::Byte
+        || type->Type == TypeInfo::UnsignedInteger
+        || type->Type == TypeInfo::UnsignedLong
+        || type->Type == TypeInfo::UnsignedByte
         || float_val == int_val;
 }
 long double   expr_number::get_f() const { return is_int() ? int_val : float_val; }
 long long int expr_number::get_i() const { return is_int() ? int_val : BasCINT(float_val); }
 
-
 TypeP expr_unary::GetType() const
 {
     TypeP t = p->GetType();
     if(t && token == NOT)
-        return t->Type == TypeInfo::Long  ?  t  :  TypeInt;
+        switch(t->Type)
+        {
+            case TypeInfo::Byte:
+            case TypeInfo::UnsignedByte:
+            case TypeInfo::UnsignedInteger:
+            case TypeInfo::UnsignedLong:
+            case TypeInfo::Long:         return t;
+            default: return TypeInt;
+        }
     return t;
 }
 
@@ -71,39 +83,92 @@ exprp expr_unary::optimized()
     return expr::optimized();
 }
 
+static int IntegerLevel(TypeInfo::TypeType type)
+{
+    // Unsigned types are EVEN
+    switch(type)
+    {
+        case TypeInfo::UnsignedLong:    return 6;
+        case TypeInfo::Long:            return 5;
+        case TypeInfo::UnsignedInteger: return 4;
+        case TypeInfo::Integer:         return 3;
+        case TypeInfo::UnsignedByte:    return 2;
+        case TypeInfo::Byte:            return 1;
+    }
+    return -1;
+}
+static TypeP TypeForLevel(int level)
+{
+    switch(level)
+    {
+        case 6: return TypeUlong;
+        case 5: return TypeLng;
+        case 4: return TypeUint;
+        case 3: return TypeInt;
+        case 2: return TypeUint;
+        case 1: return TypeByte;
+    }
+    return nullptr;
+}
+
 TypeP expr_binary::GetType() const
 {
     // choices:
     //   OR, XOR, AND, comparisons, plus, minus, MOD, '\\', mul, div, '^'
 
-    tristate result_integer = false;
+    // Is the output an integer?
+    bool always_signed_result   = false;
+    bool never_promote          = false;
+    bool always_unsigned_result = false;
+    bool always_integer         = false;
+    bool maybe_integer          = false;
+
     switch(token)
     {
-        case OR: case XOR: case AND: case '>': case '<': case '=':
+        case OR: case XOR: case AND:
+        case qbcSHR:
+            never_promote  = true;
+            always_integer = true;
+            break;
+
+        case '>': case '<': case '=':
         case NOTEQUAL: case LESSOREQUAL: case GREATEROREQUAL:
-        case MOD: case '\\':
-            result_integer = true; break;
+            always_signed_result = true;
+            always_integer       = true;
+            break;
+
+        case MOD:
+            always_unsigned_result = true;
+            always_integer         = true;
+            break;
+
+        case '\\':
+        case qbcSHL:
+            always_integer = true;
+            break;
+
         case '+': case '-': case '*':
-            result_integer = maybe; break;
+            maybe_integer  = true;
+            break;
+
         default: break;
     }
     TypeP a = p0->GetType(); if(!a) return a;
     TypeP b = p1->GetType(); if(!b) return b;
 
-    if(result_integer.is_true())
+    int intlevel_a = IntegerLevel(a->Type);
+    int intlevel_b = IntegerLevel(b->Type);
+    int intlevel_min = std::min(intlevel_a, intlevel_b);
+    int intlevel_max = std::max(intlevel_a, intlevel_b);
+    //std::cout << "/* atype=" << a->Dump() << ", btype=" << b->Dump() << " */";
+
+    if(always_integer
+    || (maybe_integer && intlevel_min >= 1))
     {
-        if(a->Type == TypeInfo::Long) return a;
-        if(b->Type == TypeInfo::Long) return b;
-        return TypeInt;
-    }
-    if(result_integer.is_maybe())
-    {
-        int a_int_level =
-           (a->Type == TypeInfo::Long ? 2 : a->Type == TypeInfo::Integer ? 1 : 0);
-        int b_int_level =
-           (b->Type == TypeInfo::Long ? 2 : b->Type == TypeInfo::Integer ? 1 : 0);
-        if(a_int_level && b_int_level)
-            return max(a_int_level,b_int_level)==2 ? TypeLng : TypeInt;
+        int return_type = intlevel_max;
+        if(!never_promote && return_type < 3) return_type = 3;
+        if(return_type < 1) return_type = 1;
+        return TypeForLevel(return_type);
     }
 
     if(a->Type == TypeInfo::String || b->Type == TypeInfo::String) return TypeStr;
@@ -159,7 +224,17 @@ exprp expr_binary::optimized()
         case '*': numberop(expr_number,*,);
         case '/': numberop(expr_number,/,);
 
-        case '^': if(n0&&n1) return new expr_number(std::pow(n0->get_f(), n1->get_f())); break;
+        case '^':
+        {
+            if(n0 && n0->is_int() && n0->get_i() == 2 && p1->GetType()->is_integer())
+            {
+                // Change 2^x into 1 << x
+                p0 = new expr_number(1);
+                token = qbcSHL;
+                return expr::optimized();
+            }
+            if(n0&&n1) return new expr_number(std::pow(n0->get_f(), n1->get_f())); break;
+        }
 
         case '<':            numberop(expr_number,<,?-1:0);
         case '>':            numberop(expr_number,>,?-1:0);
@@ -173,8 +248,10 @@ exprp expr_binary::optimized()
         case XOR: if(n0&&n1) return new expr_number(n0->get_i() ^ n1->get_i());
         case OR:  if(n0&&n1) return new expr_number(n0->get_i() | n1->get_i());
         case AND: if(n0&&n1) return new expr_number(n0->get_i() & n1->get_i());
+        case qbcSHL: if(n0&&n1) return new expr_number(n0->get_i() << n1->get_i());
+        case qbcSHR: if(n0&&n1) return new expr_number(n0->get_i() >> n1->get_i());
 
-        case '\\': if(n0&&n1) return new expr_number(BasINT(n0->get_i() / n1->get_i()));
+        case '\\': if(n0&&n1) return new expr_number(BasINT(n0->get_i() / n1->get_i())); // FIXME: How about longs?
 
         #undef numberop
 

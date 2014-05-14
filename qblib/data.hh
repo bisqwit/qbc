@@ -12,13 +12,14 @@
     else B_READ_DO(target, DATA_TABLE[DATA_PTR++]);
 
 void B_READ_DO(BAS_DBL& target, const char* input);
-static inline void B_READ_DO(BAS_STR& target, const char* input)
-    { target=input; }
-static inline void B_READ_DO(BAS_LNG& target, const char* input)
-    { BAS_DBL tmp; B_READ_DO(tmp,input); target=BasCLNG(tmp); }
-static inline void B_READ_DO(BAS_INT& target, const char* input)
-    { BAS_DBL tmp; B_READ_DO(tmp,input); target=BasCINT(tmp); }
-static inline void B_READ_DO(BAS_SGN& target, const char* input)
-    { BAS_DBL tmp; B_READ_DO(tmp,input); target=tmp; }
+void B_READ_DO(BAS_LNG& target, const char* input);
+void B_READ_DO(BAS_INT& target, const char* input);
+void B_READ_DO(BAS_SGN& target, const char* input);
+void B_READ_DO(BAS_BYTE& target, const char* input);
+void B_READ_DO(BAS_UBYTE& target, const char* input);
+void B_READ_DO(BAS_UINT& target, const char* input);
+void B_READ_DO(BAS_ULONG& target, const char* input);
+
+static inline void B_READ_DO(BAS_STR& target, const char* input) { target = input; }
 
 #endif

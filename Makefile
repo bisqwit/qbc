@@ -178,9 +178,9 @@ realclean: distclean
 include depfun.mak
 
 
-#qblib/.depend: FORCE
-#	@$(MAKE) -C qblib -fdepfun.mak dep
-#include qblib/.depend
+qblib/.depend: FORCE
+	@$(MAKE) -C qblib -fdepfun.mak dep
+include qblib/.depend
 
 FORCE: ;
 .PHONY:

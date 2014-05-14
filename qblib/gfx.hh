@@ -36,6 +36,8 @@ const BAS_STR B_FuncINKEY_S(bool wait = false); // in gfx_term.cc
 void B_StmtSLEEP(double duration = -1.0); // in gfx_term.cc
 void B_StmtSCREEN(int mode,int color=-1,int apage=-1,int vpage=-1);
 
+bool B_Funcqb64KEYDOWN(int keycode);
+
 /* Graphics */
 
 /* Note: Coordinates are passed as double, because the WINDOW
@@ -73,6 +75,9 @@ void B_StmtWINDOW(bool screen, double x1,double y1, double x2,double y2);
 void B_StmtWINDOW();
 
 void B_RerenderTextScreen();
+
+int B_Funcqb64NEWIMAGE(int width, int height, int bpp=0);
+void B_Stmtqb64DONTBLEND(int screen_number=-1);
 
 #include "gfx.tcc"
 

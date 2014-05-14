@@ -14,15 +14,15 @@ void SetMetaStatic();
 bool IsMetaDynamic();
 
 /* Used by parser */
-char  HasTypeSuffix(const std::string& varname);
-char  CalcTypeSuffix(const std::string& varname);
+bool  HasTypeSuffix(const std::string& varname);
+std::string CalcTypeSuffix(const std::string& varname, bool force);
 std::string StripTypeSuffix(const std::string& varname);
 
 const ScopeP& GetRootScope();
 const ScopeP& GetCurrentScope();
 
-long double DeclareAsLabelInCurrentScope(const std::string& varname, bool is_definition);
-bool AnchorLabelHere(long double which);
+std::string DeclareAsLabelInCurrentScope(const std::string& varname, bool is_definition);
+bool AnchorLabelHere(const std::string& which);
 
 struct VarContext
 {

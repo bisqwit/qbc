@@ -4,81 +4,84 @@
 #undef B_ERROR
 #define B_ERROR_INCLUDED
 
+/* NOTE: This relies on a GNU extension. */
+
 #include <qblib/types.hh>
 
 #include <cstdio>
 #include <vector>
 
-struct B_ResumeRepeatEv { };
-struct B_ResumeNextEv   { };
-struct B_ErrorEv        { };
-struct B_ResumeMainEv   { };
-
-typedef struct { void* resumespot;
-                 const char* file;
-                 int line, col;
-               } B_ERROR_PACKET;
-
-static void* const ResumeRepeatKind = ((void*)(0UL));
-static void* const ResumeNextKind   = ((void*)(1UL));
+struct B_ErrorEv     { };
+struct B_ErrorPacket_Brief { void *repeat, *ignore; };
+struct B_ErrorPacket_Full  { void *repeat, *ignore; const char* filename; unsigned line, column; };
 
 #define B_ERR_STMT_BEGIN() \
     { __label__ Repeat_Label; Repeat_Label: \
-    try { try {
+    try {
 
-#define B_ERR_STMT_END(line, col, filename) \
-              } \
-              catch(const B_ErrorEv&) { __label__ Resume_Spot; \
-                  static const B_ERROR_PACKET err = { &&Resume_Spot, filename, line,col }; \
-                  goto* B_ERROR_Init(err); \
-                Resume_Spot: \
-                  B_RESUME_Dispatch(); \
-    }         } \
-    catch(const B_ResumeRepeatEv&) { goto Repeat_Label; } \
-    catch(const B_ResumeNextEv&)   { } }
+#define B_ERR_STMT_END(line, col, filename, discriminator) \
+    } \
+    catch(const B_ErrorEv&) \
+    { \
+        __label__ Ignore_Label; \
+        static const B_ErrorPacket_Full err {&&Repeat_Label,&&Ignore_Label, filename,line,col }; \
+        B_ERROR_Init2(err); \
+        goto *B_ErrorHandler; \
+        Ignore_Label:; \
+    } }
 
-#define B_ERR_FRAME_MAIN_BEGIN() \
-    Repeat_Main: try { \
-        if(unlikely(ActualResumeSpot)) goto* ActualResumeSpot;
+#define B_ERR_STMT_END_BRIEF() \
+    } \
+    catch(const B_ErrorEv&) \
+    { \
+        __label__ Ignore_Label; \
+        static const B_ErrorPacket_Brief err { &&Repeat_Label,&&Ignore_Label }; \
+        B_ERROR_Init(err); \
+        goto *B_ErrorHandler; \
+        Ignore_Label:; \
+    } }
 
-#define B_ERR_FRAME_MAIN_END() \
-    } catch(const B_ResumeMainEv&) { goto Repeat_Main; }
+#ifdef B_NO_ERROR_HANDLING
+# define B_ERR_FRAME_MAIN_BEGIN() B_ErrorHandling_Enabled=false
+#else
+# define B_ERR_FRAME_MAIN_BEGIN() /*nothing to do */
+#endif
+
+#define B_ERR_FRAME_MAIN_END()   /*nothing to do */
 
 #define B_ERR_FRAME_SUB_BEGIN() /*nothing to do */
 #define B_ERR_FRAME_SUB_END()   /*nothing to do */
 
-
-
 extern "C" {
 
-extern void* ErrorHandler;
-extern void* ActualResumeSpot;
-extern void* StartResumingSpot;
-extern int B_ERR_VALUE, B_ERL_VALUE;
+extern bool  B_ErrorHandling_Enabled;
+extern void* B_ErrorHandler;
+extern int   B_ERR_VALUE, B_ERL_VALUE;
+void B_ERROR_Init2(const B_ErrorPacket_Full& err);
+void B_ERROR_Init(const B_ErrorPacket_Brief& err);
+void* B_RESUME_Execute(int mode);
 
-void B_RESUME_FAILTEST();
-void B_RESUME_Init();
-void B_RESUMENEXT_Init();
-void B_RESUMETO_Init(void*);
-void B_RESUME_Dispatch() __attribute((noreturn));
+/* These macros are invoked by the actual program */
+#define B_RESUME()         goto* B_RESUME_Execute(1)
+#define B_RESUME_NEXT()    goto* B_RESUME_Execute(0)
+#define B_RESUME_TO(label) do { B_RESUME_Execute(2); goto label; } while(0)
 
-#define B_RESUME()         do { B_RESUME_Init();          goto* StartResumingSpot; } while(0)
-#define B_RESUME_NEXT()    do { B_RESUMENEXT_Init();      goto* StartResumingSpot; } while(0)
-#define B_RESUME_TO(label) do { B_RESUMETO_Init(&&label); goto* StartResumingSpot; } while(0)
+void B_StmtERROR(int code);
 
-#define B_StmtERROR(code) do { /*throw "ERROR";*/ B_ERR_VALUE=(code); throw B_ErrorEv(); } while(0)
-#define B_ERROR(code) B_StmtERROR(code)
+#ifndef B_NO_ERROR_HANDLING
+  #define B_StmtERROR(code) do { B_ERR_VALUE = (code); throw B_ErrorEv{}; } while(0)
+#endif
 
-#define ON_ERROR_GOTO(label)    ErrorHandler = &&label
-#define ON_ERROR_GOTO_NOWHERE() ErrorHandler = 0
-
-void* B_ERROR_Init(const B_ERROR_PACKET& err);
-int B_ERROR_TranslateErrno();
-
-#define B_ERROR_Errno() B_ERROR(B_ERROR_TranslateErrno())
-
+#define ON_ERROR_GOTO(label)    B_ErrorHandler = &&label
+#define ON_ERROR_GOTO_NOWHERE() B_ErrorHandler = nullptr
 static inline int B_FuncERR() { return B_ERR_VALUE; }
 static inline int B_FuncERL() { return B_ERL_VALUE; }
+
+/* Utilities used by library routines. */
+void B_ERROR(int code);
+int B_ERROR_TranslateErrno();
+#define B_ERROR_Errno() B_ERROR(B_ERROR_TranslateErrno())
+
 
 }
 

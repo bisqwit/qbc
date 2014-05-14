@@ -46,31 +46,39 @@ void SetMetaStatic()
 
 bool IsMetaDynamic() { return DynamicMode; }
 
-char HasTypeSuffix(const std::string& varname)
+bool HasTypeSuffix(const std::string& varname)
 {
-    if(varname.empty()) return 0;
-    char lastchar = varname[varname.size() - 1];
-    switch(lastchar)
-    {
-        case '%':
-        case '!':
-        case '&':
-        case '#':
-        case '$': return lastchar;
-    }
-    return 0;
+    return !CalcTypeSuffix(varname, false).empty();
 }
-char CalcTypeSuffix(const std::string& name)
+std::string CalcTypeSuffix(const std::string& name, bool force)
 {
-    char suff = HasTypeSuffix(name);
-    if(!suff) suff = DefVarType[ toupper(name[0]) - 'A' ];
-    return suff;
+    std::size_t suffix_length = 0;
+    while(name.size() > suffix_length)
+    {
+        char c = name[name.size() - 1 - suffix_length];
+        // Possible suffices:
+        //   ! single
+        //   $ string
+        //   # double
+        //   % integer
+        //   %% _byte
+        //   & long
+        //   ~% _unsigned integer
+        //   ~%% _unsigned _byte
+        //   ~& _unsigned long
+        if(c == '!' || c == '$' || c == '#') { ++suffix_length; break; }
+        if(c == '~') { ++suffix_length; break; }
+        if(c == '%' || c == '&') { ++suffix_length; continue; }
+        break;
+    }
+    std::string suffix = name.substr(name.size() - suffix_length);
+    if(suffix.empty() && force) suffix += DefVarType[ toupper(name[0]) - 'A' ];
+    return suffix;
 }
 
 std::string StripTypeSuffix(const std::string& varname)
 {
-    return std::string(varname.begin(),
-                       varname.end() - (HasTypeSuffix(varname) ? 1 : 0));
+    return varname.substr(0, varname.size() - CalcTypeSuffix(varname,false).size());
 }
 
 TypeP CreateTypeTemplate(const std::string& name)
@@ -78,15 +86,15 @@ TypeP CreateTypeTemplate(const std::string& name)
     TypeP result;
     if(name.empty()) return result;
 
-    char suff = CalcTypeSuffix(name);
-    switch(suff)
-    {
-        case '%': result = new TypeInfo(*TypeInt); break;
-        case '!': result = new TypeInfo(*TypeSng); break;
-        case '#': result = new TypeInfo(*TypeDbl); break;
-        case '&': result = new TypeInfo(*TypeLng); break;
-        case '$': result = new TypeInfo(*TypeStr); break;
-    }
+    std::string type = CalcTypeSuffix(name, true);
+    if(type == "%") return new TypeInfo(*TypeInt);
+    if(type == "!") return new TypeInfo(*TypeSng);
+    if(type == "#") return new TypeInfo(*TypeDbl);
+    if(type == "&") return new TypeInfo(*TypeLng);
+    if(type == "$") return new TypeInfo(*TypeStr);
+    if(type == "~%") return new TypeInfo(*TypeUint);
+    if(type == "~%%") return new TypeInfo(*TypeUbyte);
+    if(type == "~&") return new TypeInfo(*TypeUlong);
     return result;
 }
 
@@ -107,10 +115,8 @@ const ScopeP& GetRootScope()
     return RootScope;
 }
 
-long double DeclareAsLabelInCurrentScope(const std::string& varname, bool is_definition)
+std::string DeclareAsLabelInCurrentScope(const std::string& varname, bool is_definition)
 {
-    static long double LabelCounter = 0.5;
-
     try {
         /* Find from an existing scope */
         ForEachScope( [&varname] (const Scope& scope)
@@ -123,16 +129,18 @@ long double DeclareAsLabelInCurrentScope(const std::string& varname, bool is_def
             }
         });
     }
-    catch(long double res)
+    catch(const std::string& res)
     {
         return res;
     }
-    CurrentScope->labelnames[varname] = LabelCounter;
-    CurrentScope->labels[LabelCounter].defined = false;
-    return LabelCounter++;
+
+    std::string name = "L_" + BasUCASE(varname);
+    CurrentScope->labelnames[varname] = name;
+    CurrentScope->labels[name].defined = false;
+    return name;
 }
 
-bool AnchorLabelHere(const long double l)
+bool AnchorLabelHere(const std::string& l)
 {
     /* Find from an existing scope */
     try {
@@ -143,7 +151,7 @@ bool AnchorLabelHere(const long double l)
             {
                 if(i->second.defined)
                 {
-                    dprintf(dp_declare, "Label %Lg already defined\n", i->first);
+                    dprintf(dp_declare, "Label %s already defined\n", i->first.c_str());
                     throw false;
                 }
                 i->second.defined = true;
@@ -158,7 +166,7 @@ bool AnchorLabelHere(const long double l)
     }
     LabelDef& def = CurrentScope->labels[l];
 #ifdef BINDING_DEBUG
-    dprintf(dp_declare, "Defining label %Lg\n", l);
+    dprintf(dp_declare, "Defining label %s\n", l.c_str());
 #endif
     def.defined = true;
     def.dataptr = global_data.size();
@@ -252,9 +260,16 @@ int DefineConstant(const std::string& name, exprp p)
                     return -1;
                 }
                 /* With numeric types, we can delegate the work to these functions. */
+                case TypeInfo::Byte:
+                case TypeInfo::UnsignedByte:
                 case TypeInfo::Integer: p = new expr_builtin_numeric(CINT, p); break;
+
                 case TypeInfo::Single:  p = new expr_builtin_numeric(CSNG, p); break;
+
+                case TypeInfo::UnsignedLong:
                 case TypeInfo::Double:  p = new expr_builtin_numeric(CDBL, p); break;
+
+                case TypeInfo::UnsignedInteger:
                 case TypeInfo::Long:    p = new expr_builtin_numeric(CLNG, p); break;
                 /* If the functions comply, they will return a const, which we check
                  * below. If there's a type mismatch, they will not return a const.
@@ -318,28 +333,28 @@ found_context:
     if(scope)
     {
         const ScopeVarListType* c = 0;
-        char typesuffix = HasTypeSuffix(name);
+        std::string typesuffix = CalcTypeSuffix(name, false);
+        /* First attempt to find the right scope using explicit type, if there is one */
     recheck_typesuffix:
-        switch(typesuffix)
-        {
-            case '%': c = &GetList(scope->Int); break;
-            case '!': c = &GetList(scope->Single); break;
-            case '#': c = &GetList(scope->Double); break;
-            case '&': c = &GetList(scope->Long); break;
-            case '$': c = &GetList(scope->String); break;
-            default: c =  &GetList(scope->Utype); break;
-        }
+        if(typesuffix == "%") c = &GetList(scope->Int);
+        else if(typesuffix == "!") c = &GetList(scope->Single);
+        else if(typesuffix == "#") c = &GetList(scope->Double);
+        else if(typesuffix == "&") c = &GetList(scope->Long);
+        else if(typesuffix == "$") c = &GetList(scope->String);
+        else if(typesuffix == "~%") c = &GetList(scope->Uint);
+        else if(typesuffix == "~%%") c = &GetList(scope->Ubyte);
+        else if(typesuffix == "~&") c = &GetList(scope->Ulong);
+        else c = &GetList(scope->Utype);
+
         auto j = c->find(basename);
         if(j != c->end())
         {
             result.info = j->second;
         }
-        else if(!typesuffix)
+        else if(typesuffix.empty())
         {
-            /*
-             FIXME: First check explicitly typed variables
-            */
-            typesuffix = DefVarType[ toupper(name[0]) - 'A' ];
+            /* If it doesn't work, tack a type suffix and try again */
+            typesuffix += DefVarType[ std::toupper(name[0]) - 'A' ];
             goto recheck_typesuffix;
         }
     }
@@ -493,6 +508,10 @@ ctxp ExplicitlyDefine_C(const std::string& name, TypeP type,
         case TypeInfo::Double:   definer(scope->Double); break;
         case TypeInfo::Long:     definer(scope->Long); break;
         case TypeInfo::String:   definer(scope->String); break;
+        case TypeInfo::Byte:     definer(scope->Byte); break;
+        case TypeInfo::UnsignedByte:     definer(scope->Ubyte); break;
+        case TypeInfo::UnsignedInteger:  definer(scope->Uint); break;
+        case TypeInfo::UnsignedLong:     definer(scope->Ulong); break;
         case TypeInfo::UserType: definer(scope->Utype); break;
     }
     if(!HasTypeSuffix(name))
@@ -549,8 +568,10 @@ SubFuncP DefineSubFunc(bool is_declare,
         /* Check that the parameter types still match */
         for(std::size_t a=0; a<params.size(); ++a)
         {
-            if(params[a].passconvention != sub->params[a].passconvention)
+            if(params[a].passconvention != sub->params[a].passconvention
+            && params[a].passconvention != SubRoutine::ParamSpec::ByRef)
             {
+                // If BYVAL was used in DECLARE but omitted in SUB, we allow that.
                 fprintf(stderr, "Param %u: Passing convention does not match?\n", (unsigned)a);
                 return 0;
             }
@@ -738,6 +759,10 @@ void EnterSubFuncScope(const std::string& name)
     ImportSubScope(subscope, rootscope->Double);
     ImportSubScope(subscope, rootscope->Long);
     ImportSubScope(subscope, rootscope->String);
+    ImportSubScope(subscope, rootscope->Byte);
+    ImportSubScope(subscope, rootscope->Ubyte);
+    ImportSubScope(subscope, rootscope->Uint);
+    ImportSubScope(subscope, rootscope->Ulong);
 
     CurrentScope = subscope;
 

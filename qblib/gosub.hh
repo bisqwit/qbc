@@ -1,5 +1,11 @@
 #include <vector>
 
+/* NOTE: This relies on a GNU extension.
+ *
+ * There is a way to do this with switch-cases, but there would be restrictions:
+ *     - You could not nest switch-cases.
+ */
+
 extern std::vector<void*> GosubStack;
 
 void B_GOSUB_Push(void* label);

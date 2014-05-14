@@ -15,12 +15,16 @@ typedef autoptr<struct Scope> ScopeP;
 typedef autoptr<struct SubRoutine> SubFuncP;
 
 extern const TypeP TypeInt, TypeSng, TypeDbl, TypeLng, TypeStr;
+extern const TypeP TypeByte, TypeUbyte, TypeUint, TypeUlong;
 
 struct TypeInfo: public ptrable
 {
     enum TypeType
     {
         Integer, Long, Single, Double, String,
+
+        Byte,UnsignedByte,UnsignedInteger,UnsignedLong,
+
         UserType
     } Type;
 
@@ -51,6 +55,8 @@ struct TypeInfo: public ptrable
     bool is_string() const { return Type == String; }
     bool is_num() const    { return Type != String && Type != UserType; }
     bool is_array() const  { return arraytype != NotArray; }
+    bool is_integer() const { return is_num() && !is_array() && Type != Single && Type != Double; }
+    bool is_unsigned() const { return Type == UnsignedByte || Type == UnsignedLong || Type == UnsignedInteger; }
 
     bool operator==(const TypeInfo& b) const;
     bool operator!=(const TypeInfo& b) const { return !operator==(b); }
@@ -199,13 +205,14 @@ struct Scope: public ptrable
     {
         ScopeVarListType scalars;
         ScopeVarListType arrays;
-    } Utype, Int, Single, Double, Long, String;
+    } Utype, Int, Single, Double, Long, String,
+             Byte, Ubyte, Uint, Ulong;
 
     std::unordered_map<std::string, TypeFlagSet> usage;
 
-    // Labels...
-    std::unordered_map<std::string, long double> labelnames;
-    std::map<long double, LabelDef> labels;
+    // Labels... Original name -> translated name
+    std::unordered_map<std::string, std::string> labelnames;
+    std::map<std::string, LabelDef> labels;
 };
 
 #endif

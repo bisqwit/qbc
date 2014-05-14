@@ -17,8 +17,8 @@ public:
 
     virtual void Redim(unsigned numdims, va_list ap) = 0;
     virtual void Erase() = 0;
-    virtual long Lbound(unsigned dimindex) const = 0;
-    virtual long Ubound(unsigned dimindex) const = 0;
+    virtual long Lbound(unsigned dimindex=1) const = 0;
+    virtual long Ubound(unsigned dimindex=1) const = 0;
 };
 
 template<typename T,unsigned Ndims>
@@ -34,17 +34,17 @@ public:
     // Initializing with a dynamic array:
     template<unsigned numdims>
     BAS_MAGICARRAY(BAS_DYNARRAY<T,numdims>& data);
-    
+
     // Initializing with reference to a kindsman:
     BAS_MAGICARRAY(BAS_MAGICARRAY& data) : impl(data.impl) { }
-    
+
     T& Index(unsigned numdims, ...);
     const T& Index(unsigned numdims, ...) const;
 
     void Redim(unsigned numdims, ...);
     void Erase()                         { impl->Erase(); }
-    long Lbound(unsigned dimindex) const { return impl->Lbound(dimindex); }
-    long Ubound(unsigned dimindex) const { return impl->Ubound(dimindex); }
+    long Lbound(unsigned dimindex=1) const { return impl->Lbound(dimindex); }
+    long Ubound(unsigned dimindex=1) const { return impl->Ubound(dimindex); }
 private:
     autoptr<BAS_MAGICARRAY_ImplBase<T> > impl;
 };
@@ -59,12 +59,12 @@ public:
 public:
     virtual T& Index(unsigned numdims, va_list ap);
     virtual const T& Index(unsigned numdims, va_list ap) const;
-    
+
     virtual void Redim(unsigned, va_list)
         { B_ERROR(10); /* duplicate definition */ }
     virtual void Erase();
-    virtual long Lbound(unsigned dimindex) const;
-    virtual long Ubound(unsigned dimindex) const;
+    virtual long Lbound(unsigned dimindex=1) const;
+    virtual long Ubound(unsigned dimindex=1) const;
 protected:
     unsigned Volume() const;
 protected:
@@ -90,8 +90,8 @@ public:
     }
     virtual void Redim(unsigned n, va_list ap) { data.DoRedim(n,ap); }
     virtual void Erase() { data.Erase() ;}
-    virtual long Lbound(unsigned dimindex) const { return data.Lbound(dimindex); }
-    virtual long Ubound(unsigned dimindex) const { return data.Ubound(dimindex); }
+    virtual long Lbound(unsigned dimindex=1) const { return data.Lbound(dimindex); }
+    virtual long Ubound(unsigned dimindex=1) const { return data.Ubound(dimindex); }
 private:
     BAS_DYNARRAY<T,Ndims>& data;
 };

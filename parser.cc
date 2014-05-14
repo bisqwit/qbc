@@ -103,30 +103,28 @@ namespace
 
     void DoNumericLabelRef(scanner_t& scan)
     {
-        long double number = scan.GetInfo().number;
-        SetExpr(new expr_label(number));
+        SetExpr(new expr_label( std::to_string( BasCINT(scan.GetInfo().number) ) ));
     }
     void DoIdLabelRef(scanner_t& scan)
     {
         std::string id = scan.GetInfo().str;
         if(HasTypeSuffix(id)) throw InvalidateAction("Not a label");
-        long double number = DeclareAsLabelInCurrentScope(id, false);
-        SetExpr(new expr_label(number));
+        SetExpr(new expr_label( DeclareAsLabelInCurrentScope(id, false) ));
     }
     void DoNumericLabelDef(scanner_t& scan)
     {
-        long double number = scan.GetInfo().number;
-        if(!AnchorLabelHere(number)) throw InvalidateAction("Duplicate label");
-        SetStmt(new stmt_label(scan.GetLoc(), number));
+        std::string name = std::to_string( BasCINT(scan.GetInfo().number) );
+        if(!AnchorLabelHere(name)) throw InvalidateAction("Duplicate label");
+        SetStmt(new stmt_label(scan.GetLoc(), name));
     }
     void DoIdLabelDef(scanner_t& scan)
     {
         std::string id = scan.GetInfo().str;
         if(HasTypeSuffix(id)) throw InvalidateAction("Not a label");
-        long double number = DeclareAsLabelInCurrentScope(id, true);
-        if(number < 0) throw InvalidateAction("Duplicate label");
-        if(!AnchorLabelHere(number)) throw InvalidateAction("Duplicate label");
-        SetStmt(new stmt_label(scan.GetLoc(), number));
+        std::string name = DeclareAsLabelInCurrentScope(id, true);
+        if(name.empty()) throw InvalidateAction("Duplicate label");
+        if(!AnchorLabelHere(name)) throw InvalidateAction("Duplicate label");
+        SetStmt(new stmt_label(scan.GetLoc(), name));
     }
 
     bool Do_Dim(const LexLocation& lexloc,
@@ -430,6 +428,10 @@ public:
                 case SINGLE:  SetType(new TypeInfo(*TypeSng)); return true;
                 case DOUBLE:  SetType(new TypeInfo(*TypeDbl)); return true;
                 case LONG:    SetType(new TypeInfo(*TypeLng)); return true;
+                case qb64BYTE: SetType(new TypeInfo(*TypeByte)); return true;
+                case qb64UNSIGNEDBYTE:    SetType(new TypeInfo(*TypeUbyte)); return true;
+                case qb64UNSIGNEDINTEGER: SetType(new TypeInfo(*TypeUint));  return true;
+                case qb64UNSIGNEDLONG:    SetType(new TypeInfo(*TypeUlong)); return true;
                 case STRING:
                 {
                     TypeP t = new TypeInfo(TypeInfo::String);
@@ -801,6 +803,7 @@ public:
                 case NUMBER:
                     DoNumericLabelDef(scan); return true;
                 case IDENTIFIER:
+                    // FIXME: Only check for possible label in the beginning of line
                     if(!tk(COLONCHAR).parse(scan)) break;
                     DoIdLabelDef(scan); return true;
 
@@ -872,8 +875,11 @@ public:
                     select_stmt->ref = ctx.exp_result;
 
                     LambdaExpectSubRule((separator), break);
-                    while(tk(CASE).parse(scan))
+                    for(;;)
                     {
+                        while(separator.parse(scan)) {}
+                        if(!tk(CASE).parse(scan)) break;
+
                         LambdaExpectSubRule((casematch), return false);
                         exprp cond = ctx.exp_result;
                         LambdaExpectSubRule((separator), break);
@@ -1147,6 +1153,7 @@ public:
                             // of end-token instead.
                             if(!(tk(ENDSUB) | tk(ENDFUNCTION) | tk(ENDDEF)).parse(scan))
                             {
+                                // FIXME: This doesn't work.
                                 break;
                             }
                         }
@@ -1218,7 +1225,8 @@ public:
      ) >> LambdaParser([this] (scanner_t& scan) -> bool
           {
               if(scan.eof()) throw InvalidateAction("File must end in a newline");
-              return separator.expected().parse(scan);
+              LambdaExpectSubRule((separator), return false);
+              return true;
           });
 
     shortif = LambdaTokParser(
@@ -1471,18 +1479,40 @@ public:
                 }
                 else if(tk(IS).parse(scan))
                 {
-                    QBtoken comptok = scan.get();
-                    switch(comptok)
+                    bool invert = false;
+                    QBtoken comptok = QBtoken();
+                    for(iterator_t it = scan.pos(); !scan.eof(); it = scan.pos())
                     {
-                        case '<':
-                        case '=':
-                        case '>':
-                        case NOTEQUAL:
-                        case LESSOREQUAL:
-                        case GREATEROREQUAL: break;
-                        default:
-                            throw InvalidateAction("Expected: Comparison operator");
+                        QBtoken tok = scan.get();
+                        switch(tok)
+                        {
+                            case NOT: invert=!invert; break;
+                            case (QBtoken)'<':
+                            case (QBtoken)'=':
+                            case (QBtoken)'>':
+                            case NOTEQUAL:
+                            case LESSOREQUAL:
+                            case GREATEROREQUAL:
+                                if(comptok) { tok=QBtoken(); break; } // Allow only one
+                                comptok = tok;
+                                break;
+                            default:
+                                tok=QBtoken();
+                        }
+                        if(tok==QBtoken()) { scan.revert(it); break; }
                     }
+                    if(comptok==QBtoken()) comptok = (QBtoken)'='; // '=' is optional
+                    if(invert)
+                        switch(comptok)
+                        {
+                            case (QBtoken)'<': comptok = GREATEROREQUAL; break;
+                            default:
+                            case (QBtoken)'=': comptok = NOTEQUAL; break;
+                            case (QBtoken)'>': comptok = LESSOREQUAL; break;
+                            case NOTEQUAL: comptok = (QBtoken)'='; break;
+                            case LESSOREQUAL: comptok = (QBtoken)'>'; break;
+                            case GREATEROREQUAL: comptok = (QBtoken)'<'; break;
+                        }
                     LambdaExpectAnyExpr((expr), return false);
                     SetExpr(new expr_caseis(comptok, ctx.exp_result));
                 }
@@ -1593,19 +1623,21 @@ public:
                      */
                     case CONST:
                     {
-                        LambdaExpectToken(IDENTIFIER, break);
-                        std::string id = scan.GetInfo().str;
-                        LambdaExpectToken('=', break);
-                        LambdaExpectSubRule((expr), break);
+                        do {
+                            LambdaExpectToken(IDENTIFIER, break);
+                            std::string id = scan.GetInfo().str;
+                            LambdaExpectToken('=', break);
+                            LambdaExpectSubRule((expr), break);
 
-                        exprp c = ctx.exp_result->optimized();
-                        if(!c->is_const())
-                        {
-                            throw InvalidateAction("Expression is not constant");
-                        }
-                        int r = DefineConstant(id, c);
-                        if(r == -1) throw InvalidateAction("Type mismatch");
-                        if(r == 0) throw InvalidateAction("Duplicate definition");
+                            exprp c = ctx.exp_result->optimized();
+                            if(!c->is_const())
+                            {
+                                throw InvalidateAction("Expression is not constant");
+                            }
+                            int r = DefineConstant(id, c);
+                            if(r == -1) throw InvalidateAction("Type mismatch");
+                            if(r == 0) throw InvalidateAction("Duplicate definition");
+                        } while( tk(',').parse(scan) );
                         return true;
                     }
 
@@ -1736,6 +1768,9 @@ public:
                         /* DIM and REDIM.
                          * Note: REDIM can only be applied to $DYNAMIC arrays,
                          *             not scalars, utypes or $STATIC arrays.
+                         *
+                         * Note: If the array has not previously been declared,
+                         *       declare it as $DYNAMIC if REDIM was used even if $STATIC was active.
                          */
 
                         do {
@@ -1834,12 +1869,14 @@ public:
                                 }
                             case ACCESS:
                             {
-                                iterator_t it = scan.pos();
                                 if(access_defined) throw InvalidateAction("Duplicate ACCESS clause");
-                                if(scan.get() == READ) access|=1; else scan.revert(it);
-                                it = scan.pos();
-                                if(scan.get() == WRITE) access|=2; else scan.revert(it);
-                                if(!access) throw InvalidateAction("Expected READ or WRITE");
+                                int allow_access=0;
+                                iterator_t
+                                it = scan.pos(); if(scan.get() == READ)  allow_access|=1; else scan.revert(it);
+                                it = scan.pos(); if(scan.get() == WRITE) allow_access|=2; else scan.revert(it);
+                                if(!allow_access) throw InvalidateAction("Expected READ or WRITE");
+                                access &= allow_access;
+                                if(!access) throw InvalidateAction("File must be OPENed for a purpose");
                                 access_defined = true;
                                 goto OpenLoop;
                             }
@@ -1871,12 +1908,22 @@ public:
                         exprp filename = param1;
                         if(oldsyntax)
                         {
+                            if(param1->is_const())
+                            {
+                                /* Parse param1, get access mode (O/I/R/B/A) */
+                                std::string m = (dynamic_cast<expr_string*>(&*param1))->get();
+                                /**/ if(m=="O") { mode=OUTPUT; access=2; oldsyntax=false; }
+                                else if(m=="I") { mode=INPUT;  access=1; oldsyntax=false; }
+                                else if(m=="R") { mode=RANDOM; access=3; oldsyntax=false; }
+                                else if(m=="B") { mode=BINARY; access=3; oldsyntax=false; }
+                                else if(m=="A") { mode=APPEND; access=2; oldsyntax=false; }
+                                else throw InvalidateAction("Expected string expression, or \"O\", \"I\", \"R\", \"B\" or \"A\"");
+                            }
+
                             LambdaExpectToken(',', return false);
 
                             LambdaExpectStringExpr((expr),  return false );
                             filename = ctx.exp_result;
-
-                            /* TODO: parse param1, get access mode (O/I/R/B/A) */
 
                             if(tk(',').parse(scan))
                             {
@@ -1901,10 +1948,10 @@ public:
 
                         if(oldsyntax)
                             SetStmt(new stmt_fileopen(lexloc,
-                                filename, param1, access, locking, reclen));
+                                filename,filenum, param1, access, locking, reclen));
                         else
                             SetStmt(new stmt_fileopen(lexloc,
-                                filename, mode,  access, locking, reclen));
+                                filename,filenum, mode,  access, locking, reclen));
                         return true;
                     }
 
@@ -1914,7 +1961,7 @@ public:
                         if((autofilenum).parse(scan))
                             for(;;)
                             {
-                                SetStmt(new stmt_lib_stmt(lexloc, tok, ctx.exp_result));
+                                SetStmt(new stmt_lib_stmt(lexloc, tok, ctx.exp_result, "N"));
                                 found=true;
                                 if(!tk(',').parse(scan)) break;
                                 LambdaExpectSubRule((autofilenum), return false);
@@ -1928,7 +1975,8 @@ public:
                     {
                         LambdaExpectSubRule((autofilenum), break);
                         LambdaExpectToken(',', break);
-                        autoptr<stmt_field> field_stmt = new stmt_field(lexloc, ctx.exp_result);
+                        exprp filenum = ctx.exp_result;
+                        SetStmt(new stmt_lib_stmt(lexloc, tok, filenum, "N"));
                         for(;;)
                         {
                             LambdaExpectNumExpr((expr), return false);
@@ -1936,10 +1984,12 @@ public:
                             LambdaExpectToken(AS, return false);
                             LambdaExpectSubRule((var_target), break);
                             exprp target = ctx.exp_result;
-                            field_stmt->AddParam(width, target);
+                            TypeCheckString(target);
+
+                            SetStmt(new stmt_lib_stmt(lexloc, tok, filenum,width,target, "NNV"));
+
                             if(!tk(',').parse(scan)) break;
                         }
-                        SetStmt(&*field_stmt);
                         return true;
                     }
                     case LPRINT:
@@ -2268,7 +2318,7 @@ public:
              *  6 unary NOT
              *  7 comparisons
              *  8 + -
-             *  9 MOD
+             *  9 MOD  _SHL _SHR
              * 10 \
              * 11 * /
              * 12 unary -  (using token "IF" here)
@@ -2327,7 +2377,7 @@ public:
                         bool string_ok = false;
                         switch(top.tok)
                         {
-                            case '+': case '<': case '>': case '=':
+                            case (QBtoken)'+': case (QBtoken)'<': case (QBtoken)'>': case (QBtoken)'=':
                             case NOTEQUAL: case LESSOREQUAL: case GREATEROREQUAL:
                                 string_ok = true;
                             default: break;
@@ -2400,6 +2450,8 @@ public:
                     case '+': case '-':
                               BINARY_OP(8, opr); goto Continues;
                     case MOD: BINARY_OP(9, opr); goto Continues;
+                    case qbcSHL: BINARY_OP(9, opr); goto Continues;
+                    case qbcSHR: BINARY_OP(9, opr); goto Continues;
                     case '\\': BINARY_OP(10, opr); goto Continues;
                     case '*': case '/':
                               BINARY_OP(11, opr); goto Continues;
@@ -2619,6 +2671,8 @@ func_param.setname("func_param");
 // P       step coordinate                                              param: flag,x,y
 // C       coordinate (no step)                                         param: x,y
 // V       var_target
+// VS      var_target that must be a string
+// VN      var_target that must be numeric
 // A       array with optional indexes
 // F       file number
 // ZG      GOSUB                                     (ON PLAY/KEY/TIMER)
@@ -2708,7 +2762,7 @@ static bool ParseLibItem(QB_parser& parser, scanner_t& scan, QBtoken tok,
               { if(!parser.anylabeltarget.parse(scan))
                 { if(*defs=='R')goto Failed; goto IgnoreFail; }
                 expr_label* labelp = dynamic_cast<expr_label*>(&*ctx.exp_result);
-                if(labelp && labelp->get_label()==0) ctx.exp_result=0;
+                if(labelp && labelp->get_label().empty()) ctx.exp_result=0;
                 if(ctx.exp_result) { MATCH(); } else { NOMATCH(); }
                 params.push_back(ctx.exp_result); break; }
             case 'P': case 'p':
@@ -2736,6 +2790,8 @@ static bool ParseLibItem(QB_parser& parser, scanner_t& scan, QBtoken tok,
                 params.push_back(ctx.exp_result);
                 lvaluemap.resize(params.size());
                 lvaluemap[params.size()-1] = true;
+                if(defs[1]=='S') { ++defs; TypeCheckString(ctx.exp_result); }
+                if(defs[1]=='N') { ++defs; TypeCheckNum(ctx.exp_result);    }
                 break;
             case 'F': case 'f':
                 MatchType='N';

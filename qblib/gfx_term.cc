@@ -4,6 +4,8 @@
 #include <signal.h>
 #include <algorithm>
 
+#include <unistd.h> // usleep
+
 #include "gfx.hh"
 #include "gfx_term.hh"
 #include "bstringfun.hh"
@@ -12,14 +14,14 @@
 
 static TerminalScreen* term = 0;
 
-extern "C" { 
+extern "C" {
     static void SlangUpdate(int)
     {
         std::pair<int,int> oldsize = term->GetWinSize();
-        
+
         SLtt_get_screen_size();
         signal(SIGWINCH, SlangUpdate);
-        
+
         term->SizeChanged(oldsize);
     }
     static void SigIntHandler(int)
@@ -83,12 +85,12 @@ TerminalScreen::TerminalScreen()
         {
             unsigned bswapped = (b & 0xA) + 4*(b&1) + (b&4)/4;
             unsigned fswapped = (f & 0xA) + 4*(f&1) + (f&4)/4;
-            
+
             SLtt_set_color_fgbg(b*16+f, fswapped, bswapped);
         }
 
     SLsmg_Newline_Behavior = SLSMG_NEWLINE_MOVES;
-    
+
     SetPages(8);
     ResetViewPrint();
 }
@@ -98,11 +100,11 @@ TerminalScreen::~TerminalScreen()
     /*std::pair<int,int> pos = GetWinSize();
     pos.first  = 1;
     SetCursorPos(pos);*/
-    
+
     signal(SIGWINCH, SIG_DFL);
     term = 0;
 
-    //SLsmg_reset_smg();
+    // SLsmg_reset_smg();
     SLang_reset_tty();
 }
 
@@ -114,13 +116,13 @@ std::pair<int,int> TerminalScreen::GetWinSize()
 void TerminalScreen::SetPages(int npages)
 {
     std::pair<int,int> siz = GetWinSize();
-    
+
     const unsigned short clear_with = 0x20 | ((bgc*16 + fgc) << 8);
     pages.resize(npages);
 
     for(size_t n=0; n<npages; ++n)
         pages[n].contents.resize(siz.first * siz.second, clear_with);
-    
+
     if(apage >= npages) SetAPage(0);
     if(vpage >= npages) SetVPage(0);
 }
@@ -135,7 +137,7 @@ void TerminalScreen::SetVPage(int pageno)
     if(vpage != pageno)
     {
         vpage = pageno;
-        
+
         ReRenderVpage();
     }
 }
@@ -158,11 +160,11 @@ void TerminalScreen::SetCursorPos(const std::pair<int,int>& newpos)
     || newpos.second > size.second
     || newpos.second < win.first
     || newpos.second > win.second) B_ERROR(5); // illegal function call
-    
+
     std::pair<int,int> actualpos = newpos;
     actualpos.first  -= 1;
     actualpos.second -= 1;
-    
+
     pages[apage].cursorpos = actualpos;
 }
 
@@ -173,7 +175,7 @@ std::pair<int,int> TerminalScreen::ReadScreen(int x,int y)
     || y < 1
     || x > size.first
     || y > size.second) B_ERROR(5); // illegal function call
-    
+
     unsigned short res = pages[apage].contents[(x-1) + (y-1) * size.first];
     return std::pair<int,int>( res & 0xFF, res >> 8 );
 }
@@ -199,15 +201,15 @@ void TerminalScreen::OutS(const char* buffer, size_t nbytes)
     std::pair<int,int> win  = GetViewPrint();
     win.first  -= 1;
     win.second -= 1;
-    
+
     Page& p = pages[apage];
     std::pair<int,int>& cursor = p.cursorpos;
-    
-    for(size_t b=0; b<nbytes; ++b)
+
+    for(std::size_t b=0; b<nbytes; ++b)
     {
         bool swapattr = false;
         char c = TranslateChar(buffer[b], swapattr);
-        
+
         if(c == '\r' || c == '\n') // both do a cr+lf in QB
         {
         CRLF:;
@@ -259,9 +261,9 @@ void TerminalScreen::ValidateColor(int color)
 void TerminalScreen::ClearEntireScreen()
 {
     ScrollRegion(0, GetWinSize().second-1, GetWinSize().second);
-    
+
     int firstline = GetViewPrint().first;
-    
+
     pages[apage].cursorpos.first  = 0;
     pages[apage].cursorpos.second = 0;
 
@@ -272,10 +274,10 @@ void TerminalScreen::ClearText(int firstline, int lastline)
 {
     int scroll_amount = (lastline-firstline)+2;
     ScrollRegion(firstline-1, lastline-1, -scroll_amount);
-    
+
     pages[apage].cursorpos.first  = 0;
     pages[apage].cursorpos.second = firstline-1;
-    
+
     if(apage == vpage) ReRenderVpage();
 }
 
@@ -284,13 +286,13 @@ void TerminalScreen::SizeChanged(const std::pair<int,int>& oldsize)
     const std::pair<int,int> newsize = GetWinSize();
 
     const unsigned short clear_with = 0x20 | ((bgc*16+fgc) << 8);
-    
+
     for(size_t n=0, npages=pages.size(); n<npages; ++n)
     {
         Page& p = pages[n];
-        
+
         std::vector<unsigned short> newcontents(newsize.first * newsize.second);
-        
+
         for(int pos=0, x=0; x<newsize.first; ++x)
             for(int y=0; y<newsize.second; ++y)
             {
@@ -324,12 +326,12 @@ void TerminalScreen::ReRenderVpage()
         ReX:;
             unsigned short c = p.contents[x + size.first * y];
             int color = c >> 8;
-            
+
             int eol_len = 0;
             for(int x2=x; x2<size.first; ++x2, ++eol_len)
                 if(p.contents[x2 + size.first * y] != (0x20 | (color << 8)))
                     break;
-            
+
             bool do_eol_optimization = x + eol_len >= size.first || eol_len >= 20;
 
             if(color != oldcolor || do_eol_optimization)
@@ -344,19 +346,19 @@ void TerminalScreen::ReRenderVpage()
                 xbegin = x;
                 oldcolor = color;
             }
-            
+
             if(do_eol_optimization)
             {
                 SLsmg_gotorc(y, x);
                 SLsmg_set_color(color);
                 SLsmg_erase_eol();
-                
+
                 x += eol_len;
                 xbegin = x;
                 if(x >= size.first) break;
                 goto ReX;
             }
-        
+
         NotEOLpossible:
             str += (char)(c & 0xFF);
         }
@@ -367,7 +369,7 @@ void TerminalScreen::ReRenderVpage()
             SLsmg_write_nchars(const_cast<char*> (str.c_str()), str.size());
         }
     }
-    
+
     SLsmg_set_color(fgc + (bgc*16));
     SLsmg_gotorc(p.cursorpos.second,
                  p.cursorpos.first);
@@ -381,7 +383,7 @@ void TerminalScreen::ScrollRegion(int firstline, int lastline, int direction)
     int width = GetWinSize().first;
     const unsigned short clear_with = ((bgc*16 + fgc) << 8) | 0x20;
     std::vector<unsigned short> empty_line(width, clear_with);
-    
+
     if(direction < 0) /* scroll up */
     {
         for(int y=firstline; y<=lastline; ++y)
@@ -419,16 +421,16 @@ void TerminalScreen::ScreenPOKE(int x,int y, int colorflag, int value)
     if(x < 1 || y < 1) return;
     std::pair<int,int> siz = GetWinSize();
     if(x > siz.first || y > siz.second) return;
-    
+
     Page& p = pages[0];
-    
+
     unsigned short& cell = p.contents[ (y-1) * siz.first + (x-1) ];
-    
+
     if(colorflag)
         cell = (cell & 0xFF) + (value << 8);
     else
         cell = (cell & 0xFF00) + value;
-    
+
     /*if(vpage == 0) ReRenderVpage();
     */
 }
@@ -442,7 +444,7 @@ const BAS_STR B_FuncINKEY_S(bool wait)
         wait_length = 1;
     else
         last_timer = time;*/
-    
+
     if(!wait && !SLang_input_pending(wait_length))
     {
         return "";
@@ -472,7 +474,7 @@ const BAS_STR B_FuncINKEY_S(bool wait)
         case SL_KEY_ENTER: { static const char Buf[1] = {13}; return std::string(Buf,Buf+1); }
         case '':
         case SL_KEY_DELETE: { static const char Buf[1] = {127}; return std::string(Buf,Buf+1); }
-        
+
         /*
             R: insert?
             S: delete
@@ -489,7 +491,7 @@ const BAS_STR B_FuncINKEY_S(bool wait)
 void B_StmtSLEEP(double duration)
 {
     B_RerenderTextScreen();
-    
+
     /* Waits until either the duration has elapsed
      * or an ON event occurs.
      */
@@ -498,10 +500,10 @@ void B_StmtSLEEP(double duration)
         int waitlen = duration * 10;
         if(duration == -1.0) waitlen = 100;
         if(SLang_input_pending(waitlen)) return;
-        
+
         if(duration != -1.0)
             duration -= waitlen / 10.0;
-        
+
         usleep((int)(duration * 1e6));
         duration -= (int)(duration * 1e6) / 1e6;
     }
@@ -510,4 +512,10 @@ void B_StmtSLEEP(double duration)
 void B_RerenderTextScreen()
 {
     if(term) term->ReRenderVpage();
+}
+
+bool B_Funcqb64KEYDOWN(int)
+{
+    // FIXME TODO: Unimplemented
+    return false;
 }

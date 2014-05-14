@@ -18,6 +18,7 @@ const BAS_STR B_FuncSTRING_S(long n, int i)
 
 const BAS_STR B_FuncSPACE_S(long n)
 {
+    if(n < 0) B_ERROR(5); // illegal function call
     return BAS_STR(n, ' ');
 }
 
@@ -28,31 +29,22 @@ const BAS_STR B_FuncCHR_S(long n)
     return std::string(&c, &c+1);
 }
 
-const BAS_STR B_FuncSTR_S(BAS_DBL d)       { return BasSTRs(d); }
-const BAS_STR B_FuncSTR_S(long long int i)
-{
-    std::stringstream s;
-    s << ' ' << i; return s.str();
-}
+const BAS_STR B_FuncSTR_S(BAS_DBL d)   { return BasSTRs(d); }
+const BAS_STR B_FuncSTR_S(BAS_BYTE i)  { return " " + std::to_string(i); }
+const BAS_STR B_FuncSTR_S(BAS_INT  i)  { return " " + std::to_string(i); }
+const BAS_STR B_FuncSTR_S(BAS_LNG  i)  { return " " + std::to_string(i); }
+const BAS_STR B_FuncSTR_S(BAS_UBYTE i) { return " " + std::to_string(i); }
+const BAS_STR B_FuncSTR_S(BAS_UINT  i) { return " " + std::to_string(i); }
+const BAS_STR B_FuncSTR_S(BAS_ULONG i) { return " " + std::to_string(i); }
 
-const BAS_STR B_FuncHEX_S(BAS_LNG i)
-{
-    std::stringstream s;
-    s << std::hex << i;
-    return s.str();
-}
+const BAS_STR B_FuncHEX_S(BAS_DBL d)   { return B_FuncHEX_S( (BAS_LNG) BasCLNG(d)); }
+const BAS_STR B_FuncHEX_S(BAS_BYTE i)  { std::stringstream s;  s << std::uppercase << std::hex << i; return s.str(); }
+const BAS_STR B_FuncHEX_S(BAS_INT  i)  { std::stringstream s;  s << std::uppercase << std::hex << i; return s.str(); }
+const BAS_STR B_FuncHEX_S(BAS_LNG  i)  { std::stringstream s;  s << std::uppercase << std::hex << i; return s.str(); }
+const BAS_STR B_FuncHEX_S(BAS_UBYTE i) { std::stringstream s;  s << std::uppercase << std::hex << i; return s.str(); }
+const BAS_STR B_FuncHEX_S(BAS_UINT  i) { std::stringstream s;  s << std::uppercase << std::hex << i; return s.str(); }
+const BAS_STR B_FuncHEX_S(BAS_ULONG i) { std::stringstream s;  s << std::uppercase << std::hex << i; return s.str(); }
 
-const BAS_STR B_FuncHEX_S(long long i)
-{
-    std::stringstream s;
-    s << std::hex << i;
-    return s.str();
-}
-
-const BAS_STR B_FuncHEX_S(BAS_DBL d)
-{
-    return B_FuncHEX_S(BasCLNG(d));
-}
 
 BAS_INT B_FuncASC(const BAS_STR& s)
 {

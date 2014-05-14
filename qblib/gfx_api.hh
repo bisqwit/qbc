@@ -44,6 +44,8 @@ public:
 
     virtual void ValidateColor(int color) = 0;
 
+    virtual int GetModeNumber() = 0;
+
     void SetColor(int fg=-1, int bg=-1, int border=-1)
     {
         if(fg != -1) { ValidateColor(fg); fgc=fg; }
@@ -532,12 +534,12 @@ public:
 
     virtual void FailIfNotGraphicsMode() { B_ERROR(5); }
     virtual void SetPalette(int index, int value) = 0;
-    virtual void SetPixel(int x,int y, int color) = 0;
-    virtual void Hline(int x1,int x2, int y, int color) = 0;
-    virtual void Vline(int y1,int y2, int x, int color) = 0;
-    virtual int GetPixel(int x,int y) = 0;
+    virtual void SetPixel(int x,int y, unsigned color) = 0;
+    virtual void Hline(int x1,int x2, int y, unsigned color) = 0;
+    virtual void Vline(int y1,int y2, int x, unsigned color) = 0;
+    virtual unsigned GetPixel(int x,int y) = 0;
 
-    void Line(int x1,int y1, int x2,int y2, int color, int style=-1)
+    void Line(int x1,int y1, int x2,int y2, unsigned color, int style=-1)
     {
         /* Clip line */
         bool still_visible = ClipLine(x1,y1, x2,y2,
@@ -546,7 +548,7 @@ public:
         if(still_visible)
             ClippedLine(x1,y1, x2,y2, color,style);
     }
-    void ClippedLine(int x1,int y1, int x2,int y2, int color, int style)
+    void ClippedLine(int x1,int y1, int x2,int y2, unsigned color, int style)
     {
         /* Now we don't have to worry about clipping */
 
@@ -569,7 +571,7 @@ public:
             /* Optimize as a set of vertical or horizontal lines */
             int x = x1, npixels = (x2-x1)+1;
 
-            void (Screen::*Stripe)(int x1,int x2,int y,int color)
+            void (Screen::*Stripe)(int x1,int x2,int y,unsigned color)
                 = steep ? &Screen::Hline : &Screen::Vline;
 
             // FIXME: Division by zero if deltay==0
@@ -621,7 +623,7 @@ public:
         }
     }
 
-    void FloodFill_Recurse(int x,int y, int color,int edge, unsigned forbid_dirs=0)
+    void FloodFill_Recurse(int x,int y, unsigned color,int edge, unsigned forbid_dirs=0)
     {
         const unsigned N=1, S=2, W=4, E=8;
 
@@ -657,7 +659,7 @@ public:
         }
     }
 
-    void Paint(int color, int edge)
+    void Paint(unsigned color, int edge)
     {
         // Paints by the given color starting at GFXcursor.
         ValidateColor(color);
@@ -689,7 +691,7 @@ public:
         // TODO
     }
 
-    virtual void FilledRectangle(int x1,int y1, int x2,int y2, int color)
+    virtual void FilledRectangle(int x1,int y1, int x2,int y2, unsigned color)
     {
         ValidateColor(color);
         if(x1 < x2) std::swap(x1, x2);
@@ -702,7 +704,7 @@ public:
             Hline(x1,x2, y, color);
     }
 
-    void Rectangle(int x1,int y1, int x2,int y2, int color, int style)
+    void Rectangle(int x1,int y1, int x2,int y2, unsigned color, int style)
     {
         Line(x1,y1, x2,y1, color,style);
         Line(x1,y2, x2,y2, color,style);
@@ -768,7 +770,7 @@ public:
             else
                 integ_aspect &= 0xFF; // aspectr
         }
-        void Render(int color)
+        void Render(unsigned color)
         {
             if(radius < 0) B_ERROR(5);
             scrn->ValidateColor(color);
@@ -812,7 +814,7 @@ public:
             }
         }
     private:
-        bool CenterLine(int pointx,int pointy, int& flag, int color) const
+        bool CenterLine(int pointx,int pointy, int& flag, unsigned color) const
         {
             if(flag == 0) return true; // normal point
             if(flag == 2) return false; // already plotted
@@ -824,7 +826,7 @@ public:
         void CirclePlot4(unsigned octantpointcount,
                          unsigned circlepointcount,
                          int x_1, int y_1, int x_2, int y_2,
-                         int color)
+                         unsigned color)
         {
             for(unsigned a=4; ; )
             {
@@ -864,7 +866,7 @@ public:
                 std::swap(y_1,x_2); y_1=-y_1;
             }
         }
-        void CirclePlot8(int x,int y, int color)
+        void CirclePlot8(int x,int y, unsigned color)
         {
             unsigned octantpointcount = y; // cpcnt
             unsigned circlepointcount = 0; // cpcnt8

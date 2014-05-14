@@ -7,21 +7,21 @@
 #include <stdio.h> // for snprintf. Probably wouldn't be in std:: anyway.
 
 /*
-                     Characters that format a numeric expression    
+                     Characters that format a numeric expression
  #    Digit position.                    | -     Placed after digit, prints
- .    Decimal point position.            |       trailing sign for negative    
- ,    Placed left of the decimal point,  |       numbers.    
-      prints a comma every third digit.  | $$    Prints leading $.    
+ .    Decimal point position.            |       trailing sign for negative
+ ,    Placed left of the decimal point,  |       numbers.
+      prints a comma every third digit.  | $$    Prints leading $.
  +    Position of number sign.           | **    Fills leading spaces with *.
 ^^^^  Prints in exponential format.      | **$   Combines ** and $$.
 
-                     Characters used to format a string expression    
+                     Characters used to format a string expression
  &    Prints entire string.              | \ \   Prints first n characters,
- !    Prints only the first character    |       where n is the number of    
+ !    Prints only the first character    |       where n is the number of
       of the string.                     |       blanks between slashes + 2.
 
-                     Characters used to print literal characters    
- _    Prints the following formatting    |       Any character not in this    
+                     Characters used to print literal characters
+ _    Prints the following formatting    |       Any character not in this
       character as a literal.            |       table is printed as a
                                          |       literal.
 NOTES:
@@ -36,9 +36,9 @@ NOTES:
               sign is to be placed on left side of sequence
               If comes in middle of sequence, terminates the
               digit sequence (still allocates one slot).
-    
+
     Example on using ^^^^:   (Note: D for doubles, E for others)
-    
+
      |+#.##^^^^  for 123456 prints:
      |+1.23D+05
      |
@@ -82,21 +82,27 @@ UsingFormatter::~UsingFormatter()
 {
 }
 
-void UsingFormatter::DoParam(PrintStreamBase& out, const BAS_LNG v)
+PrintStreamBase& UsingFormatter::DoParam(PrintStreamBase& out, const BAS_LNG v)
 {
     // 64-bit IEEE double has enough range to cover a 32-bit signed integer,
     // so to save effort and code, we handle it as a double.
-    DoParam(out, (BAS_DBL)v, 'E');
+    return DoParam(out, (BAS_DBL)v, 'E');
 }
 
-void UsingFormatter::DoParam(PrintStreamBase& out, const BAS_DBL v)
+PrintStreamBase& UsingFormatter::DoParam(PrintStreamBase& out, const BAS_ULONG v)
 {
-    DoParam(out, v, 'D');
+    // FIXME: Is this safe?
+    return DoParam(out, (BAS_DBL)v, 'E');
 }
 
-void UsingFormatter::DoParam(PrintStreamBase& out, const BAS_SGN v)
+PrintStreamBase& UsingFormatter::DoParam(PrintStreamBase& out, const BAS_DBL v)
 {
-    DoParam(out, (BAS_DBL)v, 'E');
+    return DoParam(out, v, 'D');
+}
+
+PrintStreamBase& UsingFormatter::DoParam(PrintStreamBase& out, const BAS_SGN v)
+{
+    return DoParam(out, (BAS_DBL)v, 'E');
 }
 
 void UsingFormatter::OutputNonscientific(
@@ -113,7 +119,7 @@ void UsingFormatter::OutputNonscientific(
     bytes_required += 8;
 
     Buffer.resize(bytes_required);
-    
+
     int begin = 4;
 
     snprintf(&Buffer[begin], bytes_required - begin,
@@ -124,16 +130,16 @@ void UsingFormatter::OutputNonscientific(
     if(format.leading_dollar) Buffer[--begin] = '$';
     if(format.sign_type == FormatItem::NormalSignLeft && v < 0) Buffer[--begin] = '-';
     if(format.sign_type == FormatItem::AlwaysSignLeft) Buffer[--begin] = (v < 0 ? '-' : '+');
-    
+
     std::string num_basis = &Buffer[begin];
     if(format.sign_type == FormatItem::NegativeSignRight) num_basis += (v < 0 ? '-' : ' ');
     if(format.sign_type == FormatItem::AlwaysSignRight) num_basis += (v < 0 ? '-' : '+');
-    
+
     if(format.comma_every_third_digit)
     {
         std::string::size_type decimpoint = num_basis.find('.');
         if(decimpoint == num_basis.npos) decimpoint = num_basis.size();
-        
+
         while(decimpoint > 3)
         {
             if(std::isdigit(num_basis[decimpoint-1])
@@ -149,10 +155,10 @@ void UsingFormatter::OutputNonscientific(
             break;
         }
     }
-    
+
     std::string::size_type decimpoint = num_basis.find('.');
     if(decimpoint == num_basis.npos) decimpoint = num_basis.size();
-    
+
     if(decimpoint == format.num_leading_chars+1
     && num_basis[0]=='-'
     && num_basis[1]=='0'
@@ -161,7 +167,7 @@ void UsingFormatter::OutputNonscientific(
         --decimpoint;
         num_basis.erase(1,1);
     }
-    
+
     if(decimpoint > format.num_leading_chars)
     {
         num_basis.insert(0, 1, '%'); // indicate overflow
@@ -171,22 +177,22 @@ void UsingFormatter::OutputNonscientific(
         num_basis.insert(0, format.num_leading_chars-decimpoint,
                             format.fill_stars ? '*' : ' ');
     }
-    
+
     out << num_basis;
 }
 
-void UsingFormatter::DoParam(PrintStreamBase& out, const BAS_DBL v, char ExpChar)
+PrintStreamBase& UsingFormatter::DoParam(PrintStreamBase& out, const BAS_DBL v, char ExpChar)
 {
     FlushLiterals(out, true);
-    
+
     const FormatItem& format = GetFormat();
     if(format.type != FormatItem::Numeric) B_ERROR(13); // type mismatch
-    
+
     if(format.scientific)
     {
         //FIXME
         // Note: QB ignores comma in scientific mode.
-        
+
         int leading_decimals = format.num_leading_chars;
         if(format.sign_type == FormatItem::AlwaysSignLeft
         || format.sign_type == FormatItem::NormalSignLeft)
@@ -197,15 +203,15 @@ void UsingFormatter::DoParam(PrintStreamBase& out, const BAS_DBL v, char ExpChar
         {
             --leading_decimals;
         }
-        
+
         // L = 10's exponent to divide v with,
         // so that result is 0.0 <= v < 1.0
         int L = (int) ((1 + 1e-8) + log10( v==0.0 ? 1.0 : fabs(v) ));
-        
+
         L -= leading_decimals;
-        
+
         double value = v / pow(10.0, L);
-        
+
         FormatItem tmpformat = format;
         tmpformat.scientific = false;
         if(format.sign_type == FormatItem::NegativeSignRight
@@ -214,12 +220,12 @@ void UsingFormatter::DoParam(PrintStreamBase& out, const BAS_DBL v, char ExpChar
             tmpformat.sign_type = FormatItem::NormalSignLeft;
             value = fabs(value);
         }
-        
+
         OutputNonscientific(out, value, tmpformat);
-        
+
         char expo[512];
         sprintf(expo, "%c%+0*d", ExpChar, 1 + format.scientific, L);
-        
+
         out << expo;
 
         if(format.sign_type == FormatItem::NegativeSignRight) out << (v < 0 ? '-' : ' ');
@@ -231,33 +237,37 @@ void UsingFormatter::DoParam(PrintStreamBase& out, const BAS_DBL v, char ExpChar
     }
 
     FlushLiterals(out, false);
+
+    return out;
 }
 
-void UsingFormatter::DoParam(PrintStreamBase& out, const BAS_STR& v)
+PrintStreamBase& UsingFormatter::DoParam(PrintStreamBase& out, const BAS_STR& v)
 {
     FlushLiterals(out, true);
-    
+
     const FormatItem& format = GetFormat();
     if(format.type != FormatItem::String) B_ERROR(13); // type mismatch
-    
+
     if(format.length == -1)
         out << v;
     else
     {
         size_t n_eat    = format.length;
         size_t n_spaces = 0;
-        
+
         if(n_eat > v.size())
         {
             n_spaces = n_eat - v.size();
             n_eat    = v.size();
         }
-        
+
         if(n_eat    > 0) out << v.substr(0, n_eat);
         if(n_spaces > 0) out << B_FuncSTRING_S(n_spaces, 32);
     }
-    
+
     FlushLiterals(out, false);
+
+    return out;
 }
 
 void UsingFormatter::CreateFormat(const BAS_STR& f)
@@ -268,11 +278,11 @@ void UsingFormatter::CreateFormat(const BAS_STR& f)
         format.clear(); // this will do IllCall at runtime
         return;
     }
-    
+
     std::string literal;
     const char* const s = f.c_str();
     size_t spos = 0, slen = f.size();
-    
+
     #define FlushLiteral() do { \
         if(!literal.empty()) \
         { \
@@ -283,12 +293,12 @@ void UsingFormatter::CreateFormat(const BAS_STR& f)
             literal.clear(); \
         } \
     } while(0)
-    
+
     while(spos < slen)
     {
         #define remain (slen-spos)
         #define c      (s[spos])
-        
+
         if(c == '_' && remain >= 2)
         {
             literal += s[spos+1];
@@ -321,7 +331,7 @@ void UsingFormatter::CreateFormat(const BAS_STR& f)
                 if(s[p] != ' ') goto not_valid_backslash_thing;
                 ++strlen;
             }
-            
+
             { FlushLiteral();
             FormatItem tmp;
             tmp.type   = FormatItem::String;
@@ -331,32 +341,34 @@ void UsingFormatter::CreateFormat(const BAS_STR& f)
             }
         not_valid_backslash_thing:;
         }
-        
+
         if(1) // numeric processing
         {
             size_t saved_spos = spos;
-            
+
             #define RequireNextC(n) \
                 do { spos += n; if(spos >= slen) goto IllCall; \
                    } while(0)
             #define AcquireNextC(n) \
                 do { spos += n; if(spos >= slen) goto DoneNumFmt; \
                    } while(0)
-        
+
             // be optimistic, start creating the numeral structure.
-            FormatItem tmp;
-            tmp.numdata = 0; // fill all numeric data by zero.
-            
+            FormatItem options_definitelynumeric;
+            FormatItem options_maybenumeric;
+            options_definitelynumeric.numdata = 0; // fill all numeric data by zero.
+            options_maybenumeric.numdata = 0;
+
             if(c == '+') // heading +
             {
-                tmp.sign_type         = FormatItem::AlwaysSignLeft;
-                tmp.num_leading_chars += 1;
+                options_maybenumeric.sign_type         = FormatItem::AlwaysSignLeft;
+                options_maybenumeric.num_leading_chars += 1;
                 RequireNextC(1);
             }
             if(c == '$' && remain >= 2 && s[spos+1]=='$')
             {
-                tmp.leading_dollar    = true;
-                tmp.num_leading_chars += 2;
+                options_definitelynumeric.leading_dollar    = true;
+                options_definitelynumeric.num_leading_chars += 2;
                 AcquireNextC(2);
             }
             else if(c == '*' && remain >= 2 && s[spos+1]=='*')
@@ -364,44 +376,44 @@ void UsingFormatter::CreateFormat(const BAS_STR& f)
                 int n = 2;
                 if(remain >= 3 && s[spos+2]=='$')
                 {
-                    tmp.leading_dollar    = true;
+                    options_definitelynumeric.leading_dollar    = true;
                     n = 3;
                 }
-                tmp.fill_stars        = true;
-                tmp.num_leading_chars += n;
+                options_definitelynumeric.fill_stars        = true;
+                options_definitelynumeric.num_leading_chars += n;
                 AcquireNextC(n);
             }
             for(;;)
             {
-                if(c == ',' && !tmp.decimal_point)
+                if(c == ',' && !options_maybenumeric.decimal_point)
                 {
-                    tmp.comma_every_third_digit = true;
-                    tmp.num_leading_chars += 1;
+                    options_maybenumeric.comma_every_third_digit = true;
+                    options_maybenumeric.num_leading_chars += 1;
                     AcquireNextC(1);
                 }
-                else if(c == '.' && !tmp.decimal_point && !tmp.scientific)
+                else if(c == '.' && !options_maybenumeric.decimal_point && !options_definitelynumeric.scientific)
                 {
-                    tmp.decimal_point = true;
+                    options_maybenumeric.decimal_point = true;
                     AcquireNextC(1);
                 }
-                else if(c == '-' && tmp.sign_type != FormatItem::AlwaysSignLeft)
+                else if(c == '-' && options_maybenumeric.sign_type != FormatItem::AlwaysSignLeft)
                 {
-                    tmp.sign_type = FormatItem::NegativeSignRight;
-                    AcquireNextC(1);
-                    break; // end of the sequence.
-                }
-                else if(c == '+' && tmp.sign_type != FormatItem::AlwaysSignLeft)
-                {
-                    tmp.sign_type = FormatItem::AlwaysSignRight;
+                    options_maybenumeric.sign_type = FormatItem::NegativeSignRight;
                     AcquireNextC(1);
                     break; // end of the sequence.
                 }
-                else if(c == '#' && !tmp.scientific)
+                else if(c == '+' && options_maybenumeric.sign_type != FormatItem::AlwaysSignLeft)
                 {
-                    if(tmp.decimal_point)
-                        ++tmp.num_trailing_chars;
+                    options_maybenumeric.sign_type = FormatItem::AlwaysSignRight;
+                    AcquireNextC(1);
+                    break; // end of the sequence.
+                }
+                else if(c == '#' && !options_definitelynumeric.scientific)
+                {
+                    if(options_maybenumeric.decimal_point)
+                        ++options_definitelynumeric.num_trailing_chars;
                     else
-                        ++tmp.num_leading_chars;
+                        ++options_definitelynumeric.num_leading_chars;
                     AcquireNextC(1);
                 }
                 else if(remain >= 4 && c         == '^'
@@ -411,7 +423,7 @@ void UsingFormatter::CreateFormat(const BAS_STR& f)
                 {
                     int n = 4;
                     if(remain >= 5 && s[spos+4] == '^') n=5;
-                    tmp.scientific = n-2;
+                    options_definitelynumeric.scientific = n-2;
                     AcquireNextC(n);
                 }
                 else
@@ -419,8 +431,11 @@ void UsingFormatter::CreateFormat(const BAS_STR& f)
             }
         DoneNumFmt:;
             //fprintf(stderr, "DoneNumFmt(%s)\n", s+spos);
-            if(tmp.numdata != 0) // if something was filled
+            if(options_definitelynumeric.numdata != 0) // if something was filled
             {
+                FormatItem tmp;
+                tmp.numdata = options_maybenumeric.numdata | options_definitelynumeric.numdata;
+
                 if(tmp.num_leading_chars == 0
                 && tmp.num_trailing_chars == 0)
                 {
@@ -438,11 +453,11 @@ void UsingFormatter::CreateFormat(const BAS_STR& f)
             #undef AcquireNextC
             #undef RequireNextC
         }
-        
+
         // anything else:
         literal += c;
         spos += 1;
-        
+
         #undef remain
         #undef c
     }
@@ -487,10 +502,9 @@ const UsingFormatter::FormatItem& UsingFormatter::GetFormat()
 {
     if(format.empty())
     {
-    Error:
         B_ERROR(5); // illegal function call
     }
-    
+
     const FormatItem& result = format[pos];
     if(++pos == format.size()) pos = 0;
     return result;
@@ -503,16 +517,16 @@ void UsingFormatter::FlushLiterals(PrintStreamBase& out, bool allow_wrap)
     Error:
         B_ERROR(5); // illegal function call
     }
-    
+
     if(!allow_wrap && pos == 0) return;
-    
+
     size_t origpos = pos;
     while(format[pos].type == FormatItem::Literal)
     {
         out << format[pos].literal;
         if(++pos == format.size()) pos = 0;
         if(pos == origpos) goto Error; // full loop without finding a parameter
-        
+
         if(pos == 0 && !allow_wrap) break;
     }
 }

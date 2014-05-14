@@ -7,6 +7,7 @@ static SDL_Surface* surface = 0;
 GraphicScreen::GraphicScreen()
 {
     SDL_Init(SDL_INIT_VIDEO);
+    modenumber = -1;
 }
 
 #define P(rgb) { (rgb)>>16, ((rgb)>>8)&0xFF, (rgb)&0xFF, 0 }
@@ -67,9 +68,9 @@ static void PaletteTranslate(unsigned cpmode, int value, SDL_Color& result)
 
 void GraphicScreen::SetGFXresolution(int xs,int ys, unsigned cpmode)
 {
-    surface = SDL_SetVideoMode(xs,ys, 8, 0);
+    surface = SDL_SetVideoMode(xs,ys, (cpmode % 10) == CM_RGB32 ? 32 : 8, 0);
     SDL_WM_SetCaption("QuickBASIC application", 0);
-    
+
     /* Set maximum allowed value for COLOR command and the default palette */
     switch(cpmode % 10)
     {
@@ -87,7 +88,6 @@ void GraphicScreen::SetGFXresolution(int xs,int ys, unsigned cpmode)
         case CM_S13:  ncolors = 256;
         {
             SDL_Color mode13palette[256] = { { 0,0,0,0 } };
-            
             /* MODE 13h (SCREEN 13) palette consists of:
              *   00..0F: EGA palette
              *   10..1F: Gradient from black to white
@@ -113,7 +113,7 @@ void GraphicScreen::SetGFXresolution(int xs,int ys, unsigned cpmode)
                         static const double whitelevels[3] = { 0x00/63.0, 0x1F/63.0, 0x2D/63.0 };
                         static const double lightlevels[3] = { 0x3F/63.0, 0x1C/63.0, 0x10/63.0 };
                         double white = whitelevels[whiteness], light = lightlevels[lightness];
-                        
+
                         static const unsigned char shifts[24] =
                             { 0,1,2,3, 4,4,4,4, 4,4,4,4,
                               4,3,2,1, 0,0,0,0, 0,0,0,0 };
@@ -121,17 +121,18 @@ void GraphicScreen::SetGFXresolution(int xs,int ys, unsigned cpmode)
                         double rshift = (shifts[(hue+0) %24] * (1-white) + 4 * white) * light;
                         double gshift = (shifts[(hue+16)%24] * (1-white) + 4 * white) * light;
                         double bshift = (shifts[(hue+8) %24] * (1-white) + 4 * white) * light;
-                        
+
                         mode13palette[n].r = (int)(rshift * 255 / 4.0 + 0.5);
                         mode13palette[n].g = (int)(rshift * 255 / 4.0 + 0.5);
                         mode13palette[n].b = (int)(rshift * 255 / 4.0 + 0.5);
                     }
-            
+
             SDL_SetColors(surface, mode13palette, 0, 256);
             break;
         }
+        case CM_RGB32: ncolors = ~0u; break;
     }
-    
+
     /* Set maximum allowed value for PALETTE command */
     switch((cpmode / 10) * 10)
     {
@@ -157,42 +158,170 @@ void GraphicScreen::SetPalette(int index, int value)
     SDL_SetColors(surface, &color, index, 1);
 }
 
-void GraphicScreen::Hline(int x1,int x2,int y,int color)
+void GraphicScreen::Hline(int x1,int x2,int y,unsigned color)
 {
-    unsigned char* target = (unsigned char*)surface->pixels;
     const std::pair<std::pair<int,int>, std::pair<int,int> >& view = GetGFXview();
-    for(int x=x1; x<=x2; ++x)
-        target[y * GetGFXresolution().first + x] = color;
+
+    if((cpmode % 10) == CM_RGB32)
+    {
+        uint32_t* target = (uint32_t*)surface->pixels;
+        for(int x=x1; x<=x2; ++x)
+            target[y * GetGFXresolution().first + x] = color;
+    }
+    else
+    {
+        unsigned char* target = (unsigned char*)surface->pixels;
+        for(int x=x1; x<=x2; ++x)
+            target[y * GetGFXresolution().first + x] = color;
+    }
 }
 
-void GraphicScreen::Vline(int y1,int y2,int x,int color)
+void GraphicScreen::Vline(int y1,int y2,int x,unsigned color)
 {
-    unsigned char* target = (unsigned char*)surface->pixels;
     const std::pair<std::pair<int,int>, std::pair<int,int> >& view = GetGFXview();
-    for(int y=y1; y<=y2; ++y)
-        target[y * GetGFXresolution().first + x] = color;
+
+    if((cpmode % 10) == CM_RGB32)
+    {
+        uint32_t* target = (uint32_t*)surface->pixels;
+        for(int y=y1; y<=y2; ++y)
+            target[y * GetGFXresolution().first + x] = color;
+    }
+    else
+    {
+        unsigned char* target = (unsigned char*)surface->pixels;
+        for(int y=y1; y<=y2; ++y)
+            target[y * GetGFXresolution().first + x] = color;
+    }
 }
 
-int GraphicScreen::GetPixel(int x,int y)
+unsigned GraphicScreen::GetPixel(int x,int y)
 {
-    unsigned char* target = (unsigned char*)surface->pixels;
     const std::pair<std::pair<int,int>, std::pair<int,int> >& view = GetGFXview();
-    
+
     if(x < view.first.first || y < view.first.second
     || x >= view.second.first || y >= view.second.second) return 0;
 
-    return target[y * GetGFXresolution().first + x];
+    if((cpmode % 10) == CM_RGB32)
+    {
+        uint32_t* target = (uint32_t*)surface->pixels;
+        return target[y * GetGFXresolution().first + x];
+    }
+    else
+    {
+        unsigned char* target = (unsigned char*)surface->pixels;
+        return target[y * GetGFXresolution().first + x];
+    }
 }
 
-void GraphicScreen::SetPixel(int x,int y,int color)
+void GraphicScreen::SetPixel(int x,int y,unsigned color)
 {
-    unsigned char* target = (unsigned char*)surface->pixels;
     const std::pair<std::pair<int,int>, std::pair<int,int> >& view = GetGFXview();
-    
+
     if(x < view.first.first || y < view.first.second
     || x >= view.second.first || y >= view.second.second) return;
-    
-    target[y * GetGFXresolution().first + x] = color;
+
+    if((cpmode % 10) == CM_RGB32)
+    {
+        uint32_t* target = (uint32_t*)surface->pixels;
+        target[y * GetGFXresolution().first + x] = color;
+    }
+    else
+    {
+        unsigned char* target = (unsigned char*)surface->pixels;
+        target[y * GetGFXresolution().first + x] = color;
+    }
+}
+
+void GraphicScreen::ScreenPOKE(int x,int y, int, int value)
+{
+    if(cpmode != CM_RGB32)
+    {
+        unsigned char* target = (unsigned char*)surface->pixels;
+        target[y * GetGFXresolution().first + x] = value;
+    }
+}
+
+void GraphicScreen::ClearEntireScreen()
+{
+    auto p = GetGFXresolution();
+    unsigned num_pixels = p.first * p.second;
+    unsigned color = GetBGC();
+    if((cpmode % 10) == CM_RGB32)
+    {
+        uint32_t* target = (uint32_t*)surface->pixels;
+        for(unsigned a=0; a<num_pixels; ++a)
+            target[a] = color;
+    }
+    else
+    {
+        unsigned char* target = (unsigned char*)surface->pixels;
+        for(unsigned a=0; a<num_pixels; ++a)
+            target[a] = color;
+    }
+}
+void GraphicScreen::ClearText(int firstline, int lastline)
+{
+    unsigned text_height = 8; // FIXME
+
+    int y1 = (firstline-1) * text_height;
+    int y2 = lastline * text_height - 1;
+    int width = GetGFXresolution().first;
+    unsigned color = GetBGC();
+
+    for(int y = y1; y < y2; ++y)
+        Hline(0, width-1, y, color);
+}
+void GraphicScreen::SetPages(int npages)
+{
+    // TODO
+}
+void GraphicScreen::SetAPage(int pageno)
+{
+    // TODO
+}
+void GraphicScreen::SetVPage(int pageno)
+{
+    // TODO
+}
+std::pair<int,int> GraphicScreen::GetCursorPos()
+{
+    // TODO
+}
+void GraphicScreen::SetCursorPos(const std::pair<int,int>& newpos)
+{
+    // TODO
+}
+void GraphicScreen::SetCursorSize(int start, int stop)
+{
+    // TODO
+}
+void GraphicScreen::SetCursorVisibility(bool visible)
+{
+    // TODO
+}
+
+std::pair<int,int> GraphicScreen::GetWinSize()
+{
+    // TODO
+}
+void GraphicScreen::SetWinSize(const std::pair<int,int>& newsize, bool approximate)
+{
+    // TODO
+}
+
+void GraphicScreen::SetBorderColor(int border)
+{
+    // TODO
+}
+
+void GraphicScreen::OutS(const char* buffer, size_t nbytes)
+{
+    // TODO
+}
+
+std::pair<int,int> GraphicScreen::ReadScreen(int x,int y)
+{
+    return {0x20, 0x20};
 }
 
 

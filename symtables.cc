@@ -9,6 +9,11 @@ const TypeP TypeDbl = new TypeInfo(TypeInfo::Double);
 const TypeP TypeLng = new TypeInfo(TypeInfo::Long);
 const TypeP TypeStr = new TypeInfo(TypeInfo::String);
 
+const TypeP TypeByte  = new TypeInfo(TypeInfo::Byte);
+const TypeP TypeUbyte = new TypeInfo(TypeInfo::UnsignedByte);
+const TypeP TypeUint  = new TypeInfo(TypeInfo::UnsignedInteger);
+const TypeP TypeUlong = new TypeInfo(TypeInfo::UnsignedLong);
+
 bool TypeInfo::operator==(const TypeInfo& b) const
 {
     return Type==b.Type
@@ -66,6 +71,12 @@ const std::string TypeInfo::Dump() const
         case TypeInfo::Single:  res += "SINGLE"; break;
         case TypeInfo::Double:  res += "DOUBLE"; break;
         case TypeInfo::String:  res += "STRING"; break;
+
+        case TypeInfo::Byte:             res += "_BYTE"; break;
+        case TypeInfo::UnsignedByte:     res += "_UNSIGNED _BYTE"; break;
+        case TypeInfo::UnsignedInteger:  res += "_UNSIGNED INTEGER"; break;
+        case TypeInfo::UnsignedLong:     res += "_UNSIGNED LONG"; break;
+
         case TypeInfo::UserType:
         {
             res += "{";

@@ -17,6 +17,7 @@ tokcase(UCASE_S,      "(S)");
 tokcase(DATE_S,       "");
 tokcase(INKEY_S,      "");
 tokcase(TIME_S,       "");
+tokcase(COMMAND_S,    "");
      // any -> string functions
 tokcase(ENVIRON_S,    "(S)"
                       "|"

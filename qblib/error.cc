@@ -83,68 +83,73 @@ static const char* const ErrorMessages[] =
     "Path/File access error", //75,
     "Path not found", //76,
     "Deadlock", //77,
-    
+
     "Too many open files", // 78 (QBC)
     "Stack overflow", // 79 (QBC)
 };
 
-void* ErrorHandler = 0;
-void* ActualResumeSpot = 0;
-void* StartResumingSpot = 0;
-
+void* B_ErrorHandler = nullptr;
+bool B_ErrorHandling_Enabled = true;
 int B_ERR_VALUE;
 int B_ERL_VALUE;
 
-void B_RESUME_FAILTEST()
-{
-    if(!StartResumingSpot) B_ERROR(20);/* RESUME WITHOUT ERROR*/
-}
-void B_RESUME_Init()
-{
-    B_RESUME_FAILTEST(); ActualResumeSpot = ResumeRepeatKind;
-}
-void B_RESUMENEXT_Init()
-{
-    B_RESUME_FAILTEST(); ActualResumeSpot = ResumeNextKind;
-}
-void B_RESUMETO_Init(void*target)
-{
-    B_RESUME_FAILTEST(); ActualResumeSpot = target;
-}
-void B_RESUME_Dispatch()
-{
-    B_ERR_VALUE = B_ERL_VALUE = 0;
-    if(ActualResumeSpot == ResumeRepeatKind) throw B_ResumeRepeatEv();
-    if(ActualResumeSpot == ResumeNextKind)   throw B_ResumeNextEv();
-    throw B_ResumeMainEv();
-}
+static void* B_ResumeRepeat = nullptr;
+static void* B_ResumeIgnore = nullptr;
 
-void* B_ERROR_Init(const B_ERROR_PACKET& err)
+void B_ERROR_Init2(const B_ErrorPacket_Full& err)
 {
     B_ERL_VALUE = err.line;
-    
-    if(!ErrorHandler)
+    if(!B_ErrorHandler)
     {
-        const BAS_INT NumMessages = sizeof(ErrorMessages) / sizeof(*ErrorMessages);
+        constexpr BAS_INT NumMessages = sizeof(ErrorMessages) / sizeof(*ErrorMessages);
         int code = B_ERR_VALUE;
         if(code < 1
         || code > NumMessages
         || !ErrorMessages[code-1]) code = 21; // Unprintable error
-        
+
         fprintf(stderr, "%s (error %d) at %s:%d:%d\n",
             ErrorMessages[code-1], (int)B_ERR_VALUE,
-            err.file, (int)B_ERL_VALUE, err.col);
+            err.filename ? err.filename : "(unknown)", (int)B_ERL_VALUE, err.column);
         //B_StmtSYSTEM(code);
         B_StmtSTOP();
     }
-    
-    StartResumingSpot = err.resumespot;
-    if(!ErrorHandler)
+    B_ResumeRepeat = err.repeat;
+    B_ResumeIgnore = err.ignore;
+}
+void B_ERROR_Init(const B_ErrorPacket_Brief& err)
+{
+    B_ERL_VALUE = -1;
+    if(!B_ErrorHandler)
     {
-        ActualResumeSpot = ResumeNextKind;
-        return err.resumespot;
+        constexpr BAS_INT NumMessages = sizeof(ErrorMessages) / sizeof(*ErrorMessages);
+        int code = B_ERR_VALUE;
+        if(code < 1
+        || code > NumMessages
+        || !ErrorMessages[code-1]) code = 21; // Unprintable error
+
+        fprintf(stderr, "%s (error %d)\n", ErrorMessages[code-1], (int)B_ERR_VALUE);
+        //B_StmtSYSTEM(code);
+        B_StmtSTOP();
     }
-    return ErrorHandler;
+    B_ResumeRepeat = err.repeat;
+    B_ResumeIgnore = err.ignore;
+}
+
+
+void* B_RESUME_Execute(int mode)
+{
+    if(!B_ResumeIgnore) B_ERROR(20);/* RESUME WITHOUT ERROR*/
+    void* result = nullptr;;
+    switch(mode)
+    {
+        case 0: result = B_ResumeIgnore; break;
+        case 1: result = B_ResumeRepeat; break;
+    }
+    B_ResumeIgnore = nullptr;
+    B_ResumeRepeat = nullptr;
+    B_ERR_VALUE = 0;
+    B_ERL_VALUE = 0;
+    return result;
 }
 
 int B_ERROR_TranslateErrno()
@@ -173,4 +178,22 @@ int B_ERROR_TranslateErrno()
         default:  break;
     }
     return(21); // unprintable
+}
+
+#undef B_StmtERROR
+
+void B_StmtERROR(int code)
+{
+    B_ERR_VALUE = code;
+    B_ErrorPacket_Brief err = {nullptr,nullptr};
+    B_ERROR_Init(err);
+}
+
+void B_ERROR(int code)
+{
+    B_ERR_VALUE = code;
+    if(B_ErrorHandling_Enabled) throw B_ErrorEv{};
+
+    B_ErrorPacket_Brief err = {nullptr,nullptr};
+    B_ERROR_Init(err);
 }

@@ -38,7 +38,7 @@ tokcase(CLS,      "n");   //clear_level (0/1/2)
 tokcase(DRAW,     "S");
 tokcase(GET,      "P-P,A"
                   "|"
-                  "F?,n?,V");
+                  "F?,n?,V"); // File I/O
 tokcase(PUT,      "P,A?,zp"
                   "|"
                   "F?%n?,V");
@@ -56,6 +56,8 @@ tokcase(WIDTH,    "S,N"
 tokcase(WINDOW,   "zs C-C"
                   "|");
 
+tokcase(qb64DONTBLEND, "n");
+
      /* event commands */
 tokcase(PLAY,     "ZK"
                   "|"
@@ -68,3 +70,7 @@ tokcase(KEY,      "ZH"
 tokcase(RANDOMIZE, "N"
                    "|"
                    ""); // User will be prompted for random seed
+
+    /* file commands */
+tokcase(LSET, "V=S");
+tokcase(RSET, "V=S");

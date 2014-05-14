@@ -86,7 +86,7 @@ void yyerror(const std::string& msg)
 }
 void yyerror(const std::string& msg, const LexLocation& loc)
 {
-    fprintf(stderr, "\n%s: %s\n", loc.stringify().c_str(), msg.c_str());
+    fprintf(stderr, "\n%s: Error: %s\n", loc.stringify().c_str(), msg.c_str());
 }
 
 static char cur_deftype = '!';
@@ -203,6 +203,8 @@ AND        Return AND;
 NOT        Return NOT;
 
 MOD        Return MOD;
+_SHL       Return qbcSHL;
+_SHR       Return qbcSHR;
 
 	/* If stuff */
 IF         Return IF;
@@ -247,6 +249,10 @@ NEXT       Return NEXT;
 
 	/* Typedef stuff */
 ANY        Return ANY;
+_BYTE      Return qb64BYTE;
+"_UNSIGNED _BYTE"   Return qb64UNSIGNEDBYTE;
+"_UNSIGNED INTEGER" Return qb64UNSIGNEDINTEGER;
+"_UNSIGNED LONG"    Return qb64UNSIGNEDLONG;
 INTEGER    Return INTEGER;
 SINGLE     Return SINGLE;
 DOUBLE     Return DOUBLE;
@@ -314,6 +320,8 @@ INPUT\ +\# Return INPUT_F;
 PRINT      Return PRINT;
 USING      Return USING;
 LPRINT     Return LPRINT;
+LSET       Return LSET;
+RSET       Return RSET;
 
 	/* Graphics */
 LOCATE     Return LOCATE;
@@ -337,6 +345,9 @@ WIDTH      Return WIDTH;
 WIDTH\ +\# Return WIDTH_F;
 WINDOW     Return WINDOW;
 PMAP       Return PMAP;
+"_NEWIMAGE"  Return qb64NEWIMAGE;
+"_DONTBLEND" Return qb64DONTBLEND;
+"_KEYDOWN"   Return qb64KEYDOWN;
 
 	/* Other */
 BEEP       Return BEEP;
@@ -363,6 +374,7 @@ RANDOMIZE  Return RANDOMIZE;
 INKEY\$    Return INKEY_S;
 CSRLIN     Return CSRLIN;
 FREEFILE   Return FREEFILE;
+COMMAND\$  Return COMMAND_S;
 DATE\$     Return DATE_S;
 TIME\$     Return TIME_S;
 TIMER      Return TIMER;
@@ -435,12 +447,12 @@ VARSEG     Return VARSEG;   /* any */
 DEF        Return DEF;
 "END DEF"  Return ENDDEF;
 "EXIT DEF" Return EXITDEF;
-FN[a-z][a-z0-9]*[!#%$&]? {
+FN[a-z][a-z0-9]*(?:~?%%?|~?&|[!#$]?) {
     yylval.str = (yytext);
     Return FNIDENTIFIER;
   }
 
-[a-z][a-z0-9]*[!#%$&]? {
+[a-z][a-z0-9]*(?:~?%%?|~?&|[!#$]?) {
     //fprintf(stderr, "Identifier: '%s' (%u)\n", yytext, yyleng);
     yylval.str = (yytext);
     Return IDENTIFIER;
@@ -465,13 +477,38 @@ FN[a-z][a-z0-9]*[!#%$&]? {
     Return NUMBER;
   }
 
+&O[0-7]+[%&]? {
+    //fprintf(stderr, "Octal integer: '%s'\n", yytext);
+    char*endp;
+    yylval.number  = (strtoll(yytext+2,&endp,8));
+    yylval.numtype = *endp ? *endp : '%';
+    //fprintf(stderr, "-> %Lg\n", yylval.number);
+    Return NUMBER;
+  }
+
+&B[0-1]+[%&]? {
+    //fprintf(stderr, "Binary integer: '%s'\n", yytext);
+    char*endp;
+    yylval.number  = (strtoll(yytext+2,&endp,2));
+    yylval.numtype = *endp ? *endp : '%';
+    //fprintf(stderr, "-> %Lg\n", yylval.number);
+    Return NUMBER;
+  }
+
 [-+]?{digit}+(\.{digit}*)?(e[+-]?{digit}+)?[!#]?   |
 [-+]?\.{digit}+(e[+-]?{digit}+)?[!#]? {
     char*endp;
     yylval.had_sign = *yytext=='-' || *yytext=='+';
     if(*yytext=='+') ++yytext;
     yylval.number   = (strtold(yytext,&endp));
-    yylval.numtype  = *endp ? *endp : '!';
+    yylval.numtype  = *endp;
+    if(!*endp)
+    {
+    	yylval.numtype = '#';
+    	if(yylval.number == (float)yylval.number) yylval.numtype = '!';
+    	if(yylval.number == (long)yylval.number) yylval.numtype = '&';
+    	if(yylval.number == (short)yylval.number) yylval.numtype = '%';
+    }
     Return NUMBER;
   }
 

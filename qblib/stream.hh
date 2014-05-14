@@ -5,17 +5,22 @@
 
 #include <sstream>
 #include <string>
-#include <cstdio> // for size_t
+#include <cstddef> // for size_t
 #include <vector>
 
 #include <stdint.h>
+
+struct PrintCRLFtag { };
+struct PrintSPCtag  { int count; };
+struct PrintTABtag  { int count; };
+struct PrintNextTABtag { };
 
 class PrintStreamBase
 {
 public:
     PrintStreamBase() {}
     virtual ~PrintStreamBase() {}
-    
+
     PrintStreamBase& operator<< (const BAS_INT v);
     PrintStreamBase& operator<< (const BAS_LNG v);
     PrintStreamBase& operator<< (const BAS_SGN v);
@@ -24,9 +29,14 @@ public:
     PrintStreamBase& operator<< (const long long int v);
     PrintStreamBase& operator<< (const char* v);
     PrintStreamBase& operator<< (const char v);
-    
+
+    PrintStreamBase& operator<< (PrintCRLFtag)    { DoCRLF(); return *this; }
+    PrintStreamBase& operator<< (PrintNextTABtag) { DoNextTAB(); return *this; }
+    PrintStreamBase& operator<< (PrintSPCtag t)   { DoSPC(t.count); return *this; }
+    PrintStreamBase& operator<< (PrintTABtag t)   { DoTAB(t.count); return *this; }
+
     virtual void Write(const void* buf, size_t n) = 0;
-    
+
     // DoCRLF is not the same as either '\r' nor '\n'.
     // Only on terminal, '\r' and '\n' both produce the same as DoCRLF().
     // In files, DoCRLF() produces '\r\n' whereas CHR$ produces individual bytes.
@@ -57,13 +67,13 @@ class InputStreamBase
 public:
     InputStreamBase() {}
     virtual ~InputStreamBase() {}
-    
+
     // LINE INPUT (console and file)
     virtual void ReadLine(BAS_STR& target) = 0;
-    
+
     // INPUT$  (console and file)
     virtual BAS_STR Input_N(size_t n) = 0;
-    
+
     virtual void BeginInput() = 0;
     virtual void InputTo(BAS_INT& target) = 0;
     virtual void InputTo(BAS_LNG& target) = 0;
@@ -80,7 +90,7 @@ public:
          line does not matter. EndInputOkp returns false
          only if an InputTo was unsatisfied.
      */
-    
+
     static inline const char* GetRedoMsg() { return "\n?Redo from start\n"; }
 
 private:
@@ -138,18 +148,28 @@ private:
 public:
     explicit UsingFormatter(const BAS_STR& f);
     ~UsingFormatter();
-    
-    /* Note: DoParam() can execute B_ERROR(13) (Type mismatch) */
-    void DoParam(PrintStreamBase& out, const BAS_LNG v);
-    void DoParam(PrintStreamBase& out, const BAS_DBL v);
-    void DoParam(PrintStreamBase& out, const BAS_STR& v);
-    void DoParam(PrintStreamBase& out, const BAS_INT v) { DoParam(out, BAS_LNG(v)); }
-    void DoParam(PrintStreamBase& out, const BAS_SGN v);
-    void DoParam(PrintStreamBase& out, const char* v) { DoParam(out, BAS_STR(v)); }
-    void DoParam(PrintStreamBase& out, const char v) { DoParam(out, BAS_STR(1,v)); }
 
-    void DoParam(PrintStreamBase& out, const BAS_DBL v, char ExpChar);
-    
+    /* Note: DoParam() can execute B_ERROR(13) (Type mismatch) */
+    PrintStreamBase& DoParam(PrintStreamBase& out, const BAS_LNG v);
+    PrintStreamBase& DoParam(PrintStreamBase& out, const BAS_DBL v);
+    PrintStreamBase& DoParam(PrintStreamBase& out, const BAS_STR& v);
+    PrintStreamBase& DoParam(PrintStreamBase& out, const BAS_INT v) { return DoParam(out, BAS_LNG(v)); }
+    PrintStreamBase& DoParam(PrintStreamBase& out, const BAS_BYTE v) { return DoParam(out, BAS_LNG(v)); }
+    PrintStreamBase& DoParam(PrintStreamBase& out, const BAS_UBYTE v) { return DoParam(out, BAS_LNG(v)); }
+    PrintStreamBase& DoParam(PrintStreamBase& out, const BAS_UINT v) { return DoParam(out, BAS_LNG(v)); }
+    PrintStreamBase& DoParam(PrintStreamBase& out, const BAS_ULONG v);
+
+    PrintStreamBase& DoParam(PrintStreamBase& out, const BAS_SGN v);
+    PrintStreamBase& DoParam(PrintStreamBase& out, const char* v) { return DoParam(out, BAS_STR(v)); }
+    PrintStreamBase& DoParam(PrintStreamBase& out, const char v) { return DoParam(out, BAS_STR(1,v)); }
+
+    PrintStreamBase& DoParam(PrintStreamBase& out, const BAS_DBL v, char ExpChar);
+
+    template<typename T, typename... Rest>
+    inline PrintStreamBase& DoParam(PrintStreamBase& out, const T& value, Rest... rest)
+    {
+        return DoParam(DoParam(out, value), rest...);
+    }
 
 private:
     const FormatItem& GetFormat();
@@ -167,9 +187,38 @@ private:
 };
 
 
-static inline const BAS_STR B_FuncINPUT_S(int n)
-    { return GET_STDIN().Input_N(n); }
-static inline const BAS_STR B_FuncINPUT_S(int n, int filenumber)
-    { return GET_STREAM_INPUT(filenumber).Input_N(n); }
+static inline const BAS_STR B_FuncINPUT_S(int n)                 { return GET_STDIN().Input_N(n); }
+static inline const BAS_STR B_FuncINPUT_S(int n, int filenumber) { return GET_STREAM_INPUT(filenumber).Input_N(n); }
+
+extern BAS_INT B_FuncFREEFILE();
+extern void B_StmtFIELD(BAS_INT filenumber);
+extern void B_StmtFIELD(BAS_INT filenumber, unsigned width, std::string& stringvar);
+extern void B_StmtCLOSE();
+extern void B_StmtCLOSE(BAS_INT filenumber);
+
+// See stmt_fileopen::Compile()
+extern void B_OPEN(const BAS_STR& filename,BAS_INT filenumber, unsigned mode, unsigned bitmask, BAS_LNG reclen=0);
+extern void B_OPEN(const BAS_STR& filename,BAS_INT filenumber, const BAS_STR& mode, unsigned bitmask, BAS_LNG reclen=0);
+extern void B_OPEN(const char* filename,BAS_INT filenumber, unsigned mode, unsigned bitmask, BAS_LNG reclen=0);
+
+extern void B_StmtGET(BAS_INT filenumber, BAS_LNG recnumber=-1);
+extern void B_StmtGET(BAS_INT filenumber, BAS_LNG recnumber, void* target, std::size_t bytes);
+
+static inline void B_StmtGET(BAS_INT filenumber, BAS_LNG recnumber, BAS_STR& target)
+    { B_StmtGET(filenumber,recnumber, target.empty() ? nullptr : (void*)&target[0], target.size()); }
+
+template<typename T>
+static inline void B_StmtGET(BAS_INT filenumber, BAS_LNG recnumber, T& target)
+    { B_StmtGET(filenumber,recnumber,(void*)&target, sizeof(target)); }
+
+extern void B_StmtPUT(BAS_INT filenumber, BAS_LNG recnumber=-1);
+extern void B_StmtPUT(BAS_INT filenumber, BAS_LNG recnumber, const void* source, std::size_t bytes);
+
+static inline void B_StmtPUT(BAS_INT filenumber, BAS_LNG recnumber, const BAS_STR& input)
+    { B_StmtPUT(filenumber,recnumber, input.empty() ? nullptr : (const void*)&input[0], input.size()); }
+
+template<typename T>
+static inline void B_StmtPUT(BAS_INT filenumber, BAS_LNG recnumber, const T& source)
+    { B_StmtPUT(filenumber,recnumber,(const void*)&source, sizeof(source)); }
 
 #endif

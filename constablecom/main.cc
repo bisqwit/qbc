@@ -217,7 +217,7 @@ static const IfRangeSet CreateCaseRule
         }
 
         for(unsigned a=begin; a<end; ++a)
-            if(map[a] == wanted_state ^ majorly_matching)
+            if(map[a] == (wanted_state ^ majorly_matching))
                 dontcareset[a] = true;
         res << "return " << command(0) << ";\n";
     }
@@ -362,11 +362,11 @@ static void TranslateTable(Table& tab)
         {
             switch(test_type)
             {
-                case test1: return val == a + dummy;
+                case test1: return val == (a + dummy);
                 case test2: return val == dummy;
-                case testmul: return val == a*dummy + dummy2;
-                case testand: return val == ( a*dummy2 ) & dummy;
-                case testor: return val == ( a*dummy2 ) | dummy;
+                case testmul: return val == (a*dummy + dummy2);
+                case testand: return val == (( a*dummy2 ) & dummy);
+                case testor: return val == (( a*dummy2 ) | dummy);
             }
             return false;
         }
@@ -617,14 +617,14 @@ static void TranslateTable(const std::string& type,
     tab.values.reserve(dim);
     for(const char*s = contents.c_str(); *s; )
     {
-        while(*s && *s == ' ' || *s == '\t' || *s == '\r' || *s == '\n') ++s;
+        while(*s && (*s == ' ' || *s == '\t' || *s == '\r' || *s == '\n')) ++s;
         
         int base = 10;
         if(*s == '0' && s[1] == 'x') { base=16; s+=2; }
         else if(*s == '0') { base=8; ++s; }
         tab.values.push_back(strtol(s, const_cast<char**>(&s), base));
 
-        while(*s && *s == ' ' || *s == '\t' || *s == '\r' || *s == '\n') ++s;
+        while(*s && (*s == ' ' || *s == '\t' || *s == '\r' || *s == '\n')) ++s;
         if(*s == ',') { ++s; continue; }
     }
     tab.values.resize(dim, 0);

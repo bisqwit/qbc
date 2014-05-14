@@ -281,6 +281,7 @@ enum QBtoken
     CLS,
     COLONCHAR,
     COLOR,
+    COMMAND_S,
     COMMON,
     CONST,
     COS,
@@ -374,6 +375,7 @@ enum QBtoken
     LOOPWHILE,
     LPOS,
     LPRINT,
+    LSET,
     LTRIM_S,
     MID_S,
     MKDIR,
@@ -425,6 +427,7 @@ enum QBtoken
     RIGHT_S,
     RMDIR,
     RND,
+    RSET,
     RTRIM_S,
     SCREEN,
     SEEK,
@@ -470,7 +473,16 @@ enum QBtoken
     WIDTH_LPRINT,
     WINDOW,
     WRITE,
-    XOR
+    XOR,
+    qb64BYTE,
+    qb64DONTBLEND,
+    qb64KEYDOWN,
+    qb64NEWIMAGE,
+    qb64UNSIGNEDBYTE,
+    qb64UNSIGNEDINTEGER,
+    qb64UNSIGNEDLONG,
+    qbcSHL,
+    qbcSHR
 };
 
 const std::string GetTokenName(QBtoken tok);

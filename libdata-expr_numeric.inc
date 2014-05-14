@@ -48,7 +48,9 @@ tokcase(SCREEN,       "(N,N,N)"
                       "|"
                       "(N,N)");
 tokcase(PMAP,         "(N,N)");
+tokcase(qb64NEWIMAGE, "(N,N?,n)");
 
 tokcase(INSTR,        "(N,S,S)"
                       "|"
                       "(S,S)");
+tokcase(qb64KEYDOWN,  "(N)");

@@ -186,16 +186,6 @@ public:
     virtual void ForEachSubExpr(const expr_visitor& func);
 };
 
-class stmt_field: public stmt // FIELD
-{
-public:
-    exprp target; // file number
-    std::list<std::pair<exprp/*width*/, exprp/*target*/> > params;
-public:
-    stmt_field(const LexLocation& ll, exprp p) : stmt(ll), target(p) { }
-    void AddParam(exprp w, exprp t) { params.push_back(std::make_pair(w,t) ); }
-};
-
 class stmt_print: public stmt // PRINT, LPRINT, PRINT #, WRITE #, PRINT USING.
 {
 public:
@@ -259,18 +249,19 @@ public:
 class stmt_fileopen: public stmt
 {
     exprp filename;
-    QBtoken mode;
-    exprp mode_str;
-    int access;
-    int locking;
-    exprp reclen;
+    exprp filenumber;
+    QBtoken mode;   // RANDOM(access=1-3),OUTPUT(access=2),INPUT(access=1),APPEND(access=2),BINARY(access=1-3)
+    exprp mode_str; // Evaluated at runtime, used in GW-BASIC syntax
+    int access;     // 0=mode_str is used,    1=read, 2=write, 3=read+write
+    int locking;    // 0=undefined or shared, 1=read, 2=write, 3=read+write
+    exprp reclen;   // LEN=expression
 public:
-    stmt_fileopen(const LexLocation& ll, exprp fn, exprp mstr, int ac, int lk, exprp rl)
-        : stmt(ll), filename(fn), mode_str(mstr), access(ac), locking(lk), reclen(rl)
+    stmt_fileopen(const LexLocation& ll, exprp fn,exprp num, exprp mstr, int ac, int lk, exprp rl)
+        : stmt(ll), filename(fn),filenumber(num), mode_str(mstr), access(ac), locking(lk), reclen(rl)
     {
     }
-    stmt_fileopen(const LexLocation& ll, exprp fn, QBtoken md, int ac, int lk, exprp rl)
-        : stmt(ll), filename(fn), mode(md), access(ac), locking(lk), reclen(rl)
+    stmt_fileopen(const LexLocation& ll, exprp fn,exprp num, QBtoken md, int ac, int lk, exprp rl)
+        : stmt(ll), filename(fn),filenumber(num), mode(md), access(ac), locking(lk), reclen(rl)
     {
     }
 public:
@@ -336,11 +327,10 @@ public:
 
 class stmt_label: public stmt
 {
-    long double label;
+    std::string label;
 public:
     stmt_label(const LexLocation& ll) : stmt(ll), label(0) { }
-    stmt_label(const LexLocation& ll, long double f) : stmt(ll), label(f) { }
-    stmt_label(const LexLocation& ll, long long int i) : stmt(ll), label(i) { }
+    stmt_label(const LexLocation& ll, const std::string& l) : stmt(ll), label(l) { }
 
 public:
     virtual void Compile();
@@ -359,11 +349,16 @@ class stmt_lib_stmt: public stmt
 public:
     /* Note: Params must not be written into */
 
-    stmt_lib_stmt(const LexLocation& ll, QBtoken t, const std::string& p="")
-        : stmt(ll), token(t), pattern(p) {}
-    stmt_lib_stmt(const LexLocation& ll, QBtoken t,exprp p)
-        : stmt(ll), token(t), pattern()
-        { params.push_back(p); }
+    stmt_lib_stmt(const LexLocation& ll, QBtoken t, const std::string& pat = {})
+        : stmt(ll), token(t), pattern(pat) {}
+    stmt_lib_stmt(const LexLocation& ll, QBtoken t,exprp p, const std::string& pat = {})
+        : stmt(ll), token(t), params{p}, pattern(pat) {}
+    stmt_lib_stmt(const LexLocation& ll, QBtoken t,exprp p1,exprp p2, const std::string& pat = {})
+        : stmt(ll), token(t), params{p1,p2}, pattern(pat) {}
+    stmt_lib_stmt(const LexLocation& ll, QBtoken t,exprp p1,exprp p2,exprp p3, const std::string& pat = {})
+        : stmt(ll), token(t), params{p1,p2,p3}, pattern(pat) {}
+    stmt_lib_stmt(const LexLocation& ll, QBtoken t,exprp p1,exprp p2,exprp p3,exprp p4, const std::string& pat = {})
+        : stmt(ll), token(t), params{p1,p2,p3,p4}, pattern(pat) {}
 
     void set_params(const std::vector<exprp>& p) { params=p; }
     void set_lvalue_map(const std::vector<bool>& l) { lvaluemap=l; }

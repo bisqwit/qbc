@@ -114,7 +114,14 @@ private:
     void InitIntImpl(long long int i)
     {
         int_val = i;
-        type = (i < -32768 || i > 32767) ? TypeLng : TypeInt;
+        if(i >= 0x80000000u)   type = TypeUlong;
+        else if(i >= 0x10000u) type = TypeLng;
+        else if(i >= 0x8000u)  type = TypeUint;
+        else if(i >= 0x100u)   type = TypeInt;
+        else if(i >= 0x80u)    type = TypeUbyte;
+        else if(i >= -0x80)    type = TypeByte;
+        else if(i >= -0x8000)  type = TypeInt;
+        else type = TypeLng;
     }
 
 public:
@@ -167,15 +174,15 @@ public:
 
 class expr_label: public expr
 {
-    long double label;
+    std::string label;
 public:
     expr_label() : label(0) { }
-    expr_label(long double f) : label(f) { }
-    expr_label(long long int i) : label(i) { }
+    expr_label(const std::string& l) : label(l) { }
+    expr_label(long long int i) : label( std::to_string(i) ) { }
 
     virtual TypeP GetType() const { return 0; }
 
-    long double get_label() const { return label; }
+    const std::string& get_label() const { return label; }
 
     virtual void Compile(ExprCompileDefs defs);
     virtual bool MayErr() const { return false; }
@@ -201,6 +208,8 @@ public:
     friend class expr_var;
 
     virtual void Compile(ExprCompileDefs defs);
+
+    void Compile(ExprCompileDefs defs, bool is_statement);
 
     virtual void ForEachSubExpr(const expr_visitor& func);
 };
@@ -261,7 +270,7 @@ public:
     void set_pattern(const std::string& p) { pattern=p; }
 
     QBtoken GetToken() const { return token; }
-    exprp   GetParam(int n=0) const { return n < params.size() ? params[n] : (exprp)0; }
+    exprp   GetParam(int n=0) const { return (size_t)n < params.size() ? params[n] : (exprp)0; }
     exprp&  GetParamRef(int n=0) { return params[n]; }
 
     virtual TypeP GetType() const { return TypeStr; }
