@@ -47,9 +47,8 @@ TypeP CreateTypeTemplate(const std::string& name);
 exprp FindConstant(const std::string& name);
 int DefineConstant(const std::string& name, exprp p); // 1=ok, 0=dupdef, -1=typemismatch
 
-// Check if the identifier has been defined in the given class
-VarContext FindScalarType(const std::string& name); // typesuffix optionally allowed
-VarContext FindArrayType(const std::string& name); // typesuffix optionally allowed
+// Check if the identifier has been defined (match_arrays if match arrays only, false if scalars only)
+VarContext FindVariableFromScope(const std::string& name, bool match_arrays); // typesuffix optionally permitted
 
 TypeP ImplicitlyDefineScalar(const std::string& name,
                              bool is_static=false,
@@ -76,10 +75,12 @@ SubFuncP DefineSubFunc(bool is_declare,
                        const std::vector<SubRoutine::ParamSpec>& params);
 SubFuncP FindSubFunc(const std::string& name);
 
-void EnterSubFuncScope(const std::string& name);
+void EnterSubFuncScope(const std::string& name, bool everything_is_shared);
 void ExitSubFuncScope(const std::string& name, stmtp code);
 void SetCurrentScope(ScopeP scope);
 const std::string GetCurrentSubBaseName();
+
+void SubScopeImportSharedVariable(const std::string& name, TypeP type, bool is_array);
 
 void AnalyzeSubParamUsage();
 

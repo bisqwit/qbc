@@ -37,22 +37,22 @@ static const std::pair<std::string, std::string>
 {
     switch(type.Type)
     {
-        case TypeInfo::Integer: return std::make_pair("BAS_INT", CPP_INT_NAME(name));
-        case TypeInfo::Single:  return std::make_pair("BAS_SGN", CPP_SINGLE_NAME(name));
-        case TypeInfo::Double:  return std::make_pair("BAS_DBL", CPP_DOUBLE_NAME(name));
-        case TypeInfo::Long:    return std::make_pair("BAS_LNG", CPP_LONG_NAME(name));
-        case TypeInfo::String:
+        case TypeType::Integer: return std::make_pair("BAS_INT", CPP_INT_NAME(name));
+        case TypeType::Single:  return std::make_pair("BAS_SGN", CPP_SINGLE_NAME(name));
+        case TypeType::Double:  return std::make_pair("BAS_DBL", CPP_DOUBLE_NAME(name));
+        case TypeType::Long:    return std::make_pair("BAS_LNG", CPP_LONG_NAME(name));
+        case TypeType::String:
             return type.fixlength
                 ? /* FIXME */
                   std::make_pair("BAS_STR", CPP_STRING_NAME(name))
                 : std::make_pair("BAS_STR", CPP_STRING_NAME(name));
-        case TypeInfo::UserType:
+        case TypeType::UserType:
             return std::make_pair(CPP_UTYPE_TYPENAME(type.utypename), CPP_UTYPE_NAME(name));
 
-        case TypeInfo::Byte:            return std::make_pair("BAS_BYTE",  CPP_BYTE_NAME(name));
-        case TypeInfo::UnsignedByte:    return std::make_pair("BAS_UBYTE", CPP_UBYTE_NAME(name));
-        case TypeInfo::UnsignedInteger: return std::make_pair("BAS_UINT",  CPP_UINT_NAME(name));
-        case TypeInfo::UnsignedLong:    return std::make_pair("BAS_ULONG", CPP_ULONG_NAME(name));
+        case TypeType::Byte:            return std::make_pair("BAS_BYTE",  CPP_BYTE_NAME(name));
+        case TypeType::UnsignedByte:    return std::make_pair("BAS_UBYTE", CPP_UBYTE_NAME(name));
+        case TypeType::UnsignedInteger: return std::make_pair("BAS_UINT",  CPP_UINT_NAME(name));
+        case TypeType::UnsignedLong:    return std::make_pair("BAS_ULONG", CPP_ULONG_NAME(name));
     }
     /* not reached, but keeps compiler happy */
     assert(!"not_reached");
@@ -115,7 +115,7 @@ static const std::string CompileStringConst
 
 enum VarDeclType { Init_Var, Param_Ref, Param_Copy, Param_Const, Type_Member, Clear_Var };
 
-static struct
+static struct VariableDeclarationCompiler
 {
     std::string resulting_name;
 
@@ -163,15 +163,15 @@ static struct
                 {
                     switch(type.Type)
                     {
-                        case TypeInfo::Integer:
-                        case TypeInfo::Long:
+                        case TypeType::Integer:
+                        case TypeType::Long:
                             out << " = 0";
                             break;
-                        case TypeInfo::Single:
-                        case TypeInfo::Double:
+                        case TypeType::Single:
+                        case TypeType::Double:
                             out << " = 0.0";
                             break;
-                        case TypeInfo::String:
+                        case TypeType::String:
                             if(decl_type == Clear_Var)
                                 out << ".clear()";
                             break;
@@ -283,7 +283,7 @@ static void ProcessScopeVars(const ScopeVarListType& vars, tristate shared_only,
         if(!shared_only.is_maybe() && ctx->is_shared != shared_only) continue;
         if(ctx->param_index >= 0) continue;
 
-        if(UtypesOnly && ctx->type->Type != TypeInfo::UserType) continue;
+        if(UtypesOnly && ctx->type->Type != TypeType::UserType) continue;
 
         if(ctx->is_static) std::cout << "static ";
 
@@ -295,28 +295,9 @@ static void ProcessScopeVars(const ScopeVarListType& vars, tristate shared_only,
 static void ProcessScopeVars(const Scope& scope, tristate shared_only, VarDeclType decl_type)
 {
     /* When emitting Utypes, ignore non-Utypes (explicitly typed variables) */
-    ProcessScopeVars(scope.Utype  .scalars, shared_only, true, decl_type);
-    ProcessScopeVars(scope.Utype   .arrays, shared_only, true, decl_type);
-
-    ProcessScopeVars(scope.Int    .scalars, shared_only, false, decl_type);
-    ProcessScopeVars(scope.Int     .arrays, shared_only, false, decl_type);
-    ProcessScopeVars(scope.Single .scalars, shared_only, false, decl_type);
-    ProcessScopeVars(scope.Single  .arrays, shared_only, false, decl_type);
-    ProcessScopeVars(scope.Double .scalars, shared_only, false, decl_type);
-    ProcessScopeVars(scope.Double  .arrays, shared_only, false, decl_type);
-    ProcessScopeVars(scope.Long   .scalars, shared_only, false, decl_type);
-    ProcessScopeVars(scope.Long    .arrays, shared_only, false, decl_type);
-    ProcessScopeVars(scope.String .scalars, shared_only, false, decl_type);
-    ProcessScopeVars(scope.String  .arrays, shared_only, false, decl_type);
-
-    ProcessScopeVars(scope.Byte    .scalars, shared_only, false, decl_type);
-    ProcessScopeVars(scope.Byte     .arrays, shared_only, false, decl_type);
-    ProcessScopeVars(scope.Ubyte   .scalars, shared_only, false, decl_type);
-    ProcessScopeVars(scope.Ubyte    .arrays, shared_only, false, decl_type);
-    ProcessScopeVars(scope.Uint    .scalars, shared_only, false, decl_type);
-    ProcessScopeVars(scope.Uint     .arrays, shared_only, false, decl_type);
-    ProcessScopeVars(scope.Ulong   .scalars, shared_only, false, decl_type);
-    ProcessScopeVars(scope.Ulong    .arrays, shared_only, false, decl_type);
+    for(unsigned a=0; a<NumTypes; ++a)
+        for(unsigned is_array=0; is_array<2; ++is_array)
+            ProcessScopeVars(scope.Scopes[a][is_array], shared_only, (TypeType)a == TypeType::UserType, decl_type);
 }
 
 static void CompileVars(const Scope& scope, tristate shared_only)
@@ -1263,7 +1244,7 @@ void stmt_redim::Compile()
     assert(v);
     const std::string& name = v->getname();
 
-    VarContext ctx = FindArrayType(name);
+    VarContext ctx = FindVariableFromScope(name, true);
     if(!ctx) fprintf(stderr, "Error: Cannot find definition of '%s'\n", name.c_str());
     TypeP type = ctx.info->type;
 
@@ -1297,7 +1278,7 @@ void stmt_erase::Compile()
     const std::string& name = v->getname();
     std::pair<std::string, std::string>
         base = GetTypeBaseNames(*v->GetType(), BasUCASE(StripTypeSuffix(name)));
-    VarContext ctx = FindArrayType(name);
+    VarContext ctx = FindVariableFromScope(name, true);
     if(!ctx) fprintf(stderr, "Error: Cannot find definition of '%s'\n", name.c_str());
     TypeP type = ctx.info->type;
     switch(type->arraytype)
@@ -1631,8 +1612,8 @@ void expr_number::Compile(ExprCompileDefs defs)
     {
         std::cout << get_i();
         if(type->is_unsigned()) std::cout << 'u';
-        if(type->Type == TypeInfo::Long
-        || type->Type == TypeInfo::UnsignedLong) std::cout << 'l';
+        if(type->Type == TypeType::Long
+        || type->Type == TypeType::UnsignedLong) std::cout << 'l';
     }
     else
     {
@@ -1968,7 +1949,7 @@ void expr_lubound::Compile(ExprCompileDefs defs)
     if(!v->isarray()) goto ae;
 
     const std::string& name = v->getname();
-    VarContext ctx = FindArrayType(name);
+    VarContext ctx = FindVariableFromScope(name, true);
     if(!ctx) fprintf(stderr, "Error: Cannot find definition of '%s'\n", name.c_str());
     TypeP type = ctx.info->type;
 
@@ -2031,13 +2012,11 @@ void expr_var::Compile(ExprCompileDefs defs)
     TypeP basetype = type;
     if(defs != exprdef_membername)
     {
-        VarContext ctx;
-
-        if(isarray())
-            ctx = FindArrayType(name);
-        else
-            ctx = FindScalarType(name);
-        if(!ctx) fprintf(stderr, "Error: Cannot find definition of '%s'\n", name.c_str());
+        VarContext ctx = FindVariableFromScope(name, isarray());
+        if(!ctx)
+        {
+            fprintf(stderr, "Error: Cannot find definition of '%s'\n", name.c_str());
+        }
         assert(ctx);
         assert(ctx.info);
         basetype = ctx.info->type;

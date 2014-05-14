@@ -44,12 +44,12 @@ bool expr_number::is_int() const
 {
     if(!type) return false;
     if(type->is_array()) return false;
-    return type->Type == TypeInfo::Integer
-        || type->Type == TypeInfo::Long
-        || type->Type == TypeInfo::Byte
-        || type->Type == TypeInfo::UnsignedInteger
-        || type->Type == TypeInfo::UnsignedLong
-        || type->Type == TypeInfo::UnsignedByte
+    return type->Type == TypeType::Integer
+        || type->Type == TypeType::Long
+        || type->Type == TypeType::Byte
+        || type->Type == TypeType::UnsignedInteger
+        || type->Type == TypeType::UnsignedLong
+        || type->Type == TypeType::UnsignedByte
         || float_val == int_val;
 }
 long double   expr_number::get_f() const { return is_int() ? int_val : float_val; }
@@ -61,11 +61,11 @@ TypeP expr_unary::GetType() const
     if(t && token == NOT)
         switch(t->Type)
         {
-            case TypeInfo::Byte:
-            case TypeInfo::UnsignedByte:
-            case TypeInfo::UnsignedInteger:
-            case TypeInfo::UnsignedLong:
-            case TypeInfo::Long:         return t;
+            case TypeType::Byte:
+            case TypeType::UnsignedByte:
+            case TypeType::UnsignedInteger:
+            case TypeType::UnsignedLong:
+            case TypeType::Long:         return t;
             default: return TypeInt;
         }
     return t;
@@ -83,17 +83,17 @@ exprp expr_unary::optimized()
     return expr::optimized();
 }
 
-static int IntegerLevel(TypeInfo::TypeType type)
+static int IntegerLevel(TypeType type)
 {
     // Unsigned types are EVEN
     switch(type)
     {
-        case TypeInfo::UnsignedLong:    return 6;
-        case TypeInfo::Long:            return 5;
-        case TypeInfo::UnsignedInteger: return 4;
-        case TypeInfo::Integer:         return 3;
-        case TypeInfo::UnsignedByte:    return 2;
-        case TypeInfo::Byte:            return 1;
+        case TypeType::UnsignedLong:    return 6;
+        case TypeType::Long:            return 5;
+        case TypeType::UnsignedInteger: return 4;
+        case TypeType::Integer:         return 3;
+        case TypeType::UnsignedByte:    return 2;
+        case TypeType::Byte:            return 1;
     }
     return -1;
 }
@@ -171,9 +171,9 @@ TypeP expr_binary::GetType() const
         return TypeForLevel(return_type);
     }
 
-    if(a->Type == TypeInfo::String || b->Type == TypeInfo::String) return TypeStr;
-    if(a->Type == TypeInfo::Single && b->Type == TypeInfo::Single) return TypeSng;
-    if(a->Type == TypeInfo::UserType || b->Type == TypeInfo::UserType) return 0;
+    if(a->Type == TypeType::String || b->Type == TypeType::String) return TypeStr;
+    if(a->Type == TypeType::Single && b->Type == TypeType::Single) return TypeSng;
+    if(a->Type == TypeType::UserType || b->Type == TypeType::UserType) return 0;
     return TypeDbl;
 }
 

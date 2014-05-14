@@ -17,16 +17,17 @@ typedef autoptr<struct SubRoutine> SubFuncP;
 extern const TypeP TypeInt, TypeSng, TypeDbl, TypeLng, TypeStr;
 extern const TypeP TypeByte, TypeUbyte, TypeUint, TypeUlong;
 
+enum class TypeType
+{
+    Single, Double, String, UserType,
+    Byte,         Integer,         Long,
+    UnsignedByte, UnsignedInteger, UnsignedLong
+};
+constexpr unsigned NumTypes = (4+3+3);
+
 struct TypeInfo: public ptrable
 {
-    enum TypeType
-    {
-        Integer, Long, Single, Double, String,
-
-        Byte,UnsignedByte,UnsignedInteger,UnsignedLong,
-
-        UserType
-    } Type;
+    TypeType Type;
 
     enum ArrayType
     {
@@ -48,15 +49,20 @@ struct TypeInfo: public ptrable
     //   example: 1 TO 5   is (1,5)
     //            0 TO 4   is (0,5)
 
-    TypeInfo(TypeType t = Integer)
+    TypeInfo(TypeType t = TypeType::Integer)
     : Type(t),arraytype(NotArray),fixlength(0),members(),dimensions()
     { }
 
-    bool is_string() const { return Type == String; }
-    bool is_num() const    { return Type != String && Type != UserType; }
+    bool is_string() const { return Type == TypeType::String; }
+    bool is_num() const    { return Type != TypeType::String
+                                 && Type != TypeType::UserType; }
     bool is_array() const  { return arraytype != NotArray; }
-    bool is_integer() const { return is_num() && !is_array() && Type != Single && Type != Double; }
-    bool is_unsigned() const { return Type == UnsignedByte || Type == UnsignedLong || Type == UnsignedInteger; }
+    bool is_integer() const { return is_num() && !is_array()
+                                  && Type != TypeType::Single
+                                  && Type != TypeType::Double; }
+    bool is_unsigned() const { return Type == TypeType::UnsignedByte
+                                   || Type == TypeType::UnsignedLong
+                                   || Type == TypeType::UnsignedInteger; }
 
     bool operator==(const TypeInfo& b) const;
     bool operator!=(const TypeInfo& b) const { return !operator==(b); }
@@ -201,12 +207,7 @@ struct Scope: public ptrable
     // SUBs, FUNCTIONs, DEFs
     std::unordered_map<std::string, SubFuncP> subroutines;
 
-    struct ScopeDef
-    {
-        ScopeVarListType scalars;
-        ScopeVarListType arrays;
-    } Utype, Int, Single, Double, Long, String,
-             Byte, Ubyte, Uint, Ulong;
+    ScopeVarListType Scopes[NumTypes][2]; // indexed by TypeType. Second index: 0=scalars, 1=arrays
 
     std::unordered_map<std::string, TypeFlagSet> usage;
 

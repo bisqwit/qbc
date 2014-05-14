@@ -46,10 +46,7 @@ static bool IsEntirelyIntegerCase(exprp exp)
         if(e->is_int()) return true;
 
     TypeP type = exp->GetType();
-    if(!type) return false;
-    return
-      (type->Type == TypeInfo::Integer
-    || type->Type == TypeInfo::Long);
+    return type && type->is_integer();
 }
 
 bool stmt_select::IsEntirelyGotoCase() const

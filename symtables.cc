@@ -3,16 +3,16 @@
 #include "basfun.hh"
 #include "stmt.hh"
 
-const TypeP TypeInt = new TypeInfo(TypeInfo::Integer);
-const TypeP TypeSng = new TypeInfo(TypeInfo::Single);
-const TypeP TypeDbl = new TypeInfo(TypeInfo::Double);
-const TypeP TypeLng = new TypeInfo(TypeInfo::Long);
-const TypeP TypeStr = new TypeInfo(TypeInfo::String);
+const TypeP TypeInt = new TypeInfo(TypeType::Integer);
+const TypeP TypeSng = new TypeInfo(TypeType::Single);
+const TypeP TypeDbl = new TypeInfo(TypeType::Double);
+const TypeP TypeLng = new TypeInfo(TypeType::Long);
+const TypeP TypeStr = new TypeInfo(TypeType::String);
 
-const TypeP TypeByte  = new TypeInfo(TypeInfo::Byte);
-const TypeP TypeUbyte = new TypeInfo(TypeInfo::UnsignedByte);
-const TypeP TypeUint  = new TypeInfo(TypeInfo::UnsignedInteger);
-const TypeP TypeUlong = new TypeInfo(TypeInfo::UnsignedLong);
+const TypeP TypeByte  = new TypeInfo(TypeType::Byte);
+const TypeP TypeUbyte = new TypeInfo(TypeType::UnsignedByte);
+const TypeP TypeUint  = new TypeInfo(TypeType::UnsignedInteger);
+const TypeP TypeUlong = new TypeInfo(TypeType::UnsignedLong);
 
 bool TypeInfo::operator==(const TypeInfo& b) const
 {
@@ -66,18 +66,18 @@ const std::string TypeInfo::Dump() const
     std::string res;
     switch(Type)
     {
-        case TypeInfo::Integer: res += "INTEGER"; break;
-        case TypeInfo::Long:    res += "LONG"; break;
-        case TypeInfo::Single:  res += "SINGLE"; break;
-        case TypeInfo::Double:  res += "DOUBLE"; break;
-        case TypeInfo::String:  res += "STRING"; break;
+        case TypeType::Integer: res += "INTEGER"; break;
+        case TypeType::Long:    res += "LONG"; break;
+        case TypeType::Single:  res += "SINGLE"; break;
+        case TypeType::Double:  res += "DOUBLE"; break;
+        case TypeType::String:  res += "STRING"; break;
 
-        case TypeInfo::Byte:             res += "_BYTE"; break;
-        case TypeInfo::UnsignedByte:     res += "_UNSIGNED _BYTE"; break;
-        case TypeInfo::UnsignedInteger:  res += "_UNSIGNED INTEGER"; break;
-        case TypeInfo::UnsignedLong:     res += "_UNSIGNED LONG"; break;
+        case TypeType::Byte:             res += "_BYTE"; break;
+        case TypeType::UnsignedByte:     res += "_UNSIGNED _BYTE"; break;
+        case TypeType::UnsignedInteger:  res += "_UNSIGNED INTEGER"; break;
+        case TypeType::UnsignedLong:     res += "_UNSIGNED LONG"; break;
 
-        case TypeInfo::UserType:
+        case TypeType::UserType:
         {
             res += "{";
             if(!members) res += "NULL";

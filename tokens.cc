@@ -95,7 +95,7 @@ case FILEATTR: return "FILEATTR";
 case FILENUM: return "#n";
 case FILES: return "FILES";
 case FIX: return "FIX";
-case FNIDENTIFIER: return "FNIDENTIFIER";
+case FNIDENTIFIER: return "identifier that begins with FN";
 case FOR: return "FOR";
 case FRE: return "FRE";
 case FREEFILE: return "FREEFILE";

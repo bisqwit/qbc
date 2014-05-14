@@ -154,7 +154,7 @@ namespace
                 // REDIM is invalid with scalars
                 throw InvalidateAction("Invalid function call");
             }
-            VarContext previous_def = FindScalarType(varname);
+            VarContext previous_def = FindVariableFromScope(varname, false);
             if(previous_def)
             {
                 throw InvalidateAction("Duplicate definition");
@@ -166,7 +166,7 @@ namespace
         }
 
         // Array:
-        VarContext previous_def = FindArrayType(varname);
+        VarContext previous_def = FindVariableFromScope(varname, true);
 #ifdef BINDING_DEBUG
         if(previous_def)
             fprintf(stderr, "1b: Array type is %s\n",
@@ -434,10 +434,10 @@ public:
                 case qb64UNSIGNEDLONG:    SetType(new TypeInfo(*TypeUlong)); return true;
                 case STRING:
                 {
-                    TypeP t = new TypeInfo(TypeInfo::String);
+                    TypeP t = new TypeInfo(TypeType::String);
                     if((tk('*').parse(scan)))
                     {
-                        tk(NUMBER).expected().parse(scan);
+                        tq(NUMBER).parse(scan);
                         t->fixlength = BasCINT(scan.GetInfo().number);
                     }
                     SetType(t);
@@ -445,7 +445,7 @@ public:
                 }
                 case IDENTIFIER:
                 {
-                    TypeP t = new TypeInfo(TypeInfo::UserType);
+                    TypeP t = new TypeInfo(TypeType::UserType);
                     const std::string utypename = scan.GetInfo().str;
                     if(HasTypeSuffix(utypename))
                         throw InvalidateAction("A type name cannot have a type suffix");
@@ -464,18 +464,6 @@ public:
             }
             return false;
         }, "type").expected();
-
-
-    rule_t sub_params_decl =
-        '('
-          >> (
-               (!(tk(BYVAL) | tk(SEG))
-             >> tq(IDENTIFIER).expected()
-             >> if_p(tk(AS)) [ type ]
-                /* if(IsDefinedAsSubFuncVarConst(*$1)) { YYABORT; } */
-               ) % ','
-             )
-     >> ')';
 
 
     rule_t anylabeltarget;
@@ -504,7 +492,7 @@ public:
             return false;
         }
 
-        /* If it has indexes, it can be ARRAY/FUNCTION name.
+        /* If it has indexes, it can be ARRAY/FUNCTION/DEF name.
          * If it has no indexes, it can be CONST/SCALAR/FUNCTIONNAME.
          * If it has members, it was an user type.
          */
@@ -522,12 +510,16 @@ public:
 
         if(var->hasmember())
         {
+            // If it has '.', it cannot be a CONST, a FUNCTION or a DEF.
+            // It can still be an array or a scalar.
             can_be_const  = false;
             can_be_funct  = false;
         }
 
         if(var->isarray())
         {
+            // If it has '(', it cannot be a CONST or a scalar.
+            // It can still be an array, a FUNCTION call, or a DEF call.
             can_be_const  = false;
             can_be_scalar = false;
             for(unsigned b=var->numindexes(), a=0; a<b; ++a)
@@ -545,10 +537,19 @@ public:
         else
         {
             //can_be_array = false; -- it can still be an array!
+            // TODO: Explain how. Maybe the GET statement?
         }
 
         /* Create the relevant type of expression */
 
+#ifdef BINDING_DEBUG
+        dprintf(dp_declare, "%s may be: %s %s %s %s\n",
+            name.c_str(),
+            can_be_scalar ? "scalar" : "",
+            can_be_array  ? "array" : "",
+            can_be_funct  ? "funct" : "",
+            can_be_const  ? "const" : "");
+#endif
         if(can_be_const)
         {
             exprp c = FindConstant(name);
@@ -560,18 +561,10 @@ public:
             if(s) return handle_sub(var, s, var->isarray());
         }
 
-#ifdef BINDING_DEBUG
-        dprintf(dp_declare, "%s may be: %s %s %s %s\n",
-            name.c_str(),
-            can_be_scalar ? "scalar" : "",
-            can_be_array  ? "array" : "",
-            can_be_funct  ? "funct" : "",
-            can_be_const  ? "const" : "");
-#endif
         TypeP got_var;
         if(can_be_scalar)
         {
-            VarContext c = FindScalarType(name);
+            VarContext c = FindVariableFromScope(name, false);
             if(c.info && c.info->type)
             {
                 got_var = c.info->type;
@@ -593,7 +586,7 @@ public:
         }
         if(can_be_array && !got_var)
         {
-            VarContext c = FindArrayType(name);
+            VarContext c = FindVariableFromScope(name, true);
             if(c.info && c.info->type)
             {
                 got_var = c.info->type;
@@ -623,8 +616,8 @@ public:
 
         DeeperCheck:
 #ifdef BINDING_DEBUG
-            dprintf(dp_declare, "DeeperCheck: pivot=%s\n",
-                pivot_found->Dump().c_str());
+            dprintf(dp_declare, "DeeperCheck: pivot(%s)=%s\n",
+                name.c_str(), pivot_found->Dump().c_str());
 #endif
             /* Check the members and number of array dimensions for match */
             if(pivot_found->arraytype != TypeInfo::ParamArray)
@@ -713,7 +706,8 @@ public:
         {
             /* It cannot be a CONST (parse error)
              * It cannot be a FUNCTIONNAME (fail rule without error)
-             *     However, it can be the name of current function.
+             *   However, it can be the name of current function,
+             *   or the name of current DEF.
              */
             bool res = this->ParseVarDef(scan,
                 [&] (expr_var*, exprp) -> bool
@@ -803,7 +797,8 @@ public:
                 case NUMBER:
                     DoNumericLabelDef(scan); return true;
                 case IDENTIFIER:
-                    // FIXME: Only check for possible label in the beginning of line
+                    // Labels should only be recognized in the beginning of line
+                    // This conflicts with parameterless SUB calls
                     if(!tk(COLONCHAR).parse(scan)) break;
                     DoIdLabelDef(scan); return true;
 
@@ -1037,53 +1032,50 @@ public:
                     if((tok == SUB || tok == DECLARESUB) && HasTypeSuffix(subname))
                         throw InvalidateAction("Invalid SUB name");
 
-                    if(tk('(').parse(scan)) /* optional */
+                    if(tk('(').parse(scan) && !tk(')').parse(scan)) /* optional */
                     {
-                        if(!tk(')').parse(scan))
-                        {
-                            do {
-                                SubRoutine::ParamSpec param;
+                        do {
+                            SubRoutine::ParamSpec param;
 
-                                if(tk(BYVAL).parse(scan)) { param.SetByval(); }
-                                else if(tk(SEG).parse(scan)) { param.SetSeg(); }
+                            if(tk(BYVAL).parse(scan)) { param.SetByval(); }
+                            else if(tk(SEG).parse(scan)) { param.SetSeg(); }
 
-                                LambdaExpectToken(IDENTIFIER, return false);
-                                param.name     = scan.GetInfo().str;
-                                param.is_array = false;
-                                param.was_modified = true; // assume worst
-                                if(tk('(').parse(scan))
-                                {
-                                    LambdaExpectToken(')', break);
-                                    param.is_array = true;
-                                }
+                            LambdaExpectToken(IDENTIFIER, return false);
+                            param.name     = scan.GetInfo().str;
+                            param.is_array = false;
+                            param.was_modified = true; // assume worst
+                            if(tk('(').parse(scan))
+                            {
+                                LambdaExpectToken(')', break);
+                                param.is_array = true;
+                            }
 
-                                param.type = CreateTypeTemplate(param.name);
-                                if(tk(AS).parse(scan))
+                            param.type = CreateTypeTemplate(param.name);
+                            if(tk(AS).parse(scan))
+                            {
+                                if(HasTypeSuffix(param.name))
                                 {
-                                    if(HasTypeSuffix(param.name))
-                                    {
-                                        throw InvalidateAction("Invalid AS together with type suffix");
-                                    }
-                                    if(tk(ANY).parse(scan))
-                                    {
-                                        if(!is_declare || !param.is_array)
-                                            throw InvalidateAction("AS ANY is only valid with arrays in DECLARE");
-                                        param.type = 0;
-                                    }
-                                    else
-                                    {
-                                        LambdaExpectSubRule((type), return false);
-                                        param.type = ctx.typ_result;
-                                    }
+                                    throw InvalidateAction("Invalid AS together with type suffix");
                                 }
-                                if(param.type && param.is_array)
+                                if(tk(ANY).parse(scan))
                                 {
-                                    param.type->arraytype = TypeInfo::ParamArray;
+                                    if(!is_declare || !param.is_array)
+                                        throw InvalidateAction("AS ANY is only valid with arrays in DECLARE");
+                                    param.type = 0;
                                 }
-                                params.push_back(param);
-                            } while(tk(',').parse(scan));
-                            LambdaExpectToken(')', break);
-                        }
+                                else
+                                {
+                                    LambdaExpectSubRule((type), return false);
+                                    param.type = ctx.typ_result;
+                                }
+                            }
+                            if(param.type && param.is_array)
+                            {
+                                param.type->arraytype = TypeInfo::ParamArray;
+                            }
+                            params.push_back(param);
+                        } while(tk(',').parse(scan));
+                        LambdaExpectToken(')', break);
                     }
                     else
                     {
@@ -1091,15 +1083,18 @@ public:
                             throw InvalidateAction("Expected: '('");
                     }
 
-                    if(!is_declare && tok != DEF)
+                    if(!is_declare && tk(STATIC).parse(scan)) // optional
                     {
-                        if(tk(STATIC).parse(scan)) // optional
+                        if(tok == DEF)
+                            throw InvalidateAction("DEFs cannot be 'STATIC'");
+                        else
                             is_static = true;
                     }
 
+
                     if(is_declare)
                     {
-                        if(tk(CDECL).parse(scan)) {is_cdecl = true; }
+                        if(tk(CDECL).parse(scan)) { is_cdecl = true;  }
                         if(tk(ALIAS).parse(scan))
                         {
                             LambdaExpectToken(STRINGCONST, break);
@@ -1110,7 +1105,7 @@ public:
                     iterator_t it = scan.pos();
                     if(!tk(CRLF).parse(scan))
                     {
-                        if(tok == DEF) break; // no harm, try an onliner format later!
+                        if(tok == DEF) break; // no harm, try an oneliner format later!
                         // otherwise (SUB/FUNCTION):
                         throw InvalidateAction("Expected: CRLF");
                     }
@@ -1125,7 +1120,9 @@ public:
                     }
 
                     TypeP returntype;
-                    if(tok == FUNCTION || tok == DECLAREFUNCTION)
+                    if(tok == FUNCTION
+                    || tok == DECLAREFUNCTION
+                    || tok == DEF)
                         returntype = CreateTypeTemplate(subname);
 
                     SubFuncP sub = DefineSubFunc(is_declare, subname,
@@ -1138,7 +1135,8 @@ public:
 
                     if(!is_declare)
                     {
-                        EnterSubFuncScope(subname);
+                        /* For DEFs, ALL variables are SHARED even if not declared SHARED */
+                        EnterSubFuncScope(subname, tok == DEF);
 
                         const block_setting<SubFuncP> block_marker(in_sub, sub);
 
@@ -1605,17 +1603,68 @@ public:
                     }
 
                     /* single-line DEF. multiline DEF is already caught in longstatement. */
-                    /* TODO: Don't allow inside a control structure such as IF,FOR,SUB. */
                     case DEF:
                     {
                         if(in_sub || in_block)
                             throw InvalidateAction("SUB/FUNCTION/DEF not allowed in control statements");
 
-                        /* TODO: do */
-                        return LambdaParseBody(
-                        tq(FNIDENTIFIER) >> !(sub_params_decl)
-                                >> tq('=') >> (expr)
-                        );
+                        stmtp prev = ctx.stm_result;
+
+                        LambdaExpectToken(FNIDENTIFIER, break);
+                        std::string subname = scan.GetInfo().str;
+                        std::vector<SubRoutine::ParamSpec> params;
+
+                        TypeP returntype = CreateTypeTemplate(subname);
+
+                        // This parameter parsing is mostly duplicate from the multi-line
+                        // SUB/FUNCTION/DEF parameter parsing, except here we won't handle
+                        // some special cases, like array parameters.
+
+                        if(tk('(').parse(scan) && !tk(')').parse(scan)) /* optional */
+                        {
+                            do {
+                                SubRoutine::ParamSpec param;
+
+                                if(tk(BYVAL).parse(scan)) { param.SetByval(); }
+
+                                LambdaExpectToken(IDENTIFIER, return false);
+                                param.name     = scan.GetInfo().str;
+                                param.is_array = false;
+                                param.was_modified = true; // assume worst
+
+                                param.type = CreateTypeTemplate(param.name);
+                                if(tk(AS).parse(scan))
+                                {
+                                    if(HasTypeSuffix(param.name))
+                                    {
+                                        throw InvalidateAction("Invalid AS together with type suffix");
+                                    }
+                                    LambdaExpectSubRule((type), return false);
+                                    param.type = ctx.typ_result;
+                                }
+                                params.push_back(param);
+                            } while(tk(',').parse(scan));
+                            LambdaExpectToken(')', break);
+                        }
+                        LambdaExpectToken('=', break);
+
+                        SubFuncP sub = DefineSubFunc(false, subname, returntype, params);
+                        if(!sub) throw InvalidateAction("Duplicate definition");
+
+                        /* For DEFs, ALL variables are SHARED even if not declared SHARED */
+                        EnterSubFuncScope(subname, true);
+
+                        const block_setting<SubFuncP> block_marker(in_sub, sub);
+
+                        exprp target = new expr_returnvalueholder(subname);
+                        LambdaExpectSubRule((expr),break);
+                        exprp source = ctx.exp_result;
+                        SetStmt(new stmt_let(lexloc, target, source));
+
+                        ExitSubFuncScope(subname, ctx.stm_result);
+
+                        SetStmt(prev, (stmt*)0);
+                        return true;
                     }
 
                     /* Note: QuickBasic allows CONSTs in control structures.
@@ -1671,36 +1720,42 @@ public:
                             throw InvalidateAction("DATA not allowed in SUB/FUNCTION/DEF");
 
                         do {
-                          if(tk(STRINGCONST).parse(scan))
-                          {
-                              //fprintf(stderr, "Data(%s)\n", scan.GetInfo().str.c_str());
-                              global_data.push_back(scan.GetInfo().str);
-                          }
-                          else
-                          {
-                              //fprintf(stderr, "Data(%s)\n", "");
-                              global_data.push_back(std::string());
-                          }
+                            if(tk(STRINGCONST).parse(scan))
+                            {
+                                //fprintf(stderr, "Data(%s)\n", scan.GetInfo().str.c_str());
+                                global_data.push_back(scan.GetInfo().str);
+                            }
+                            else
+                            {
+                                //fprintf(stderr, "Data(%s)\n", "");
+                                global_data.push_back(std::string());
+                            }
                         } while( tk(',').parse(scan) );
                         return true;
 
                     case SHARED:
-                    {
                         if(!in_sub)
                             throw InvalidateAction("SHARED invalid outside SUB/FUNCTION");
 
-                        fprintf(stderr,
-                            "Warning: SHARED not supported yet\n");
+                        do {
+                            tq(IDENTIFIER).parse(scan);
+                            std::string gotvar   = scan.GetInfo().str;
+                            bool        is_array = false;
+                            TypeP       type;
+                            if(tk('(').parse(scan))
+                            {
+                                tq(')').parse(scan);
+                                is_array = true;
+                            }
+                            if(tk(AS).parse(scan))
+                            {
+                                LambdaExpectSubRule((this->type), return false);
+                                type = ctx.typ_result;
+                            }
 
-                        /* TODO: do */
-                        return LambdaParseBody(
-                        (
-                           tk(IDENTIFIER)
-                        >> if_p(tk('(')) [ tk(')') ]
-                        >> if_p(tk(AS)) [ (type) ]
-                        ) % ','
-                    );
-                    }
+                            SubScopeImportSharedVariable(gotvar, type, is_array);
+                        } while( tk(',').parse(scan) );
+                        return true;
 
                     case COMMON:
                         if(in_sub || in_block)
@@ -1831,7 +1886,7 @@ public:
                         do {
                             if(!tq(IDENTIFIER).parse(scan)) break;
                             const std::string arrayname = scan.GetInfo().str;
-                            VarContext c = FindArrayType(arrayname);
+                            VarContext c = FindVariableFromScope(arrayname, true);
                             if(!c.info)
                                 throw InvalidateAction("Array not defined");
 
@@ -2233,7 +2288,7 @@ public:
             }
         )
 
-    |   /* assign */
+    |   /* Assign statements without "LET" */
         LambdaParser([&] (scanner_t& scan) -> bool
         {
             if(!(var_target).parse(scan)) return false;
@@ -2258,10 +2313,12 @@ public:
             SetStmt(new stmt_let(lexloc, target, source));
             return true;
         })
-    |   LambdaParser([&] (scanner_t& scan) -> bool
+    |   /* SUB call without "CALL" */
+        LambdaParser([&] (scanner_t& scan) -> bool
         {
             LexLocation lexloc = scan.GetLoc();
             if(!tk(IDENTIFIER).parse(scan)) return false;
+
             const std::string subname = scan.GetInfo().str;
             // TODO: check namespace
 
@@ -2288,7 +2345,7 @@ public:
                 && tk(')').parse(scan))
                 {
                     // Magic array!
-                    VarContext c = FindArrayType(arrayname);
+                    VarContext c = FindVariableFromScope(arrayname, true);
                     if(!c.info)
                         throw InvalidateAction("Array not defined");
                     expr_var* v = new expr_var(arrayname);
@@ -2519,7 +2576,7 @@ public:
                     LambdaExpectToken('(', break);
                     LambdaExpectToken(IDENTIFIER, break);
                     const std::string arrayname = scan.GetInfo().str;
-                    VarContext c = FindArrayType(arrayname);
+                    VarContext c = FindVariableFromScope(arrayname, true);
                     if(!c.info)
                         throw InvalidateAction("Array not defined");
 
@@ -2541,13 +2598,6 @@ public:
                     { DoNumber(scan); return true; }
                 case STRINGCONST:
                     { DoString(scan); return true; }
-                case FNIDENTIFIER:
-                {
-                    return LambdaParseBody(
-                    '(' >> ((expr) % ',') >> ')'
-                   | eps_p
-                           );
-                }
             }
             return false;
         }, "a constant or a built-in function")
@@ -2556,6 +2606,9 @@ public:
         /* Var or const or function call.
          * Collect it into an expr_var first. Then decide if to convert
          * it to expr_userfun.
+         *
+         * Function calls look just like array variables.
+         * Only context will tell whether it should be converted into a FUNCTION.
          */
         LambdaParser([this] (scanner_t& scan) -> bool
         {
@@ -2588,8 +2641,22 @@ public:
         autoptr<expr_var> root  = 0;
         autoptr<expr_var> pivot = 0;
 
+        bool is_fn = false;
+
         do {
-            if(!tk(IDENTIFIER).parse(scan)) goto Fail;
+            if(tk(FNIDENTIFIER).parse(scan))
+            {
+                if(root)
+                    throw InvalidateAction("TYPEs cannot contain FN members");
+                is_fn = true;
+            }
+            else
+            {
+                if(!tk(IDENTIFIER).parse(scan)) goto Fail;
+                if(is_fn)
+                    throw InvalidateAction("FNs cannot contain TYPE elements");
+            }
+
             std::string identifier = scan.GetInfo().str;
 
             if(root)
@@ -2635,7 +2702,6 @@ public:
     });
 
 program.setname("program");
-sub_params_decl.setname("sub_params_decl");
 separator.setname("separator");
 type.setname("type");
 anylabeltarget.setname("anylabeltarget");
