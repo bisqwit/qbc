@@ -352,12 +352,12 @@ found_context:
     return result;
 }
 
-TypeP ImplicitlyDefineScalar(const std::string& name, bool is_static, bool is_shared)
+TypeP ImplicitlyDefineScalar(const std::string& name, bool is_static, bool is_shared, TypeP type)
 {
+    if(!type) type = CreateTypeTemplate(name);
 #ifdef BINDING_DEBUG
     dprintf(dp_declare, "Implicit scalar: %s\n", name.c_str());
 #endif
-    TypeP type = CreateTypeTemplate(name);
     return ExplicitlyDefine(name, type, is_static, is_shared, true);
 }
 
@@ -366,12 +366,12 @@ TypeP ImplicitlyDefineArray(const std::string& name,
                             long starting_index,
                             unsigned ending_index,
                             bool is_static,
-                            bool is_shared)
+                            bool is_shared, TypeP type)
 {
 #ifdef BINDING_DEBUG
     dprintf(dp_declare, "Implicit array: %s\n", name.c_str());
 #endif
-    TypeP type = CreateTypeTemplate(name);
+    if(!type) type = CreateTypeTemplate(name);
     type->arraytype = IsMetaDynamic() ? TypeInfo::DynamicArray : TypeInfo::StaticArray;
     type->dimensions.resize(num_dimensions,
                             std::make_pair((long)(starting_index),
@@ -670,20 +670,31 @@ void EnterSubFuncScope(const std::string& name, bool everything_is_shared)
     ScopeP& subscope =
         rootscope->subroutines[basename]->sub_scope = new Scope;
 
+    std::unordered_set<std::string> param_names[2];
+    for(const auto& p: subdata->params) param_names[p.is_array].insert(p.name);
+
     // Import scopes.
     for(const auto& a: rootscope->Scopes) // type => scalars,arrays
         for(unsigned is_array=0; is_array<2; ++is_array)
             for(const auto& t: a[is_array])
                 if(t.second->is_shared || everything_is_shared)
                 {
+                    if(param_names[is_array].find(t.first) != param_names[is_array].end())
+                    {
+                        fprintf(stderr, "Global (shared) %s variable '%s' shadowed by parameter by same name\n",
+                            is_array ? "array" : "scalar",
+                            t.first.c_str());
+                        continue;
+                    }
+
                     if(is_array)
                     {
-                        fprintf(stderr, "Imports global array '%s'\n", t.first.c_str());
+                        //fprintf(stderr, "Imports global array '%s'\n", t.first.c_str());
                         subscope->usage[t.first].is_global_array = true;
                     }
                     else
                     {
-                        fprintf(stderr, "Imports global scalar '%s'\n", t.first.c_str());
+                        //fprintf(stderr, "Imports global scalar '%s'\n", t.first.c_str());
                         subscope->usage[t.first].is_global_scalar = true;
                     }
                 }
@@ -720,7 +731,64 @@ void ExitSubFuncScope(const std::string& name, stmtp code)
 
 void SubScopeImportSharedVariable(const std::string& name, TypeP type, bool is_array)
 {
+    assert(!CurrentSubBaseName.empty());
+
+    bool found = false;
+    bool implicitly_defined = false;
+
+    // If type was not specified (they're not looking for a particularly typed variable),
+    // determine the type from the name.
+    if(!type) type = CreateTypeTemplate(name);
+
+try_finding_again:
+    for(const auto& a: GetRootScope()->Scopes) // type => scalars,arrays
+    {
+        auto i = a[is_array].find(name);
+        if(i != a[is_array].end())
+        {
+            if(*type == *i->second->type)
+            {
+                if(is_array)
+                {
+                    fprintf(stderr, "Imports global array '%s'\n", name.c_str());
+                    CurrentScope->usage[name].is_global_array = true;
+                }
+                else
+                {
+                    fprintf(stderr, "Imports global scalar '%s'\n", name.c_str());
+                    CurrentScope->usage[name].is_global_scalar = true;
+                }
+                found = true;
+            }
+        }
+    }
     // FIXME TODO
+    if(!found)
+    {
+        if(!implicitly_defined)
+        {
+            fprintf(stderr, "Warning: Could not find SHARED %s variable by name '%s', type '%s'... Defining!\n",
+                is_array ? "array" : "scalar", name.c_str(),
+                type->Dump().c_str());
+
+            auto backup = CurrentScope;
+            CurrentScope = GetRootScope();
+
+            TypeP deftype = new TypeInfo(*type);
+            if(is_array)
+                ImplicitlyDefineArray(name,1,0,10, false,false, deftype);
+            else
+                ImplicitlyDefineScalar(name, false,false, deftype);
+
+            CurrentScope = backup;
+
+            implicitly_defined = true;
+            goto try_finding_again;
+        }
+
+        fprintf(stderr, "Error: Could not find SHARED %s variable by name '%s', type '%s'!\n",
+                is_array ? "array" : "scalar", name.c_str(), type->Dump().c_str());
+    }
 }
 
 SubFuncP FindSubFunc(const std::string& name)

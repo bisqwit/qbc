@@ -52,13 +52,15 @@ VarContext FindVariableFromScope(const std::string& name, bool match_arrays); //
 
 TypeP ImplicitlyDefineScalar(const std::string& name,
                              bool is_static=false,
-                             bool is_shared=false); // typesuffix optionally allowed
+                             bool is_shared=false,
+                             TypeP type = nullptr); // typesuffix optionally allowed
 TypeP ImplicitlyDefineArray(const std::string& name,
                             unsigned num_dimensions,
                             long starting_index,
                             unsigned ending_index,
                             bool is_static=false,
-                            bool is_shared=false); // typesuffix optionally allowed
+                            bool is_shared=false,
+                            TypeP type = nullptr); // typesuffix optionally allowed
 
 // The DIM statement.
 ctxp ExplicitlyDefine_C(const std::string& name, TypeP type,

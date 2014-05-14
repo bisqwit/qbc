@@ -1753,7 +1753,7 @@ public:
                                 type = ctx.typ_result;
                             }
 
-                            SubScopeImportSharedVariable(gotvar, type, is_array);
+                            SubScopeImportSharedVariable(BasUCASE(gotvar), type, is_array);
                         } while( tk(',').parse(scan) );
                         return true;
 
