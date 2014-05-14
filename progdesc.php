@@ -90,8 +90,7 @@ Several ideas are, what this should become.
 
 <ul>
  <li>Compiler is almost finished.</li>
- <li>Runtime library implementation is being developed;
-     simple programs already run.</li>
+ <li>Runtime library implementation is being developed; simple programs already run.</li>
 </ul>
 
 ", '1.1. Features not omitted' => "
