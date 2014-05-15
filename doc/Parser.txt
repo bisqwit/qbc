@@ -22,8 +22,7 @@ cumbersome, because C++ naturally lacks lambda expressions.
 I first entertained the notion of using boost::lambda, but boost::lambda
 is a little too cumbersome for my purposes. Hence I started seeking for
 a C++ extension that allowed to use real lambda expressions in the code,
-and ended up with clamp.
-See clamp.txt for more details.
+and ended up with clamp. Later I converted them into C++11 lambdas.
 
 With lambda parsing, I can mix declarative and imperative concepts
 at ease, creating parsers such as this:

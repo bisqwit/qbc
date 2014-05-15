@@ -1698,7 +1698,7 @@ void expr_binary::Compile(ExprCompileDefs defs)
         case (QBtoken)'*':    op = "*"; break;
         case (QBtoken)'/':    op = "/"; cast1 = "(BAS_DBL)"; break;
         case (QBtoken)'^':    funame = "std::pow"; op=","; finish=""; break;
-        case MOD:             funame = "BasMODop"; op=","; finish=""; break;
+        case MOD:             op = "%"; goto FinishInteger;
         default: assert(!"unexpected expr_binary token");
     }
 

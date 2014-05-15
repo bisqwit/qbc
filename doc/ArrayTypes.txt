@@ -163,3 +163,5 @@ Magic arrays:
 		Resizing with:
 		        DIM:          Depends on what was passed as parameter
 		        REDIM:        Depends on what was passed as parameter
+
+		        Note: QuickBASIC does not support DIM / REDIM on parameter arrays.

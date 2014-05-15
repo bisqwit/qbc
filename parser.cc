@@ -26,10 +26,10 @@ typedef scanner<iterator_t> scanner_t;
 
 class QB_parser;
 
+unsigned option_base = 0;
+
 namespace
 {
-    unsigned option_base = 0;
-
     SubFuncP in_sub = 0;
     bool in_block = false;
 

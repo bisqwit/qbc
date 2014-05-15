@@ -6,7 +6,6 @@
 long long int BasCLNG(long double a);
 long long int BasCINT(long double a);
 long long int BasINT(long double a);
-long long int BasMODop(long long int a, long long int b);
 long double BasVAL(const std::string& s);
 
 static inline long BasCLNG(int a) { return a; }

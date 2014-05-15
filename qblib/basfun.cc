@@ -7,21 +7,6 @@ using namespace std;
 #include "basfun.hh"
 #include "error.hh"
 
-long long int BasMODop(long long int a, long long int b)
-{
-    bool nega = a < 0;
-    if(nega) a = -a;
-    if(b < 0) b = -b;
-
-    if(b == 0)
-    {
-        B_ERROR(11); // Division by zero
-    }
-
-    long long int result = a % b;
-    return nega ? -result : result;
-}
-
 long long int BasCINT(long double a)
 {
     if(a > 32767 || a < -32768) { B_ERROR(6); /* OVERFLOW */ }

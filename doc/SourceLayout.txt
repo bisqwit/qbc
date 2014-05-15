@@ -10,8 +10,7 @@ LEXER
 		Lexer
 		Converts the standard input into a stream
 		of tokens.
-		Precompiled using GNU flex and Constablecom
-		into qb.lex.cc
+		Precompiled using GNU flex into qb.lex.cc
 
 	lexer.hh
 		Defines the external interface of the lexer.
@@ -105,12 +104,6 @@ MISC
 	and others possibly not mentioned:
 		Miscellaneous utility and support functions used by QBC.
 	
-	constablecom/
-		See doc/Constablecom.txt
-
-	clamp/
-		See doc/clamp.txt
-
 	qblib/
 		The function and macro library used and required by
 		the C++ programs produced by QBC.

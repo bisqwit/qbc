@@ -222,7 +222,11 @@ exprp expr_binary::optimized()
         case '+': numberop(expr_number,+,);
         case '-': numberop(expr_number,-,);
         case '*': numberop(expr_number,*,);
-        case '/': numberop(expr_number,/,);
+        case '/':
+        {
+            // FIXME: Avoid division by zero
+            numberop(expr_number,/,);
+        }
 
         case '^':
         {
@@ -243,7 +247,11 @@ exprp expr_binary::optimized()
         case GREATEROREQUAL: numberop(expr_number,>=,?-1:0);
         case NOTEQUAL:       numberop(expr_number,!=,?-1:0);
 
-        case MOD: if(n0&&n1) return new expr_number(BasMODop(n0->get_i(), n1->get_i()));
+        case MOD: if(n0&&n1)
+        {
+            // FIXME: Avoid division by zero
+            return new expr_number(n0->get_i() % n1->get_i());
+        }
 
         case XOR: if(n0&&n1) return new expr_number(n0->get_i() ^ n1->get_i());
         case OR:  if(n0&&n1) return new expr_number(n0->get_i() | n1->get_i());

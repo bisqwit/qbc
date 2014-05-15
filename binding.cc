@@ -17,6 +17,7 @@ static bool DynamicMode = false;
 static ScopeP RootScope = new Scope;
 static ScopeP CurrentScope = RootScope;
 static std::string CurrentSubBaseName;
+extern unsigned option_base; // from parser.cc
 
 void SetDefVarType(char begin, char end, char type)
 {
@@ -776,7 +777,7 @@ try_finding_again:
 
             TypeP deftype = new TypeInfo(*type);
             if(is_array)
-                ImplicitlyDefineArray(name,1,0,10, false,false, deftype);
+                ImplicitlyDefineArray(name,1,option_base,10, false,false, deftype);
             else
                 ImplicitlyDefineScalar(name, false,false, deftype);
 

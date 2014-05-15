@@ -36,23 +36,6 @@ ARCHFILES=\
 	dprintf.cc dprintf.hh \
 	tristate autoptr blocksetting \
 	\
-	constablecom/main.cc \
-	constablecom/hash.hh \
-	constablecom/range.hh \
-	constablecom/range.tcc \
-	constablecom/rangeset.hh \
-	constablecom/rangeset.tcc \
-	constablecom/Makefile \
-	constablecom/example.in \
-	constablecom/example.out \
-	constablecom/Makefile.sets \
-	constablecom/progdesc.php \
-	constablecom/COPYING \
-	constablecom/depfun.mak \
-	constablecom/docmaker.php \
-	constablecom/makediff.php \
-	constablecom/README.html \
-	\
 	qblib/qblib.hh qblib/qblib.cc \
 	qblib/data.cc qblib/data.hh \
 	qblib/error.cc qblib/error.hh \
@@ -157,20 +140,14 @@ qb: $(OBJS)
 qblib/libqblib.so: $(LIBOBJS)
 	$(CXX) -shared -o $@ $(LIBOBJS) $(LIB_LDLIBS) $(LDFLAGS)
 
-constablecom/constablecom: FORCE
-	$(MAKE) -C constablecom constablecom
-
-qb.lex.cc: qb.l constablecom/constablecom
+qb.lex.cc: qb.l
 	flex -s -Cem -o"$@" $<
-	- $(MAKE) -C constablecom constablecom
-	mv "$@" "$@".tmp && constablecom/constablecom < "$@".tmp > "$@"
 
 clean:
 	rm -f $(OBJS) qb.lex
 	rm -f qb.tab.cc qb.tab.h qb.output
 	rm -f qb.lex.cc
 	rm -f $(LIBOBJS)
-	$(MAKE) -C constablecom clean
 distclean: clean
 	rm -f *~ core
 realclean: distclean

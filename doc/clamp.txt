@@ -1,7 +1,0 @@
-clamp is a lambda function extension to the C++ language. It is a precompiler,
-which translates higher-level constructs into lower-level constructs required
-by the C++ compiler.
-
-QBC uses clamp extensively to simplify the creation of functors.
-
-See clamp/bisq/readme.txt and clamp/bisq/index.html for more details.
