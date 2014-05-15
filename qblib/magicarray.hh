@@ -1,99 +1,226 @@
+#ifndef bqtQBlibMagicArrayHH
+#define bqtQBlibMagicArrayHH
+
+#include <memory>
+#include <initializer_list>
+
 #include <qblib/qblib.hh>
-
-#include <stdarg.h>
-#include <vector>
-#include <utility>
-
 #include <qblib/error.hh>
 
-template<typename T>
-class BAS_MAGICARRAY_ImplBase: public ptrable
-{
-public:
-    virtual ~BAS_MAGICARRAY_ImplBase() {}
+/* Magical arrays are arrays that have the following properties:
+ * They are arrays and they have a type.
+ *
+ *
+ * Any other aspects are runtime variants:
+ *
+ *   Number of dimensions?
+ *   Initialized by a static array?
+ *   Initialized by a dynamic array?
+ *   Initialized by another magic array? - Not supported by QB
+ *   Minimums and maximums on each dimension
+ *
+ *   REDIM is not allowed on a magic array, so at least there's that.
+ *   But ERASE is.
+ */
 
-    virtual T& Index(unsigned numdims, va_list ap) = 0;
-    virtual const T& Index(unsigned numdims, va_list ap) const = 0;
-
-    virtual void Redim(unsigned numdims, va_list ap) = 0;
-    virtual void Erase() = 0;
-    virtual long Lbound(unsigned dimindex=1) const = 0;
-    virtual long Ubound(unsigned dimindex=1) const = 0;
-};
-
-template<typename T,unsigned Ndims>
-class BAS_DYNARRAY;
+template<unsigned N>
+struct BAS_MAGICARRAY_SIZETAG { };
 
 template<typename T>
 class BAS_MAGICARRAY
 {
+    class MagicBase
+    {
+    public:
+        virtual ~MagicBase() { }
+        virtual void Erase() = 0;
+        virtual int Lbound(int which_index) const = 0;
+        virtual int Ubound(int which_index) const = 0;
+
+        virtual T& Index(std::initializer_list<long>&& indexes) = 0;
+        virtual const T& Index(std::initializer_list<long>&& indexes) const = 0;
+    };
+
+    template<unsigned numdims>
+    class DynWrapper: public MagicBase
+    {
+    public:
+        DynWrapper(BAS_DYNARRAY<T,numdims>& d) : data(d) { }
+
+        virtual void Erase()
+        {
+            data.Erase();
+        }
+
+        virtual int Lbound(int which_index) const
+        {
+            return data.Lbound(which_index);
+        }
+        virtual int Ubound(int which_index) const
+        {
+            return data.Ubound(which_index);
+        }
+
+        virtual T& Index(std::initializer_list<long>&& indexes)
+        {
+            std::size_t start       = 0;
+            unsigned    which_index = 0;
+            if(indexes.end() - indexes.begin() != numdims) B_ERROR(9); // subscript out of range
+            for(int index: indexes)
+            {
+                std::size_t offs = index - data.begin[which_index]; // unsigned result
+                if(which_index != 0) offs *= data.factor[which_index-1];
+                start += offs;
+                ++which_index;
+            }
+            if(start >= data.container.size()) B_ERROR(9); // subscript out of range
+            return data.container[start];
+        }
+
+        virtual const T& Index(std::initializer_list<long>&& indexes) const
+        {
+            std::size_t start       = 0;
+            unsigned    which_index = 0;
+            if(indexes.end() - indexes.begin() != numdims) B_ERROR(9); // subscript out of range
+            for(int index: indexes)
+            {
+                std::size_t offs = index - data.begin[which_index]; // unsigned result
+                if(which_index != 0) offs *= data.factor[which_index-1];
+                start += offs;
+                ++which_index;
+            }
+            if(start >= data.container.size()) B_ERROR(9); // subscript out of range
+            return data.container[start];
+        }
+    private:
+        BAS_DYNARRAY<T,numdims>& data;
+    };
+
+    template<unsigned numdims>
+    class StaticWrapper: public MagicBase
+    {
+    public:
+        template<typename... U>
+        StaticWrapper(T* d, U... dimensions) : data(d)
+        {
+            totalsize = InitDimensions(0, dimensions...);
+        }
+
+        virtual void Erase()
+        {
+            for(std::size_t a=0; a<totalsize; ++a) data[a] = T();
+        }
+
+        virtual int Lbound(int which_index) const
+        {
+            std::size_t i = which_index - 1; // unsigned result
+            if(i >= numdims) B_ERROR(9); // subscript out of range
+            return begin[which_index];
+        }
+        virtual int Ubound(int which_index) const
+        {
+            std::size_t i = which_index - 1; // unsigned result
+            if(i >= numdims) B_ERROR(9); // subscript out of range
+            return begin[which_index] + length[which_index] - 1;
+        }
+
+        virtual T& Index(std::initializer_list<long>&& indexes)
+        {
+            std::size_t start       = 0;
+            unsigned    which_index = 0;
+            for(int index: indexes)
+            {
+                std::size_t offs = index - begin[which_index]; // unsigned result
+                if(which_index != 0) offs *= factor[which_index-1];
+                start += offs;
+                ++which_index;
+            }
+            if(which_index != numdims || start >= totalsize) B_ERROR(9); // subscript out of range
+            return data[start];
+        }
+
+        virtual const T& Index(std::initializer_list<long>&& indexes) const
+        {
+            std::size_t start       = 0;
+            unsigned    which_index = 0;
+            for(int index: indexes)
+            {
+                std::size_t offs = index - begin[which_index]; // unsigned result
+                if(which_index != 0) offs *= factor[which_index-1];
+                start += offs;
+                ++which_index;
+            }
+            if(which_index != numdims || start >= totalsize) B_ERROR(9); // subscript out of range
+            return data[start];
+        }
+
+    private:
+        static inline std::size_t InitDimensions(unsigned)
+        {
+            return 1;
+        }
+
+        template<typename... U>
+        inline std::size_t InitDimensions(unsigned which_index, int min, std::size_t width, U... dimensions)
+        {
+            length[which_index] = width;
+            begin[which_index]  = min;
+            if(which_index == 1)
+                factor[which_index-1] = length[which_index-1];
+            else if(which_index > 0)
+                factor[which_index-1] = factor[which_index-2] * length[which_index-1];
+            return width * InitDimensions(which_index+1, dimensions...);
+        }
+    private:
+        T* data;
+        std::size_t length[numdims];
+        std::size_t factor[numdims > 1 ? numdims-1 : 1];
+        int         begin[numdims];
+        std::size_t totalsize;
+    };
+
 public:
     // Initializing with a static array:
-    BAS_MAGICARRAY(T* data, unsigned numdims, ...);
+    template<unsigned N, typename... U>
+    BAS_MAGICARRAY(T* data, BAS_MAGICARRAY_SIZETAG<N>, U... dimensions)
+        : impl( std::make_shared<StaticWrapper<N>>(data, dimensions...) )
+    {
+    }
 
     // Initializing with a dynamic array:
     template<unsigned numdims>
-    BAS_MAGICARRAY(BAS_DYNARRAY<T,numdims>& data);
-
-    // Initializing with reference to a kindsman:
-    BAS_MAGICARRAY(BAS_MAGICARRAY& data) : impl(data.impl) { }
-
-    T& Index(unsigned numdims, ...);
-    const T& Index(unsigned numdims, ...) const;
-
-    void Redim(unsigned numdims, ...);
-    void Erase()                         { impl->Erase(); }
-    long Lbound(unsigned dimindex=1) const { return impl->Lbound(dimindex); }
-    long Ubound(unsigned dimindex=1) const { return impl->Ubound(dimindex); }
-private:
-    autoptr<BAS_MAGICARRAY_ImplBase<T> > impl;
-};
-
-template<typename T>
-class BAS_MAGICARRAY_ImplSTATIC: public BAS_MAGICARRAY_ImplBase<T>
-{
-public:
-    BAS_MAGICARRAY_ImplSTATIC(T* d, unsigned n)
-        : data(d), num_dims(n), dims(n) { }
-    void InitDims(va_list ap);
-public:
-    virtual T& Index(unsigned numdims, va_list ap);
-    virtual const T& Index(unsigned numdims, va_list ap) const;
-
-    virtual void Redim(unsigned, va_list)
-        { B_ERROR(10); /* duplicate definition */ }
-    virtual void Erase();
-    virtual long Lbound(unsigned dimindex=1) const;
-    virtual long Ubound(unsigned dimindex=1) const;
-protected:
-    unsigned Volume() const;
-protected:
-    T* data;
-    unsigned num_dims;
-    std::vector<std::pair<int/*begin*/, unsigned/*dim*/> > dims;
-};
-
-template<typename T, unsigned Ndims>
-class BAS_MAGICARRAY_ImplDYNAMIC: public BAS_MAGICARRAY_ImplBase<T>
-{
-public:
-    BAS_MAGICARRAY_ImplDYNAMIC(BAS_DYNARRAY<T,Ndims>& d)
-        : data(d) { }
-
-    virtual T& Index(unsigned numdims, va_list ap)
+    BAS_MAGICARRAY(BAS_DYNARRAY<T,numdims>& data)
+        : impl( std::make_shared<DynWrapper<numdims>> (data) )
     {
-        return data.DoIndex(numdims, ap);
     }
-    virtual const T& Index(unsigned numdims, va_list ap) const
+
+    // Initializing with another magic array:
+    BAS_MAGICARRAY(const BAS_MAGICARRAY<T>& b)
+        : impl(b.impl)
     {
-        return data.DoIndex(numdims, ap);
     }
-    virtual void Redim(unsigned n, va_list ap) { data.DoRedim(n,ap); }
-    virtual void Erase() { data.Erase() ;}
-    virtual long Lbound(unsigned dimindex=1) const { return data.Lbound(dimindex); }
-    virtual long Ubound(unsigned dimindex=1) const { return data.Ubound(dimindex); }
+
+    T& Index(std::initializer_list<long>&& indexes)
+    {
+        return impl->Index( std::move(indexes) );
+    }
+
+    const T& Index(std::initializer_list<long>&& indexes) const
+    {
+        return impl->Index( std::move(indexes) );
+    }
+
+    void Erase()                     { impl->Erase(); }
+    int Lbound(int dimindex=1) const { return impl->Lbound(dimindex); }
+    int Ubound(int dimindex=1) const { return impl->Ubound(dimindex); }
+
+    // REDIM is not permitted for parameter arrays
+    // void Redim(unsigned numdims, ...);
+
+    BAS_MAGICARRAY<T>& operator=(const BAS_MAGICARRAY<T>&) = delete;
+
 private:
-    BAS_DYNARRAY<T,Ndims>& data;
+    std::shared_ptr<MagicBase> impl;
 };
 
-#include <qblib/magicarray.tcc>
+#endif

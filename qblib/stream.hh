@@ -22,6 +22,7 @@ public:
     virtual ~PrintStreamBase() {}
 
     PrintStreamBase& operator<< (const BAS_INT v);
+    PrintStreamBase& operator<< (const BAS_ULONG v);
     PrintStreamBase& operator<< (const BAS_LNG v);
     PrintStreamBase& operator<< (const BAS_SGN v);
     PrintStreamBase& operator<< (const BAS_DBL v);
@@ -29,6 +30,10 @@ public:
     PrintStreamBase& operator<< (const long long int v);
     PrintStreamBase& operator<< (const char* v);
     PrintStreamBase& operator<< (const char v);
+
+    inline PrintStreamBase& operator<< (const BAS_UINT v)  { return *this << (BAS_ULONG)v; }
+    inline PrintStreamBase& operator<< (const BAS_UBYTE v) { return *this << (BAS_INT)v; }
+    inline PrintStreamBase& operator<< (const BAS_BYTE v)  { return *this << (BAS_INT)v; }
 
     PrintStreamBase& operator<< (PrintCRLFtag)    { DoCRLF(); return *this; }
     PrintStreamBase& operator<< (PrintNextTABtag) { DoNextTAB(); return *this; }
@@ -197,9 +202,9 @@ extern void B_StmtCLOSE();
 extern void B_StmtCLOSE(BAS_INT filenumber);
 
 // See stmt_fileopen::Compile()
-extern void B_OPEN(const BAS_STR& filename,BAS_INT filenumber, unsigned mode, unsigned bitmask, BAS_LNG reclen=0);
+extern void B_OPEN(const BAS_STR& filename,BAS_INT filenumber, unsigned mode_bitmask, BAS_LNG reclen=0);
 extern void B_OPEN(const BAS_STR& filename,BAS_INT filenumber, const BAS_STR& mode, unsigned bitmask, BAS_LNG reclen=0);
-extern void B_OPEN(const char* filename,BAS_INT filenumber, unsigned mode, unsigned bitmask, BAS_LNG reclen=0);
+extern void B_OPEN(const char* filename,BAS_INT filenumber, unsigned mode_bitmask, BAS_LNG reclen=0);
 
 extern void B_StmtGET(BAS_INT filenumber, BAS_LNG recnumber=-1);
 extern void B_StmtGET(BAS_INT filenumber, BAS_LNG recnumber, void* target, std::size_t bytes);

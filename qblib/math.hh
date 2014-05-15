@@ -1,3 +1,6 @@
+#ifndef bqtQblibMathHH
+#define bqtQblibMathHH
+
 #include <cmath>
 #include <qblib/basfun.hh>
 
@@ -21,3 +24,5 @@ static inline T B_FuncABS(T n) { return n < 0 ? -n : n; }
 #define B_FuncCLNG BasCLNG
 #define B_FuncCINT BasCINT
 #define B_FuncINT  BasINT
+
+#endif

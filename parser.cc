@@ -135,6 +135,18 @@ namespace
                 bool is_shared,
                 bool is_static)
     {
+/*
+FIXME: Fix this problem:
+    '$STATIC
+    DIM a(1)
+    '$DYNAMIC
+    DIM b(1)
+ a() gets declared dynamic. It can be worked around by
+ adding a colon at the end of the first DIM line,
+ but it's a bug.
+
+*/
+
         if(type && HasTypeSuffix(varname))
         {
             throw InvalidateAction("Type suffix not allowed in DIM..AS");
@@ -1032,7 +1044,9 @@ public:
                     if((tok == SUB || tok == DECLARESUB) && HasTypeSuffix(subname))
                         throw InvalidateAction("Invalid SUB name");
 
-                    if(tk('(').parse(scan) && !tk(')').parse(scan)) /* optional */
+                    if(  (is_declare ? tq('(').parse(scan)
+                                      : tk('(').parse(scan) )
+                    && !tk(')').parse(scan)) /* optional, but mandatory for DECLAREs */
                     {
                         do {
                             SubRoutine::ParamSpec param;
@@ -1076,11 +1090,6 @@ public:
                             params.push_back(param);
                         } while(tk(',').parse(scan));
                         LambdaExpectToken(')', break);
-                    }
-                    else
-                    {
-                        if(is_declare)
-                            throw InvalidateAction("Expected: '('");
                     }
 
                     if(!is_declare && tk(STATIC).parse(scan)) // optional
@@ -2067,7 +2076,7 @@ public:
                         if(tok != WRITE && tk(USING).parse(scan))
                         {
                             LambdaExpectStringExpr((expr), break);
-                            LambdaExpectToken(';', break);
+                            if(!(tk(';') | tk(',')).expected().parse(scan)) break;
                             was_using = ctx.exp_result;
 
                             print_stmt->SetFormat(was_using);

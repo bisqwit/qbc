@@ -224,10 +224,11 @@ static struct VariableDeclarationCompiler
 
                     if(decl_type == Init_Var)
                     {
-                        out << "(empty_struct()";
+                        out << "(";
                         for(std::size_t a=0; a<type.dimensions.size(); ++a)
                         {
-                            out << ", "
+                            if(a) out << ", ";
+                            out
                                 << type.dimensions[a].first
                                 << ','
                                 << type.dimensions[a].second;
@@ -242,7 +243,7 @@ static struct VariableDeclarationCompiler
                 if(decl_type == Param_Const) out << "const ";
                 out << "BAS_MAGICARRAY<" << base.first << ">";
                 if(decl_type == Param_Ref
-                || decl_type == Param_Const) out << "&";
+                || decl_type == Param_Const) out << "&& ";
                 out << (resulting_name=CPP_ARRAY_NAME(base.second));
                 break;
             }
@@ -1199,19 +1200,20 @@ void stmt_fileopen::Compile()
     if(access)
         switch(mode)
         {
-            case RANDOM: std::cout << ",1/*RANDOM*/"; break;
+            case RANDOM: std::cout << ",1/*RANDOM*/*16+"; break;
             default:
             case INPUT:
-            case OUTPUT: std::cout << ",2/*IN/OUT*/"; break;
-            case BINARY: std::cout << ",3/*BINARY*/"; break;
-            case APPEND: std::cout << ",4/*APPEND*/"; break;
+            case OUTPUT: std::cout << ",2/*IN/OUT*/*16+"; break;
+            case BINARY: std::cout << ",3/*BINARY*/*16+"; break;
+            case APPEND: std::cout << ",4/*APPEND*/*16+"; break;
         }
     else
     {
         std::cout << ","; CompileExpr(mode_str);
+        std::cout << ",";
     }
 
-    std::cout << "," << (access + 4*locking);
+    std::cout << (access + 4*locking);
     std::cout << "/*";
         if(access&1) std::cout << "READ ";
         if(access&2) std::cout << "WRITE ";
@@ -1254,18 +1256,21 @@ void stmt_redim::Compile()
     switch(type->arraytype)
     {
         case TypeInfo::NotArray:
-        case TypeInfo::StaticArray: std::cout << "/* REDIM eaten by grue? */\n"; break;
-        case TypeInfo::DynamicArray:
+        case TypeInfo::StaticArray:
+            std::cout << "/* REDIM eaten by grue? */\n";
+            break;
+
         case TypeInfo::ParamArray:
+            std::cout << "FIXME\n"; // FIXME, TODO
+            break;
+
+        case TypeInfo::DynamicArray:
             std::cout << CPP_ARRAY_NAME(base.second);
-            std::cout << ".Redim(" << dimensions.size();
+            std::cout << ".Redim(0,1";
             for(std::size_t a=0; a<dimensions.size(); ++a)
             {
-                std::cout << ", (int)(";
-                CompileExpr(dimensions[a].first, exprdef_cast_to_int);
-                std::cout << "), (int)(";
-                CompileExpr(dimensions[a].second, exprdef_cast_to_int);
-                std::cout << ")";
+                std::cout << ", "; CompileExpr(dimensions[a].first, exprdef_cast_to_int);
+                std::cout << ", "; CompileExpr(dimensions[a].second, exprdef_cast_to_int);
             }
             std::cout << ");\n";
             break;
@@ -1299,7 +1304,7 @@ void stmt_erase::Compile()
                     std::cout << "[0]";
                 }
                 std::cout << ";\nfor(std::size_t E_0=0; E_0 < " << size << "; ++E_0)"
-                             "\n\tE_0p[E_0] = " << base.first << "(); }\n";
+                             "\n\tE_0p[E_0] = " << base.first << "{}; }\n";
             }
             else
             {
@@ -1312,7 +1317,7 @@ void stmt_erase::Compile()
                 std::cout << CPP_ARRAY_NAME(base.second);
                 for(std::size_t a=0; a<type->dimensions.size(); ++a)
                     std::cout << "[E_" << a << ']';
-                std::cout << " = " << base.first << "();\n";
+                std::cout << " = " << base.first << "{};\n";
             }
             break;
         }
@@ -1349,73 +1354,10 @@ static void CompileFunctionCall
         {
             fprintf(stderr, "Error: Type of parameter %u of function %s is undefined\n", (unsigned)a, functionname.c_str());
         }
-        else if(paramdefs[a].type->arraytype == TypeInfo::ParamArray)
-        {
-            if(expr_var* v = dynamic_cast<expr_var*>(&*params[a]))
-                if(v->isarray())
-                {
-                    const TypeInfo& vtype = *v->GetType();
-
-                    if(vtype.arraytype == TypeInfo::ParamArray)
-                    {
-                        /* Param array does not need special care
-                         * when the source is also a param array
-                         */
-                        continue;
-                    }
-
-                    /* It's not a var, so it's a temporary then. */
-                    if(!has_temps)
-                    {
-                        has_temps = true;
-                        if(is_statement)
-                            std::cout << "{";
-                        else
-                            std::cout << "({\n"; // GCC extension: statement expressions
-                    }
-
-                    static unsigned RefCounter=0;
-                    std::string TempName = "A_" + std::to_string(RefCounter++);
-
-                    CompileVarDeclaration(std::cout, TempName,
-                                          paramdefs[a].type,
-                                          Param_Copy);
-                    temps[a].first  = true;
-                    temps[a].second = CompileVarDeclaration.resulting_name;
-
-                    std::cout << '(';
-
-                    switch(vtype.arraytype)
-                    {
-                        case TypeInfo::NotArray: goto eek;
-                        case TypeInfo::StaticArray:
-                        {
-                            std::cout << "&";
-                            CompileExpr(params[a], exprdef_nothingparticular);
-                            for(std::size_t a=0; a<vtype.dimensions.size(); ++a)
-                                std::cout << "[0]";
-
-                            std::cout << ", " << vtype.dimensions.size();
-                            for(std::size_t a=0; a<vtype.dimensions.size(); ++a)
-                                std::cout << ", " << vtype.dimensions[a].first
-                                          << ','  << vtype.dimensions[a].second;
-                            break;
-                        }
-                        case TypeInfo::DynamicArray:
-                        case TypeInfo::ParamArray:
-                            CompileExpr(params[a], exprdef_nothingparticular);
-                            break;
-                    }
-                    std::cout << ");\n";
-
-                    continue;
-                }
-        eek:
-            fprintf(stderr, "Error: Attempt to pass a non-array to a function that expects array\n");
-        }
 
         if(paramdefs[a].passconvention != SubRoutine::ParamSpec::ByVal
-        && paramdefs[a].was_modified)
+        && paramdefs[a].was_modified
+        && paramdefs[a].type->arraytype != TypeInfo::ParamArray)
         {
             /* Check if the parameter to be passed is a temporary. */
             /* If it is, a temporary holder needs to be constructed. */
@@ -1463,6 +1405,44 @@ static void CompileFunctionCall
     for(std::size_t a=0; a<params.size(); ++a)
     {
         if(a) std::cout << ", ";
+
+        expr_var* v = dynamic_cast<expr_var*>(&*params[a]);
+        if(paramdefs[a].type->arraytype == TypeInfo::ParamArray && v->isarray())
+        {
+            const TypeInfo& vtype = *v->GetType();
+            switch(vtype.arraytype)
+            {
+                case TypeInfo::NotArray:
+                {
+                    fprintf(stderr, "Error: Attempt to pass a non-array to a function that expects array\n");
+                    break;
+                }
+                case TypeInfo::StaticArray:
+                {
+                    const auto base = GetTypeBaseNames(*paramdefs[a].type, "");
+                    std::cout << "BAS_MAGICARRAY<" << base.first << ">(";
+                    std::cout << "&";
+                    CompileExpr(params[a], exprdef_nothingparticular);
+                    for(std::size_t a=0; a<vtype.dimensions.size(); ++a)
+                        std::cout << "[0]";
+                    std::cout << ", BAS_MAGICARRAY_SIZETAG<" << vtype.dimensions.size() << ">()";
+                    for(std::size_t a=0; a<vtype.dimensions.size(); ++a)
+                        std::cout << ", " << vtype.dimensions[a].first
+                                  << ','  << vtype.dimensions[a].second;
+                    std::cout << ")";
+                    continue;
+                }
+
+                case TypeInfo::ParamArray:
+                    /* Param array does not need special care
+                     * when the source is also a param array
+                     */
+
+                    // Note: QuickBASIC does not support this!
+                    // TODO: Check whether we do either.
+                    break;
+            }
+        }
 
         if(temps[a].first)
             std::cout << temps[a].second;
@@ -1911,9 +1891,31 @@ DoParams:
             && p1s && p1s->get().size() >= 1)
                 { std::cout << "std::string(" << p0n->get_i() << ", char(" << (int)p1s->get()[0] << "))"; return; }
             break;
+        case ASC:
+            if(expr_builtin_string* es = dynamic_cast<expr_builtin_string*>(&*params[0]))
+                if(es->GetToken() == MID_S)
+                {
+                    // Check if the third parameter of MID_S is a constant 1
+                    expr_number* p3n = dynamic_cast<expr_number*>(&*es->GetParam(2));
+                    if(p3n && p3n->get_i() == 1)
+                    {
+                        // Change this function into an ASCMID.
+                        std::vector<exprp> plist;
+                        plist.push_back(es->GetParam(0));
+                        plist.push_back(es->GetParam(1));
+                        std::vector<SubRoutine::ParamSpec> paramdefs
+                            = CreateParamDefsFromPattern("SN", plist);
+                        CompileFunctionCall(
+                            "B_ASC_MID",
+                            plist,
+                            paramdefs,
+                            false
+                        );
+                        return;
+                    }
+                }
         default: ;
     }
-
 
     std::vector<exprp> plist = params;
     std::vector<SubRoutine::ParamSpec> paramdefs
@@ -2034,6 +2036,7 @@ void expr_var::Compile(ExprCompileDefs defs)
         case TypeInfo::NotArray:
             std::cout << base.second;
             break;
+
         case TypeInfo::StaticArray:
             std::cout << CPP_ARRAY_NAME(base.second);
             for(std::size_t a=0; a<indexes.size(); ++a)
@@ -2050,18 +2053,32 @@ void expr_var::Compile(ExprCompileDefs defs)
                 std::cout << ']';
             }
             break;
+
         case TypeInfo::DynamicArray:
+            std::cout << CPP_ARRAY_NAME(base.second);
+            if(!array_as_whole)
+            {
+                std::cout << ".Index(0";
+                for(std::size_t a=0; a<indexes.size(); ++a)
+                {
+                    std::cout << ',' << a << ',';
+                    CompileExpr(indexes[a], exprdef_cast_to_int);
+                }
+                std::cout << ')';
+            }
+            break;
+
         case TypeInfo::ParamArray:
             std::cout << CPP_ARRAY_NAME(base.second);
             if(!array_as_whole)
             {
-                std::cout << ".Index(" << indexes.size();
+                std::cout << ".Index( {";
                 for(std::size_t a=0; a<indexes.size(); ++a)
                 {
-                    std::cout << ", ";
+                    if(a) std::cout << ", ";
                     CompileExpr(indexes[a], exprdef_cast_to_int);
                 }
-                std::cout << ')';
+                std::cout << "} )";
             }
             break;
     }

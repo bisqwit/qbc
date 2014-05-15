@@ -60,8 +60,8 @@ ARCHFILES=\
 	qblib/ioemu.cc qblib/ioemu.hh \
 	qblib/gosub.cc qblib/gosub.hh \
 	qblib/gfx.cc qblib/gfx.hh qblib/gfx.tcc \
-	qblib/dynarray.hh qblib/dynarray.tcc \
-	qblib/magicarray.hh qblib/magicarray.tcc \
+	qblib/dynarray.hh \
+	qblib/magicarray.hh \
 	qblib/bstringfun.cc qblib/bstringfun.hh \
 	qblib/rand.cc qblib/rand.hh \
 	qblib/time.cc qblib/time.hh \

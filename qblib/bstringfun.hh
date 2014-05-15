@@ -26,7 +26,8 @@ const BAS_STR B_FuncHEX_S(BAS_INT i);
 const BAS_STR B_FuncHEX_S(BAS_BYTE i);
 
 BAS_INT B_FuncASC(const BAS_STR& s);
-
+BAS_INT B_ASC_MID(const BAS_STR& s, int offset);   // ASC(MID$(s, offset, 1))          (optimization )
+void B_StmtASC(BAS_STR& s, int offset, int value); // MID$(s, offset, 1) = CHR$(value) (qb64 extension)
 
 int B_FuncINSTR(         const std::string& haystack, const std::string& needle);
 int B_FuncINSTR(int pos, const std::string& haystack, const std::string& needle);

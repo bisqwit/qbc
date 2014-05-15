@@ -6,7 +6,7 @@
  *     - You could not nest switch-cases.
  */
 
-extern std::vector<void*> GosubStack;
+extern std::vector<void*> GosubStack; // used by B_CLEAR() in exec.cc
 
 void B_GOSUB_Push(void* label);
 void* B_GOSUB_Pop();

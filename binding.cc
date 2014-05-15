@@ -587,12 +587,12 @@ private:
 
                 VarContext ctx = FindVariableFromScope(name, var->isarray());
 
-                dprintf(dp_param_tracking, "Write into '%s'%s\n", name.c_str(),
-                    write_target.is_maybe() ? " (maybe)" : "");
+                //dprintf(dp_param_tracking, "Write into '%s'%s\n", name.c_str(),
+                //    write_target.is_maybe() ? " (maybe)" : "");
 
                 if(!ctx)
                 {
-                    dprintf(dp_param_tracking, "- Just what is '%s' anyway?\n", name.c_str());
+                    //dprintf(dp_param_tracking, "- Just what is '%s' anyway?\n", name.c_str());
                 }
                 else
                 {
@@ -602,14 +602,14 @@ private:
 
                         if(write_target.is_maybe())
                         {
-                            dprintf(dp_param_tracking, "- Param %u passed to %p[%u]\n", a,
-                                &*callee_func, callee_param);
+                            //dprintf(dp_param_tracking, "- Param %u passed to %p[%u]\n", a,
+                            //    &*callee_func, callee_param);
                             std::pair<SubFuncP, unsigned> data(callee_func, callee_param);
                             report->report[a].PassedAsParam.insert(data);
                         }
                         else
                         {
-                            dprintf(dp_param_tracking, "- Param %u written to\n", a);
+                            //dprintf(dp_param_tracking, "- Param %u written to\n", a);
                             report->report[a].AssignedTo = true;
                         }
                     }

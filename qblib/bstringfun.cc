@@ -25,8 +25,7 @@ const BAS_STR B_FuncSPACE_S(long n)
 const BAS_STR B_FuncCHR_S(long n)
 {
     if(n < 0 || n > 255) B_ERROR(5); // illegal function call
-    char c = n;
-    return std::string(&c, &c+1);
+    return std::string( std::size_t(1), char(n) );
 }
 
 const BAS_STR B_FuncSTR_S(BAS_DBL d)   { return BasSTRs(d); }
@@ -64,4 +63,19 @@ int B_FuncINSTR(int pos, const std::string& haystack, const std::string& needle)
     if(p == haystack.npos)
         return needle.empty() && pos <= haystack.size() ? pos : 0;
     return p+1;
+}
+
+BAS_INT B_ASC_MID(const BAS_STR& s, int offset)
+{
+    std::size_t p = offset-1; // produces unsigned
+    if(p >= s.size()) B_ERROR(5); // illegal function call
+    return (unsigned char) s [ p ];
+}
+
+void B_StmtASC(BAS_STR& s, int offset, int n)
+{
+    std::size_t p = offset-1; // produces unsigned
+    if(p >= s.size()) B_ERROR(5); // illegal function call
+    if(n < 0 || n > 255) B_ERROR(5); // illegal function call
+    s[p] = (char)n;
 }

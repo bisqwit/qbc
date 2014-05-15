@@ -3,19 +3,23 @@
 
 PrintStreamBase& PrintStreamBase::operator<< (const BAS_INT v)
 {
-    std::stringstream tmp; tmp << v; WriteWithFitCheck(tmp.str()); return *this;
+    WriteWithFitCheck( std::to_string(v) ); return *this;
 }
 PrintStreamBase& PrintStreamBase::operator<< (const BAS_LNG v)
 {
-    std::stringstream tmp; tmp << v; WriteWithFitCheck(tmp.str()); return *this;
+    WriteWithFitCheck( std::to_string(v) ); return *this;
+}
+PrintStreamBase& PrintStreamBase::operator<< (const BAS_ULONG v)
+{
+    WriteWithFitCheck( std::to_string(v) ); return *this;
 }
 PrintStreamBase& PrintStreamBase::operator<< (const BAS_SGN v)
 {
-    std::stringstream tmp; tmp << v; WriteWithFitCheck(tmp.str()); return *this;
+    WriteWithFitCheck( std::to_string(v) ); return *this;
 }
 PrintStreamBase& PrintStreamBase::operator<< (const BAS_DBL v)
 {
-    std::stringstream tmp; tmp << v; WriteWithFitCheck(tmp.str()); return *this;
+    WriteWithFitCheck( std::to_string(v) ); return *this;
 }
 PrintStreamBase& PrintStreamBase::operator<< (const BAS_STR& v)
 {
@@ -23,7 +27,7 @@ PrintStreamBase& PrintStreamBase::operator<< (const BAS_STR& v)
 }
 PrintStreamBase& PrintStreamBase::operator<< (const long long int v)
 {
-    return (*this) << (BAS_DBL)v;
+    WriteWithFitCheck( std::to_string(v) ); return *this;
 }
 
 PrintStreamBase& PrintStreamBase::operator<< (const char* v)

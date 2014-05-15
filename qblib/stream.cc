@@ -368,21 +368,24 @@ void B_StmtCLOSE(BAS_INT filenumber)
     fdmap.erase(i);
 }
 
-void B_OPEN(const BAS_STR& filename,BAS_INT filenumber,  unsigned mode, unsigned bitmask, BAS_LNG reclen)
+void B_OPEN(const BAS_STR& filename,BAS_INT filenumber,  unsigned mode_bitmask, BAS_LNG reclen)
 {
-    B_OPEN(filename.c_str(), filenumber, mode, bitmask, reclen);
+    B_OPEN(filename.c_str(), filenumber, mode_bitmask, reclen);
 }
 
-void B_OPEN(const char* filename, BAS_INT filenumber,  unsigned mode, unsigned bitmask, BAS_LNG reclen)
+void B_OPEN(const char* filename, BAS_INT filenumber,  unsigned mode_bitmask, BAS_LNG reclen)
 {
     if(fdmap.find(filenumber) != fdmap.end()) B_ERROR(55); // file already open
     if(reclen < 0) B_ERROR(63); // bad record length
-    if(mode < 1 || mode > 4 || (bitmask&3) == 0) B_ERROR(54); // bad file mode
 
-    bool access_read  = bitmask&1;
-    bool access_write = bitmask&2;
-    bool lock_read    = bitmask&4;
-    bool lock_write   = bitmask&8;
+    unsigned mode    = mode_bitmask >> 4;
+
+    if(mode < 1 || mode > 4 || (mode_bitmask&3) == 0) B_ERROR(54); // bad file mode
+
+    bool access_read  = mode_bitmask&1;
+    bool access_write = mode_bitmask&2;
+    bool lock_read    = mode_bitmask&4;
+    bool lock_write   = mode_bitmask&8;
 
     // modes:
     //   1=RANDOM
@@ -422,11 +425,11 @@ void B_OPEN(const BAS_STR& filename,BAS_INT filenumber, const BAS_STR& mode, uns
     if(mode.size() == 1)
         switch(mode[0])
         {
-            case 'O': B_OPEN(filename,filenumber, 2, bitmask|2, reclen); return;
-            case 'I': B_OPEN(filename,filenumber, 2, bitmask|1, reclen); return;
-            case 'R': B_OPEN(filename,filenumber, 1, bitmask|3, reclen); return;
-            case 'B': B_OPEN(filename,filenumber, 3, bitmask|3, reclen); return;
-            case 'A': B_OPEN(filename,filenumber, 4, bitmask|2, reclen); return;
+            case 'O': B_OPEN(filename,filenumber, (2 << 4) + (bitmask|2), reclen); return;
+            case 'I': B_OPEN(filename,filenumber, (2 << 4) + (bitmask|1), reclen); return;
+            case 'R': B_OPEN(filename,filenumber, (1 << 4) + (bitmask|3), reclen); return;
+            case 'B': B_OPEN(filename,filenumber, (3 << 4) + (bitmask|3), reclen); return;
+            case 'A': B_OPEN(filename,filenumber, (4 << 4) + (bitmask|2), reclen); return;
         }
     B_ERROR(54); // bad file mode
 }
