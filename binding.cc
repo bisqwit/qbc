@@ -26,7 +26,6 @@ void SetDefVarType(char begin, char end, char type)
 
     if(begin > end) { std::swap(begin, end); }
 
-    /* TODO */
     fprintf(stderr, "DEF-%c characters %c-%c\n", type, begin, end);
 
     while(begin<=end)
@@ -502,7 +501,7 @@ SubFuncP DefineSubFunc(bool is_declare,
         if(!returntype != !sub->returntype
         || (returntype && *sub->returntype  != *returntype))
         {
-            fprintf(stderr, "Return type not matching\n");
+            dprintf(dp_errors, "Error: Return type not matching\n");
             return 0;
         }
 
@@ -513,23 +512,23 @@ SubFuncP DefineSubFunc(bool is_declare,
             && params[a].passconvention != SubRoutine::ParamSpec::ByRef)
             {
                 // If BYVAL was used in DECLARE but omitted in SUB, we allow that.
-                fprintf(stderr, "Param %u: Passing convention does not match?\n", (unsigned)a);
+                dprintf(dp_errors, "Error: Param %u: Passing convention does not match?\n", (unsigned)a);
                 return 0;
             }
             if(!params[a].type)
             {
-                fprintf(stderr, "Param %u: No type?\n", (unsigned)a);
+                dprintf(dp_errors, "Error: Param %u: No type?\n", (unsigned)a);
                 return 0;
             }
 
             if(!sub->params[a].type)
             {
-                fprintf(stderr, "Param %u refined as %s\n", (unsigned)a, params[a].type->Dump().c_str());
+                dprintf(dp_errors, "Error: Param %u refined as %s\n", (unsigned)a, params[a].type->Dump().c_str());
                 sub->params[a].type = params[a].type;
             }
             else if(*params[a].type != *sub->params[a].type)
             {
-                fprintf(stderr, "Param %u: Type mismatch? (%s vs %s)\n", (unsigned)a,
+                dprintf(dp_errors, "Error: Param %u: Type mismatch? (%s vs %s)\n", (unsigned)a,
                     sub->params[a].type->Dump().c_str(),
                     params[a].type->Dump().c_str());
                 return 0;
@@ -545,7 +544,7 @@ SubFuncP DefineSubFunc(bool is_declare,
 
         if(!first_def && oldname != sub->params[a].name)
         {
-            fprintf(stderr, "Warning: Param %u name changed from %s to %s\n",
+            dprintf(dp_warnings, "Warning: Param %u name changed from %s to %s\n",
                 (unsigned)a,
                 oldname.c_str(),
                 sub->params[a].name.c_str());
@@ -655,7 +654,7 @@ void EnterSubFuncScope(const std::string& name, bool everything_is_shared)
     ScopeP rootscope = GetRootScope();
     assert(&*GetCurrentScope() == &*rootscope);
 
-    fprintf(stderr, "Enter sub '%s' (%s)\n", name.c_str(), basename.c_str());
+    dprintf(dp_rulecomego, "Enter sub '%s' (%s)\n", name.c_str(), basename.c_str());
 
     TypeFlagSet& typeset = rootscope->usage[basename];
     assert(typeset.is_subroutine);
@@ -682,7 +681,7 @@ void EnterSubFuncScope(const std::string& name, bool everything_is_shared)
                 {
                     if(param_names[is_array].find(t.first) != param_names[is_array].end())
                     {
-                        fprintf(stderr, "Global (shared) %s variable '%s' shadowed by parameter by same name\n",
+                        dprintf(dp_warnings, "Global (shared) %s variable '%s' shadowed by parameter by same name\n",
                             is_array ? "array" : "scalar",
                             t.first.c_str());
                         continue;
@@ -718,7 +717,7 @@ void ExitSubFuncScope(const std::string& name, stmtp code)
     assert(&*curscope != &*rootscope);
     assert(basename == CurrentSubBaseName);
 
-    fprintf(stderr, "Exiting sub '%s' (%s)\n", name.c_str(), basename.c_str());
+    dprintf(dp_rulecomego, "Exiting sub '%s' (%s)\n", name.c_str(), basename.c_str());
 
     assert(rootscope->subroutines.find(basename) != rootscope->subroutines.end());
     assert(rootscope->subroutines[basename]);
@@ -751,12 +750,12 @@ try_finding_again:
             {
                 if(is_array)
                 {
-                    fprintf(stderr, "Imports global array '%s'\n", name.c_str());
+                    dprintf(dp_declare, "Imports global array '%s'\n", name.c_str());
                     CurrentScope->usage[name].is_global_array = true;
                 }
                 else
                 {
-                    fprintf(stderr, "Imports global scalar '%s'\n", name.c_str());
+                    dprintf(dp_declare, "Imports global scalar '%s'\n", name.c_str());
                     CurrentScope->usage[name].is_global_scalar = true;
                 }
                 found = true;
@@ -768,7 +767,7 @@ try_finding_again:
     {
         if(!implicitly_defined)
         {
-            fprintf(stderr, "Warning: Could not find SHARED %s variable by name '%s', type '%s'... Defining!\n",
+            dprintf(dp_warnings, "Warning: Could not find SHARED %s variable by name '%s', type '%s'... Defining!\n",
                 is_array ? "array" : "scalar", name.c_str(),
                 type->Dump().c_str());
 
@@ -787,7 +786,7 @@ try_finding_again:
             goto try_finding_again;
         }
 
-        fprintf(stderr, "Error: Could not find SHARED %s variable by name '%s', type '%s'!\n",
+        dprintf(dp_errors, "Error: Could not find SHARED %s variable by name '%s', type '%s'!\n",
                 is_array ? "array" : "scalar", name.c_str(), type->Dump().c_str());
     }
 }

@@ -101,8 +101,8 @@ public:
     {
         EnterContext() ();
 #ifdef PARSER_DEBUG
-        if(pars == 0) fprintf(stderr, "1ST LEVEL NULL??\n");
-        if(*pars == 0) fprintf(stderr, "2ND LEVEL NULL??\n");
+        if(pars == 0) dprintf(dp_errors, "1ST LEVEL NULL??\n");
+        if(*pars == 0) dprintf(dp_errors, "2ND LEVEL NULL??\n");
         const std::string& name = (*pars)->name;
         dprintf(dp_rulecomego, "Entering rule: %s (%s); stack now:\n", name.c_str(),
             typenameof(**pars).c_str());

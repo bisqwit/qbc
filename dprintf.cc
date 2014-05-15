@@ -6,12 +6,14 @@
 
 static const unsigned colors[] =
 {
-    0115,
-    0305,
-    0010,
-    0151,
-    0522,
-    0330
+    0115, // dp_rulecomego
+    0305, // dp_rulematch
+    0010, // dp_lexer
+    0151, // dp_lexer_important
+    0522, // dp_declare
+    0330, // dp_param_tracking
+    0544, // dp_warnings
+    0522, // dp_errors
 };
 
 static double RgbDiff(unsigned rgb1, unsigned rgb2)

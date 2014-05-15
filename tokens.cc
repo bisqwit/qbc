@@ -239,6 +239,8 @@ case WIDTH_LPRINT: return "WIDTH LPRINT";
 case WINDOW: return "WINDOW";
 case WRITE: return "WRITE";
 case XOR: return "XOR";
+case metaDYNAMIC: return "$DYNAMIC";
+case metaSTATIC: return "$STATIC";
 case qb64BYTE: return "_BYTE";
 case qb64DONTBLEND: return "_DONTBLEND";
 case qb64KEYDOWN: return "_KEYDOWN";

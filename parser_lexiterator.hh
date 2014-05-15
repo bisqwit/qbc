@@ -74,7 +74,6 @@ public:
     iterator end()   { return iterator(); }
 
     Lex()
-        : elements(), referrer_list(), minimum(0), supplementable(true)
     {
     }
 
@@ -179,16 +178,50 @@ private:
         }
     }
 
+    /* GetToken() : Gets an actual token from qb.lex.l
+     *
+     * Sets supplementable=true if the file is EOF and further calls to GetToken() are futile.
+     *
+     * Does not change any iterators or stuff.
+     */
     LexResultRec GetToken()
     {
         LexLocation loc = yyGetLocation();
+
+        if(pending_urgent)
+        {
+            pending_urgent = false;
+            T tok = pending_metatoken;
+            pending_metatoken = T();
+            return LexResultRec(loc, tok, yylval);
+        }
+
         T tok = (T)YY_LEXFUNAME();
 #ifdef LEXER_DEBUG
         dprintf(dp_lexer, "Token[%ld]: %s\n",
             (long)(elements.size()+minimum),
             GetTokenName(tok).c_str());
 #endif
-        if(!tok) { supplementable = false; throw EOF; }
+        switch(tok)
+        {
+            case T():
+                supplementable = false;
+                throw EOF;
+
+            case CRLF:
+                if(pending_metatoken)
+                    pending_urgent = true;
+                break;
+
+#if 1 /* Special handling for $STATIC and $DYNAMIC: Delay them after CRLF. */
+            case metaSTATIC:
+            case metaDYNAMIC:
+                pending_metatoken = tok;
+                return GetToken();
+#endif
+            default:;
+        }
+
         return LexResultRec(loc, tok, yylval);
     }
 
@@ -200,6 +233,8 @@ private:
 private:
     std::deque< LexResultRec > elements;
     std::set<iterator*> referrer_list;
-    long minimum;
-    bool supplementable;
+    long minimum        = 0l;
+    bool supplementable = true;
+    T    pending_metatoken = T();
+    bool pending_urgent    = false;
 };

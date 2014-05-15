@@ -1,3 +1,4 @@
 #ifndef B_ERROR_INCLUDED
-#define B_ERROR(n) fprintf(stderr, "Error %d\n", n);
+#include "dprintf.hh"
+#define B_ERROR(n) dprintf(dp_errors, "Internal Error %d\n", n);
 #endif

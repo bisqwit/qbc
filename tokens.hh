@@ -474,6 +474,8 @@ enum QBtoken
     WINDOW,
     WRITE,
     XOR,
+    metaDYNAMIC,
+    metaSTATIC,
     qb64BYTE,
     qb64DONTBLEND,
     qb64KEYDOWN,

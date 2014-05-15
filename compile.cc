@@ -8,6 +8,7 @@
 #include "binding.hh"
 #include "basfun.hh"
 #include "tristate"
+#include "dprintf.hh"
 
 #define CPP_SUBFUNC_NAME(x) (std::string(x)+"_f")
 #define CPP_MEMBER_NAME(x) (std::string(x))
@@ -195,7 +196,7 @@ static struct VariableDeclarationCompiler
                     out << base.first << ' ';
                     if(decl_type == Param_Copy)
                     {
-                        fprintf(stderr, "Warning: BYVAL Array parameters not supported\n");
+                        dprintf(dp_warnings, "Warning: BYVAL Array parameters not supported\n");
                     }
                     out << (resulting_name=CPP_ARRAY_NAME(base.second));
                     for(std::size_t a=0; a<type.dimensions.size(); ++a)
@@ -410,7 +411,7 @@ static const std::string GenerateLabelName(const std::string& lab)
     const Scope& scope = *GetCurrentScope();
     if(scope.labels.find(lab) == scope.labels.end())
     {
-        fprintf(stderr, "Error: Label not defined in current scope\n");
+        dprintf(dp_errors, "Error:  Label not defined in current scope\n");
         return "L??";
     }
 
@@ -461,7 +462,7 @@ static void VerifyLabels(const Scope& scope)
     for(const auto& l: scope.labels)
     {
         if(!l.second.defined)
-            fprintf(stderr, "Error: Label %s not defined\n", l.first.c_str());
+            dprintf(dp_errors, "Error:  Label %s not defined\n", l.first.c_str());
     }
 }
 
@@ -558,7 +559,7 @@ void Compile(stmtp main_codep,
 
         if(!&*subscope)
         {
-            fprintf(stderr, "Error: SUB %s scope missing\n",
+            dprintf(dp_errors, "Error:  SUB %s scope missing\n",
                 s.first.c_str());
             continue;
         }
@@ -1247,7 +1248,7 @@ void stmt_redim::Compile()
     const std::string& name = v->getname();
 
     VarContext ctx = FindVariableFromScope(name, true);
-    if(!ctx) fprintf(stderr, "Error: Cannot find definition of '%s'\n", name.c_str());
+    if(!ctx) dprintf(dp_errors, "Error:  Cannot find definition of '%s'\n", name.c_str());
     TypeP type = ctx.info->type;
 
     std::pair<std::string, std::string>
@@ -1284,7 +1285,7 @@ void stmt_erase::Compile()
     std::pair<std::string, std::string>
         base = GetTypeBaseNames(*v->GetType(), BasUCASE(StripTypeSuffix(name)));
     VarContext ctx = FindVariableFromScope(name, true);
-    if(!ctx) fprintf(stderr, "Error: Cannot find definition of '%s'\n", name.c_str());
+    if(!ctx) dprintf(dp_errors, "Error: Cannot find definition of '%s'\n", name.c_str());
     TypeP type = ctx.info->type;
     switch(type->arraytype)
     {
@@ -1352,7 +1353,7 @@ static void CompileFunctionCall
         /* If the parameter needs to be passed by reference */
         if(!paramdefs[a].type)
         {
-            fprintf(stderr, "Error: Type of parameter %u of function %s is undefined\n", (unsigned)a, functionname.c_str());
+            dprintf(dp_errors, "Error: Type of parameter %u of function %s is undefined\n", (unsigned)a, functionname.c_str());
         }
 
         if(paramdefs[a].passconvention != SubRoutine::ParamSpec::ByVal
@@ -1414,7 +1415,7 @@ static void CompileFunctionCall
             {
                 case TypeInfo::NotArray:
                 {
-                    fprintf(stderr, "Error: Attempt to pass a non-array to a function that expects array\n");
+                    dprintf(dp_errors, "Error: Attempt to pass a non-array to a function that expects array\n");
                     break;
                 }
                 case TypeInfo::StaticArray:
@@ -1477,7 +1478,7 @@ static const std::vector<SubRoutine::ParamSpec>
             if(params[paramno]) \
                 paramdefs[paramno].type = params[paramno]->GetType(); \
             else \
-                fprintf(stderr, "Warning: param %u is empty\n", paramno); \
+                dprintf(dp_warnings, "Warning: param %u is empty\n", paramno); \
             } while(0)
         #define SetByVal() do { \
             paramdefs[paramno].was_modified = false; \
@@ -1528,7 +1529,7 @@ static const std::vector<SubRoutine::ParamSpec>
             case 'l':
                 assert(!"Label params should only occur in stmt_labelref");
             default:
-                fprintf(stderr, "Internal Error: pattern '%s': unknown char '%c'\n", pattern.c_str(), *defs);
+                dprintf(dp_errors, "Internal Error: pattern '%s': unknown char '%c'\n", pattern.c_str(), *defs);
         }
 
         #undef EP
@@ -1559,7 +1560,7 @@ void stmt_lib_stmt::Compile()
         case FIELD: funcname = "B_StmtFIELD"; goto DoParams;
 
         default:
-            fprintf(stderr, "Internal Error: Unknown stmt_lib_stmt token: %s\n", GetTokenName(token).c_str());
+            dprintf(dp_errors, "Internal Error: Unknown stmt_lib_stmt token: %s\n", GetTokenName(token).c_str());
             assert(!"unknown stmt_lib_stmt token");
     }
     return;
@@ -1830,7 +1831,7 @@ void expr_userfun::Compile(ExprCompileDefs defs, bool is_statement)
     SubFuncP subp = FindSubFunc(basename);
     if(!subp)
     {
-        fprintf(stderr, "Error: Sub/Func %s (%s) not found\n", name.c_str(), basename.c_str());
+        dprintf(dp_errors, "Error: Sub/Func %s (%s) not found\n", name.c_str(), basename.c_str());
         return;
     }
     SubRoutine& sub = *subp;
@@ -1838,7 +1839,7 @@ void expr_userfun::Compile(ExprCompileDefs defs, bool is_statement)
 
     if(params.size() != paramdefs.size())
     {
-        fprintf(stderr, "Error: Function %s is given %u arguments, expects only %u\n",
+        dprintf(dp_errors, "Error: Function %s is given %u arguments, expects only %u\n",
             name.c_str(), (unsigned)params.size(), (unsigned)paramdefs.size());
         return;
     }
@@ -1866,7 +1867,7 @@ static void TranslateBuiltinFunc(
 #include "libdata-expr_string.inc"
 
         default:
-            fprintf(stderr, "Internal Error: Unknown expr token: %s\n", GetTokenName(token).c_str());
+            dprintf(dp_errors, "Internal Error: Unknown expr token: %s\n", GetTokenName(token).c_str());
             assert(!"unknown expr token");
     }
     return;
@@ -1947,12 +1948,12 @@ void expr_lubound::Compile(ExprCompileDefs defs)
     const char* bname = kind_u?"Ubound":"Lbound";
 
     expr_var* v = dynamic_cast<expr_var*>(&*var);
-    if(!v) { ae:fprintf(stderr, "Error: %s must only be used on arrays\n",fname); return; }
+    if(!v) { ae:dprintf(dp_errors, "Error: %s must only be used on arrays\n",fname); return; }
     if(!v->isarray()) goto ae;
 
     const std::string& name = v->getname();
     VarContext ctx = FindVariableFromScope(name, true);
-    if(!ctx) fprintf(stderr, "Error: Cannot find definition of '%s'\n", name.c_str());
+    if(!ctx) dprintf(dp_errors, "Error: Cannot find definition of '%s'\n", name.c_str());
     TypeP type = ctx.info->type;
 
     switch(type->arraytype)
@@ -1964,7 +1965,7 @@ void expr_lubound::Compile(ExprCompileDefs defs)
             {
                 long index = e->get_i();
                 if(index < 1 || index > type->dimensions.size())
-                    fprintf(stderr, "Error: Array subscript out of range\n");
+                    dprintf(dp_errors, "Error: Array subscript out of range\n");
                 else
                     CompileExpr(new expr_number(
                         type->dimensions[index-1].first
@@ -2017,7 +2018,7 @@ void expr_var::Compile(ExprCompileDefs defs)
         VarContext ctx = FindVariableFromScope(name, isarray());
         if(!ctx)
         {
-            fprintf(stderr, "Error: Cannot find definition of '%s'\n", name.c_str());
+            dprintf(dp_errors, "Error: Cannot find definition of '%s'\n", name.c_str());
         }
         assert(ctx);
         assert(ctx.info);

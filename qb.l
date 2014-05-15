@@ -8,6 +8,7 @@
 
 %x STATE_DEFCMD
 %x STATE_COMMENT
+%x STATE_COMMENT_NOTMETA
 %x STATE_INCLUDE
 %x STATE_DATA
 
@@ -21,6 +22,8 @@
 #include "stringfun.hh"
 #include "binding.hh"
 #include "lexer.hh"
+
+#include "dprintf.hh"
 
 LexerResult yylval;
 static QBtoken prev_return = CRLF;
@@ -86,7 +89,7 @@ void yyerror(const std::string& msg)
 }
 void yyerror(const std::string& msg, const LexLocation& loc)
 {
-    fprintf(stderr, "\n%s: Error: %s\n", loc.stringify().c_str(), msg.c_str());
+    dprintf(dp_errors, "\n%s: Error: %s\n", loc.stringify().c_str(), msg.c_str());
 }
 
 static char cur_deftype = '!';
@@ -158,23 +161,22 @@ REM      { if(prev_return != COLONCHAR && prev_return != CRLF && prev_return != 
 \'       { BEGIN(STATE_COMMENT); }
 
 <STATE_COMMENT>{
-  \$DYNAMIC {
-    SetMetaDynamic();
-    /* Don't return anything */
-  }
-  \$STATIC {
-    SetMetaStatic();
-    /* Don't return anything */
-  }
+  \$DYNAMIC       Return metaDYNAMIC;
+  \$STATIC        Return metaSTATIC;
   \$INCLUDE:\ *\' BEGIN(STATE_INCLUDE);
   \n+             BEGIN(INITIAL); Return CRLF;
-  [^$\n]+   /* Ignore longest possible blobs until $ */
+  [ \t]+	  /* ignore spaces */
+  .		  BEGIN(STATE_COMMENT_NOTMETA); /* anything else: meta-statements no longer recognized */
+}
+<STATE_COMMENT_NOTMETA>{
+  \n+       BEGIN(INITIAL); Return CRLF;
+  [^\n]+    /* Ignore longest possible blobs until newline */
   .         /* Ignore other   */
 }
 
 <STATE_INCLUDE>{
   [^'\n]* {
-    fprintf(stderr, "Meta $INCLUDE: '%s'\n", yytext);
+    dprintf(dp_lexer, "Meta $INCLUDE: '%s'\n", yytext);
     {
       current_context.state = YY_CURRENT_BUFFER;
       current_context.fp    = yyin;
@@ -191,7 +193,7 @@ REM      { if(prev_return != COLONCHAR && prev_return != CRLF && prev_return != 
       BEGIN(INITIAL);
     }
   }
-  \'        BEGIN(STATE_COMMENT);
+  \'        BEGIN(STATE_COMMENT_NOTMETA);
 }
 
 	/* Logical operators */

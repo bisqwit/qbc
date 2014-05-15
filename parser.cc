@@ -685,7 +685,7 @@ public:
         /* THE MAIN RULE */
 
         /* Parse long statements */
-        while(!scan.eof() && longstatement.parse(scan));
+        while(!scan.eof() && longstatement.parse(scan)) {}
 
         /* Check what was left over. */
         while(!scan.eof())
@@ -761,8 +761,7 @@ public:
     autofilenum = LambdaParser(
         [this] (scanner_t& scan) -> bool
         {
-            if(tk(FILENUM).parse(scan))
-                { DoNumber(scan); return true; }
+            if(tk(FILENUM).parse(scan)) { DoNumber(scan); return true; }
             LambdaExpectNumExpr(expr, return false);
             return true;
         }, "file number");
@@ -775,7 +774,7 @@ public:
             if(tok == IDENTIFIER)
                 { DoIdLabelRef(scan); return true; }
             return false;
-        });
+        }, "anylabeltarget");
 
     plain_coordinate = LambdaParser(
         [this] (scanner_t& scan) -> bool
@@ -817,6 +816,9 @@ public:
                 // filler
                 case COLONCHAR: return true;
                 case CRLF: return true;
+
+                case metaDYNAMIC: SetMetaDynamic(); return true;
+                case metaSTATIC:  SetMetaStatic(); return true;
                 default:break;
             }
             return false;
@@ -842,7 +844,7 @@ public:
                     if(!tk(CRLF).parse(scan)) break;
 
                     SetStmt(0);
-                    while((longstatement).parse(scan));
+                    while(!scan.eof() && longstatement.parse(scan)) {}
 
                     if_stmt->thenp = ctx.stm_result;
 
@@ -854,7 +856,7 @@ public:
                         tq(THEN).parse(scan);
 
                         SetStmt(0);
-                        while((longstatement).parse(scan));
+                        while(!scan.eof() && longstatement.parse(scan)) {}
                         stmtp st = ctx.stm_result;
 
                         if_stmt->elseifp.push_back(std::make_pair(ex, st));
@@ -862,7 +864,7 @@ public:
                     if(tk(ELSE).parse(scan))
                     {
                         SetStmt(0);
-                        while((longstatement).parse(scan));
+                        while(!scan.eof() && longstatement.parse(scan)) {}
                         if_stmt->elsep = ctx.stm_result;
                     }
                     SetStmt(&*if_stmt, prev);
@@ -892,7 +894,7 @@ public:
                         LambdaExpectSubRule((separator), break);
 
                         SetStmt(0);
-                        while((longstatement).parse(scan));
+                        while(!scan.eof() && longstatement.parse(scan)) {}
 
                         stmtp st = ctx.stm_result;
                         select_stmt->cases.push_back(std::make_pair(cond, st));
@@ -943,7 +945,7 @@ public:
                     LambdaExpectSubRule((separator), break);
 
                     SetStmt(0);
-                    while((longstatement).parse(scan));
+                    while(!scan.eof() && longstatement.parse(scan)) {}
 
                     for_stmt->bodyp = ctx.stm_result;
 
@@ -985,7 +987,7 @@ public:
                     LambdaExpectSubRule((separator), break);
 
                     SetStmt(0);
-                    while((longstatement).parse(scan));
+                    while(!scan.eof() && longstatement.parse(scan)) {}
 
                     doloop_stmt->bodyp = ctx.stm_result;
                     QBtoken tok2 = scan.get();
@@ -1150,7 +1152,7 @@ public:
                         const block_setting<SubFuncP> block_marker(in_sub, sub);
 
                         SetStmt(0);
-                        while((longstatement).parse(scan));
+                        while(!scan.eof() && longstatement.parse(scan)) {}
 
                         ExitSubFuncScope(subname, ctx.stm_result);
 
@@ -1699,8 +1701,7 @@ public:
                         return true;
                     }
 
-                    /* TODO: OPTION BASE cannot exist in SUBs.
-                     * Note: QuickBasic allows OPTION BASE in control structures.
+                    /* Note: QuickBasic allows OPTION BASE in control structures.
                      * But they are unconditional. Also, only 1 is allowed.
                      * Attempt to use more will produce compile-time error
                      * "Array already dimensioned".
@@ -2423,12 +2424,10 @@ public:
                 switch(top.tok)
                 {
                     case NOT:
-                        //fprintf(stderr, "Creating NOT <...>\n");
                         if(!ctx.exp_result->is_num()) goto TypeMismatch;
                         SetExpr(new expr_unary(NOT, ctx.exp_result));
                         break;
                     case IF: // unary minus
-                        //fprintf(stderr, "Creating MINUS <...>\n");
                         if(!ctx.exp_result->is_num()) goto TypeMismatch;
                         SetExpr(new expr_unary((QBtoken)'-', ctx.exp_result));
                         break;
@@ -2713,9 +2712,6 @@ public:
 program.setname("program");
 separator.setname("separator");
 type.setname("type");
-anylabeltarget.setname("anylabeltarget");
-plain_coordinate.setname("plain_coordinate");
-step_coordinate.setname("step_coordinate");
 longstatement.setname("longstatement");
 shortstatement.setname("shortstatement");
 shortif.setname("shortif");
