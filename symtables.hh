@@ -11,19 +11,27 @@
 
 typedef autoptr<struct TypeInfo> TypeP;
 typedef autoptr<struct UserType> UtypeP;
-typedef autoptr<struct Scope> ScopeP;
-typedef autoptr<struct SubRoutine> SubFuncP;
 
 extern const TypeP TypeInt, TypeSng, TypeDbl, TypeLng, TypeStr;
-extern const TypeP TypeByte, TypeUbyte, TypeUint, TypeUlong;
+extern const TypeP TypeByte, TypeUbyte, TypeUint, TypeUlong, TypeBit, TypeUbit;
 
 enum class TypeType
 {
-    Single, Double, String, UserType,
-    Byte,         Integer,         Long,
-    UnsignedByte, UnsignedInteger, UnsignedLong
+    UserType,
+    Single,
+    Double,
+    String,
+    Integer,
+    Long,
+    Bit,
+    Byte,
+    UnsignedInteger,
+    UnsignedLong,
+    UnsignedBit,
+    UnsignedByte
 };
-constexpr unsigned NumTypes = (4+3+3);
+// Note: The last "Type" must be written in NumTypes.
+constexpr unsigned NumTypes = 1+(int)TypeType::UnsignedByte;
 
 struct TypeInfo: public ptrable
 {
@@ -37,21 +45,15 @@ struct TypeInfo: public ptrable
         ParamArray        // One passed via parameter (number of dimensions unknown)
     };
 
-    ArrayType arraytype;     //if array
-    unsigned fixlength;      //if non-dynamic string.
-    std::string utypename;   //if UserType
-    UtypeP members;          //if UserType
+    ArrayType arraytype = NotArray;           //if array
+    unsigned fixlength = 0;                   //if non-dynamic string.
+    std::string utypename;                    //if UserType
+    const struct UserType* members = nullptr; //if UserType, provided for convenience
 
     // If array:
-    std::vector<std::pair<long, unsigned> > dimensions;
-    // ^first  = beginning index
-    // ^second = dimension (size)
-    //   example: 1 TO 5   is (1,5)
-    //            0 TO 4   is (0,5)
+    std::vector<std::pair<long/*beginning index*/, std::size_t/*number of elements*/>> dimensions;
 
-    TypeInfo(TypeType t = TypeType::Integer)
-    : Type(t),arraytype(NotArray),fixlength(0),members(),dimensions()
-    { }
+    TypeInfo(TypeType t = TypeType::Integer) : Type(t) {}
 
     bool is_string() const { return Type == TypeType::String; }
     bool is_num() const    { return Type != TypeType::String
@@ -62,6 +64,7 @@ struct TypeInfo: public ptrable
                                   && Type != TypeType::Double; }
     bool is_unsigned() const { return Type == TypeType::UnsignedByte
                                    || Type == TypeType::UnsignedLong
+                                   || Type == TypeType::UnsignedBit
                                    || Type == TypeType::UnsignedInteger; }
 
     bool operator==(const TypeInfo& b) const;
@@ -72,7 +75,7 @@ struct TypeInfo: public ptrable
 
 #include "expr.hh"
 
-struct UserType: public std::vector<std::pair<std::string, TypeP> >, public ptrable
+struct UserType: public std::vector<std::pair<std::string, TypeP>>, public ptrable
 {
     std::unordered_map<std::string, unsigned> Names;
 
@@ -109,21 +112,8 @@ struct TypeFlagSet
         has_body(0) {}
 };
 
-struct SubParamUsageReport
-{
-    struct ParamUsage
-    {
-        bool AssignedTo;
-        std::set<std::pair<SubFuncP, unsigned/*param index*/> > PassedAsParam;
-
-        ParamUsage(): AssignedTo(false),PassedAsParam() {}
-    };
-    /* for each param, their status */
-    std::vector<ParamUsage> report;
-};
-
 /* SUB, FUNCTION, DEF FN */
-struct SubRoutine: public ptrable
+struct SubRoutine
 {
     struct ParamSpec
     {
@@ -141,22 +131,16 @@ struct SubRoutine: public ptrable
         void SetSeg() { passconvention=Seg; }
     };
 
-    TypeP returntype; // 0=SUB, otherwise FUNCTION/DEF
+    TypeP returntype = nullptr; // 0=SUB, otherwise FUNCTION/DEF
     std::vector<ParamSpec> params;
-    bool is_static;
+    bool is_static = false;
+
     autoptr<class stmt> code;
 
-    int callconvention;     // 0=default, 1=cdecl
+    int callconvention = 0; // 0=default, 1=cdecl
     std::string linkername; // ALIAS
 
-    ScopeP sub_scope;
-
-    SubParamUsageReport params_usage;
-
-public:
-    SubRoutine(): returntype(), params(), is_static(false),
-                  code(), callconvention(0), linkername(),
-                  sub_scope(), params_usage() {}
+    struct Scope* sub_scope = nullptr;
 };
 
 struct LabelDef
@@ -165,24 +149,18 @@ struct LabelDef
     unsigned dataptr;
 };
 
-typedef autoptr<struct VarContextDef> ctxp;
-struct VarContextDef: public ptrable
+struct VarContextDef
 {
-    TypeP type;
-    bool is_static; // STATIC to the given function
-    bool is_shared; // SHARED to the subfunctions (towards children)
-    int param_index;
+    TypeP type     = nullptr;
+    bool is_static = false; // STATIC to the given function
+    bool is_shared = false; // SHARED to the subfunctions (towards children)
+    int param_index = -1;
     //stmtp first_use;
-
-public:
-    VarContextDef(): type(),is_static(false),is_shared(false), param_index(-1)
-    //               ,first_use(0)
-    {}
 };
 
-typedef std::unordered_map<std::string, ctxp> ScopeVarListType;
+typedef std::unordered_map<std::string, VarContextDef> ScopeVarListType;
 
-struct Scope: public ptrable
+struct Scope
 {
     /*****
       Method of lookup:
@@ -205,7 +183,7 @@ struct Scope: public ptrable
     std::unordered_map<std::string, exprp> constants; // Constants have no suffix.
 
     // SUBs, FUNCTIONs, DEFs
-    std::unordered_map<std::string, SubFuncP> subroutines;
+    std::unordered_map<std::string, SubRoutine> subroutines;
 
     ScopeVarListType Scopes[NumTypes][2]; // indexed by TypeType. Second index: 0=scalars, 1=arrays
 

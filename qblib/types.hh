@@ -1,9 +1,6 @@
 #ifndef bqtQBlibTypesHH
 #define bqtQBlibTypesHH
 
-
-struct empty_struct { };
-
 typedef int BAS_INT;
 typedef float BAS_SGN;
 typedef double BAS_DBL;
@@ -15,5 +12,6 @@ typedef unsigned int  BAS_UINT;
 typedef unsigned long BAS_ULONG;
 
 #include <qblib/string.hh>
+#include <qblib/bittypes.hh>
 
 #endif

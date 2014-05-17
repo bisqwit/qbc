@@ -11,7 +11,7 @@ stmt::~stmt()
 {
 }
 
-void stmt::Compile()
+void stmt::Compile() const
 {
     std::cout << "    /* Compilation of "
               << typenameof(*this)
@@ -106,7 +106,7 @@ bool stmt_select::IsEntirelyIntegerCase() const
     return true;
 }
 
-void stmt_if::ForEachSubStmt(const std::function<void(stmtp)>& func)
+void stmt_if::ForEachSubStmt(const std::function<void(const stmt*)>& func) const
 {
     func(thenp);
     for(const auto& e: elseifp)
@@ -114,7 +114,7 @@ void stmt_if::ForEachSubStmt(const std::function<void(stmtp)>& func)
     func(elsep);
     stmt::ForEachSubStmt(func);
 }
-void stmt_if::ForEachSubExpr(const expr_visitor& func)
+void stmt_if::ForEachSubExpr(const expr_visitor& func) const
 {
     func(condition);
     for(const auto& e: elseifp)
@@ -122,13 +122,13 @@ void stmt_if::ForEachSubExpr(const expr_visitor& func)
     stmt::ForEachSubExpr(func);
 }
 
-void stmt_select::ForEachSubStmt(const std::function<void(stmtp)>& func)
+void stmt_select::ForEachSubStmt(const std::function<void(const stmt*)>& func) const
 {
     for(const auto& c: cases)
         func(c.second);
     stmt::ForEachSubStmt(func);
 }
-void stmt_select::ForEachSubExpr(const expr_visitor& func)
+void stmt_select::ForEachSubExpr(const expr_visitor& func) const
 {
     func(ref);
     for(const auto& c: cases)
@@ -136,24 +136,24 @@ void stmt_select::ForEachSubExpr(const expr_visitor& func)
     stmt::ForEachSubExpr(func);
 }
 
-void stmt_doloop::ForEachSubStmt(const std::function<void(stmtp)>& func)
+void stmt_doloop::ForEachSubStmt(const std::function<void(const stmt*)>& func) const
 {
     func(bodyp);
     stmt::ForEachSubStmt(func);
 }
-void stmt_doloop::ForEachSubExpr(const expr_visitor& func)
+void stmt_doloop::ForEachSubExpr(const expr_visitor& func) const
 {
     func(precondition);
     func(postcondition);
     stmt::ForEachSubExpr(func);
 }
 
-void stmt_for::ForEachSubStmt(const std::function<void(stmtp)>& func)
+void stmt_for::ForEachSubStmt(const std::function<void(const stmt*)>& func) const
 {
     func(bodyp);
     stmt::ForEachSubStmt(func);
 }
-void stmt_for::ForEachSubExpr(const expr_visitor& func)
+void stmt_for::ForEachSubExpr(const expr_visitor& func) const
 {
     func(var, true);
     func(begin);
@@ -163,43 +163,43 @@ void stmt_for::ForEachSubExpr(const expr_visitor& func)
 }
 
 
-void stmt_labelref::ForEachSubStmt(const std::function<void(stmtp)>& func)
+void stmt_labelref::ForEachSubStmt(const std::function<void(const stmt*)>& func) const
 {
     stmt::ForEachSubStmt(func);
 }
-void stmt_labelref::ForEachSubExpr(const expr_visitor& func)
+void stmt_labelref::ForEachSubExpr(const expr_visitor& func) const
 {
     func(label);
     stmt::ForEachSubExpr(func);
 }
 
-void stmt_read::ForEachSubStmt(const std::function<void(stmtp)>& func)
+void stmt_read::ForEachSubStmt(const std::function<void(const stmt*)>& func) const
 {
     stmt::ForEachSubStmt(func);
 }
-void stmt_read::ForEachSubExpr(const expr_visitor& func)
+void stmt_read::ForEachSubExpr(const expr_visitor& func) const
 {
     func(target, true);
     stmt::ForEachSubExpr(func);
 }
 
 
-void stmt_let::ForEachSubStmt(const std::function<void(stmtp)>& func)
+void stmt_let::ForEachSubStmt(const std::function<void(const stmt*)>& func) const
 {
     stmt::ForEachSubStmt(func);
 }
-void stmt_let::ForEachSubExpr(const expr_visitor& func)
+void stmt_let::ForEachSubExpr(const expr_visitor& func) const
 {
     func(target, true);
     func(value);
     stmt::ForEachSubExpr(func);
 }
 
-void stmt_print::ForEachSubStmt(const std::function<void(stmtp)>& func)
+void stmt_print::ForEachSubStmt(const std::function<void(const stmt*)>& func) const
 {
     stmt::ForEachSubStmt(func);
 }
-void stmt_print::ForEachSubExpr(const expr_visitor& func)
+void stmt_print::ForEachSubExpr(const expr_visitor& func) const
 {
     func(target);
     func(using_string);
@@ -208,11 +208,11 @@ void stmt_print::ForEachSubExpr(const expr_visitor& func)
     stmt::ForEachSubExpr(func);
 }
 
-void stmt_input::ForEachSubStmt(const std::function<void(stmtp)>& func)
+void stmt_input::ForEachSubStmt(const std::function<void(const stmt*)>& func) const
 {
     stmt::ForEachSubStmt(func);
 }
-void stmt_input::ForEachSubExpr(const expr_visitor& func)
+void stmt_input::ForEachSubExpr(const expr_visitor& func) const
 {
     func(source);
     func(prompt);
@@ -222,11 +222,11 @@ void stmt_input::ForEachSubExpr(const expr_visitor& func)
 }
 
 
-void stmt_fileopen::ForEachSubStmt(const std::function<void(stmtp)>& func)
+void stmt_fileopen::ForEachSubStmt(const std::function<void(const stmt*)>& func) const
 {
     stmt::ForEachSubStmt(func);
 }
-void stmt_fileopen::ForEachSubExpr(const expr_visitor& func)
+void stmt_fileopen::ForEachSubExpr(const expr_visitor& func) const
 {
     func(filename);
     func(mode_str);
@@ -234,11 +234,11 @@ void stmt_fileopen::ForEachSubExpr(const expr_visitor& func)
     stmt::ForEachSubExpr(func);
 }
 
-void stmt_redim::ForEachSubStmt(const std::function<void(stmtp)>& func)
+void stmt_redim::ForEachSubStmt(const std::function<void(const stmt*)>& func) const
 {
     stmt::ForEachSubStmt(func);
 }
-void stmt_redim::ForEachSubExpr(const expr_visitor& func)
+void stmt_redim::ForEachSubExpr(const expr_visitor& func) const
 {
     func(target, true);
     for(const auto& d: dimensions)
@@ -250,21 +250,21 @@ void stmt_redim::ForEachSubExpr(const expr_visitor& func)
 }
 
 
-void stmt_erase::ForEachSubStmt(const std::function<void(stmtp)>& func)
+void stmt_erase::ForEachSubStmt(const std::function<void(const stmt*)>& func) const
 {
     stmt::ForEachSubStmt(func);
 }
-void stmt_erase::ForEachSubExpr(const expr_visitor& func)
+void stmt_erase::ForEachSubExpr(const expr_visitor& func) const
 {
     func(target, true);
     stmt::ForEachSubExpr(func);
 }
 
-void stmt_subcall::ForEachSubStmt(const std::function<void(stmtp)>& func)
+void stmt_subcall::ForEachSubStmt(const std::function<void(const stmt*)>& func) const
 {
     stmt::ForEachSubStmt(func);
 }
-void stmt_subcall::ForEachSubExpr(const expr_visitor& func)
+void stmt_subcall::ForEachSubExpr(const expr_visitor& func) const
 {
     for(std::size_t a=0; a<params.size(); ++a)
     {
@@ -274,23 +274,26 @@ void stmt_subcall::ForEachSubExpr(const expr_visitor& func)
 }
 
 
-void stmt_label::ForEachSubStmt(const std::function<void(stmtp)>& func)
+void stmt_label::ForEachSubStmt(const std::function<void(const stmt*)>& func) const
 {
     stmt::ForEachSubStmt(func);
 }
-void stmt_label::ForEachSubExpr(const expr_visitor& func)
+void stmt_label::ForEachSubExpr(const expr_visitor& func) const
 {
     stmt::ForEachSubExpr(func);
 }
 
 
-void stmt_lib_stmt::ForEachSubStmt(const std::function<void(stmtp)>& func)
+void stmt_lib_stmt::ForEachSubStmt(const std::function<void(const stmt*)>& func) const
 {
     stmt::ForEachSubStmt(func);
 }
-void stmt_lib_stmt::ForEachSubExpr(const expr_visitor& func)
+void stmt_lib_stmt::ForEachSubExpr(const expr_visitor& func) const
 {
+    // lvaluemap defines which values may be assigned to.
     for(std::size_t a=0; a<params.size(); ++a)
-        func(params[a], lvaluemap.size() > a && lvaluemap[a]);
+    {
+        func(params[a], a < lvaluemap.size() && lvaluemap[a]);
+    }
     stmt::ForEachSubExpr(func);
 }

@@ -375,49 +375,49 @@ void expr::Compile(ExprCompileDefs)
               << " not supported */\n";
 }
 
-void expr_string::ForEachSubExpr(const expr_visitor& func)
+void expr_string::ForEachSubExpr(const expr_visitor& func) const
 {
     expr::ForEachSubExpr(func);
 }
 
-void expr_number::ForEachSubExpr(const expr_visitor& func)
+void expr_number::ForEachSubExpr(const expr_visitor& func) const
 {
     expr::ForEachSubExpr(func);
 }
 
-void expr_unary::ForEachSubExpr(const expr_visitor& func)
+void expr_unary::ForEachSubExpr(const expr_visitor& func) const
 {
     func(p);
     expr::ForEachSubExpr(func);
 }
 
-void expr_binary::ForEachSubExpr(const expr_visitor& func)
+void expr_binary::ForEachSubExpr(const expr_visitor& func) const
 {
     func(p0);
     func(p1);
     expr::ForEachSubExpr(func);
 }
 
-void expr_label::ForEachSubExpr(const expr_visitor& func)
+void expr_label::ForEachSubExpr(const expr_visitor& func) const
 {
     expr::ForEachSubExpr(func);
 }
 
-void expr_userfun::ForEachSubExpr(const expr_visitor& func)
+void expr_userfun::ForEachSubExpr(const expr_visitor& func) const
 {
     for(std::size_t a=0; a<params.size(); ++a)
         func(params[a], maybe, name, a);
     expr::ForEachSubExpr(func);
 }
 
-void expr_builtin_numeric::ForEachSubExpr(const expr_visitor& func)
+void expr_builtin_numeric::ForEachSubExpr(const expr_visitor& func) const
 {
     for(std::size_t a=0; a<params.size(); ++a)
         func(params[a], lvaluemap.size() > a && lvaluemap[a]);
     expr::ForEachSubExpr(func);
 }
 
-void expr_builtin_string::ForEachSubExpr(const expr_visitor& func)
+void expr_builtin_string::ForEachSubExpr(const expr_visitor& func) const
 {
     for(std::size_t a=0; a<params.size(); ++a)
         func(params[a],
@@ -425,32 +425,32 @@ void expr_builtin_string::ForEachSubExpr(const expr_visitor& func)
     expr::ForEachSubExpr(func);
 }
 
-void expr_caseelse::ForEachSubExpr(const expr_visitor& func)
+void expr_caseelse::ForEachSubExpr(const expr_visitor& func) const
 {
     expr::ForEachSubExpr(func);
 }
 
-void expr_caseis::ForEachSubExpr(const expr_visitor& func)
+void expr_caseis::ForEachSubExpr(const expr_visitor& func) const
 {
     func(ref);
     expr::ForEachSubExpr(func);
 }
 
-void expr_caserange::ForEachSubExpr(const expr_visitor& func)
+void expr_caserange::ForEachSubExpr(const expr_visitor& func) const
 {
     func(min);
     func(max);
     expr::ForEachSubExpr(func);
 }
 
-void expr_caseor::ForEachSubExpr(const expr_visitor& func)
+void expr_caseor::ForEachSubExpr(const expr_visitor& func) const
 {
     func(a);
     func(b);
     expr::ForEachSubExpr(func);
 }
 
-void expr_var::ForEachSubExpr(const expr_visitor& func)
+void expr_var::ForEachSubExpr(const expr_visitor& func) const
 {
     for(std::size_t a=0; a<indexes.size(); ++a)
         func(indexes[a]);
@@ -458,12 +458,12 @@ void expr_var::ForEachSubExpr(const expr_visitor& func)
     expr::ForEachSubExpr(func);
 }
 
-void expr_returnvalueholder::ForEachSubExpr(const expr_visitor& func)
+void expr_returnvalueholder::ForEachSubExpr(const expr_visitor& func) const
 {
     expr_var::ForEachSubExpr(func);
 }
 
-void expr_lubound::ForEachSubExpr(const expr_visitor& func)
+void expr_lubound::ForEachSubExpr(const expr_visitor& func) const
 {
     func(var);
     func(num_index);

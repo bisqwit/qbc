@@ -213,12 +213,11 @@ private:
                     pending_urgent = true;
                 break;
 
-#if 1 /* Special handling for $STATIC and $DYNAMIC: Delay them after CRLF. */
             case metaSTATIC:
             case metaDYNAMIC:
                 pending_metatoken = tok;
                 return GetToken();
-#endif
+
             default:;
         }
 

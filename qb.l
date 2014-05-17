@@ -171,7 +171,6 @@ REM      { if(prev_return != COLONCHAR && prev_return != CRLF && prev_return != 
 <STATE_COMMENT_NOTMETA>{
   \n+       BEGIN(INITIAL); Return CRLF;
   [^\n]+    /* Ignore longest possible blobs until newline */
-  .         /* Ignore other   */
 }
 
 <STATE_INCLUDE>{
@@ -252,7 +251,9 @@ NEXT       Return NEXT;
 	/* Typedef stuff */
 ANY        Return ANY;
 _BYTE      Return qb64BYTE;
+_BIT       Return qb64BIT;
 "_UNSIGNED _BYTE"   Return qb64UNSIGNEDBYTE;
+"_UNSIGNED _BIT"    Return qb64UNSIGNEDBIT;
 "_UNSIGNED INTEGER" Return qb64UNSIGNEDINTEGER;
 "_UNSIGNED LONG"    Return qb64UNSIGNEDLONG;
 INTEGER    Return INTEGER;

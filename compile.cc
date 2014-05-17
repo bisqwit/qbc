@@ -21,10 +21,11 @@
 #define CPP_STRING_NAME(x) (std::string(x)+"_s")
 #define CPP_ARRAY_NAME(x)  (std::string(x)+"_a")
 
-#define CPP_BYTE_NAME(x)   (std::string(x)+"_b")
-#define CPP_UBYTE_NAME(x)  (std::string(x)+"_B")
+#define CPP_BYTE_NAME(x)   (std::string(x)+"_y")
+#define CPP_UBYTE_NAME(x)  (std::string(x)+"_Y")
 #define CPP_UINT_NAME(x)   (std::string(x)+"_I")
 #define CPP_ULONG_NAME(x)  (std::string(x)+"_U")
+#define CPP_BIT_NAME(x)   (std::string(x)+"_b")
 
 static bool DoResumeHandling = false; /* FIXME: Make a commandline option or something */
 static bool DoERLhandling    = true;
@@ -43,10 +44,17 @@ static const std::pair<std::string, std::string>
         case TypeType::Double:  return std::make_pair("BAS_DBL", CPP_DOUBLE_NAME(name));
         case TypeType::Long:    return std::make_pair("BAS_LNG", CPP_LONG_NAME(name));
         case TypeType::String:
-            return type.fixlength
-                ? /* FIXME */
-                  std::make_pair("BAS_STR", CPP_STRING_NAME(name))
-                : std::make_pair("BAS_STR", CPP_STRING_NAME(name));
+        {
+            if(type.fixlength)
+            {
+                // FIXME: Unsupported for now
+                return std::make_pair("BAS_STR", CPP_STRING_NAME(name));
+            }
+            else
+            {
+                return std::make_pair("BAS_STR", CPP_STRING_NAME(name));
+            }
+        }
         case TypeType::UserType:
             return std::make_pair(CPP_UTYPE_TYPENAME(type.utypename), CPP_UTYPE_NAME(name));
 
@@ -54,6 +62,23 @@ static const std::pair<std::string, std::string>
         case TypeType::UnsignedByte:    return std::make_pair("BAS_UBYTE", CPP_UBYTE_NAME(name));
         case TypeType::UnsignedInteger: return std::make_pair("BAS_UINT",  CPP_UINT_NAME(name));
         case TypeType::UnsignedLong:    return std::make_pair("BAS_ULONG", CPP_ULONG_NAME(name));
+
+        case TypeType::Bit:
+        {
+            if(type.fixlength == 1) return std::make_pair("bool", CPP_BIT_NAME(name));
+            if(type.fixlength <= 8) return std::make_pair("B_BIT<BAS_BYTE," + std::to_string(type.fixlength)+">", CPP_BIT_NAME(name));
+            if(type.fixlength <=16) return std::make_pair("B_BIT<BAS_INT," + std::to_string(type.fixlength)+">", CPP_BIT_NAME(name));
+            if(type.fixlength <=32) return std::make_pair("B_BIT<BAS_LNG," + std::to_string(type.fixlength)+">", CPP_BIT_NAME(name));
+            return GetTypeBaseNames(*TypeLng, name);
+        }
+        case TypeType::UnsignedBit:
+        {
+            if(type.fixlength == 1) return std::make_pair("bool", CPP_BIT_NAME(name));
+            if(type.fixlength <= 8) return std::make_pair("B_BIT<BAS_UBYTE," + std::to_string(type.fixlength)+">", CPP_BIT_NAME(name));
+            if(type.fixlength <=16) return std::make_pair("B_BIT<BAS_UINT," + std::to_string(type.fixlength)+">", CPP_BIT_NAME(name));
+            if(type.fixlength <=32) return std::make_pair("B_BIT<BAS_ULONG," + std::to_string(type.fixlength)+">", CPP_BIT_NAME(name));
+            return GetTypeBaseNames(*TypeUlong, name);
+        }
     }
     /* not reached, but keeps compiler happy */
     assert(!"not_reached");
@@ -116,142 +141,142 @@ static const std::string CompileStringConst
 
 enum VarDeclType { Init_Var, Param_Ref, Param_Copy, Param_Const, Type_Member, Clear_Var };
 
-static struct VariableDeclarationCompiler
+static std::string CompileVarDeclaration
+    (std::ostream& out, const std::string& name,
+     TypeP typep,
+     VarDeclType decl_type = Init_Var
+    )
 {
     std::string resulting_name;
 
-    void operator() (std::ostream& out, const std::string& name,
-                     TypeP typep,
-                     VarDeclType decl_type = Init_Var
-                    )
+    if(!typep)
     {
-        if(!typep)
+        std::cout << "/* " << name << " has no type? */";
+    }
+    std::cout << std::flush;
+
+    assert(typep);
+    const TypeInfo& type = *typep;
+
+    const std::pair<std::string, std::string> base = GetTypeBaseNames(type, name);
+
+    switch(type.arraytype)
+    {
+        case TypeInfo::NotArray:
         {
-            std::cout << "/* " << name << " has no type? */";
-        }
-        std::cout << std::flush;
-
-        assert(typep);
-        const TypeInfo& type = *typep;
-
-        const std::pair<std::string, std::string> base = GetTypeBaseNames(type, name);
-
-        switch(type.arraytype)
-        {
-            case TypeInfo::NotArray:
+            if(decl_type == Clear_Var)
             {
-                if(decl_type == Clear_Var)
-                {
-                    out << (resulting_name=base.second);
-                }
-                else
-                {
-                    bool const_ref = false;
-                    if(decl_type == Param_Const)
-                        const_ref = !type.is_num();
+                out << (resulting_name=base.second);
+            }
+            else
+            {
+                bool const_ref = false;
+                if(decl_type == Param_Const)
+                    const_ref = !type.is_num();
 
-                    if(const_ref) out << "const ";
-                    out << base.first << ' ';
-                    if(decl_type == Param_Ref || const_ref) out << "&";
-                    out << (resulting_name=base.second);
+                if(const_ref) out << "const ";
+                out << base.first << ' ';
+                if(decl_type == Param_Ref || const_ref) out << "&";
+                out << (resulting_name=base.second);
+            }
+
+            if(decl_type == Init_Var)
+            {
+                out << " { }";
+            }
+            else if(decl_type == Clear_Var)
+            {
+                switch(type.Type)
+                {
+                    case TypeType::Integer:
+                    case TypeType::Long:
+                        out << " = 0";
+                        break;
+                    case TypeType::Single:
+                    case TypeType::Double:
+                        out << " = 0.0";
+                        break;
+                    case TypeType::String:
+                        if(decl_type == Clear_Var)
+                            out << ".clear()";
+                        break;
+                    default:
+                        out << " = " << base.first << "()";
                 }
+            }
+            break;
+        }
+        case TypeInfo::StaticArray:
+        {
+            if(decl_type == Clear_Var)
+            {
+                expr_var *t = new expr_var(name + TypeIntoTypeSuffix(typep->Type));
+                t->set_type(typep);
+                stmt_erase e(LexLocation(), t);
+                e.Compile();
+            }
+            else
+            {
+                out << base.first << ' ';
+                if(decl_type == Param_Copy)
+                {
+                    dprintf(dp_warnings, "Warning: BYVAL Array parameters not supported\n");
+                }
+                out << (resulting_name=CPP_ARRAY_NAME(base.second));
+                for(std::size_t a=0; a<type.dimensions.size(); ++a)
+                    out << (!a ? "[" : "][") << type.dimensions[a].second;
+                out << "]";
+
+                if(decl_type == Init_Var)
+                    out << " = { }";
+            }
+            break;
+        }
+        case TypeInfo::DynamicArray:
+        {
+            if(decl_type == Clear_Var)
+            {
+                // Could also use stmt_erase here, but this is simpler.
+                out << (resulting_name=CPP_ARRAY_NAME(base.second));
+                out << ".Erase()";
+            }
+            else
+            {
+                if(decl_type == Param_Const) out << "const ";
+                out << "BAS_DYNARRAY<" << base.first << ", " << type.dimensions.size() << "> ";
+                if(decl_type == Param_Ref
+                || decl_type == Param_Const) out << '&';
+                out << (resulting_name=CPP_ARRAY_NAME(base.second));
 
                 if(decl_type == Init_Var)
                 {
-                    out << " { }";
-                }
-                else if(decl_type == Clear_Var)
-                {
-                    switch(type.Type)
-                    {
-                        case TypeType::Integer:
-                        case TypeType::Long:
-                            out << " = 0";
-                            break;
-                        case TypeType::Single:
-                        case TypeType::Double:
-                            out << " = 0.0";
-                            break;
-                        case TypeType::String:
-                            if(decl_type == Clear_Var)
-                                out << ".clear()";
-                            break;
-                        default:
-                            out << " = " << base.first << "()";
-                    }
-                }
-                break;
-            }
-            case TypeInfo::StaticArray:
-            {
-                if(decl_type == Clear_Var)
-                {
-                    expr_var *t = new expr_var(name);
-                    t->set_type(typep);
-                    stmt_erase e(LexLocation(), t);
-                    e.Compile();
-                }
-                else
-                {
-                    out << base.first << ' ';
-                    if(decl_type == Param_Copy)
-                    {
-                        dprintf(dp_warnings, "Warning: BYVAL Array parameters not supported\n");
-                    }
-                    out << (resulting_name=CPP_ARRAY_NAME(base.second));
+                    out << "(";
                     for(std::size_t a=0; a<type.dimensions.size(); ++a)
-                        out << (!a ? "[" : "][") << type.dimensions[a].second;
-                    out << "]";
-
-                    if(decl_type == Init_Var)
-                        out << " = { }";
-                }
-                break;
-            }
-            case TypeInfo::DynamicArray:
-            {
-                if(decl_type == Clear_Var)
-                {
-                    out << (resulting_name=CPP_ARRAY_NAME(base.second));
-                    out << ".Erase()";
-                }
-                else
-                {
-                    if(decl_type == Param_Const) out << "const ";
-                    out << "BAS_DYNARRAY<" << base.first << ", " << type.dimensions.size() << "> ";
-                    if(decl_type == Param_Ref
-                    || decl_type == Param_Const) out << '&';
-                    out << (resulting_name=CPP_ARRAY_NAME(base.second));
-
-                    if(decl_type == Init_Var)
                     {
-                        out << "(";
-                        for(std::size_t a=0; a<type.dimensions.size(); ++a)
-                        {
-                            if(a) out << ", ";
-                            out
-                                << type.dimensions[a].first
-                                << ','
-                                << type.dimensions[a].second;
-                        }
-                        out << ')';
+                        if(a) out << ", ";
+                        out
+                            << type.dimensions[a].first
+                            << ','
+                            << type.dimensions[a].second;
                     }
+                    out << ')';
                 }
-                break;
             }
-            case TypeInfo::ParamArray:
-            {
-                if(decl_type == Param_Const) out << "const ";
-                out << "BAS_MAGICARRAY<" << base.first << ">";
-                if(decl_type == Param_Ref
-                || decl_type == Param_Const) out << "&& ";
-                out << (resulting_name=CPP_ARRAY_NAME(base.second));
-                break;
-            }
+            break;
+        }
+        case TypeInfo::ParamArray:
+        {
+            if(decl_type == Param_Const) out << "const ";
+            out << "BAS_MAGICARRAY<" << base.first << ">";
+            if(decl_type == Param_Ref
+            || decl_type == Param_Const) out << "&& ";
+            out << (resulting_name=CPP_ARRAY_NAME(base.second));
+            break;
         }
     }
-private:
-} CompileVarDeclaration;
+
+    return resulting_name;
+}
 
 static void CompileTypeDefs(const Scope& scope)
 {
@@ -265,8 +290,7 @@ static void CompileTypeDefs(const Scope& scope)
         for(const auto& member: *p)
         {
             std::cout << "  ";
-            CompileVarDeclaration(std::cout, CPP_MEMBER_NAME(member.first), member.second,
-                Type_Member);
+            CompileVarDeclaration(std::cout, CPP_MEMBER_NAME(member.first), member.second, Type_Member);
             std::cout << ";\n";
         }
 
@@ -274,22 +298,28 @@ static void CompileTypeDefs(const Scope& scope)
     }
 }
 
-static void ProcessScopeVars(const ScopeVarListType& vars, tristate shared_only,
-                        bool UtypesOnly = false,
-                        VarDeclType decl_type = Init_Var)
+static void ProcessScopeVars(const ScopeVarListType& vars,
+                             tristate shared_only,
+                             bool UtypesOnly,
+                             VarDeclType decl_type/*,
+                             unsigned typeindex,unsigned is_array*/
+                            )
 {
     for(const auto& v: vars)
     {
-        ctxp ctx = v.second;
-        assert(ctx);
-        if(!shared_only.is_maybe() && ctx->is_shared != shared_only) continue;
-        if(ctx->param_index >= 0) continue;
+        const VarContextDef& ctx = v.second;
+        /*fprintf(stderr, "Scope(type=%u,is_array=%u, decltype=%d,utypes=%d) var: %s (%s), static=%d,shared=%d,param=%d\n",
+            typeindex,is_array,int(decl_type),UtypesOnly, v.first.c_str(), ctx.type->Dump().c_str(),
+            ctx.is_static,ctx.is_shared,ctx.param_index);*/
 
-        if(UtypesOnly && ctx->type->Type != TypeType::UserType) continue;
+        if(!shared_only.is_maybe() && ctx.is_shared != shared_only) continue;
+        if(ctx.param_index >= 0) continue;
 
-        if(ctx->is_static) std::cout << "static ";
+        if(UtypesOnly && ctx.type->Type != TypeType::UserType) continue;
 
-        CompileVarDeclaration(std::cout, v.first, ctx->type, decl_type);
+        if(ctx.is_static) std::cout << "static ";
+
+        CompileVarDeclaration(std::cout, v.first, ctx.type, decl_type);
         std::cout << ";\n";
     }
 }
@@ -299,7 +329,11 @@ static void ProcessScopeVars(const Scope& scope, tristate shared_only, VarDeclTy
     /* When emitting Utypes, ignore non-Utypes (explicitly typed variables) */
     for(unsigned a=0; a<NumTypes; ++a)
         for(unsigned is_array=0; is_array<2; ++is_array)
-            ProcessScopeVars(scope.Scopes[a][is_array], shared_only, (TypeType)a == TypeType::UserType, decl_type);
+            ProcessScopeVars(
+                scope.Scopes[a][is_array], shared_only,
+                (TypeType)a == TypeType::UserType,
+                decl_type/*,
+                a,is_array*/);
 }
 
 static void CompileVars(const Scope& scope, tristate shared_only)
@@ -317,8 +351,7 @@ static void CompileSubFunc(const std::string& name, const SubRoutine& sub, bool 
     std::cout << "static ";
     if(sub.returntype)
     {
-        const std::pair<std::string, std::string> base
-            = GetTypeBaseNames(*sub.returntype, name);
+        const std::pair<std::string, std::string> base = GetTypeBaseNames(*sub.returntype, name);
         /* no "const" here, to not hinder passing the result as reference */
         std::cout << base.first;
     }
@@ -352,24 +385,26 @@ static void CompileSubFunc(const std::string& name, const SubRoutine& sub, bool 
     }
 }
 
-static void CompileSubDefs(const Scope& scope)
+static void CompileSubDeclarations(const Scope& scope)
 {
     for(const auto& s: scope.subroutines)
     {
-        SubFuncP sub = s.second; assert(sub);
         std::cout << "/* DECL OF SUB " << s.first << " */\n" << std::flush;
-        CompileSubFunc(s.first, *sub, true);
+        CompileSubFunc(s.first, s.second, true);
     }
 }
 
-static void CompileCode(stmtp codep)
+static void CompileCode(const stmt* codep)
 {
-    std::list<stmtp> stack;
-    while(codep) { stack.push_front(codep); codep=codep->get_prev(); }
+    /* The statements form a reverse single-linked list. Reverse that list first,
+     * so we can compile them in real order.
+     */
+    std::list<const stmt*> stack;
+    while(codep) { stack.push_front(codep); codep = &*codep->get_prev(); }
 
     unsigned discriminator = 0;
 
-    for(std::list<stmtp>::iterator j, i = stack.begin(); i != stack.end(); i=j)
+    for(std::list<const stmt*>::iterator j, i = stack.begin(); i != stack.end(); i=j)
     {
         j=i; ++j;
         codep = *i;
@@ -466,31 +501,13 @@ static void VerifyLabels(const Scope& scope)
     }
 }
 
-/*
-PLAN:
-    Define typedefs. - DONE
-    Define global variables. -SHARED ONLY DONE
-    Declare subroutines. -DONE
-
-    Compile code.
-
-    Compile each function.
-
-NOTES:
-    Constants are not defined. They are compiled!
-
-FIXME:
-    How to do individually imported globals?
-    (SHARED clause within SUBs, works like global in PHP)
-
-*/
-void Compile(stmtp main_codep,
+void Compile(const stmt* main_codep,
              const std::vector<std::string>& global_data)
 {
-    ScopeP scope = GetRootScope();
-    SetCurrentScope(scope);
+    Scope& scope = *GetRootScope();
+    SetCurrentScope(&scope);
 
-    VerifyLabels(*scope);
+    VerifyLabels(scope);
     AnalyzeSubParamUsage();
 
     if(!DoResumeHandling)
@@ -520,20 +537,20 @@ void Compile(stmtp main_codep,
         std::cout << "};\n";
     }
 
-    CompileTypeDefs(*scope);
+    CompileTypeDefs(scope);
 
     std::cout << "/* These are global */\n";
-    CompileVars(*scope, true); // shared only
+    CompileVars(scope, true); // shared only
 
     std::cout << "/* These are local to this module */\n";
     std::cout << "template<bool insub>\n";
     std::cout << "static void B_StmtCLEAR(int=-1, int=-1, int=-1);\n";
-    CompileSubDefs(*scope);
+    CompileSubDeclarations(scope);
 
     std::cout << "namespace {\n";
 
     std::cout << "/* These are local to main() */\n";
-    CompileVars(*scope, false); // local only
+    CompileVars(scope, false); // local only
     std::cout << "}\n";
 
     std::cout << "int main(int argc, char**argv)\n";
@@ -548,46 +565,46 @@ void Compile(stmtp main_codep,
     std::cout << "}\n";
 
     /* Compile subs */
-    for(const auto& s: scope->subroutines)
+    for(const auto& s: scope.subroutines)
     {
         std::cout << "\n\n";
 
         std::cout << "/* BODY OF SUB " << s.first << " */\n" << std::flush;
 
-        SubFuncP sub = s.second; assert(sub);
-        ScopeP subscope = sub->sub_scope;
+        const SubRoutine& sub = s.second;
 
-        if(!&*subscope)
+        if(!sub.sub_scope)
         {
             dprintf(dp_errors, "Error:  SUB %s scope missing\n",
                 s.first.c_str());
             continue;
         }
 
-        SetCurrentScope(subscope);
+        Scope& subscope = *sub.sub_scope;
 
-        VerifyLabels(*subscope);
+        SetCurrentScope(&subscope);
 
-        CompileSubFunc(s.first, *sub, false);
+        VerifyLabels(subscope);
+
+        CompileSubFunc(s.first, sub, false);
         std::cout << "{\n";
 
         std::cout << "B_ERR_FRAME_SUB_BEGIN();\n";
 
-        if(sub->returntype)
+        if(sub.returntype)
         {
-            CompileVarDeclaration(std::cout, "FunctionReturn", sub->returntype);
-            FunctionReturnVarName = CompileVarDeclaration.resulting_name;
+            FunctionReturnVarName = CompileVarDeclaration(std::cout, "FunctionReturn", sub.returntype);
             std::cout << ";\n";
         }
 
-        CompileVars(*subscope, false/*, sub->is_static*/); // local only
+        CompileVars(subscope, false/*, sub->is_static*/); // local only
 
-        CompileCode(sub->code);
+        CompileCode(sub.code);
 
         std::cout << "goto subfunc_exit; subfunc_exit:; \n";
         // the goto above supresses a gcc warning.
 
-        if(sub->returntype)
+        if(sub.returntype)
             std::cout << "    return " << FunctionReturnVarName << ";\n";
         else
             std::cout << "    return;\n";
@@ -600,15 +617,15 @@ void Compile(stmtp main_codep,
     std::cout << "\n\n";
 
     /* Create a B_StmtCLEAR function */
-    SetCurrentScope(scope);
+    SetCurrentScope(GetRootScope());
     std::cout << "template<bool insub>\n";
     std::cout << "static void B_StmtCLEAR(int ds, int x, int ss)\n{\n";
-    EmitClearVars(*scope);
+    EmitClearVars(scope);
     std::cout << "B_CLEAR(ds,x,ss, insub);\n";
     std::cout << "}\n";
 }
 
-void stmt_if::Compile()
+void stmt_if::Compile() const
 {
     if(!thenp && elsep && elseifp.empty())
     {
@@ -639,7 +656,7 @@ void stmt_if::Compile()
         std::cout << "\n";
     }
 }
-void stmt_doloop::Compile()
+void stmt_doloop::Compile() const
 {
     std::cout << "{ __label__ do_exit;\n";
     if(precondition)
@@ -671,7 +688,7 @@ void stmt_doloop::Compile()
     std::cout << " goto do_exit; do_exit:; }\n";
     // the goto above supresses a gcc warning.
 }
-void stmt_for::Compile()
+void stmt_for::Compile() const
 {
     bool dummyloop = !bodyp;
     /* Dummy loop? It's probably for delay purposes.
@@ -754,7 +771,7 @@ void stmt_for::Compile()
         std::cout << "B_DummyLoop(loop_iterations); }\n";
     }
 }
-void stmt_let::Compile()
+void stmt_let::Compile() const
 {
     CompileExpr(target);
 
@@ -850,7 +867,7 @@ static void CompileCaseTest(exprp expr, const std::string& varname,
     else assert(!"unexpected case type");
 }
 
-void stmt_select::Compile()
+void stmt_select::Compile() const
 {
     if(IsEntirelyIntegerCase())
     {
@@ -937,7 +954,7 @@ void stmt_select::Compile()
     }
 }
 
-void stmt_print::Compile()
+void stmt_print::Compile() const
 {
     static unsigned UsingCounter=0;
     std::string OutTempName   = "O_" + std::to_string(UsingCounter);
@@ -1026,7 +1043,7 @@ void stmt_print::Compile()
     std::cout << "\n";
 }
 
-void stmt_input::Compile()
+void stmt_input::Compile() const
 {
     static unsigned UsingCounter=0;
     std::string InTempName   = "I_" + std::to_string(UsingCounter++);
@@ -1043,19 +1060,22 @@ void stmt_input::Compile()
     }
     std::cout << ";\n";
 
-    if(!is_linput && !source && !prompt) prompt = new expr_string("");
+    exprp prompt_expr = prompt;
+    if(!is_linput && !source && !prompt_expr) prompt_expr = new expr_string("");
 
     if(!source && !is_linput)  std::cout << "for(;;) {";
 
-    prompt = new expr_binary((QBtoken)'+', prompt,
-                             new expr_string("? "));
-    prompt = prompt->optimized();
+    prompt_expr = new expr_binary((QBtoken)'+', prompt_expr,
+                                  new expr_string("? "));
+    prompt_expr = prompt_expr->optimized();
 
-    if(!source && prompt)
-        { std::cout << "GET_STDOUT() << ";
-          CompileExpr(prompt,
-                      exprdef_may_produce_char_from_string);
-          std::cout << ";\n"; }
+    if(!source)
+    {
+        std::cout << "GET_STDOUT() << ";
+        CompileExpr(prompt_expr,
+                    exprdef_may_produce_char_from_string);
+        std::cout << ";\n";
+    }
 
     if(!is_linput)
         std::cout << InTempName << ".BeginInput();\n";
@@ -1083,7 +1103,7 @@ void stmt_input::Compile()
 }
 
 
-void stmt_labelref::Compile()
+void stmt_labelref::Compile() const
 {
     expr_label* e = 0;
     std::string lab;
@@ -1164,13 +1184,13 @@ void stmt_labelref::Compile()
         default: assert(!"unexpected stmt_goto token");
     }
 }
-void stmt_label::Compile()
+void stmt_label::Compile() const
 {
     std::string lname = GenerateLabelName(label);
     std::cout << lname.c_str() << ": ;\n";
 }
 
-void stmt_fileopen::Compile()
+void stmt_fileopen::Compile() const
 {
     // B_OPEN(filename,filenumber, mode,     bitmask)
     // B_OPEN(filename,filenumber, mode,     bitmask, reclen)
@@ -1229,26 +1249,26 @@ void stmt_fileopen::Compile()
     std::cout << ");\n";
 }
 
-void stmt_subcall::Compile()
+void stmt_subcall::Compile() const
 {
     expr_userfun f(name, 0, params);
     f.Compile(exprdef_nothingparticular, true);
     std::cout << ";\n";
 }
-void stmt_read::Compile()
+void stmt_read::Compile() const
 {
     std::cout << "B_READ("; CompileExpr(target);
     std::cout << ");\n";
 }
 
-void stmt_redim::Compile()
+void stmt_redim::Compile() const
 {
     expr_var* v = dynamic_cast<expr_var*>(&*target);
     assert(v);
     const std::string& name = v->getname();
 
     VarContext ctx = FindVariableFromScope(name, true);
-    if(!ctx) dprintf(dp_errors, "Error:  Cannot find definition of '%s'\n", name.c_str());
+    if(!ctx) dprintf(dp_errors, "Error: Cannot find definition of '%s' in stmt_redim\n", name.c_str());
     TypeP type = ctx.info->type;
 
     std::pair<std::string, std::string>
@@ -1277,7 +1297,7 @@ void stmt_redim::Compile()
             break;
     }
 }
-void stmt_erase::Compile()
+void stmt_erase::Compile() const
 {
     expr_var* v = dynamic_cast<expr_var*>(&*target);
     assert(v);
@@ -1285,7 +1305,7 @@ void stmt_erase::Compile()
     std::pair<std::string, std::string>
         base = GetTypeBaseNames(*v->GetType(), BasUCASE(StripTypeSuffix(name)));
     VarContext ctx = FindVariableFromScope(name, true);
-    if(!ctx) dprintf(dp_errors, "Error: Cannot find definition of '%s'\n", name.c_str());
+    if(!ctx) dprintf(dp_errors, "Error: Cannot find definition of '%s' in stmt_erase\n", name.c_str());
     TypeP type = ctx.info->type;
     switch(type->arraytype)
     {
@@ -1377,11 +1397,10 @@ static void CompileFunctionCall
                 static unsigned RefCounter=0;
                     std::string TempName = "R_" + std::to_string(RefCounter++);
 
-                CompileVarDeclaration(std::cout, TempName,
-                                      paramdefs[a].type,
-                                      Param_Copy);
                 temps[a].first  = true;
-                temps[a].second = CompileVarDeclaration.resulting_name;
+                temps[a].second = CompileVarDeclaration(std::cout, TempName,
+                                                        paramdefs[a].type,
+                                                        Param_Copy);
                 std::cout << '=';
                 CompileExpr(params[a], exprdef_nothingparticular);
                 std::cout << ';';
@@ -1433,6 +1452,10 @@ static void CompileFunctionCall
                     std::cout << ")";
                     continue;
                 }
+
+                case TypeInfo::DynamicArray:
+                    /* DynamicArray can be passed using an implicit constructor. */
+                    break;
 
                 case TypeInfo::ParamArray:
                     /* Param array does not need special care
@@ -1546,7 +1569,7 @@ static const std::vector<SubRoutine::ParamSpec>
     return paramdefs;
 }
 
-void stmt_lib_stmt::Compile()
+void stmt_lib_stmt::Compile() const
 {
     const char* funcname = 0;
     #define tokcase(t, p) \
@@ -1828,14 +1851,13 @@ void expr_userfun::Compile(ExprCompileDefs defs)
 void expr_userfun::Compile(ExprCompileDefs defs, bool is_statement)
 {
     std::string basename = BasUCASE(StripTypeSuffix(name));
-    SubFuncP subp = FindSubFunc(basename);
+    const SubRoutine* subp = FindSubFunc(basename);
     if(!subp)
     {
         dprintf(dp_errors, "Error: Sub/Func %s (%s) not found\n", name.c_str(), basename.c_str());
         return;
     }
-    SubRoutine& sub = *subp;
-    const std::vector<SubRoutine::ParamSpec>& paramdefs = sub.params;
+    const auto& paramdefs = subp->params;
 
     if(params.size() != paramdefs.size())
     {
@@ -1953,7 +1975,7 @@ void expr_lubound::Compile(ExprCompileDefs defs)
 
     const std::string& name = v->getname();
     VarContext ctx = FindVariableFromScope(name, true);
-    if(!ctx) dprintf(dp_errors, "Error: Cannot find definition of '%s'\n", name.c_str());
+    if(!ctx) dprintf(dp_errors, "Error: Cannot find definition of '%s' in expr_lubound\n", name.c_str());
     TypeP type = ctx.info->type;
 
     switch(type->arraytype)
@@ -2018,7 +2040,7 @@ void expr_var::Compile(ExprCompileDefs defs)
         VarContext ctx = FindVariableFromScope(name, isarray());
         if(!ctx)
         {
-            dprintf(dp_errors, "Error: Cannot find definition of '%s'\n", name.c_str());
+            dprintf(dp_errors, "Error: Cannot find definition of '%s' in expr_var\n", name.c_str());
         }
         assert(ctx);
         assert(ctx.info);

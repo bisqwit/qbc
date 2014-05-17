@@ -30,7 +30,7 @@ unsigned option_base = 0;
 
 namespace
 {
-    SubFuncP in_sub = 0;
+    const SubRoutine* in_sub = 0;
     bool in_block = false;
 
     struct CoordType
@@ -436,22 +436,38 @@ public:
         {
             switch(tok)
             {
-                case INTEGER: SetType(new TypeInfo(*TypeInt)); return true;
+                case INTEGER: GotBit16: SetType(new TypeInfo(*TypeInt)); return true;
                 case SINGLE:  SetType(new TypeInfo(*TypeSng)); return true;
                 case DOUBLE:  SetType(new TypeInfo(*TypeDbl)); return true;
                 case LONG:    SetType(new TypeInfo(*TypeLng)); return true;
-                case qb64BYTE: SetType(new TypeInfo(*TypeByte)); return true;
-                case qb64UNSIGNEDBYTE:    SetType(new TypeInfo(*TypeUbyte)); return true;
-                case qb64UNSIGNEDINTEGER: SetType(new TypeInfo(*TypeUint));  return true;
+                case qb64BYTE:            GotBit8: SetType(new TypeInfo(*TypeByte)); return true;
+                case qb64UNSIGNEDBYTE:    GotUbit8: SetType(new TypeInfo(*TypeUbyte)); return true;
+                case qb64UNSIGNEDINTEGER: GotUbit32: SetType(new TypeInfo(*TypeUint));  return true;
                 case qb64UNSIGNEDLONG:    SetType(new TypeInfo(*TypeUlong)); return true;
                 case STRING:
+                case qb64BIT:
+                case qb64UNSIGNEDBIT:
                 {
-                    TypeP t = new TypeInfo(TypeType::String);
+                    TypeP t;
+                    if(tok == STRING)          t = new TypeInfo(TypeType::String);
+                    if(tok == qb64BIT)         t = new TypeInfo(TypeType::Bit);
+                    if(tok == qb64UNSIGNEDBIT) t = new TypeInfo(TypeType::UnsignedBit);
                     if((tk('*').parse(scan)))
                     {
                         tq(NUMBER).parse(scan);
-                        t->fixlength = BasCINT(scan.GetInfo().number);
+                        long len = BasCLNG(scan.GetInfo().number);
+                        if(len < 1 || len > 65535)
+                            dprintf(dp_errors, "STRING/_BIT length must be 1..65535, %ld encountered\n", len);
+                        t->fixlength = len;
+
+                        if(tok == qb64BIT && len == 8) goto GotBit8;
+                        if(tok == qb64BIT && len ==32) goto GotBit8;
+                        if(tok == qb64UNSIGNEDBIT && len == 8) goto GotUbit8;
+                        if(tok == qb64UNSIGNEDBIT && len ==32) goto GotUbit32;
                     }
+                    else if(tok != STRING)
+                        t->fixlength = 1; // Default _BIT*1
+
                     SetType(t);
                     return true;
                 }
@@ -569,8 +585,8 @@ public:
         }
         if(can_be_funct)
         {
-            SubFuncP s = FindSubFunc(name);
-            if(s) return handle_sub(var, s, var->isarray());
+            const SubRoutine* s = FindSubFunc(name);
+            if(s) return handle_sub(var, *s, var->isarray());
         }
 
         TypeP got_var;
@@ -727,9 +743,9 @@ public:
                     throw InvalidateAction("Invalid use of a CONST");
                 },
 
-                [&] (expr_var* var, SubFuncP s, bool params) -> bool
+                [&] (expr_var* var, const SubRoutine& s, bool params) -> bool
                 { // sub
-                    if(!s->returntype)
+                    if(!s.returntype)
                     {
 #ifdef BINDING_DEBUG
                         //dprintf(dp_declare, "Sub call?");
@@ -914,7 +930,7 @@ public:
                         { // const
                             throw InvalidateAction("Invalid use of a CONST");
                         },
-                        [&] (expr_var*, SubFuncP, bool) -> bool
+                        [&] (expr_var*, const SubRoutine&, bool) -> bool
                         { // sub
                             throw InvalidateAction("Invalid use of a SUB name");
                         }
@@ -1136,20 +1152,16 @@ public:
                     || tok == DEF)
                         returntype = CreateTypeTemplate(subname);
 
-                    SubFuncP sub = DefineSubFunc(is_declare, subname,
-                                                 returntype,
-                                                 params);
-                    if(!sub) throw InvalidateAction("Duplicate definition");
-                    if(is_cdecl) sub->callconvention = 1;
-                    if(!alias.empty()) sub->linkername = alias;
-                    sub->is_static = is_static;
+                    auto sub = DefineSubFunc(is_declare, subname, returntype, params, is_static, is_cdecl, alias);
+                    if(!sub)
+                        throw InvalidateAction("Duplicate definition");
 
                     if(!is_declare)
                     {
                         /* For DEFs, ALL variables are SHARED even if not declared SHARED */
                         EnterSubFuncScope(subname, tok == DEF);
 
-                        const block_setting<SubFuncP> block_marker(in_sub, sub);
+                        const block_setting<const SubRoutine*> block_marker(in_sub, sub);
 
                         SetStmt(0);
                         while(!scan.eof() && longstatement.parse(scan)) {}
@@ -1167,7 +1179,7 @@ public:
                             }
                         }
 
-                        SetStmt(prev, (stmt*)0);
+                        SetStmt(prev, nullptr);
                     }
                     return true;
                 }
@@ -1354,7 +1366,7 @@ public:
                         { // const
                             throw InvalidateAction("Invalid use of a CONST");
                         },
-                        [&] (expr_var*, SubFuncP, bool) -> bool
+                        [&] (expr_var*, const SubRoutine&, bool) -> bool
                         { // sub
                             throw InvalidateAction("Invalid use of a SUB name");
                         }
@@ -1659,13 +1671,13 @@ public:
                         }
                         LambdaExpectToken('=', break);
 
-                        SubFuncP sub = DefineSubFunc(false, subname, returntype, params);
+                        const SubRoutine* sub = DefineSubFunc(false, subname, returntype, params);
                         if(!sub) throw InvalidateAction("Duplicate definition");
 
                         /* For DEFs, ALL variables are SHARED even if not declared SHARED */
                         EnterSubFuncScope(subname, true);
 
-                        const block_setting<SubFuncP> block_marker(in_sub, sub);
+                        const block_setting<const SubRoutine*> block_marker(in_sub, sub);
 
                         exprp target = new expr_returnvalueholder(subname);
                         LambdaExpectSubRule((expr),break);
@@ -1674,7 +1686,7 @@ public:
 
                         ExitSubFuncScope(subname, ctx.stm_result);
 
-                        SetStmt(prev, (stmt*)0);
+                        SetStmt(prev, nullptr);
                         return true;
                     }
 
@@ -1817,9 +1829,6 @@ public:
                         if(!is_shared)
                         {
                             /* If the SUB is declared STATIC, set is_static */
-                            if(in_sub)
-                            {
-                            }
                             if(in_sub && in_sub->is_static)
                                 is_static = true;
                         }
@@ -2627,13 +2636,13 @@ public:
                     return true;
                 },
 
-                [&] (expr_var* var, SubFuncP s, bool) -> bool
+                [&] (expr_var* var, const SubRoutine& s, bool) -> bool
                 { // sub
-                    if(!s->returntype)
+                    if(!s.returntype)
                     {
                         throw InvalidateAction("Invalid use of a SUB");
                     }
-                    SetExpr(&*var->convert_to_functioncall(s->returntype));
+                    SetExpr(&*var->convert_to_functioncall(s.returntype));
                     return true;
                 }
             );
@@ -3010,8 +3019,7 @@ int main(int argc, char** argv)
     if(!scan.eof())
         yyerror("Incomplete parse\n", scan.pos().GetLoc());
 
-    Compile(ctx.stm_result,
-            global_data);
+    Compile(&*ctx.stm_result, global_data);
 
     return 0;
 }

@@ -17,27 +17,29 @@ bool IsMetaDynamic();
 bool  HasTypeSuffix(const std::string& varname);
 std::string CalcTypeSuffix(const std::string& varname, bool force);
 std::string StripTypeSuffix(const std::string& varname);
+TypeInfo TypeSuffixIntoType(const std::string& type);
+std::string TypeIntoTypeSuffix(const TypeInfo& type);
 
-const ScopeP& GetRootScope();
-const ScopeP& GetCurrentScope();
+Scope* GetRootScope();
+Scope* GetCurrentScope();
 
 std::string DeclareAsLabelInCurrentScope(const std::string& varname, bool is_definition);
 bool AnchorLabelHere(const std::string& which);
 
 struct VarContext
 {
-    // Pointer to the definition. 0 = not defined.
-    ctxp info;
+    // Pointer to the definition. nullptr = not defined.
+    const VarContextDef* info;
 
     // True if it's imported using SHARED
     bool is_global;
 
     VarContext(): info(),is_global(false) {}
 
-    operator bool() const { return info; }
+    operator bool() const { return info != nullptr; }
 };
 
-UtypeP FindUserType(const std::string& name);
+const UserType* FindUserType(const std::string& name);
 bool DefineUserType(const std::string& name, UtypeP type);
 
 // Creates a type template for the use by DIM and Implicit definitions.
@@ -63,23 +65,29 @@ TypeP ImplicitlyDefineArray(const std::string& name,
                             TypeP type = nullptr); // typesuffix optionally allowed
 
 // The DIM statement.
-ctxp ExplicitlyDefine_C(const std::string& name, TypeP type,
-                        bool is_static, bool is_shared,
-                        bool was_implicit = false);
+const VarContextDef* ExplicitlyDefine_C(const std::string& name, TypeP type,
+                                        bool is_static, bool is_shared,
+                                        bool was_implicit = false,
+                                        int param_index = -1
+                                       );
 TypeP ExplicitlyDefine(const std::string& name, TypeP type,
                        bool is_static, bool is_shared,
                        bool was_implicit = false);
 
 // The same SUB/FUNCTION can have a DECLARE and a definition call.
-SubFuncP DefineSubFunc(bool is_declare,
-                       const std::string& name,
-                       TypeP returntype,
-                       const std::vector<SubRoutine::ParamSpec>& params);
-SubFuncP FindSubFunc(const std::string& name);
+const SubRoutine* DefineSubFunc(bool is_declare,
+                                const std::string& name,
+                                TypeP returntype,
+                                const std::vector<SubRoutine::ParamSpec>& params,
+                                bool is_static = false,
+                                int callconvention = 0,
+                                const std::string& linkername = ""
+                               );
+const SubRoutine* FindSubFunc(const std::string& name);
 
 void EnterSubFuncScope(const std::string& name, bool everything_is_shared);
 void ExitSubFuncScope(const std::string& name, stmtp code);
-void SetCurrentScope(ScopeP scope);
+void SetCurrentScope(Scope* scope);
 const std::string GetCurrentSubBaseName();
 
 void SubScopeImportSharedVariable(const std::string& name, TypeP type, bool is_array);

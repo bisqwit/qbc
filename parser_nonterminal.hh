@@ -1,7 +1,6 @@
 #include "typenameof.hh"
 
-#include "autoptr"
-//#include <boost/shared_ptr.hpp>
+#include <memory>
 
 template<typename ScannerT>
 /* abstract parser */
@@ -67,10 +66,8 @@ class rule: public parser<rule<ScannerT,EnterContext,ExitContext> >
     /* pointer 2, so that virtual may do its work
     */
 
-    typedef ptrable_autoptr<abs_t> ptr2_t;
-    typedef autoptr<ptr2_t> ptr1_t;
-    //typedef boost::shared_ptr<abs_t> ptr2_t;
-    //typedef boost::shared_ptr<ptr2_t> ptr1_t;
+    typedef std::shared_ptr<abs_t> ptr2_t;
+    typedef std::shared_ptr<ptr2_t> ptr1_t;
 
     ptr1_t pars;
 

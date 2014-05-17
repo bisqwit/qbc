@@ -72,7 +72,9 @@ const std::string TypeInfo::Dump() const
         case TypeType::Double:  res += "DOUBLE"; break;
         case TypeType::String:  res += "STRING"; break;
 
+        case TypeType::Bit:              res += "_BIT"; break;
         case TypeType::Byte:             res += "_BYTE"; break;
+        case TypeType::UnsignedBit:      res += "_UNSIGNED _BIT"; break;
         case TypeType::UnsignedByte:     res += "_UNSIGNED _BYTE"; break;
         case TypeType::UnsignedInteger:  res += "_UNSIGNED INTEGER"; break;
         case TypeType::UnsignedLong:     res += "_UNSIGNED LONG"; break;

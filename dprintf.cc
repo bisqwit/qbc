@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdarg.h>
 #include <cmath>
+#include <unistd.h> // isatty
 
 #include "dprintf.hh"
 
@@ -66,20 +67,27 @@ static unsigned CreateXtermColor(unsigned rgb)
 
 void dprintf(dprintf_type type,const char*fmt,...)
 {
-    unsigned color = colors[type];
+    static const bool terminal = isatty(2);
 
-    unsigned xc = CreateXtermColor(
-        (((color&0700)*255/0500)<<16) +
-        (((color&0070)*255/0050)<<8) +
-        (((color&0007)*255/0005)));
-    if(xc < 8)
-        fprintf(stderr, "\33[%um", 30+xc);
-    else
-        fprintf(stderr, "\33[38;5;%um", xc);
+    if(terminal)
+    {
+        unsigned color = colors[type];
+
+        unsigned xc = CreateXtermColor(
+            (((color&0700)*255/0500)<<16) +
+            (((color&0070)*255/0050)<<8) +
+            (((color&0007)*255/0005)));
+        if(xc < 8)
+            fprintf(stderr, "\33[%um", 30+xc);
+        else
+            fprintf(stderr, "\33[38;5;%um", xc);
+    }
 
     va_list ap;
     va_start(ap,fmt);
     vfprintf(stderr, fmt, ap);
     va_end(ap);
-    fprintf(stderr, "\33[0m");
+
+    if(terminal)
+        fprintf(stderr, "\33[0m");
 }
