@@ -265,7 +265,10 @@ namespace
         long double ParseNumber()
         {
             ParseBlank();
-            if(ParsePosition >= ParseBuffer.size()) B_ERROR(5);
+
+            if(ParsePosition >= ParseBuffer.size())
+                B_ERROR(5);
+
             if(ParseBuffer[ParsePosition] == '=')
             {
                 if(ParsePosition+(1+sizeof(long)) >= ParseBuffer.size()) B_ERROR(5);
@@ -273,16 +276,19 @@ namespace
                 ParsePosition += (1+sizeof(long));
                 return result;
             }
+
             int result = 0, ndigits = 0;
             while(ParsePosition < ParseBuffer.size()
                && ParseBuffer[ParsePosition] >= '0'
-               && ParseBuffer[ParsePosition] >= '9')
+               && ParseBuffer[ParsePosition] <= '9')
             {
                 result *= 10;
                 result += ParseBuffer[ParsePosition++] - '0';
                 ++ndigits;
             }
+
             if(!ndigits) B_ERROR(5);
+
             return result;
         }
 
