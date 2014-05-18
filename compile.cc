@@ -27,7 +27,7 @@
 #define CPP_ULONG_NAME(x)  (std::string(x)+"_U")
 #define CPP_BIT_NAME(x)   (std::string(x)+"_b")
 
-static bool DoResumeHandling = false; /* FIXME: Make a commandline option or something */
+static bool DoResumeHandling = true; /* FIXME: Make a commandline option or something */
 static bool DoERLhandling    = true;
 
 std::vector<std::string> global_data;
@@ -212,7 +212,7 @@ static std::string CompileVarDeclaration
             {
                 expr_var *t = new expr_var(name + TypeIntoTypeSuffix(typep->Type));
                 t->set_type(typep);
-                stmt_erase e(LexLocation(), t);
+                stmt_erase e{LexLocation(), exprp(t)};
                 e.Compile();
             }
             else
@@ -301,16 +301,16 @@ static void CompileTypeDefs(const Scope& scope)
 static void ProcessScopeVars(const ScopeVarListType& vars,
                              tristate shared_only,
                              bool UtypesOnly,
-                             VarDeclType decl_type/*,
-                             unsigned typeindex,unsigned is_array*/
+                             VarDeclType decl_type,
+                             unsigned typeindex,unsigned is_array
                             )
 {
     for(const auto& v: vars)
     {
         const VarContextDef& ctx = v.second;
-        /*fprintf(stderr, "Scope(type=%u,is_array=%u, decltype=%d,utypes=%d) var: %s (%s), static=%d,shared=%d,param=%d\n",
+        fprintf(stderr, "Scope(type=%u,is_array=%u, decltype=%d,utypes=%d) var: %s (%s), static=%d,shared=%d,param=%d\n",
             typeindex,is_array,int(decl_type),UtypesOnly, v.first.c_str(), ctx.type->Dump().c_str(),
-            ctx.is_static,ctx.is_shared,ctx.param_index);*/
+            ctx.is_static,ctx.is_shared,ctx.param_index);
 
         if(!shared_only.is_maybe() && ctx.is_shared != shared_only) continue;
         if(ctx.param_index >= 0) continue;
@@ -332,8 +332,8 @@ static void ProcessScopeVars(const Scope& scope, tristate shared_only, VarDeclTy
             ProcessScopeVars(
                 scope.Scopes[a][is_array], shared_only,
                 (TypeType)a == TypeType::UserType,
-                decl_type/*,
-                a,is_array*/);
+                decl_type,
+                a,is_array);
 }
 
 static void CompileVars(const Scope& scope, tristate shared_only)
@@ -388,10 +388,7 @@ static void CompileSubFunc(const std::string& name, const SubRoutine& sub, bool 
 static void CompileSubDeclarations(const Scope& scope)
 {
     for(const auto& s: scope.subroutines)
-    {
-        std::cout << "/* DECL OF SUB " << s.first << " */\n" << std::flush;
         CompileSubFunc(s.first, s.second, true);
-    }
 }
 
 static void CompileCode(const stmt* codep)
@@ -446,7 +443,7 @@ static const std::string GenerateLabelName(const std::string& lab)
     const Scope& scope = *GetCurrentScope();
     if(scope.labels.find(lab) == scope.labels.end())
     {
-        dprintf(dp_errors, "Error:  Label not defined in current scope\n");
+        dprintf(dp_errors, "Error: Label %s not defined\n", lab.c_str());
         return "L??";
     }
 
@@ -465,8 +462,7 @@ static const std::string GenerateLabelName(const std::string& lab)
     return "L" + std::to_string(lnum) + "_" + lab;
 }
 
-static void CompileExpr(exprp e,
-                        ExprCompileDefs defs=exprdef_nothingparticular)
+static void CompileExpr(const expr* e, ExprCompileDefs defs=exprdef_nothingparticular)
 {
     if(!e) return;
 
@@ -475,7 +471,7 @@ static void CompileExpr(exprp e,
         TypeP type = e->GetType();
         if(type && !type->is_integer())
         {
-            if(expr_number* num = dynamic_cast<expr_number*>(&*e))
+            if(const expr_number* num = dynamic_cast<const expr_number*>(&*e))
             {
                 if(num->is_int()) goto NormalExprCompile;
             }
@@ -497,7 +493,7 @@ static void VerifyLabels(const Scope& scope)
     for(const auto& l: scope.labels)
     {
         if(!l.second.defined)
-            dprintf(dp_errors, "Error:  Label %s not defined\n", l.first.c_str());
+            dprintf(dp_errors, "Error: Label %s not defined\n", l.first.c_str());
     }
 }
 
@@ -575,8 +571,7 @@ void Compile(const stmt* main_codep,
 
         if(!sub.sub_scope)
         {
-            dprintf(dp_errors, "Error:  SUB %s scope missing\n",
-                s.first.c_str());
+            dprintf(dp_warnings, "Warning: SUB %s was declared, but never defined\n", s.first.c_str());
             continue;
         }
 
@@ -599,7 +594,7 @@ void Compile(const stmt* main_codep,
 
         CompileVars(subscope, false/*, sub->is_static*/); // local only
 
-        CompileCode(sub.code);
+        CompileCode(sub.code.get());
 
         std::cout << "goto subfunc_exit; subfunc_exit:; \n";
         // the goto above supresses a gcc warning.
@@ -629,28 +624,28 @@ void stmt_if::Compile() const
 {
     if(!thenp && elsep && elseifp.empty())
     {
-        std::cout << "if(!("; CompileExpr(condition, exprdef_pure_condition);
-        std::cout << ")) {\n"; CompileCode(elsep);
+        std::cout << "if(!("; CompileExpr(&*condition, exprdef_pure_condition);
+        std::cout << ")) {\n"; CompileCode(&*elsep);
         std::cout << "}\n";
     }
     else
     {
-        std::cout << "if("; CompileExpr(condition, exprdef_pure_condition);
+        std::cout << "if("; CompileExpr(&*condition, exprdef_pure_condition);
         std::cout << ") {\n";
-            if(thenp) CompileCode(thenp);
+            if(thenp) CompileCode(&*thenp);
         std::cout << "}";
 
         for(const auto& e: elseifp)
         {
-            std::cout << " else if("; CompileExpr(e.first, exprdef_pure_condition);
+            std::cout << " else if("; CompileExpr(&*e.first, exprdef_pure_condition);
             std::cout << ") {\n";
-            if(e.second) CompileCode(e.second);
+            if(e.second) CompileCode(&*e.second);
             std::cout << "}";
         }
         if(elsep)
         {
             std::cout << " else {\n";
-            CompileCode(elsep);
+            CompileCode(&*elsep);
             std::cout << "}";
         }
         std::cout << "\n";
@@ -661,25 +656,25 @@ void stmt_doloop::Compile() const
     std::cout << "{ __label__ do_exit;\n";
     if(precondition)
     {
-        std::cout << "while("; CompileExpr(precondition, exprdef_pure_condition); std::cout << ")\n{\n";
+        std::cout << "while("; CompileExpr(&*precondition, exprdef_pure_condition); std::cout << ")\n{\n";
     }
     else if(!postcondition)
         std::cout << "for(;;)\n{\n";
     else
         std::cout << "do {\n";
 
-    CompileCode(bodyp);
+    CompileCode(&*bodyp);
 
     if(postcondition)
     {
         if(precondition)
         {
-            std::cout << "if("; CompileExpr(postcondition, exprdef_pure_condition);
+            std::cout << "if("; CompileExpr(&*postcondition, exprdef_pure_condition);
             std::cout << ") break;";
         }
         else
         {
-            std::cout << "} while("; CompileExpr(postcondition, exprdef_pure_condition);
+            std::cout << "} while("; CompileExpr(&*postcondition, exprdef_pure_condition);
             std::cout << ");";
         }
     }
@@ -705,7 +700,7 @@ void stmt_for::Compile() const
         nonconst_step = false;
     else
     {
-        if(expr_number* num = dynamic_cast<expr_number*> (&*step))
+        if(const expr_number* num = dynamic_cast<const expr_number*> (&*step))
         {
             nonconst_step = false;
             if(num->get_i() < 0) step_operator = GREATEROREQUAL;
@@ -727,37 +722,46 @@ void stmt_for::Compile() const
     if(nonconst_step)
     {
         std::cout << "const " << ForTemp.first << " " << ForTempName << " = ";
-        CompileExpr(step);
+        CompileExpr(&*step);
         std::cout << ";\n";
     }
     std::cout << "for(";
-        stmt_let(LexLocation(), var, begin).Compile(); // it appends a semicolon, too.
+        if(1) // scope for temporary sharing of unique_ptr
+        {
+          stmt_let tmp(LexLocation(), exprp(var.get()), exprp(begin.get()));
+          tmp.Compile(); // it appends a semicolon, too.
+          tmp.get_target().release();
+          tmp.get_value().release();
+        }
         if(nonconst_step)
         {
             std::cout << "(" << ForTempName << " < 0 ? (";
             //negative step?
-                CompileExpr(var); std::cout << " >= "; CompileExpr(end);
+                CompileExpr(&*var); std::cout << " >= "; CompileExpr(&*end);
             std::cout << ") : (";
             //positive step?
-                CompileExpr(var); std::cout << " <= "; CompileExpr(end);
+                CompileExpr(&*var); std::cout << " <= "; CompileExpr(&*end);
             std::cout << "))";
         }
         else
-        {
-            expr_binary(step_operator, var, end).Compile(exprdef_pure_condition);
+        { // scope for temporary sharing of unique_ptr
+            expr_binary tmp(step_operator, exprp(var.get()), exprp(end.get()));
+            tmp.Compile(exprdef_pure_condition);
+            tmp.get_p0().release();
+            tmp.get_p1().release();
         }
 
         std::cout << "; ";
 
-        CompileExpr(var);
+        CompileExpr(&*var);
         if(!step)
             { std::cout << " += 1 "; }
         else if(nonconst_step)
             { std::cout << " += " << ForTempName; }
         else
-            { std::cout << " += "; CompileExpr(step); }
+            { std::cout << " += "; CompileExpr(&*step); }
     std::cout << ")\n{\n";
-        CompileCode(bodyp);
+        CompileCode(bodyp.get());
         if(dummyloop) std::cout << "++loop_iterations;";
     std::cout << "} ";
 
@@ -773,7 +777,7 @@ void stmt_for::Compile() const
 }
 void stmt_let::Compile() const
 {
-    CompileExpr(target);
+    CompileExpr(&*target);
 
     if(expr_binary* bin = dynamic_cast<expr_binary*> (&*value))
     {
@@ -803,7 +807,7 @@ void stmt_let::Compile() const
                     && !tvar->isarray() && !svar->isarray())
                     {
                         std::cout << ' ' << op << ' ' << cast1;
-                        CompileExpr(bin->p1, subdefs);
+                        CompileExpr(&*bin->p1, subdefs);
                         std::cout << ";\n";
                         return;
                     }
@@ -812,21 +816,21 @@ void stmt_let::Compile() const
     }
 
     std::cout << " = ";
-    CompileExpr(value);
+    CompileExpr(&*value);
     std::cout << ";\n";
 }
 
-static void CompileCaseTest(exprp expr, const std::string& varname,
+static void CompileCaseTest(const expr* expr, const std::string& varname,
                             bool IsSwitchCase)
 {
     ExprCompileDefs defs = IsSwitchCase ? exprdef_cast_to_int : exprdef_nothingparticular;
-    if(expr_caseor* e = dynamic_cast<expr_caseor*>(&*expr))
+    if(const expr_caseor* e = dynamic_cast<const expr_caseor*>(&*expr))
     {
-        CompileCaseTest(e->a, varname, defs);
+        CompileCaseTest(e->a.get(), varname, defs);
         if(!IsSwitchCase) std::cout << " || ";
-        CompileCaseTest(e->b, varname, defs);
+        CompileCaseTest(e->b.get(), varname, defs);
     }
-    else if(expr_caseis* e = dynamic_cast<expr_caseis*>(&*expr))
+    else if(const expr_caseis* e = dynamic_cast<const expr_caseis*>(&*expr))
     {
         std::string op = "==";
         switch(e->token)
@@ -842,25 +846,25 @@ static void CompileCaseTest(exprp expr, const std::string& varname,
         if(IsSwitchCase && op == "==") op="";
         if(IsSwitchCase) std::cout << "case " << op;
         else std::cout << varname << ' ' << op << ' ';
-        CompileExpr(e->ref, defs);
+        CompileExpr(&*e->ref, defs);
         if(IsSwitchCase) std::cout << ":\n";
     }
-    else if(expr_caserange* e = dynamic_cast<expr_caserange*>(&*expr))
+    else if(const expr_caserange* e = dynamic_cast<const expr_caserange*>(&*expr))
     {
         if(IsSwitchCase)
         {
             std::cout << "case ";
-            CompileExpr(e->min, defs);
+            CompileExpr(&*e->min, defs);
             std::cout << " ... ";
-            CompileExpr(e->max, defs);
+            CompileExpr(&*e->max, defs);
             std::cout << ":\n";
         }
         else
         {
             std::cout << "(" << varname << " >= ";
-            CompileExpr(e->min, defs);
+            CompileExpr(&*e->min, defs);
             std::cout << " && " << varname << " <= ";
-            CompileExpr(e->max, defs);
+            CompileExpr(&*e->max, defs);
             std::cout << ')';
         }
     }
@@ -885,7 +889,7 @@ void stmt_select::Compile() const
         }
 
         std::cout << "switch(";
-        CompileExpr(ref, exprdef_cast_to_int);
+        CompileExpr(&*ref, exprdef_cast_to_int);
         std::cout << ")\n{\n";
 
         for(const auto& c: cases)
@@ -899,12 +903,12 @@ void stmt_select::Compile() const
             if(dynamic_cast<expr_caseelse*>(&*c.first))
             {
                 std::cout << "default:\n";
-                CompileCode(c.second);
+                CompileCode(c.second.get());
                 had_caseelse = true;
                 break;
             }
-            CompileCaseTest(c.first, "?", true);
-            CompileCode(c.second);
+            CompileCaseTest(c.first.get(), "?", true); // varname="?"
+            CompileCode(c.second.get());
             std::cout << "break;\n";
         }
 
@@ -929,7 +933,7 @@ void stmt_select::Compile() const
 
         bool first = true;
         std::cout << "{ const " << SwitchTemp.first << " " << SwitchTemp.second
-                  << " = "; CompileExpr(ref);
+                  << " = "; CompileExpr(&*ref);
         std::cout << ";\n";
 
         for(const auto& c: cases)
@@ -938,14 +942,14 @@ void stmt_select::Compile() const
             if(dynamic_cast<expr_caseelse*>(&*c.first))
             {
                 std::cout << "{\n";
-                CompileCode(c.second);
+                CompileCode(c.second.get());
                 std::cout << "} ";
                 break;
             }
             std::cout << "if(";
-            CompileCaseTest(c.first, SwitchTemp.second, false);
+            CompileCaseTest(c.first.get(), SwitchTemp.second, false);
             std::cout << ")\n{\n";
-            CompileCode(c.second);
+            CompileCode(c.second.get());
             std::cout << "} ";
             first=false;
         }
@@ -963,12 +967,12 @@ void stmt_print::Compile() const
     if(using_string)
     {
         std::cout << "UsingFormatter "/* << UsingTempName*/ << "(";
-        CompileExpr(using_string);
+        CompileExpr(&*using_string);
         std::cout << ")\n  .DoParam(";
     }
     if(target)
     {
-        std::cout << "GET_STREAM_OUTPUT("; CompileExpr(target);
+        std::cout << "GET_STREAM_OUTPUT("; CompileExpr(&*target);
         std::cout << ')';
     }
     else if(is_lprint)
@@ -986,29 +990,13 @@ void stmt_print::Compile() const
     {
         switch(p.first)
         {
-            case (QBtoken)0: // expression param
-                if(using_string)
-                {
-                    if(mode == push) { std::cout << ";\n"; mode = nothing; }
-                    if(mode != param) std::cout << UsingTempName << ".DoParam(" << OutTempName;
-                    std::cout << ", ";
-                    CompileExpr(p.second);
-                    mode = param;
-                }
-                else
-                {
-                    if(mode == nothing) { std::cout << OutTempName; mode = push;}
-                    std::cout << " << ";
-                    CompileExpr(p.second, exprdef_may_produce_char_from_string);
-                }
-                break;
             case SPC: // SPC function
             {
                 if(mode == param) { std::cout << ")"; mode = push; }
                 if(mode == push)
-                    { std::cout << " << PrintSPCtag{"; CompileExpr(p.second); std::cout << "}"; }
+                    { std::cout << " << PrintSPCtag{"; CompileExpr(&*p.second); std::cout << "}"; }
                 else
-                    { std::cout << OutTempName << ".DoSPC("; CompileExpr(p.second); std::cout << ");\n"; }
+                    { std::cout << OutTempName << ".DoSPC("; CompileExpr(&*p.second); std::cout << ");\n"; }
                 break;
             }
             case TAB: // TAB function
@@ -1016,12 +1004,12 @@ void stmt_print::Compile() const
                 if(mode == param) { std::cout << ")"; mode = push; }
                 if(mode == push)
                     if(p.second)
-                        { std::cout << " << PrintTABtag{"; CompileExpr(p.second); std::cout << "}"; }
+                        { std::cout << " << PrintTABtag{"; CompileExpr(&*p.second); std::cout << "}"; }
                     else
                         std::cout << " << PrintNextTABtag{}";
                 else
                     if(p.second)
-                        { std::cout << OutTempName << ".DoTAB("; CompileExpr(p.second); std::cout << ");"; }
+                        { std::cout << OutTempName << ".DoTAB("; CompileExpr(&*p.second); std::cout << ");"; }
                     else
                         std::cout << OutTempName << ".DoNextTAB();\n";
                 break;
@@ -1035,7 +1023,26 @@ void stmt_print::Compile() const
                     std::cout << OutTempName << ".DoCRLF(); ";
                 break;
             }
-            default: assert(!"unexpected print operator");
+            default:
+                if(!p.first) // expression param
+                {
+                    if(using_string)
+                    {
+                        if(mode == push) { std::cout << ";\n"; mode = nothing; }
+                        if(mode != param) std::cout << UsingTempName << ".DoParam(" << OutTempName;
+                        std::cout << ", ";
+                        CompileExpr(&*p.second);
+                        mode = param;
+                    }
+                    else
+                    {
+                        if(mode == nothing) { std::cout << OutTempName; mode = push;}
+                        std::cout << " << ";
+                        CompileExpr(&*p.second, exprdef_may_produce_char_from_string);
+                    }
+                    break;
+                }
+                assert(!"unexpected print operator");
         }
     }
     if(mode == param) std::cout << "); ";
@@ -1051,7 +1058,7 @@ void stmt_input::Compile() const
     std::cout << "{ InputStreamBase& " << InTempName << " = ";
     if(source)
     {
-        std::cout << "GET_STREAM_INPUT("; CompileExpr(source);
+        std::cout << "GET_STREAM_INPUT("; CompileExpr(&*source);
         std::cout << ')';
     }
     else
@@ -1060,21 +1067,43 @@ void stmt_input::Compile() const
     }
     std::cout << ";\n";
 
-    exprp prompt_expr = prompt;
-    if(!is_linput && !source && !prompt_expr) prompt_expr = new expr_string("");
-
     if(!source && !is_linput)  std::cout << "for(;;) {";
-
-    prompt_expr = new expr_binary((QBtoken)'+', prompt_expr,
-                                  new expr_string("? "));
-    prompt_expr = prompt_expr->optimized();
 
     if(!source)
     {
-        std::cout << "GET_STDOUT() << ";
-        CompileExpr(prompt_expr,
-                    exprdef_may_produce_char_from_string);
-        std::cout << ";\n";
+        /* INPUT: Will display prompt string, and "? " is always appended.
+         *        If no input string is provided, simply "? " is shown.
+         * LINE INPUT: Will display prompt string verbatim if given.
+         */
+
+        expr* prompt_expr = nullptr;
+        bool allocated = false;
+
+        bool blank_prompt = !prompt.get()
+        || ( dynamic_cast<const expr_string*>(prompt.get())
+          && dynamic_cast<const expr_string*>(prompt.get())->get().empty());
+
+        if(is_linput)
+            { if(!blank_prompt) prompt_expr = prompt.get(); }
+        else if(blank_prompt)
+            { allocated=true; prompt_expr = new expr_string("? "); }
+        else if(const expr_string* e = dynamic_cast<const expr_string*> (prompt.get()))
+            { allocated=true; prompt_expr = new expr_string( e->get() + "? " ); }
+        else
+        {
+            std::cout << "GET_STDOUT() << ";
+            CompileExpr(prompt.get(), exprdef_may_produce_char_from_string);
+            std::cout << " << \"? \";\n";
+            blank_prompt = true;
+        }
+
+        if(!blank_prompt)
+        {
+            std::cout << "GET_STDOUT() << ";
+            CompileExpr(prompt_expr, exprdef_may_produce_char_from_string);
+            std::cout << ";\n";
+        }
+        if(allocated) delete prompt_expr;
     }
 
     if(!is_linput)
@@ -1084,7 +1113,7 @@ void stmt_input::Compile() const
     {
         std::string method = is_linput ? "ReadLine" : "InputTo";
         std::cout << InTempName << '.' << method
-                  << '('; CompileExpr(p); std::cout << ");\n";
+                  << '('; CompileExpr(&*p); std::cout << ");\n";
     }
 
     /* Input error from console results in "?Redo from start"
@@ -1115,6 +1144,16 @@ void stmt_labelref::Compile() const
         lab = e->get_label();
         lname = GenerateLabelName(lab);
     }
+    if(lname.empty()
+    && token != ON_PLAY
+    && token != ON_ERROR
+    && token != ON_KEY
+    && token != ON_TIMER
+    && token != RESUME && token != RESTORE && token != RETURN)
+    {
+        dprintf(dp_errors, "Error: 0 is a permitted label only in ON ERROR GOTO and similar constructs.\n");
+    }
+
     switch(token)
     {
         case EXITDO: std::cout << "goto do_exit;\n"; break;
@@ -1215,8 +1254,8 @@ void stmt_fileopen::Compile() const
     //    4=lock read
     //    8=lock write
     //   12=lock read+write
-    std::cout << "B_OPEN("; CompileExpr(filename);
-    std::cout << ","; CompileExpr(filenumber);
+    std::cout << "B_OPEN("; CompileExpr(&*filename);
+    std::cout << ","; CompileExpr(&*filenumber);
 
     if(access)
         switch(mode)
@@ -1230,7 +1269,7 @@ void stmt_fileopen::Compile() const
         }
     else
     {
-        std::cout << ","; CompileExpr(mode_str);
+        std::cout << ","; CompileExpr(&*mode_str);
         std::cout << ",";
     }
 
@@ -1244,20 +1283,28 @@ void stmt_fileopen::Compile() const
 
     if(reclen)
     {
-        std::cout << ","; CompileExpr(reclen);
+        std::cout << ","; CompileExpr(&*reclen);
     }
     std::cout << ");\n";
 }
 
 void stmt_subcall::Compile() const
 {
-    expr_userfun f(name, 0, params);
+    // temporary sharing of unique_ptr
+    std::vector<exprp> f_params( params.size() );
+    for(std::size_t a=0; a<params.size(); ++a)
+        f_params[a].reset( params[a].get() );
+
+    expr_userfun f(name, nullptr, std::move(f_params));
     f.Compile(exprdef_nothingparticular, true);
     std::cout << ";\n";
+
+    for(std::size_t a=0; a<params.size(); ++a)
+        f.get_param(a).release();
 }
 void stmt_read::Compile() const
 {
-    std::cout << "B_READ("; CompileExpr(target);
+    std::cout << "B_READ("; CompileExpr(&*target);
     std::cout << ");\n";
 }
 
@@ -1290,8 +1337,8 @@ void stmt_redim::Compile() const
             std::cout << ".Redim(0,1";
             for(std::size_t a=0; a<dimensions.size(); ++a)
             {
-                std::cout << ", "; CompileExpr(dimensions[a].first, exprdef_cast_to_int);
-                std::cout << ", "; CompileExpr(dimensions[a].second, exprdef_cast_to_int);
+                std::cout << ", "; CompileExpr(&*dimensions[a].first, exprdef_cast_to_int);
+                std::cout << ", "; CompileExpr(&*dimensions[a].second, exprdef_cast_to_int);
             }
             std::cout << ");\n";
             break;
@@ -1402,7 +1449,7 @@ static void CompileFunctionCall
                                                         paramdefs[a].type,
                                                         Param_Copy);
                 std::cout << '=';
-                CompileExpr(params[a], exprdef_nothingparticular);
+                CompileExpr(&*params[a], exprdef_nothingparticular);
                 std::cout << ';';
             }
         }
@@ -1442,7 +1489,7 @@ static void CompileFunctionCall
                     const auto base = GetTypeBaseNames(*paramdefs[a].type, "");
                     std::cout << "BAS_MAGICARRAY<" << base.first << ">(";
                     std::cout << "&";
-                    CompileExpr(params[a], exprdef_nothingparticular);
+                    CompileExpr(&*params[a], exprdef_nothingparticular);
                     for(std::size_t a=0; a<vtype.dimensions.size(); ++a)
                         std::cout << "[0]";
                     std::cout << ", BAS_MAGICARRAY_SIZETAG<" << vtype.dimensions.size() << ">()";
@@ -1471,7 +1518,7 @@ static void CompileFunctionCall
         if(temps[a].first)
             std::cout << temps[a].second;
         else
-            CompileExpr(params[a], exprdef_nothingparticular);
+            CompileExpr(&*params[a], exprdef_nothingparticular);
     }
     std::cout << ')';
 
@@ -1484,9 +1531,9 @@ static void CompileFunctionCall
     }
 }
 
-static const std::vector<SubRoutine::ParamSpec>
+static std::vector<SubRoutine::ParamSpec>
     CreateParamDefsFromPattern(const std::string& pattern,
-        std::vector<exprp>& params)
+                               std::vector<exprp>& params)
 {
     std::vector<SubRoutine::ParamSpec> paramdefs(params.size());
 
@@ -1495,7 +1542,7 @@ static const std::vector<SubRoutine::ParamSpec>
     while(*defs)
     {
         #define EP() do { \
-            while(paramno >= params.size()) params.push_back((exprp)0); \
+            while(paramno >= params.size()) params.push_back(nullptr); \
             if(paramno >= paramdefs.size()) paramdefs.resize(paramno+1); } while(0)
         #define PTYPE() do { \
             if(params[paramno]) \
@@ -1509,24 +1556,27 @@ static const std::vector<SubRoutine::ParamSpec>
         #define SetByRef() do { \
             paramdefs[paramno].was_modified = true; \
             paramdefs[paramno].passconvention = SubRoutine::ParamSpec::ByRef; } while(0)
-        #define InsInt(v) params.insert(params.begin()+paramno, new expr_number(v))
-        #define InsStr(s) params.insert(params.begin()+paramno, new expr_string(s))
+        #define InsInt(v) params.emplace(params.begin()+paramno, new expr_number(v))
+        #define InsStr(s) params.emplace(params.begin()+paramno, new expr_string(s))
 
-        if(paramno+1 > params.size()) params.push_back((exprp)0);
+        if(paramno+1 > params.size()) params.push_back(nullptr);
         switch(*defs++)
         {
+            // Optional numeric argument: Defaults to -1
             case 'n': case 'x':
-                EP(); if(!params[paramno]) { params[paramno]=new expr_number(-1); }
+                EP(); if(!params[paramno]) { params[paramno].reset( new expr_number(-1) ); }
                 //passthru
             case 'N': case 'S': case 'X': // number or string
               GotS:
                 EP(); PTYPE(); SetByVal(); ++paramno;
                 break;
+            // Optional string argument. Defaults to empty string.
             case 's':
-                EP(); if(!params[paramno]) { params[paramno]=new expr_string(""); }
+                EP(); if(!params[paramno]) { params[paramno].reset( new expr_string("") ); }
                 goto GotS;
+            // Optional step-coordinate argument. Defaults to 0,0,-1
             case 'p':
-                EP(); if(!params[paramno]) { params[paramno]=new expr_number(0);
+                EP(); if(!params[paramno]) { params[paramno].reset( new expr_number(0) );
                                              InsInt(0); InsInt(-1); }
                 //passthru
             case 'P': // step coordinate
@@ -1534,8 +1584,9 @@ static const std::vector<SubRoutine::ParamSpec>
                 EP(); PTYPE(); SetByVal(); ++paramno;
                 EP(); PTYPE(); SetByVal(); ++paramno;
                 break;
+            // Optional coordinate arguments. Defaults to 0,-1
             case 'c':
-                EP(); if(!params[paramno]) { params[paramno]=new expr_number(0);
+                EP(); if(!params[paramno]) { params[paramno].reset( new expr_number(0) );
                                              InsInt(-1); }
                 //passthru
             case 'C': // coordinate
@@ -1579,18 +1630,17 @@ void stmt_lib_stmt::Compile() const
 /* #include "libdata-stmt-label.inc" - handled separately */
 #include "libdata-stmt-stmt.inc"
 
-        case CLOSE: funcname = "B_StmtCLOSE"; goto DoParams;
-        case FIELD: funcname = "B_StmtFIELD"; goto DoParams;
-
         default:
             dprintf(dp_errors, "Internal Error: Unknown stmt_lib_stmt token: %s\n", GetTokenName(token).c_str());
             assert(!"unknown stmt_lib_stmt token");
     }
     return;
 DoParams:
-    std::vector<exprp> plist = params;
-    std::vector<SubRoutine::ParamSpec> paramdefs
-        = CreateParamDefsFromPattern(pattern, plist);
+    // Temporary sharing of unique_ptr
+    std::vector<exprp> plist;
+    for(std::size_t a=0; a<params.size(); ++a) plist.emplace_back( params[a].get() );
+
+    std::vector<SubRoutine::ParamSpec> paramdefs = CreateParamDefsFromPattern(pattern, plist);
 
     CompileFunctionCall(
         funcname,
@@ -1600,9 +1650,11 @@ DoParams:
     );
     #undef tokcase
     std::cout << ";\n";
+
+    for(std::size_t a=0; a<params.size(); ++a) if(params[a]) plist[a].release();
 }
 
-void expr_string::Compile(ExprCompileDefs defs)
+void expr_string::Compile(ExprCompileDefs defs) const
 {
     std::cout << CompileStringConst
         (this->value,
@@ -1610,7 +1662,7 @@ void expr_string::Compile(ExprCompileDefs defs)
            ? StrCompilePrinting
            : StrCompileMultipurpose);
 }
-void expr_number::Compile(ExprCompileDefs defs)
+void expr_number::Compile(ExprCompileDefs defs) const
 {
     if(is_int())
     {
@@ -1626,7 +1678,7 @@ void expr_number::Compile(ExprCompileDefs defs)
         /* FIXME: Prevent integer overflows */
     }
 }
-void expr_unary::Compile(ExprCompileDefs defs)
+void expr_unary::Compile(ExprCompileDefs defs) const
 {
     std::cout << "(";
     ExprCompileDefs subdefs = exprdef_nothingparticular;
@@ -1637,48 +1689,90 @@ void expr_unary::Compile(ExprCompileDefs defs)
             std::cout << "~";
             subdefs = exprdef_cast_to_int;
             break;
-        case (QBtoken)'-':
+        case MINUS:
             std::cout << "-";
             break;
         default: assert(!"unexpected expr_unary token");
     }
-    CompileExpr(p, subdefs);
+    CompileExpr(&*p, subdefs);
     std::cout << ')';
 }
 
-static void OptimizeStringComparison(exprp& param, int& offset, int& sizelimit)
+/* OptimizeStringComparison():
+ *    Given a string expression, produce:
+ *              a string expression
+ *              character offset
+ *              maximum number of characters
+ */
+struct SubStringExpr
 {
-    expr_builtin_string* e = dynamic_cast<expr_builtin_string*>(&*param);
+    const expr* expression;
+    std::size_t offset = 0;
+    std::size_t limit  = ~std::size_t(0);
+};
+static void AcquireSubStringExpression(SubStringExpr& expr)
+{
+    // At entry: offset=0, limit=~0
+    if(const expr_string* s = dynamic_cast<const expr_string*> (expr.expression))
+    {
+        expr.limit = s->get().size();
+        return;
+    }
+
+    const expr_builtin_string* e = dynamic_cast<const expr_builtin_string*>(expr.expression);
     if(!e) return;
 
-    expr_number* n1 = dynamic_cast<expr_number*> (&*e->GetParam(1));
-    expr_number* n2 = dynamic_cast<expr_number*> (&*e->GetParam(2));
-
-    if(e->GetToken() == LEFT_S && n1)
+    if(e->GetToken() == LEFT_S                              // LEFT$(stringexpr, n)
+    || (e->GetToken() == MID_S && e->GetNumParams() == 2))  // MID$(stringexpr, n)
     {
-        OptimizeStringComparison(e->GetParamRef(0), offset, sizelimit);
+        const expr_number* n1 = dynamic_cast<const expr_number*> (e->GetParam(1).get());
+        if(!n1)
 
-        int left = n1->get_i(); // - offset;
-        if(sizelimit == -1 || left < sizelimit) sizelimit = left;
+        // At this point, expr.offset and limit should still be 0 and ~0 respectively.
+        expr.expression = e->GetParam(0).get();
+        AcquireSubStringExpression(expr);
+
+        std::size_t limit_expr = std::size_t( n1->get_i() );
+        if(limit_expr > expr.limit)
+        {
+            // TODO: context
+            dprintf(dp_warnings, "Warning: LEFT$() number is out of range\n");
+        }
+        expr.limit = std::min(expr.limit, limit_expr);
+        return;
     }
-    else if(e->GetToken() == MID_S && n1 && (!e->GetParam(2) || n2))
+    if(e->GetToken() == MID_S)
     {
-        OptimizeStringComparison(e->GetParamRef(0), offset, sizelimit);
+        const expr_number* n1 = dynamic_cast<const expr_number*> (e->GetParam(1).get());
+        const expr_number* n2 = dynamic_cast<const expr_number*> (e->GetParam(2).get());
+        if(!n1 || !n2)
+        {
+            return;
+        }
 
-        int mid_pos = n1->get_i() - 1, mid_len = n2 ? n2->get_i() : -1;
+        // At this point, expr.offset and limit should still be 0 and ~0 respectively.
+        expr.expression = e->GetParam(0).get();
+        AcquireSubStringExpression(expr);
 
-        offset += mid_pos;
-        if(sizelimit != -1) sizelimit = std::max(0, sizelimit - mid_pos);
+        std::size_t offset_expr = std::size_t( n1->get_i() - 1);
+        std::size_t limit_expr  = std::size_t( n2->get_i() );
 
-        if(mid_len != -1)
-            if(sizelimit == -1 || mid_len < sizelimit) sizelimit = mid_len;
+        if(expr.limit != ~std::size_t(0))
+        {
+            if(offset_expr > expr.limit)
+                expr.limit = 0;
+            else
+                expr.limit -= offset_expr;
+        }
+
+        expr.offset += offset_expr;
+        expr.limit = std::min(expr.limit, limit_expr);
+
+        return;
     }
-    else return;
-
-    param = e->GetParam(0);
 }
 
-void expr_binary::Compile(ExprCompileDefs defs)
+void expr_binary::Compile(ExprCompileDefs defs) const
 {
     std::string fucast, funame, cast0, op, cast1, finish;
     ExprCompileDefs subdefs = exprdef_nothingparticular;
@@ -1700,7 +1794,7 @@ void expr_binary::Compile(ExprCompileDefs defs)
             if(defs == exprdef_pure_condition && IsComparison())
                 { op = "&&"; subdefs=defs; break; }
             op = "&"; goto FinishInteger;
-        case (QBtoken)'>':
+        case GREATERTHAN:
             op = ">";
         FinishCompare:
             if(defs == exprdef_pure_condition)
@@ -1711,17 +1805,17 @@ void expr_binary::Compile(ExprCompileDefs defs)
                 finish = ") ? -1 : 0";
             }
             break;
-        case (QBtoken)'<':    op = "<"; goto FinishCompare;
-        case (QBtoken)'=':    op = "=="; goto FinishCompare;
+        case LESSTHAN:        op = "<"; goto FinishCompare;
+        case EQUALS:          op = "=="; goto FinishCompare;
         case NOTEQUAL:        op = "!="; goto FinishCompare;
         case LESSOREQUAL:     op = "<="; goto FinishCompare;
         case GREATEROREQUAL:  op = ">="; goto FinishCompare;
-        case (QBtoken)'+':    op = "+"; break;
-        case (QBtoken)'-':    op = "-"; break;
-        case (QBtoken)'\\':   op = "/"; subdefs = exprdef_cast_to_int; break;
-        case (QBtoken)'*':    op = "*"; break;
-        case (QBtoken)'/':    op = "/"; cast1 = "(BAS_DBL)"; break;
-        case (QBtoken)'^':    funame = "std::pow"; op=","; finish=""; break;
+        case PLUS:            op = "+"; break;
+        case MINUS:           op = "-"; break;
+        case BKSLASH:         op = "/"; subdefs = exprdef_cast_to_int; break;
+        case ASTERISK:        op = "*"; break;
+        case SLASH:           op = "/"; cast1 = "(BAS_DBL)"; break;
+        case CIRCUMFLEX:      funame = "std::pow"; op=","; finish=""; break;
         case MOD:             op = "%"; goto FinishInteger;
         default: assert(!"unexpected expr_binary token");
     }
@@ -1732,9 +1826,9 @@ void expr_binary::Compile(ExprCompileDefs defs)
         int gt=0, eq=-1;
         switch(token)
         {
-            case (QBtoken)'>':   gt=1, eq=0; break;
-            case (QBtoken)'<':   gt=-1,eq=0; break;
-            case (QBtoken)'=':   gt=0, eq=1; break;
+            case GREATERTHAN:    gt=1, eq=0; break;
+            case LESSTHAN:       gt=-1,eq=0; break;
+            case EQUALS:         gt=0, eq=1; break;
             case NOTEQUAL:       gt=0, eq=0; break;
             case LESSOREQUAL:    gt=-1,eq=1; break;
             case GREATEROREQUAL: gt=1, eq=1; break;
@@ -1742,6 +1836,13 @@ void expr_binary::Compile(ExprCompileDefs defs)
         }
         if(eq != -1)
         {
+            /* Compile into BAS_STR::compare() */
+
+            std::cout << fucast << funame << "(";
+
+            SubStringExpr lhs; lhs.expression = p0.get();
+            SubStringExpr rhs; rhs.expression = p1.get();
+
             /*
             Due to optimization, it shouldn't be possible for both
             strings to be constants. If the lefthand side is a constant,
@@ -1750,29 +1851,21 @@ void expr_binary::Compile(ExprCompileDefs defs)
             */
             if(p0->is_const())
             {
-                std::swap(p0, p1);
+                std::swap(lhs, rhs);
                 gt = -gt;
             }
 
-            /* Compile into BAS_STR().compare() */
+            AcquireSubStringExpression(lhs);
+            AcquireSubStringExpression(rhs);
 
-            std::cout << fucast << funame << "(";
-
-            int lhs_offset = 0, lhs_size = -1;
-            int rhs_offset = 0, rhs_size = -1;
-            OptimizeStringComparison(p0, lhs_offset, lhs_size);
-            OptimizeStringComparison(p1, rhs_offset, rhs_size);
-
-            if(lhs_offset == 0 && lhs_size == -1
-            && (rhs_offset != 0 || rhs_size != -1))
+            if(lhs.offset == 0 && lhs.limit == ~std::size_t(0)
+            && (rhs.offset != 0 || rhs.limit != ~std::size_t(0)))
             {
-                if(!p1->is_const())
+                if(!rhs.expression->is_const())
                 {
                     /* Swap them again to get less parameters */
-                    std::swap(p0, p1);
+                    std::swap(lhs, rhs);
                     gt = -gt;
-                    std::swap(lhs_offset, rhs_offset);
-                    std::swap(lhs_size,   rhs_size);
                 }
             }
 
@@ -1781,33 +1874,29 @@ void expr_binary::Compile(ExprCompileDefs defs)
             else                   op += (eq != 0 ? '=' : '!');
             if(eq != 0 || gt == 0) op += '=';
 
-            if(expr_string* s = dynamic_cast<expr_string*> (&*p0))
-            {
-                if(lhs_size == -1 || s->get().size() < lhs_size)
-                    lhs_size = s->get().size();
-            }
-            if(expr_string* s = dynamic_cast<expr_string*> (&*p1))
-            {
-                if(rhs_size == -1 || s->get().size() < rhs_size)
-                    rhs_size = s->get().size();
-            }
-
-
             std::cout << cast0;
 
-            if(expr_string* s = dynamic_cast<expr_string*> (&*p0))
+            if(const expr_string* s = dynamic_cast<const expr_string*> (lhs.expression))
                 std::cout << CompileStringConst(s->get(), StrCompileConstOnly, false);
             else
-                CompileExpr(p0, subdefs);
+                CompileExpr(lhs.expression, subdefs);
+
+            if(rhs.limit == 0 && lhs.offset == 0 && lhs.limit == ~std::size_t(0) && gt == 0)
+            {
+                std::cout << ".empty()";
+                if(!eq) std::cout << "==false";
+                std::cout << finish << ")";
+                return;
+            }
 
             std::cout << ".compare(";
-                if(lhs_offset != 0
-                || lhs_size   != -1
-                || rhs_offset != 0
-                || rhs_size   != -1) std::cout << lhs_offset << ", ";
-                if(lhs_size  != -1) std::cout << lhs_size << ", ";
-                else if(rhs_offset != 0
-                     || rhs_size   != -1)
+                if(lhs.offset != 0
+                || lhs.limit   != ~std::size_t(0)
+                || rhs.offset != 0
+                || rhs.limit   != ~std::size_t(0)) std::cout << lhs.offset << ", ";
+                if(lhs.limit  != ~std::size_t(0)) std::cout << lhs.limit << ", ";
+                else if(rhs.offset != 0
+                     || rhs.limit   != ~std::size_t(0))
                      {
                          std::cout << "std::string::npos, ";
                      }
@@ -1815,18 +1904,18 @@ void expr_binary::Compile(ExprCompileDefs defs)
                 std::cout << cast1;
 
                 bool rhs_const = false;
-                if(expr_string* s = dynamic_cast<expr_string*> (&*p1))
+                if(const expr_string* s = dynamic_cast<const expr_string*> (rhs.expression))
                 {
                     std::cout << CompileStringConst(s->get(), StrCompileConstOnly, false);
                     rhs_const = true;
                 }
                 else
-                    CompileExpr(p1, subdefs);
+                    CompileExpr(rhs.expression, subdefs);
 
-                if(rhs_offset != 0 || (!rhs_const && rhs_size  != -1))
-                    std::cout << ", " << rhs_offset;
+                if(rhs.offset != 0 || (!rhs_const && rhs.limit  != ~std::size_t(0)))
+                    std::cout << ", " << rhs.offset;
 
-                if(rhs_size  != -1) std::cout << ", " << rhs_size;
+                if(rhs.limit  != ~std::size_t(0)) std::cout << ", " << rhs.limit;
             std::cout << ")" << op << "0";
 
             std::cout << finish << ")";
@@ -1836,19 +1925,19 @@ void expr_binary::Compile(ExprCompileDefs defs)
     }
 
     std::cout << fucast << funame << "("
-              << cast0; CompileExpr(p0, subdefs);
+              << cast0; CompileExpr(&*p0, subdefs);
     std::cout << ' ' << op << ' '
-              << cast1; CompileExpr(p1, subdefs);
+              << cast1; CompileExpr(&*p1, subdefs);
     std::cout << finish
               << ')';
 }
 
-void expr_userfun::Compile(ExprCompileDefs defs)
+void expr_userfun::Compile(ExprCompileDefs defs) const
 {
     Compile(defs, false);
 }
 
-void expr_userfun::Compile(ExprCompileDefs defs, bool is_statement)
+void expr_userfun::Compile(ExprCompileDefs defs, bool is_statement) const
 {
     std::string basename = BasUCASE(StripTypeSuffix(name));
     const SubRoutine* subp = FindSubFunc(basename);
@@ -1874,11 +1963,7 @@ void expr_userfun::Compile(ExprCompileDefs defs, bool is_statement)
     );
 }
 
-static void TranslateBuiltinFunc(
-    QBtoken token,
-    std::vector<exprp>& params,
-    const std::string& pattern,
-    ExprCompileDefs defs)
+static void TranslateBuiltinFunc(QBtoken token, const std::vector<exprp>& params, const std::string& pattern, ExprCompileDefs defs)
 {
     const char* funcname = 0;
     #define tokcase(t, p) \
@@ -1896,9 +1981,9 @@ static void TranslateBuiltinFunc(
 DoParams:
 
     // Check if we can do special optimizations
-    expr_number* p0n = params.size() >= 1 ? dynamic_cast<expr_number*>(&*params[0]) : nullptr;
-    expr_number* p1n = params.size() >= 2 ? dynamic_cast<expr_number*>(&*params[1]) : nullptr;
-    expr_string* p1s = params.size() >= 2 ? dynamic_cast<expr_string*>(&*params[1]) : nullptr;
+    const expr_number* p0n = params.size() >= 1 ? dynamic_cast<const expr_number*>(params[0].get()) : nullptr;
+    const expr_number* p1n = params.size() >= 2 ? dynamic_cast<const expr_number*>(params[1].get()) : nullptr;
+    const expr_string* p1s = params.size() >= 2 ? dynamic_cast<const expr_string*>(params[1].get()) : nullptr;
 
     switch(token)
     {
@@ -1915,34 +2000,39 @@ DoParams:
                 { std::cout << "std::string(" << p0n->get_i() << ", char(" << (int)p1s->get()[0] << "))"; return; }
             break;
         case ASC:
-            if(expr_builtin_string* es = dynamic_cast<expr_builtin_string*>(&*params[0]))
+            if(const expr_builtin_string* es = dynamic_cast<const expr_builtin_string*>(params[0].get()))
                 if(es->GetToken() == MID_S)
                 {
                     // Check if the third parameter of MID_S is a constant 1
-                    expr_number* p3n = dynamic_cast<expr_number*>(&*es->GetParam(2));
+                    const expr_number* p3n = dynamic_cast<const expr_number*>(es->GetParam(2).get());
                     if(p3n && p3n->get_i() == 1)
                     {
                         // Change this function into an ASCMID.
                         std::vector<exprp> plist;
-                        plist.push_back(es->GetParam(0));
-                        plist.push_back(es->GetParam(1));
-                        std::vector<SubRoutine::ParamSpec> paramdefs
-                            = CreateParamDefsFromPattern("SN", plist);
+                        // temporary sharing of unique_ptr
+                        plist.emplace_back(es->GetParam(0).get());
+                        plist.emplace_back(es->GetParam(1).get());
+                        std::vector<SubRoutine::ParamSpec> paramdefs = CreateParamDefsFromPattern("SN", plist);
                         CompileFunctionCall(
                             "B_ASC_MID",
                             plist,
                             paramdefs,
                             false
                         );
+                        plist[0].release();
+                        plist[1].release();
                         return;
                     }
                 }
         default: ;
     }
 
-    std::vector<exprp> plist = params;
-    std::vector<SubRoutine::ParamSpec> paramdefs
-        = CreateParamDefsFromPattern(pattern, plist);
+    // Temporary sharing of unique_ptr
+    std::vector<exprp> plist;
+    for(std::size_t a=0; a<params.size(); ++a) plist.emplace_back( params[a].get() );
+
+    std::vector<SubRoutine::ParamSpec> paramdefs = CreateParamDefsFromPattern(pattern, plist);
+
     CompileFunctionCall(
         funcname,
         plist,
@@ -1950,19 +2040,21 @@ DoParams:
         false
     );
     #undef tokcase
+
+    for(std::size_t a=0; a<params.size(); ++a) if(params[a]) plist[a].release();
 }
 
 
-void expr_builtin_numeric::Compile(ExprCompileDefs defs)
+void expr_builtin_numeric::Compile(ExprCompileDefs defs) const
 {
     TranslateBuiltinFunc(token, params, pattern, defs);
 }
-void expr_builtin_string::Compile(ExprCompileDefs defs)
+void expr_builtin_string::Compile(ExprCompileDefs defs) const
 {
     TranslateBuiltinFunc(token, params, pattern, defs);
 }
 
-void expr_lubound::Compile(ExprCompileDefs defs)
+void expr_lubound::Compile(ExprCompileDefs defs) const
 {
     bool kind_u = token==UBOUND;
 
@@ -1985,18 +2077,22 @@ void expr_lubound::Compile(ExprCompileDefs defs)
         {
             if(expr_number* e = dynamic_cast<expr_number*>(&*num_index))
             {
-                long index = e->get_i();
-                if(index < 1 || index > type->dimensions.size())
+                std::size_t index = e->get_i() - 1;
+
+                if(index >= type->dimensions.size())
                     dprintf(dp_errors, "Error: Array subscript out of range\n");
                 else
-                    CompileExpr(new expr_number(
-                        type->dimensions[index-1].first
-                      + (kind_u ? type->dimensions[index-1].second-1 : 0) ));
+                {
+                    expr_number e(
+                        type->dimensions[index].first
+                      + (kind_u ? type->dimensions[index].second-1 : 0) );
+                    CompileExpr(&e);
+                }
             }
             else
             {
                 std::cout << "({ int bound=0; switch(";
-                CompileExpr(num_index, exprdef_cast_to_int);
+                CompileExpr(&*num_index, exprdef_cast_to_int);
                 std::cout << ") {\n";
                 for(std::size_t a=0; a<type->dimensions.size(); ++a)
                     std::cout << "case " << (a+1) << ": bound="
@@ -2017,7 +2113,7 @@ void expr_lubound::Compile(ExprCompileDefs defs)
             std::cout << CPP_ARRAY_NAME(base.second)
                       << '.' << bname
                       << '(';
-            CompileExpr(num_index, exprdef_cast_to_int);
+            CompileExpr(&*num_index, exprdef_cast_to_int);
             std::cout << ')';
             break;
         }
@@ -2025,14 +2121,14 @@ void expr_lubound::Compile(ExprCompileDefs defs)
 }
 
 // SPECIALS
-void expr_label::Compile(ExprCompileDefs defs)    { assert(!"not reached"); }
-void expr_caseelse::Compile(ExprCompileDefs defs) { assert(!"not reached"); }
-void expr_caseis::Compile(ExprCompileDefs defs)   { assert(!"not reached"); }
-void expr_caserange::Compile(ExprCompileDefs defs){ assert(!"not reached"); }
-void expr_caseor::Compile(ExprCompileDefs defs)   { assert(!"not reached"); }
+void expr_label::Compile(ExprCompileDefs defs)    const { assert(!"not reached"); }
+void expr_caseelse::Compile(ExprCompileDefs defs) const { assert(!"not reached"); }
+void expr_caseis::Compile(ExprCompileDefs defs)   const { assert(!"not reached"); }
+void expr_caserange::Compile(ExprCompileDefs defs)const { assert(!"not reached"); }
+void expr_caseor::Compile(ExprCompileDefs defs)   const { assert(!"not reached"); }
 
 // LVALUES
-void expr_var::Compile(ExprCompileDefs defs)
+void expr_var::Compile(ExprCompileDefs defs) const
 {
     TypeP basetype = type;
     if(defs != exprdef_membername)
@@ -2065,14 +2161,12 @@ void expr_var::Compile(ExprCompileDefs defs)
             for(std::size_t a=0; a<indexes.size(); ++a)
             {
                 std::cout << '[';
-                exprp index = indexes[a];
+                if(basetype->dimensions[a].first != 0) std::cout << '(';
+                CompileExpr(indexes[a].get(), exprdef_cast_to_int);
                 if(basetype->dimensions[a].first != 0)
                 {
-                    index = new expr_binary
-                        ((QBtoken)'-', index, new expr_number(basetype->dimensions[a].first));
-                    index = index->optimized();
+                    std::cout << ")-" << basetype->dimensions[a].first;
                 }
-                CompileExpr(index, exprdef_cast_to_int);
                 std::cout << ']';
             }
             break;
@@ -2085,7 +2179,7 @@ void expr_var::Compile(ExprCompileDefs defs)
                 for(std::size_t a=0; a<indexes.size(); ++a)
                 {
                     std::cout << ',' << a << ',';
-                    CompileExpr(indexes[a], exprdef_cast_to_int);
+                    CompileExpr(&*indexes[a], exprdef_cast_to_int);
                 }
                 std::cout << ')';
             }
@@ -2099,7 +2193,7 @@ void expr_var::Compile(ExprCompileDefs defs)
                 for(std::size_t a=0; a<indexes.size(); ++a)
                 {
                     if(a) std::cout << ", ";
-                    CompileExpr(indexes[a], exprdef_cast_to_int);
+                    CompileExpr(&*indexes[a], exprdef_cast_to_int);
                 }
                 std::cout << "} )";
             }
@@ -2111,7 +2205,7 @@ void expr_var::Compile(ExprCompileDefs defs)
         member->Compile(exprdef_membername); // not CompileExpr here
     }
 }
-void expr_returnvalueholder::Compile(ExprCompileDefs defs)
+void expr_returnvalueholder::Compile(ExprCompileDefs defs) const
 {
     std::cout << FunctionReturnVarName;
 }

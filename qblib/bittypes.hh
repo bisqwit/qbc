@@ -80,7 +80,7 @@ private:
 public:
     operator R() const
     {
-        R data = FIXME§§;
+        R data = 0; /* FIXME BROKEN UNIMPLEMENTED */
 
         if(is_signed && (data & signbit)) return -(mask & -data);
         return data & mask;
@@ -93,11 +93,9 @@ public:
          * If nbits=1, cast val as bool before doing the work.
          */
         if(nbits == 1) val = (bool)val; else val &= mask;
-        
 
+        /* FIXME BROKEN UNIMPLEMENTED */
 
-        data = T(data & T(~(mask << bitno)))
-             | T((nbits > 1 ? T(val & mask) : T(bool(val))) << bitno);
         return *this;
     }
 

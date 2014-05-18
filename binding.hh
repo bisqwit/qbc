@@ -46,8 +46,8 @@ bool DefineUserType(const std::string& name, UtypeP type);
 // Uses the type suffix to initialize the "Type" field. Leaves other fields at default.
 TypeP CreateTypeTemplate(const std::string& name);
 
-exprp FindConstant(const std::string& name);
-int DefineConstant(const std::string& name, exprp p); // 1=ok, 0=dupdef, -1=typemismatch
+expr* FindConstant(const std::string& name, bool duplicate_it);
+int DefineConstant(const std::string& name, exprp&& p); // 1=ok, 0=dupdef, -1=typemismatch
 
 // Check if the identifier has been defined (match_arrays if match arrays only, false if scalars only)
 VarContext FindVariableFromScope(const std::string& name, bool match_arrays); // typesuffix optionally permitted
@@ -86,7 +86,7 @@ const SubRoutine* DefineSubFunc(bool is_declare,
 const SubRoutine* FindSubFunc(const std::string& name);
 
 void EnterSubFuncScope(const std::string& name, bool everything_is_shared);
-void ExitSubFuncScope(const std::string& name, stmtp code);
+void ExitSubFuncScope(const std::string& name, stmtp&& code);
 void SetCurrentScope(Scope* scope);
 const std::string GetCurrentSubBaseName();
 

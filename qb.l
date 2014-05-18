@@ -149,7 +149,7 @@ DATA       BEGIN(STATE_DATA); Return DATA;
     yylval.str = (Trim(yytext));
     Return STRINGCONST;
   }
-  ,      Return *yytext;
+  ,      Return COMMA;
   :[ :]* BEGIN(INITIAL); Return COLONCHAR; /* end of data */
   \n+    BEGIN(INITIAL); Return CRLF;      /* end of data */
 }
@@ -539,7 +539,21 @@ FN[a-z][a-z0-9]*(?:~?%%?|~?&|[!#$]?) {
     Return STRINGCONST;
   }
 
-[-<>=+*/\\,;().^]   Return *yytext;
+
+"-"     Return MINUS;
+"<"     Return LESSTHAN;
+">"     Return GREATERTHAN;
+"="     Return EQUALS;
+"+"     Return PLUS;
+"*"     Return ASTERISK;
+"/"     Return SLASH;
+"\\"    Return BKSLASH;
+","     Return COMMA;
+";"     Return SEMICOLON;
+"("     Return OPENPARENS;
+")"     Return CLOSEPARENS;
+"."     Return PERIOD;
+"^"     Return CIRCUMFLEX;
 
 {blank}+    /* blank   */
 

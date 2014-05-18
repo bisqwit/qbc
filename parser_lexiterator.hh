@@ -153,7 +153,7 @@ private:
                         while(supplementable)
                         {
                             Gt();
-                            if(tok != (T)',') break;
+                            if(tok != COMMA) break;
 
                             Gt();
                             if(tok != IDENTIFIER) break;
@@ -202,12 +202,13 @@ private:
             (long)(elements.size()+minimum),
             GetTokenName(tok).c_str());
 #endif
+        if(!tok)
+        {
+            supplementable = false;
+            throw EOF;
+        }
         switch(tok)
         {
-            case T():
-                supplementable = false;
-                throw EOF;
-
             case CRLF:
                 if(pending_metatoken)
                     pending_urgent = true;

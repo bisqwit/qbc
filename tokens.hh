@@ -37,6 +37,29 @@ enum QBtoken
 
 
 
+    OPENPARENS = 40,
+    CLOSEPARENS = 41,
+    ASTERISK = 42,
+    PLUS = 43,
+    COMMA = 44,
+    MINUS = 45,
+    PERIOD = 46,
+    SLASH = 47,
+
+
+
+
+
+
+
+
+
+
+
+    SEMICOLON = 59,
+    LESSTHAN = 60,
+    EQUALS = 61,
+    GREATERTHAN = 62,
 
 
 
@@ -66,32 +89,9 @@ enum QBtoken
 
 
 
+    BKSLASH = 92,
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+    CIRCUMFLEX = 94,
 
 
 

@@ -150,7 +150,7 @@ public:
     virtual void ReadLine(BAS_STR& target)
     {
         target = "";
-        int strpos  = 0;
+        std::size_t strpos = 0;
         int curspos = B_FuncPOS();
         bool insertmode = true;
         for(;;)
@@ -266,7 +266,6 @@ struct FileDescriptor
     QbFIstream fpin;
 
     std::size_t record_width;
-    std::size_t record_offset;
 
     struct Field
     {
@@ -285,7 +284,7 @@ public:
         : fd(f),
           fpout(w ? f : -1, reclen),
           fpin(r ? f : -1, reclen),
-          record_width(reclen), record_offset(0),
+          record_width(reclen),
           fields(), readable(r), writable(w)
     {
     }
@@ -330,27 +329,25 @@ BAS_INT B_FuncFREEFILE()
     return fdmap.rbegin()->first + 1;
 }
 
-void B_StmtFIELD(BAS_INT filenumber, unsigned width, std::string& stringvar)
+B_FIELD_Temp B_FIELD(B_FIELD_Temp&& info, unsigned width, std::string& stringvar)
 {
-    auto i = fdmap.find(filenumber);
-    if(i == fdmap.end()) B_ERROR(52); // bad file number
-    //if(!i->second.record_width) B_ERROR(54); // bad file mode
-    auto& r = *i->second;
-
-    if(r.record_offset + width > r.record_width) B_ERROR(50); // field overflow
+    auto& r = info.first;
+    std::size_t record_offset = info.second;
+    if(record_offset + width > r.record_width) B_ERROR(50); // field overflow
 
     stringvar.assign(width, ' ');
-    r.fields.emplace_back( FileDescriptor::Field{r.record_offset, width, &stringvar} );
-    r.record_offset += width;
+    r.fields.emplace_back( FileDescriptor::Field{record_offset, width, &stringvar} );
+
+    return { r, record_offset + width };
 }
 
-void B_StmtFIELD(BAS_INT filenumber)
+B_FIELD_Temp B_FIELD_Init(BAS_INT filenumber)
 {
     auto i = fdmap.find(filenumber);
     if(i == fdmap.end()) B_ERROR(52); // bad file number
     auto& r = *i->second;
 
-    r.record_offset = 0;
+    return { r, 0 };
 }
 
 void B_StmtCLOSE()

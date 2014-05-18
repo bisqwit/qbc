@@ -196,8 +196,25 @@ static inline const BAS_STR B_FuncINPUT_S(int n)                 { return GET_ST
 static inline const BAS_STR B_FuncINPUT_S(int n, int filenumber) { return GET_STREAM_INPUT(filenumber).Input_N(n); }
 
 extern BAS_INT B_FuncFREEFILE();
-extern void B_StmtFIELD(BAS_INT filenumber);
-extern void B_StmtFIELD(BAS_INT filenumber, unsigned width, std::string& stringvar);
+typedef std::pair<struct FileDescriptor&,std::size_t> B_FIELD_Temp;
+extern B_FIELD_Temp B_FIELD_Init(BAS_INT filenumber);
+extern B_FIELD_Temp B_FIELD(B_FIELD_Temp&& info, unsigned width, std::string& stringvar);
+
+static inline void B_FIELD_Cont(const B_FIELD_Temp&) {}
+
+template<typename...T>
+static inline void B_FIELD_Cont(B_FIELD_Temp&& info,
+                                unsigned width, std::string& stringvar, T... rest)
+{
+    B_FIELD_Cont(B_FIELD(std::move(info), width, stringvar), rest...);
+}
+
+template<typename...T>
+static inline void B_StmtFIELD(BAS_INT filenumber, T... rest)
+{
+    B_FIELD_Cont(B_FIELD_Init(filenumber), rest...);
+}
+
 extern void B_StmtCLOSE();
 extern void B_StmtCLOSE(BAS_INT filenumber);
 

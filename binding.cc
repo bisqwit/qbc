@@ -56,6 +56,16 @@ std::string CalcTypeSuffix(const std::string& name, bool force)
 {
     std::size_t suffix_length = 0;
     bool width_ok = false;
+
+    unsigned width_width=0;
+    while(name.size() > suffix_length)
+    {
+        char c = name[name.size() - 1 - suffix_length];
+        if(c < '0' || c > '9') break;
+        ++width_width;
+        ++suffix_length;
+    }
+
     while(name.size() > suffix_length)
     {
         char c = name[name.size() - 1 - suffix_length];
@@ -77,15 +87,7 @@ std::string CalcTypeSuffix(const std::string& name, bool force)
         break;
     }
 
-    if(width_ok && name.size() > suffix_length)
-    {
-        while(name.size() > suffix_length)
-        {
-            char c = name[name.size() - 1 - suffix_length];
-            if(c < '0' || c > '9') break;
-            ++suffix_length;
-        }
-    }
+    if(!width_ok && width_width) suffix_length = 0;
 
     std::string suffix = name.substr(name.size() - suffix_length);
     if(suffix.empty() && force) suffix += DefVarType[ toupper(name[0]) - 'A' ];
@@ -113,6 +115,7 @@ std::string TypeIntoTypeSuffix(const TypeInfo& type)
         case TypeType::UnsignedByte: result = "~%%"; break;
         case TypeType::Bit:         result = "`"; break;
         case TypeType::UnsignedBit: result = "~`"; break;
+        case TypeType::UserType: break;
     }
     if(type.fixlength) result += std::to_string(type.fixlength);
     return "";
@@ -143,14 +146,17 @@ TypeInfo TypeSuffixIntoType(const std::string& type)
     if(width_ok)
         for(; type.size() > width_ok && type[width_ok] >= '0' && type[width_ok] <= '9'; ++width_ok)
             t.fixlength = t.fixlength * 10 + (type[width_ok] - '0');
+    //fprintf(stderr, "TypeSuffixIntoType(%s)=%d\n", type.c_str(), (int)t.Type);
     return t;
 }
 
 TypeP CreateTypeTemplate(const std::string& name)
 {
-    TypeInfo t = TypeSuffixIntoType(CalcTypeSuffix(name, true));
+    std::string suffix = CalcTypeSuffix(name, true);
+    //if(suffix.empty()) suffix += DefVarType[ std::toupper(name[0]) - 'A' ];
+    TypeInfo t = TypeSuffixIntoType(suffix);
     TypeP result;
-    if(t != TypeType::UserType) result = new TypeInfo(t);
+    if(t.Type != TypeType::UserType) result = new TypeInfo(t);
     return result;
 }
 
@@ -173,22 +179,12 @@ Scope* GetRootScope()
 
 std::string DeclareAsLabelInCurrentScope(const std::string& varname, bool is_definition)
 {
-    try {
-        /* Find from an existing scope */
-        ForEachScope( [&varname] (const Scope& scope)
-        {
-            auto i = scope.labelnames.find(varname);
-            if(i != scope.labelnames.end())
-            {
-                //if(&scope == &*RootScope && __ctx(is_definition)) throw (long double)-1;
-                throw i->second;
-            }
-        });
-    }
-    catch(const std::string& res)
-    {
-        return res;
-    }
+    auto i = CurrentScope->labelnames.find(varname);
+    if(i != CurrentScope->labelnames.end()) return i->second;
+
+    i = RootScope->labelnames.find(varname);
+    if(i != RootScope->labelnames.end()) return i->second;
+    //if(&scope == &*RootScope && is_definition) return "";
 
     std::string name = "L_" + BasUCASE(varname);
     CurrentScope->labelnames[varname] = name;
@@ -199,33 +195,28 @@ std::string DeclareAsLabelInCurrentScope(const std::string& varname, bool is_def
 bool AnchorLabelHere(const std::string& l)
 {
     /* Find from an existing scope */
-    try {
-        ForEachScope( [l] (Scope& scope)
-        {
-            auto i = scope.labels.find(l);
-            if(i != scope.labels.end())
-            {
-                if(i->second.defined)
-                {
-                    dprintf(dp_declare, "Label %s already defined\n", i->first.c_str());
-                    throw false;
-                }
-                i->second.defined = true;
-                i->second.dataptr = global_data.size();
-                throw true;
-            }
-        });
-    }
-    catch(bool res)
+    auto i = CurrentScope->labels.find(l);
+    if(i == CurrentScope->labels.end())
     {
-        return res;
+        i = RootScope->labels.find(l);
+        if(i == RootScope->labels.end())
+        {
+            LabelDef& def = CurrentScope->labels[l];
+        #ifdef BINDING_DEBUG
+            dprintf(dp_declare, "Defining label %s\n", l.c_str());
+        #endif
+            def.defined = true;
+            def.dataptr = global_data.size();
+            return true;
+        }
     }
-    LabelDef& def = CurrentScope->labels[l];
-#ifdef BINDING_DEBUG
-    dprintf(dp_declare, "Defining label %s\n", l.c_str());
-#endif
-    def.defined = true;
-    def.dataptr = global_data.size();
+    if(i->second.defined)
+    {
+        dprintf(dp_declare, "Label %s already defined\n", i->first.c_str());
+        return false;
+    }
+    i->second.defined = true;
+    i->second.dataptr = global_data.size();
     return true;
 }
 
@@ -259,26 +250,33 @@ bool DefineUserType(const std::string& name, UtypeP type)
     return true;
 }
 
-exprp FindConstant(const std::string& name)
+expr* FindConstant(const std::string& name, bool duplicate_it)
 {
+    expr* result = nullptr;
     const std::string basename = BasUCASE(StripTypeSuffix(name));
 
-    try
+    auto i = CurrentScope->constants.find(basename);
+    if(i != CurrentScope->constants.end())
+        result = i->second.get();
+    else
     {
-        ForEachScope( [&basename] (const Scope& scope)
-        {
-            auto i = scope.constants.find(basename);
-            if(i != scope.constants.end())
-            {
-                throw i->second;
-            }
-        });
-    } catch(exprp p) { return p; }
+        i = RootScope->constants.find(basename);
+        if(i != RootScope->constants.end())
+            result = i->second.get();
+    }
+    if(result && duplicate_it)
+    {
+        if(expr_number* n = dynamic_cast<expr_number*> (result))
+            return new expr_number(*n);
+        if(expr_string* n = dynamic_cast<expr_string*> (result))
+            return new expr_string(*n);
 
-    return nullptr;
+        assert(!"Internal Error: Constants should be either numeric or numeric");
+    }
+    return result;
 }
 
-int DefineConstant(const std::string& name, exprp p)
+int DefineConstant(const std::string& name, exprp&& p)
 {
     const std::string basename = BasUCASE(StripTypeSuffix(name));
 
@@ -316,25 +314,25 @@ int DefineConstant(const std::string& name, exprp p)
                 /* With numeric types, we can delegate the work to these functions. */
                 case TypeType::Byte:
                 case TypeType::UnsignedByte:
-                case TypeType::Integer: p = new expr_builtin_numeric(CINT, p); break;
+                case TypeType::Integer: p.reset(new expr_builtin_numeric(CINT, std::move(p))); break;
 
-                case TypeType::Single:  p = new expr_builtin_numeric(CSNG, p); break;
+                case TypeType::Single:  p.reset(new expr_builtin_numeric(CSNG, std::move(p))); break;
 
                 case TypeType::UnsignedLong:
-                case TypeType::Double:  p = new expr_builtin_numeric(CDBL, p); break;
+                case TypeType::Double:  p.reset(new expr_builtin_numeric(CDBL, std::move(p))); break;
 
                 case TypeType::UnsignedInteger:
-                case TypeType::Long:    p = new expr_builtin_numeric(CLNG, p); break;
+                case TypeType::Long:    p.reset(new expr_builtin_numeric(CLNG, std::move(p))); break;
                 /* If the functions comply, they will return a const, which we check
                  * below. If there's a type mismatch, they will not return a const.
                  */
                 default: break;
             }
-            p = p->optimized();
+            OptimizeExprp(p);
             if(!p->is_const()) return -1;
         }
     }
-    scope->constants[basename] = p;
+    scope->constants[basename] = std::move(p);
     scope->usage[basename].is_const = true;
 
     return 1;
@@ -397,7 +395,7 @@ TypeP ImplicitlyDefineScalar(const std::string& name, bool is_static, bool is_sh
 {
     if(!type) type = CreateTypeTemplate(name);
 #ifdef BINDING_DEBUG
-    dprintf(dp_declare, "Implicit scalar: %s\n", name.c_str());
+    dprintf(dp_declare, "Implicit scalar: %s, type = %s\n", name.c_str(), type ? type->Dump().c_str() : "(null)");
 #endif
     return ExplicitlyDefine(name, type, is_static, is_shared, true);
 }
@@ -439,11 +437,13 @@ const VarContextDef* ExplicitlyDefine_C(const std::string& name, TypeP type,
     const std::string basename = BasUCASE(StripTypeSuffix(name));
 
 #ifdef BINDING_DEBUG
-    dprintf(dp_declare, "Defining '%s' as '%s'%s%s\n",
+    dprintf(dp_declare, "Defining '%s'%s as '%s'%s%s (paramindex=%d)\n",
         name.c_str(),
-        type->Dump().c_str(),
+        was_implicit ? " implicitly" : "",
+        type ? type->Dump().c_str() : "(null)",
         is_static ? " (static)":"",
-        is_shared ? " (shared)":""
+        is_shared ? " (shared)":"",
+        param_index
     );
 #endif
 
@@ -567,7 +567,7 @@ const SubRoutine* DefineSubFunc(bool is_declare,
 
             if(!sub.params[a].type)
             {
-                dprintf(dp_errors, "Error: Param %u refined as %s\n", (unsigned)a, params[a].type->Dump().c_str());
+                dprintf(dp_errors, "Warning: Param %u refined as %s\n", (unsigned)a, params[a].type->Dump().c_str());
                 sub.params[a].type = params[a].type;
             }
             else if(*params[a].type != *sub.params[a].type)
@@ -644,7 +644,8 @@ void EnterSubFuncScope(const std::string& name, bool everything_is_shared)
                 {
                     if(param_names[is_array].find(t.first) != param_names[is_array].end())
                     {
-                        dprintf(dp_warnings, "Global (shared) %s variable '%s' shadowed by parameter by same name\n",
+                        dprintf(dp_warnings, "Warning: In sub '%s', %s parameter '%s' shadows a shared variable by the same name\n",
+                            name.c_str(),
                             is_array ? "array" : "scalar",
                             t.first.c_str());
                         continue;
@@ -667,11 +668,11 @@ void EnterSubFuncScope(const std::string& name, bool everything_is_shared)
     {
         const SubRoutine::ParamSpec& p = subdata.params[a];
         // name, type.. ignore passconvention
-        ExplicitlyDefine_C(p.name, p.type, false, false, int(a));
+        ExplicitlyDefine_C(p.name, p.type, false, false, false, int(a));
     }
 }
 
-void ExitSubFuncScope(const std::string& name, stmtp code)
+void ExitSubFuncScope(const std::string& name, stmtp&& code)
 {
     const std::string basename = BasUCASE(StripTypeSuffix(name));
     Scope& rootscope = *GetRootScope();
@@ -683,7 +684,7 @@ void ExitSubFuncScope(const std::string& name, stmtp code)
 
     assert(rootscope.subroutines.find(basename) != rootscope.subroutines.end());
 
-    rootscope.subroutines[basename].code = code;
+    rootscope.subroutines[basename].code = std::move(code);
 
     CurrentScope = &rootscope;
     CurrentSubBaseName.clear();
@@ -710,12 +711,16 @@ try_finding_again:
             {
                 if(is_array)
                 {
+                #ifdef BINDING_DEBUG
                     dprintf(dp_declare, "Imports global array '%s'\n", name.c_str());
+                #endif
                     CurrentScope->usage[name].is_global_array = true;
                 }
                 else
                 {
+                #ifdef BINDING_DEBUG
                     dprintf(dp_declare, "Imports global scalar '%s'\n", name.c_str());
+                #endif
                     CurrentScope->usage[name].is_global_scalar = true;
                 }
                 found = true;
@@ -838,7 +843,7 @@ void AnalyzeSubParamUsage()
         };
 
         CurrentScope = s.second.sub_scope;
-        AnalyzeCode(s.second.code);
+        AnalyzeCode(s.second.code.get());
     }
 
     /* Optimisticly assume parameters are not modified */

@@ -125,7 +125,7 @@ struct SubRoutine
                                   // It can be modified into ByVal.
 
         ParamSpec() : name(), type(), is_array(false),
-          passconvention(ByRef), was_modified(false) { }
+                      passconvention(ByRef), was_modified(false) { }
 
         void SetByval() { passconvention=ByVal; }
         void SetSeg() { passconvention=Seg; }
@@ -135,7 +135,7 @@ struct SubRoutine
     std::vector<ParamSpec> params;
     bool is_static = false;
 
-    autoptr<class stmt> code;
+    std::unique_ptr<class stmt> code;
 
     int callconvention = 0; // 0=default, 1=cdecl
     std::string linkername; // ALIAS

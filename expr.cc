@@ -71,16 +71,16 @@ TypeP expr_unary::GetType() const
     return t;
 }
 
-exprp expr_unary::optimized()
+expr* expr_unary::optimized() &&
 {
     expr_number* n = dynamic_cast<expr_number*> (&*p);
     switch(token)
     {
-        case '-': if(n) return new expr_number(- n->get_i()); break;
-        case NOT: if(n) return new expr_number(~ n->get_i()); break;
+        case MINUS: if(n) return (new expr_number(- n->get_i())); break;
+        case NOT:   if(n) return (new expr_number(~ n->get_i())); break;
         default: break;
     }
-    return expr::optimized();
+    return std::move(*this).expr::optimized();
 }
 
 static int IntegerLevel(TypeType type)
@@ -94,6 +94,17 @@ static int IntegerLevel(TypeType type)
         case TypeType::Integer:         return 3;
         case TypeType::UnsignedByte:    return 2;
         case TypeType::Byte:            return 1;
+
+        case TypeType::UnsignedBit:
+        case TypeType::Bit:
+            // TODO
+            break;
+
+        case TypeType::UserType:
+        case TypeType::Single:
+        case TypeType::Double:
+        case TypeType::String:
+            break;
     }
     return -1;
 }
@@ -131,7 +142,7 @@ TypeP expr_binary::GetType() const
             always_integer = true;
             break;
 
-        case '>': case '<': case '=':
+        case GREATERTHAN: case LESSTHAN: case EQUALS:
         case NOTEQUAL: case LESSOREQUAL: case GREATEROREQUAL:
             always_signed_result = true;
             always_integer       = true;
@@ -142,12 +153,12 @@ TypeP expr_binary::GetType() const
             always_integer         = true;
             break;
 
-        case '\\':
+        case BKSLASH:
         case qbcSHL:
             always_integer = true;
             break;
 
-        case '+': case '-': case '*':
+        case PLUS: case MINUS: case ASTERISK:
             maybe_integer  = true;
             break;
 
@@ -181,9 +192,9 @@ bool expr_binary::IsComparison() const
 {
     switch(token)
     {
-        case '<':
-        case '>':
-        case '=':
+        case LESSTHAN:
+        case GREATERTHAN:
+        case EQUALS:
         case LESSOREQUAL:
         case GREATEROREQUAL:
         case NOTEQUAL:
@@ -196,17 +207,17 @@ bool expr_binary::IsComparison() const
     return false;
 }
 
-exprp expr_binary::optimized()
+expr* expr_binary::optimized() &&
 {
     expr_string* s0 = dynamic_cast<expr_string*> (&*p0);
     expr_string* s1 = dynamic_cast<expr_string*> (&*p1);
     switch(token)
     {
-        #define stringop(t,op,p) if(s0&&s1) return new t((s0->get() op s1->get()) p); break
-        case '+':            stringop(expr_string,+,);
-        case '<':            stringop(expr_number,<,?-1:0);
-        case '>':            stringop(expr_number,>,?-1:0);
-        case '=':            stringop(expr_number,==,?-1:0);
+        #define stringop(t,op,p) if(s0&&s1) return (new t((s0->get() op s1->get()) p)); break
+        case PLUS:           stringop(expr_string,+,);
+        case LESSTHAN:       stringop(expr_number,<,?-1:0);
+        case GREATERTHAN:    stringop(expr_number,>,?-1:0);
+        case EQUALS:         stringop(expr_number,==,?-1:0);
         case LESSOREQUAL:    stringop(expr_number,<=,?-1:0);
         case GREATEROREQUAL: stringop(expr_number,>=,?-1:0);
         case NOTEQUAL:       stringop(expr_number,!=,?-1:0);
@@ -218,31 +229,31 @@ exprp expr_binary::optimized()
     expr_number* n1 = dynamic_cast<expr_number*> (&*p1);
     switch(token)
     {
-        #define numberop(t,op,p) if(n0&&n1) return new t((n0->get_f() op n1->get_f()) p); break
-        case '+': numberop(expr_number,+,);
-        case '-': numberop(expr_number,-,);
-        case '*': numberop(expr_number,*,);
-        case '/':
+        #define numberop(t,op,p) if(n0&&n1) return (new t((n0->get_f() op n1->get_f()) p)); break
+        case PLUS: numberop(expr_number,+,);
+        case MINUS: numberop(expr_number,-,);
+        case ASTERISK: numberop(expr_number,*,);
+        case SLASH:
         {
             // FIXME: Avoid division by zero
             numberop(expr_number,/,);
         }
 
-        case '^':
+        case CIRCUMFLEX:
         {
             if(n0 && n0->is_int() && n0->get_i() == 2 && p1->GetType()->is_integer())
             {
                 // Change 2^x into 1 << x
-                p0 = new expr_number(1);
+                p0.reset(new expr_number(1));
                 token = qbcSHL;
-                return expr::optimized();
+                return std::move(*this).expr::optimized();
             }
-            if(n0&&n1) return new expr_number(std::pow(n0->get_f(), n1->get_f())); break;
+            if(n0&&n1) return (new expr_number(std::pow(n0->get_f(), n1->get_f()))); break;
         }
 
-        case '<':            numberop(expr_number,<,?-1:0);
-        case '>':            numberop(expr_number,>,?-1:0);
-        case '=':            numberop(expr_number,==,?-1:0);
+        case LESSTHAN:       numberop(expr_number,<,?-1:0);
+        case GREATERTHAN:    numberop(expr_number,>,?-1:0);
+        case EQUALS:         numberop(expr_number,==,?-1:0);
         case LESSOREQUAL:    numberop(expr_number,<=,?-1:0);
         case GREATEROREQUAL: numberop(expr_number,>=,?-1:0);
         case NOTEQUAL:       numberop(expr_number,!=,?-1:0);
@@ -250,25 +261,25 @@ exprp expr_binary::optimized()
         case MOD: if(n0&&n1)
         {
             // FIXME: Avoid division by zero
-            return new expr_number(n0->get_i() % n1->get_i());
+            return (new expr_number(n0->get_i() % n1->get_i()));
         }
 
-        case XOR: if(n0&&n1) return new expr_number(n0->get_i() ^ n1->get_i());
-        case OR:  if(n0&&n1) return new expr_number(n0->get_i() | n1->get_i());
-        case AND: if(n0&&n1) return new expr_number(n0->get_i() & n1->get_i());
-        case qbcSHL: if(n0&&n1) return new expr_number(n0->get_i() << n1->get_i());
-        case qbcSHR: if(n0&&n1) return new expr_number(n0->get_i() >> n1->get_i());
+        case XOR: if(n0&&n1) return (new expr_number(n0->get_i() ^ n1->get_i()));
+        case OR:  if(n0&&n1) return (new expr_number(n0->get_i() | n1->get_i()));
+        case AND: if(n0&&n1) return (new expr_number(n0->get_i() & n1->get_i()));
+        case qbcSHL: if(n0&&n1) return (new expr_number(n0->get_i() << n1->get_i()));
+        case qbcSHR: if(n0&&n1) return (new expr_number(n0->get_i() >> n1->get_i()));
 
-        case '\\': if(n0&&n1) return new expr_number(BasINT(n0->get_i() / n1->get_i())); // FIXME: How about longs?
+        case BKSLASH: if(n0&&n1) return (new expr_number(BasINT(n0->get_i() / n1->get_i()))); // FIXME: How about longs?
 
         #undef numberop
 
         default: break;
     }
-    return expr::optimized();
+    return std::move(*this).expr::optimized();
 }
 
-exprp expr_builtin_numeric::optimized()
+expr* expr_builtin_numeric::optimized() &&
 {
     expr_number* n0 =
         params.size() >= 1
@@ -281,22 +292,22 @@ exprp expr_builtin_numeric::optimized()
 
     switch(token)
     {
-        case ABS: if(n0) return new expr_number(fabsl(n0->get_f()));
-        case ATN: if(n0) return new expr_number(atanl(n0->get_f()));
-        case CINT: if(n0) return new expr_number(n0->get_i(), TypeInt);
-        case CLNG: if(n0) return new expr_number(n0->get_i(), TypeLng);
-        case CSNG: if(n0) return new expr_number(n0->get_f(), TypeSng);
-        case CDBL: if(n0) return new expr_number(n0->get_f(), TypeDbl);
-        case COS: if(n0) return new expr_number(cosl(n0->get_f()));
-        case EXP: if(n0) return new expr_number(expl(n0->get_f()));
-        case FIX: if(n0) return new expr_number(truncl(n0->get_f()));
-        case LOG: if(n0) return new expr_number(logl(n0->get_f()));
-        case SQR: if(n0) return new expr_number(sqrtl(n0->get_f()));
-        case TAN: if(n0) return new expr_number(tanl(n0->get_f()));
-        case VAL: if(s0) return new expr_number(BasVAL(s0->get()));
+        case ABS: if(n0) return (new expr_number(fabsl(n0->get_f())));
+        case ATN: if(n0) return (new expr_number(atanl(n0->get_f())));
+        case CINT: if(n0) return (new expr_number(n0->get_i(), TypeInt));
+        case CLNG: if(n0) return (new expr_number(n0->get_i(), TypeLng));
+        case CSNG: if(n0) return (new expr_number(n0->get_f(), TypeSng));
+        case CDBL: if(n0) return (new expr_number(n0->get_f(), TypeDbl));
+        case COS: if(n0) return (new expr_number(cosl(n0->get_f())));
+        case EXP: if(n0) return (new expr_number(expl(n0->get_f())));
+        case FIX: if(n0) return (new expr_number(truncl(n0->get_f())));
+        case LOG: if(n0) return (new expr_number(logl(n0->get_f())));
+        case SQR: if(n0) return (new expr_number(sqrtl(n0->get_f())));
+        case TAN: if(n0) return (new expr_number(tanl(n0->get_f())));
+        case VAL: if(s0) return (new expr_number(BasVAL(s0->get())));
         default: break;
     }
-    return expr::optimized();
+    return std::move(*this).expr::optimized();
 }
 
 TypeP expr_builtin_numeric::GetType() const
@@ -312,7 +323,7 @@ TypeP expr_builtin_numeric::GetType() const
     return TypeDbl;
 }
 
-exprp expr_builtin_string::optimized()
+expr* expr_builtin_string::optimized() &&
 {
     expr_number* n0 =
         params.size() >= 1
@@ -346,29 +357,29 @@ exprp expr_builtin_string::optimized()
 #endif
     switch(token)
     {
-        case LTRIM_S: if(s0) return new expr_string(BasLTRIM(s0->get())); break;
-        case RTRIM_S: if(s0) return new expr_string(BasRTRIM(s0->get())); break;
-        case LCASE_S: if(s0) return new expr_string(BasLCASE(s0->get())); break;
-        case UCASE_S: if(s0) return new expr_string(BasUCASE(s0->get())); break;
+        case LTRIM_S: if(s0) return (new expr_string(BasLTRIM(s0->get()))); break;
+        case RTRIM_S: if(s0) return (new expr_string(BasRTRIM(s0->get()))); break;
+        case LCASE_S: if(s0) return (new expr_string(BasLCASE(s0->get()))); break;
+        case UCASE_S: if(s0) return (new expr_string(BasUCASE(s0->get()))); break;
 
-        case STR_S: if(n0) return new expr_string(BasSTRs(n0->get_f())); break;
-        case CHR_S: if(n0) return new expr_string(BasCHRs(n0->get_i())); break;
+        case STR_S: if(n0) return (new expr_string(BasSTRs(n0->get_f()))); break;
+        case CHR_S: if(n0) return (new expr_string(BasCHRs(n0->get_i()))); break;
 
-        case LEFT_S: if(s0 && n1) return new expr_string(BasLEFTs(s0->get(), n1->get_i())); break;
-        case RIGHT_S: if(s0 && n1) return new expr_string(BasRIGHTs(s0->get(), n1->get_i())); break;
+        case LEFT_S: if(s0 && n1) return (new expr_string(BasLEFTs(s0->get(), n1->get_i()))); break;
+        case RIGHT_S: if(s0 && n1) return (new expr_string(BasRIGHTs(s0->get(), n1->get_i()))); break;
 
         default: break;
     }
-    return expr::optimized();
+    return std::move(*this).expr::optimized();
 }
 
-autoptr<expr_userfun> expr_var::convert_to_functioncall(TypeP type) const
+expr_userfun* expr_var::convert_to_functioncall(TypeP type) &&
 {
-    return new expr_userfun(name, type, indexes);
+    return new expr_userfun(name, type, std::move(indexes));
 }
 
 
-void expr::Compile(ExprCompileDefs)
+void expr::Compile(ExprCompileDefs) const
 {
     std::cout << "    /* Compilation of "
               << typenameof(*this)
@@ -387,14 +398,14 @@ void expr_number::ForEachSubExpr(const expr_visitor& func) const
 
 void expr_unary::ForEachSubExpr(const expr_visitor& func) const
 {
-    func(p);
+    func(&*p);
     expr::ForEachSubExpr(func);
 }
 
 void expr_binary::ForEachSubExpr(const expr_visitor& func) const
 {
-    func(p0);
-    func(p1);
+    func(&*p0);
+    func(&*p1);
     expr::ForEachSubExpr(func);
 }
 
@@ -406,21 +417,21 @@ void expr_label::ForEachSubExpr(const expr_visitor& func) const
 void expr_userfun::ForEachSubExpr(const expr_visitor& func) const
 {
     for(std::size_t a=0; a<params.size(); ++a)
-        func(params[a], maybe, name, a);
+        func(&*params[a], maybe, name, a);
     expr::ForEachSubExpr(func);
 }
 
 void expr_builtin_numeric::ForEachSubExpr(const expr_visitor& func) const
 {
     for(std::size_t a=0; a<params.size(); ++a)
-        func(params[a], lvaluemap.size() > a && lvaluemap[a]);
+        func(&*params[a], lvaluemap.size() > a && lvaluemap[a]);
     expr::ForEachSubExpr(func);
 }
 
 void expr_builtin_string::ForEachSubExpr(const expr_visitor& func) const
 {
     for(std::size_t a=0; a<params.size(); ++a)
-        func(params[a],
+        func(&*params[a],
           lvaluemap.size() > a && lvaluemap[a]);
     expr::ForEachSubExpr(func);
 }
@@ -432,28 +443,28 @@ void expr_caseelse::ForEachSubExpr(const expr_visitor& func) const
 
 void expr_caseis::ForEachSubExpr(const expr_visitor& func) const
 {
-    func(ref);
+    func(&*ref);
     expr::ForEachSubExpr(func);
 }
 
 void expr_caserange::ForEachSubExpr(const expr_visitor& func) const
 {
-    func(min);
-    func(max);
+    func(&*min);
+    func(&*max);
     expr::ForEachSubExpr(func);
 }
 
 void expr_caseor::ForEachSubExpr(const expr_visitor& func) const
 {
-    func(a);
-    func(b);
+    func(&*a);
+    func(&*b);
     expr::ForEachSubExpr(func);
 }
 
 void expr_var::ForEachSubExpr(const expr_visitor& func) const
 {
     for(std::size_t a=0; a<indexes.size(); ++a)
-        func(indexes[a]);
+        func(&*indexes[a]);
     // ignore member
     expr::ForEachSubExpr(func);
 }
@@ -465,7 +476,7 @@ void expr_returnvalueholder::ForEachSubExpr(const expr_visitor& func) const
 
 void expr_lubound::ForEachSubExpr(const expr_visitor& func) const
 {
-    func(var);
-    func(num_index);
+    func(&*var);
+    func(&*num_index);
     expr::ForEachSubExpr(func);
 }
