@@ -4,7 +4,7 @@
 
 template<typename ScannerT>
 /* abstract parser */
-struct rule_a : public ptrable
+struct rule_a
 {
     rule_a() {}
     virtual ~rule_a() {}

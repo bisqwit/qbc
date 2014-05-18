@@ -12,7 +12,6 @@
 #endif
 
 #include <qblib/types.hh>
-#include <qblib/autoptr.hh>
 #include <qblib/dynarray.hh>
 #include <qblib/magicarray.hh>
 #include <qblib/data.hh>

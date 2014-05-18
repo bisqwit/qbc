@@ -34,7 +34,7 @@ ARCHFILES=\
 	typenameof.hh \
 	stmt.cc stmt.hh \
 	dprintf.cc dprintf.hh \
-	tristate autoptr blocksetting \
+	tristate blocksetting \
 	\
 	qblib/qblib.hh qblib/qblib.cc \
 	qblib/data.cc qblib/data.hh \
@@ -50,7 +50,6 @@ ARCHFILES=\
 	qblib/time.cc qblib/time.hh \
 	qblib/play.cc qblib/play.hh \
 	qblib/math.cc qblib/math.hh \
-	qblib/autoptr.hh \
 	qblib/types.hh \
 	qblib/string.hh \
 	qblib/stream.cc qblib/stream.hh \
@@ -73,7 +72,6 @@ ARCHFILES=\
 	doc/ArrayTypes.txt \
 	doc/VarTypes.txt \
 	doc/PrintAndUsing.txt \
-	doc/Constablecom.txt \
 	doc/DataAndRead.txt \
 	doc/SourceLayout.txt \
 	doc/Gosub.txt \
@@ -81,6 +79,7 @@ ARCHFILES=\
 	doc/Parser.txt \
 	doc/VarNames.txt \
 	obsolete/parser-spirit.cc \
+	obsolete/parser-custom.cc \
 	obsolete/qb.y \
 	\
 	Makefile.sets \
@@ -141,7 +140,7 @@ qblib/libqblib.so: $(LIBOBJS)
 	$(CXX) -shared -o $@ $(LIBOBJS) $(LIB_LDLIBS) $(LDFLAGS)
 
 qb.lex.cc: qb.l
-	flex -s -Cem -o"$@" $<
+	flex -8 -B -s -Cem -o"$@" $<
 
 clean:
 	rm -f $(OBJS) qb.lex

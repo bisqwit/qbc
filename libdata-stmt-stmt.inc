@@ -75,5 +75,5 @@ tokcase(RANDOMIZE, "N"
     /* file commands */
 tokcase(LSET, "V=S");
 tokcase(RSET, "V=S");
-tokcase(FIELD, "F%NV");
+tokcase(FIELD, "F,%NV");
 tokcase(CLOSE, "?%F");

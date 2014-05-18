@@ -1,16 +1,16 @@
 #ifndef bqtSymTablesHH
 #define bqtSymTablesHH
 
-#include "autoptr"
 #include <map>
 #include <set>
 #include <vector>
 #include <string>
 #include <utility>
 #include <unordered_map>
+#include <memory>
 
-typedef autoptr<struct TypeInfo> TypeP;
-typedef autoptr<struct UserType> UtypeP;
+typedef std::shared_ptr<struct TypeInfo> TypeP;
+typedef std::shared_ptr<struct UserType> UtypeP;
 
 extern const TypeP TypeInt, TypeSng, TypeDbl, TypeLng, TypeStr;
 extern const TypeP TypeByte, TypeUbyte, TypeUint, TypeUlong, TypeBit, TypeUbit;
@@ -33,7 +33,7 @@ enum class TypeType
 // Note: The last "Type" must be written in NumTypes.
 constexpr unsigned NumTypes = 1+(int)TypeType::UnsignedByte;
 
-struct TypeInfo: public ptrable
+struct TypeInfo
 {
     TypeType Type;
 
@@ -75,7 +75,7 @@ struct TypeInfo: public ptrable
 
 #include "expr.hh"
 
-struct UserType: public std::vector<std::pair<std::string, TypeP>>, public ptrable
+struct UserType: public std::vector<std::pair<std::string, TypeP>>
 {
     std::unordered_map<std::string, unsigned> Names;
 

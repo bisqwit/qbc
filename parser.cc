@@ -137,18 +137,6 @@ namespace
                 bool is_shared,
                 bool is_static)
     {
-/*
-FIXME: Fix this problem:
-    '$STATIC
-    DIM a(1)
-    '$DYNAMIC
-    DIM b(1)
- a() gets declared dynamic. It can be worked around by
- adding a colon at the end of the first DIM line,
- but it's a bug.
-
-*/
-
         if(type && HasTypeSuffix(varname))
         {
             throw InvalidateAction("Type suffix not allowed in DIM..AS");
@@ -174,9 +162,9 @@ FIXME: Fix this problem:
                 throw InvalidateAction("Duplicate definition");
             }
             if(type)
-                return ExplicitlyDefine(varname, type, is_static, is_shared);
+                return ExplicitlyDefine(varname, type, is_static, is_shared).get();
 
-            return ImplicitlyDefineScalar(varname, is_static, is_shared);
+            return ImplicitlyDefineScalar(varname, is_static, is_shared).get();
         }
 
         // Array:
@@ -434,22 +422,22 @@ public:
         {
             switch(tok)
             {
-                case INTEGER: GotBit16: SetType(new TypeInfo(*TypeInt)); return true;
-                case SINGLE:  SetType(new TypeInfo(*TypeSng)); return true;
-                case DOUBLE:  SetType(new TypeInfo(*TypeDbl)); return true;
-                case LONG:    SetType(new TypeInfo(*TypeLng)); return true;
-                case qb64BYTE:            GotBit8: SetType(new TypeInfo(*TypeByte)); return true;
-                case qb64UNSIGNEDBYTE:    GotUbit8: SetType(new TypeInfo(*TypeUbyte)); return true;
-                case qb64UNSIGNEDINTEGER: GotUbit32: SetType(new TypeInfo(*TypeUint));  return true;
-                case qb64UNSIGNEDLONG:    SetType(new TypeInfo(*TypeUlong)); return true;
+                case INTEGER: GotBit16: SetType(std::make_shared<TypeInfo>(*TypeInt)); return true;
+                case SINGLE:  SetType(std::make_shared<TypeInfo>(*TypeSng)); return true;
+                case DOUBLE:  SetType(std::make_shared<TypeInfo>(*TypeDbl)); return true;
+                case LONG:    SetType(std::make_shared<TypeInfo>(*TypeLng)); return true;
+                case qb64BYTE:            GotBit8: SetType(std::make_shared<TypeInfo>(*TypeByte)); return true;
+                case qb64UNSIGNEDBYTE:    GotUbit8: SetType(std::make_shared<TypeInfo>(*TypeUbyte)); return true;
+                case qb64UNSIGNEDINTEGER: GotUbit32: SetType(std::make_shared<TypeInfo>(*TypeUint));  return true;
+                case qb64UNSIGNEDLONG:    SetType(std::make_shared<TypeInfo>(*TypeUlong)); return true;
                 case STRING:
                 case qb64BIT:
                 case qb64UNSIGNEDBIT:
                 {
                     TypeP t;
-                    if(tok == STRING)          t = new TypeInfo(TypeType::String);
-                    if(tok == qb64BIT)         t = new TypeInfo(TypeType::Bit);
-                    if(tok == qb64UNSIGNEDBIT) t = new TypeInfo(TypeType::UnsignedBit);
+                    if(tok == STRING)          t = std::make_shared<TypeInfo>(TypeType::String);
+                    if(tok == qb64BIT)         t = std::make_shared<TypeInfo>(TypeType::Bit);
+                    if(tok == qb64UNSIGNEDBIT) t = std::make_shared<TypeInfo>(TypeType::UnsignedBit);
                     if((tk(ASTERISK).parse(scan)))
                     {
                         tq(NUMBER).parse(scan);
@@ -471,7 +459,7 @@ public:
                 }
                 case IDENTIFIER:
                 {
-                    TypeP t = new TypeInfo(TypeType::UserType);
+                    TypeP t = std::make_shared<TypeInfo>(TypeType::UserType);
                     const std::string utypename = scan.GetInfo().str;
                     if(HasTypeSuffix(utypename))
                         throw InvalidateAction("A type name cannot have a type suffix");
@@ -661,7 +649,7 @@ public:
             throw InvalidateAction("Duplicate definition?");
         }
 
-        TypeP pivot_found   = new TypeInfo(*got_var);
+        TypeP pivot_found   = std::make_shared<TypeInfo>(*got_var);
         expr_var* pivot_var = var;
 
         for(;;)
@@ -1224,15 +1212,12 @@ public:
 
                         ExitSubFuncScope(subname, std::move(ctx.stm_result));
 
-                        if(!tq(endtoken).parse(scan))
+                        if(!tk(endtoken).parse(scan))
                         {
-                            // It gave a warning. Check if there's another type
-                            // of end-token instead.
-                            if(!(tk(ENDSUB) | tk(ENDFUNCTION) | tk(ENDDEF)).parse(scan))
-                            {
-                                // FIXME: This doesn't work.
+                            // Check if there is another type of end-token instead.
+                            if(!(tk(ENDSUB) | tk(ENDFUNCTION) | tk(ENDDEF)).expected().parse(scan))
                                 break;
-                            }
+                            dprintf(dp_warnings, "Warning: Expected: %s\n", GetTokenName(endtoken).c_str());
                         }
 
                         // Reset the statement context from earlier.
@@ -1257,7 +1242,7 @@ public:
                     if(HasTypeSuffix(utypename))
                         throw InvalidateAction("TYPE name cannot have a type suffix");
 
-                    UtypeP utype = new UserType;
+                    UtypeP utype = std::make_shared<UserType>();
 
                     LambdaExpectToken(CRLF, break);
                     while(!scan.eof())
@@ -1663,7 +1648,7 @@ public:
                         return true;
                     }
 
-                    /* TODO: DATA cannot exist in SUBs.
+                    /* Note: DATA cannot exist in SUBs.
                      * However, Quickbasic allows them inside control structures.
                      * But they are unconditional.
                      */
@@ -1718,11 +1703,11 @@ public:
 
                         /* TODO: do */
                         return LambdaParseBody(
-                       !tk(SHARED)
-                     >> if_p(tk(SLASH)) [ tk(IDENTIFIER) >> SLASH ]
-                     >> (tq(IDENTIFIER) % COMMA)
-                     >> tq(CRLF)
-                    );
+                               !tk(SHARED)
+                             >> if_p(tk(SLASH)) [ tk(IDENTIFIER) >> SLASH ]
+                             >> (tq(IDENTIFIER) % COMMA)
+                             >> tq(CRLF)
+                        );
 
                     /* data commands */
                     case READ:

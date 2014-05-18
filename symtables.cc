@@ -3,16 +3,16 @@
 #include "basfun.hh"
 #include "stmt.hh"
 
-const TypeP TypeInt = new TypeInfo(TypeType::Integer);
-const TypeP TypeSng = new TypeInfo(TypeType::Single);
-const TypeP TypeDbl = new TypeInfo(TypeType::Double);
-const TypeP TypeLng = new TypeInfo(TypeType::Long);
-const TypeP TypeStr = new TypeInfo(TypeType::String);
+const TypeP TypeInt = std::make_shared<TypeInfo>(TypeType::Integer);
+const TypeP TypeSng = std::make_shared<TypeInfo>(TypeType::Single);
+const TypeP TypeDbl = std::make_shared<TypeInfo>(TypeType::Double);
+const TypeP TypeLng = std::make_shared<TypeInfo>(TypeType::Long);
+const TypeP TypeStr = std::make_shared<TypeInfo>(TypeType::String);
 
-const TypeP TypeByte  = new TypeInfo(TypeType::Byte);
-const TypeP TypeUbyte = new TypeInfo(TypeType::UnsignedByte);
-const TypeP TypeUint  = new TypeInfo(TypeType::UnsignedInteger);
-const TypeP TypeUlong = new TypeInfo(TypeType::UnsignedLong);
+const TypeP TypeByte  = std::make_shared<TypeInfo>(TypeType::Byte);
+const TypeP TypeUbyte = std::make_shared<TypeInfo>(TypeType::UnsignedByte);
+const TypeP TypeUint  = std::make_shared<TypeInfo>(TypeType::UnsignedInteger);
+const TypeP TypeUlong = std::make_shared<TypeInfo>(TypeType::UnsignedLong);
 
 bool TypeInfo::operator==(const TypeInfo& b) const
 {

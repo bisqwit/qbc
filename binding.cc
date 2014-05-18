@@ -156,15 +156,8 @@ TypeP CreateTypeTemplate(const std::string& name)
     //if(suffix.empty()) suffix += DefVarType[ std::toupper(name[0]) - 'A' ];
     TypeInfo t = TypeSuffixIntoType(suffix);
     TypeP result;
-    if(t.Type != TypeType::UserType) result = new TypeInfo(t);
+    if(t.Type != TypeType::UserType) result = std::make_shared<TypeInfo>(t);
     return result;
-}
-
-template<typename T>
-static void ForEachScope(const T& t)
-{
-    t(*CurrentScope);
-    if(&*CurrentScope != &*RootScope) t(*RootScope);
 }
 
 Scope* GetCurrentScope()
@@ -224,17 +217,11 @@ const UserType* FindUserType(const std::string& name)
 {
     const std::string basename = BasUCASE(StripTypeSuffix(name));
 
-    try
-    {
-        ForEachScope( [&basename] (const Scope& scope)
-        {
-            auto i = scope.types.find(basename);
-            if(i != scope.types.end())
-            {
-                throw i->second;
-            }
-        });
-    } catch(UtypeP p) { return &*p; }
+    auto i = CurrentScope->types.find(basename);
+    if(i != CurrentScope->types.end()) return i->second.get();
+
+    i = RootScope->types.find(basename);
+    if(i != RootScope->types.end()) return i->second.get();
 
     return nullptr;
 }
@@ -280,18 +267,18 @@ int DefineConstant(const std::string& name, exprp&& p)
 {
     const std::string basename = BasUCASE(StripTypeSuffix(name));
 
-    try
+    auto i = CurrentScope->usage.find(basename);
+    if(i != CurrentScope->usage.end())
     {
-        ForEachScope( [&basename] (const Scope& scope)
-        {
-            auto i = scope.usage.find(basename);
-            if(i != scope.usage.end())
-            {
-                const TypeFlagSet& tf = i->second;
-                if(tf.is_scalar || tf.is_const || tf.is_subroutine) throw 0;
-            }
-        });
-    } catch(int b) { return b; }
+        const TypeFlagSet& tf = i->second;
+        if(tf.is_scalar || tf.is_const || tf.is_subroutine) return 0;
+    }
+    i = RootScope->usage.find(basename);
+    if(i != RootScope->usage.end())
+    {
+        const TypeFlagSet& tf = i->second;
+        if(tf.is_scalar || tf.is_const || tf.is_subroutine) return 0;
+    }
 
     Scope* scope = GetCurrentScope();
 
@@ -451,25 +438,24 @@ const VarContextDef* ExplicitlyDefine_C(const std::string& name, TypeP type,
     if(FindVariableFromScope(name, is_array)) return 0;
 
     // If it's a const or a subroutine in any scope, bail out
-    try
+    auto i = CurrentScope->usage.find(basename);
+    if(i != CurrentScope->usage.end())
     {
-        ForEachScope( [&basename,is_array] (const Scope& scope)
-        {
-            auto i = scope.usage.find(basename);
-            if(i != scope.usage.end())
-            {
-                const TypeFlagSet& tf = i->second;
-                if(tf.is_subroutine) throw false;
-                if(!is_array && tf.is_const) throw false;
-            }
-        });
-    } catch(bool b) { return 0; }
+        const TypeFlagSet& tf = i->second;
+        if(tf.is_subroutine || (!is_array && tf.is_const)) return nullptr;
+    }
+    i = RootScope->usage.find(basename);
+    if(i != RootScope->usage.end())
+    {
+        const TypeFlagSet& tf = i->second;
+        if(tf.is_subroutine || (!is_array && tf.is_const)) return nullptr;
+    }
 
     Scope* scope = GetCurrentScope();
 
     VarContextDef& context = (scope->Scopes[(unsigned)type->Type][is_array]) [basename];
 
-    context.type      = new TypeInfo(*type);
+    context.type = std::make_shared<TypeInfo>(*type);
     context.is_static = is_static;
     context.is_shared = is_shared;
     context.param_index = param_index;
@@ -739,7 +725,7 @@ try_finding_again:
             auto backup = CurrentScope;
             CurrentScope = GetRootScope();
 
-            TypeP deftype = new TypeInfo(*type);
+            TypeP deftype ( new TypeInfo(*type) );
             if(is_array)
                 ImplicitlyDefineArray(name,1,option_base,10, false,false, deftype);
             else

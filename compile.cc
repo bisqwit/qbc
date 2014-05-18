@@ -27,7 +27,7 @@
 #define CPP_ULONG_NAME(x)  (std::string(x)+"_U")
 #define CPP_BIT_NAME(x)   (std::string(x)+"_b")
 
-static bool DoResumeHandling = true; /* FIXME: Make a commandline option or something */
+static bool DoResumeHandling = false; /* FIXME: Make a commandline option or something */
 static bool DoERLhandling    = true;
 
 std::vector<std::string> global_data;
@@ -301,16 +301,20 @@ static void CompileTypeDefs(const Scope& scope)
 static void ProcessScopeVars(const ScopeVarListType& vars,
                              tristate shared_only,
                              bool UtypesOnly,
-                             VarDeclType decl_type,
-                             unsigned typeindex,unsigned is_array
+                             VarDeclType decl_type
+#ifdef BINDING_DEBUG
+                             ,unsigned typeindex,unsigned is_array
+#endif
                             )
 {
     for(const auto& v: vars)
     {
         const VarContextDef& ctx = v.second;
-        fprintf(stderr, "Scope(type=%u,is_array=%u, decltype=%d,utypes=%d) var: %s (%s), static=%d,shared=%d,param=%d\n",
+#ifdef BINDING_DEBUG
+        dprintf(dp_declare, "Scope(type=%u,is_array=%u, decltype=%d,utypes=%d) var: %s (%s), static=%d,shared=%d,param=%d\n",
             typeindex,is_array,int(decl_type),UtypesOnly, v.first.c_str(), ctx.type->Dump().c_str(),
             ctx.is_static,ctx.is_shared,ctx.param_index);
+#endif
 
         if(!shared_only.is_maybe() && ctx.is_shared != shared_only) continue;
         if(ctx.param_index >= 0) continue;
@@ -332,8 +336,11 @@ static void ProcessScopeVars(const Scope& scope, tristate shared_only, VarDeclTy
             ProcessScopeVars(
                 scope.Scopes[a][is_array], shared_only,
                 (TypeType)a == TypeType::UserType,
-                decl_type,
-                a,is_array);
+                decl_type
+#ifdef BINDING_DEBUG
+                ,a,is_array
+#endif
+              );
 }
 
 static void CompileVars(const Scope& scope, tristate shared_only)
@@ -896,6 +903,7 @@ void stmt_select::Compile() const
         {
             if(gosubcase)
             {
+                // FIXME: const-correctness broken here
                 stmt_labelref* l = dynamic_cast<stmt_labelref*> (&*c.second);
                 if(l && l->token == GOSUB) l->token = GOTO; // transform the GOSUBs to GOTOs
             }
@@ -1149,6 +1157,8 @@ void stmt_labelref::Compile() const
     && token != ON_ERROR
     && token != ON_KEY
     && token != ON_TIMER
+    && token != EXITDO && token != EXITFOR && token != EXITSUB
+    && token != EXITDEF && token != EXITFUNCTION
     && token != RESUME && token != RESTORE && token != RETURN)
     {
         dprintf(dp_errors, "Error: 0 is a permitted label only in ON ERROR GOTO and similar constructs.\n");
