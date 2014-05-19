@@ -660,7 +660,7 @@ void stmt_if::Compile() const
 }
 void stmt_doloop::Compile() const
 {
-    std::cout << "{ __label__ do_exit;\n";
+    if(!is_while) std::cout << "{ __label__ do_exit;\n";
     if(precondition)
     {
         std::cout << "while("; CompileExpr(&*precondition, exprdef_pure_condition); std::cout << ")\n{\n";
@@ -687,7 +687,8 @@ void stmt_doloop::Compile() const
     }
     else
         std::cout << "}";
-    std::cout << " goto do_exit; do_exit:; }\n";
+    if(!is_while) std::cout << " goto do_exit; do_exit:; }";
+    std::cout << '\n';
     // the goto above supresses a gcc warning.
 }
 void stmt_for::Compile() const

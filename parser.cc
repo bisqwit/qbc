@@ -931,7 +931,12 @@ public:
         bool negated_condition      = false;
 
         std::unique_ptr<stmt_doloop> doloop_stmt(new stmt_doloop(scan.GetLoc()));
-        if(tok != WHILE)
+        if(tok == WHILE)
+        {
+            has_starting_condition = true;
+            doloop_stmt->DisableEXITDO();
+        }
+        else
         {
             if(tk(WHILE).parse(scan))
                 { has_starting_condition = true; }

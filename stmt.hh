@@ -86,8 +86,9 @@ public:
     exprp precondition;
     exprp postcondition;
     stmtp bodyp;
+    bool is_while;
 public:
-    stmt_doloop(const LexLocation& ll): stmt(ll) { }
+    stmt_doloop(const LexLocation& ll): stmt(ll), is_while(false) { }
 
     virtual void Compile() const;
     virtual bool MayErr() const { return (precondition&&precondition->MayErr())
@@ -95,6 +96,7 @@ public:
 
     virtual void ForEachSubStmt(const std::function<void(const stmt*)>& func) const;
     virtual void ForEachSubExpr(const expr_visitor& func) const;
+    void DisableEXITDO() { is_while = true; }
 };
 class stmt_for: public stmt
 {
