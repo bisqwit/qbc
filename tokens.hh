@@ -32,7 +32,7 @@ enum QBtoken
 
 
 
-
+    HASHSYM = 35,
 
 
 
@@ -263,6 +263,7 @@ enum QBtoken
     AS,
     ASC,
     ATN,
+    BASE,
     BEEP,
     BINARY,
     BYVAL,
@@ -293,6 +294,7 @@ enum QBtoken
     CVS,
     DATA,
     DATE_S,
+    DECLARE,
     DECLAREFUNCTION,
     DECLARESUB,
     DEF,
@@ -314,10 +316,11 @@ enum QBtoken
     ENDTYPE,
     ENVIRON_S,
     EQV,
+    ERASE,
     ERL,
     ERR,
-    ERASE,
     ERROR,
+    EXIT,
     EXITDEF,
     EXITDO,
     EXITFOR,
@@ -326,7 +329,6 @@ enum QBtoken
     EXP,
     FIELD,
     FILEATTR,
-    FILENUM,
     FILES,
     FIX,
     FNIDENTIFIER,
@@ -391,11 +393,12 @@ enum QBtoken
     OCT_S,
     OFF,
     ON,
+    ON_ERROR,
     ON_KEY,
     ON_PLAY,
-    ON_ERROR,
     ON_TIMER,
     OPEN,
+    OPTION,
     OPTION_BASE,
     OR,
     OUT,
@@ -459,6 +462,7 @@ enum QBtoken
     TYPE,
     UBOUND,
     UCASE_S,
+    UNTIL,
     USING,
     VAL,
     VARPTR,
@@ -467,6 +471,7 @@ enum QBtoken
     VIEW,
     VIEWPRINT,
     WAIT,
+    WHILE,
     WIDTH,
     WIDTH_F,
     WIDTH_LPRINT,
@@ -480,6 +485,7 @@ enum QBtoken
     qb64DONTBLEND,
     qb64KEYDOWN,
     qb64NEWIMAGE,
+    qb64UNSIGNED,
     qb64UNSIGNEDBIT,
     qb64UNSIGNEDBYTE,
     qb64UNSIGNEDINTEGER,

@@ -95,7 +95,7 @@ const std::string TypeInfo::Dump() const
             break;
         }
     }
-    if(fixlength) { char Buf[64];sprintf(Buf, "*%u", fixlength); res += Buf; }
+    if(fixlength) res += "*" + std::to_string(fixlength);
 
     switch(arraytype)
     {
@@ -107,11 +107,9 @@ const std::string TypeInfo::Dump() const
             for(unsigned a=0; a<dimensions.size(); ++a)
             {
                 if(a>0) res += ",";
-                char Buf[64];
-                sprintf(Buf, "%ld TO %ld",
-                    (long)(dimensions[a].first),
-                    (long)(dimensions[a].first + dimensions[a].second - 1));
-                res += Buf;
+                res += std::to_string(dimensions[a].first);
+                res += " TO ";
+                res += std::to_string(dimensions[a].first + dimensions[a].second - 1);
             }
             res += ")";
             break;

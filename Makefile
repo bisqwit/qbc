@@ -141,7 +141,7 @@ qblib/libqblib.so: $(LIBOBJS)
 	$(CXX) -shared -o $@ $(LIBOBJS) $(LIB_LDLIBS) $(LDFLAGS)
 
 lexer.cc: lexer.cc.re
-	re2c -c -b -d -o "$@".tmp "$<"
+	re2c -c -d -o "$@".tmp "$<"
 	sed -i 's/$@.tmp/$@/g' "$@".tmp
 	- rm -f "$@"
 	mv -f "$@".tmp "$@"

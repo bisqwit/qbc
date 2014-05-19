@@ -50,7 +50,7 @@ tokcase(PALETTE_USING,  "A");
 tokcase(PALETTE,        "n?,n");
 tokcase(LINE,           "p-P?,n?,zl?,n");  // coord-coord, color, B/BF, style (16-bit intmask)
 tokcase(WIDTH_LPRINT, "N");
-tokcase(WIDTH_F,  "N");
+tokcase(WIDTH_F,  "F,N");
 tokcase(WIDTH,    "S,N"
                   "|"
                   "n?,n");

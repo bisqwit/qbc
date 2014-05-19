@@ -8,13 +8,10 @@ const std::string GetTokenName(QBtoken tok)
         if(ch < 32 || ch >= 127)
         {
         literal:
-            char Buf[32]; sprintf(Buf, "(char)%u", ch);
-            return Buf;
+            return "(char)" + std::to_string(ch);
         }
         if(ch == (unsigned)'\'') return "\"'\"";
-        char Buf[32];
-        sprintf(Buf, "'%c'", ch);
-        return Buf;
+        return "'" + std::string( std::size_t(1), char(ch) ) + "'";
     }
     switch(tok)
     {
@@ -33,6 +30,7 @@ case EQUALS:
 case GREATERTHAN:
 case BKSLASH:
 case CIRCUMFLEX:
+case HASHSYM:
     goto literal;
 
 case ABS: return "ABS";
@@ -44,6 +42,7 @@ case APPEND: return "APPEND";
 case AS: return "AS";
 case ASC: return "ASC";
 case ATN: return "ATN";
+case BASE: return "BASE";
 case BEEP: return "BEEP";
 case BINARY: return "BINARY";
 case BYVAL: return "BYVAL";
@@ -74,6 +73,7 @@ case CVL: return "CVL";
 case CVS: return "CVS";
 case DATA: return "DATA";
 case DATE_S: return "DATE$";
+case DECLARE: return "DECLARE";
 case DECLAREFUNCTION: return "DECLARE FUNCTION";
 case DECLARESUB: return "DECLARE SUB";
 case DEF: return "DEF";
@@ -95,10 +95,11 @@ case ENDSUB: return "END SUB";
 case ENDTYPE: return "END TYPE";
 case ENVIRON_S: return "ENVIRON$";
 case EQV: return "EQV";
+case ERASE: return "ERASE";
 case ERL: return "ERL";
 case ERR: return "ERR";
-case ERASE: return "ERASE";
 case ERROR: return "ERROR";
+case EXIT: return "EXIT";
 case EXITDEF: return "EXITDEF";
 case EXITDO: return "EXITDO";
 case EXITFOR: return "EXITFOR";
@@ -107,7 +108,6 @@ case EXITSUB: return "EXITSUB";
 case EXP: return "EXP";
 case FIELD: return "FIELD";
 case FILEATTR: return "FILEATTR";
-case FILENUM: return "#n";
 case FILES: return "FILES";
 case FIX: return "FIX";
 case FNIDENTIFIER: return "identifier that begins with FN";
@@ -172,11 +172,12 @@ case NUMBER: return "number";
 case OCT_S: return "OCT$";
 case OFF: return "OFF";
 case ON: return "ON";
+case ON_ERROR: return "ON ERROR";
 case ON_KEY: return "ON KEY";
 case ON_PLAY: return "ON PLAY";
-case ON_ERROR: return "ON ERROR";
 case ON_TIMER: return "ON TIMER";
 case OPEN: return "OPEN";
+case OPTION: return "OPTION";
 case OPTION_BASE: return "OPTION BASE";
 case OR: return "OR";
 case OUT: return "OUT";
@@ -240,6 +241,7 @@ case TO: return "TO";
 case TYPE: return "TYPE";
 case UBOUND: return "UBOUND";
 case UCASE_S: return "UCASE$";
+case UNTIL: return "UNTIL";
 case USING: return "USING";
 case VAL: return "VAL";
 case VARPTR: return "VARPTR";
@@ -248,6 +250,7 @@ case VARSEG: return "VARSEG";
 case VIEW: return "VIEW";
 case VIEWPRINT: return "VIEW PRINT";
 case WAIT: return "WAIT";
+case WHILE: return "WHILE";
 case WIDTH: return "WIDTH";
 case WIDTH_F: return "WIDTH_F";
 case WIDTH_LPRINT: return "WIDTH LPRINT";
@@ -261,6 +264,7 @@ case qb64BYTE: return "_BYTE";
 case qb64DONTBLEND: return "_DONTBLEND";
 case qb64KEYDOWN: return "_KEYDOWN";
 case qb64NEWIMAGE: return "_NEWIMAGE";
+case qb64UNSIGNED: return "_UNSIGNED";
 case qb64UNSIGNEDBIT: return "_UNSIGNED _BIT";
 case qb64UNSIGNEDBYTE: return "_UNSIGNED _BYTE";
 case qb64UNSIGNEDINTEGER: return "_UNSIGNED INTEGER";

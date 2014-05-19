@@ -2,11 +2,252 @@
 #include <cstdio>
 #include <list>
 #include <algorithm>
+#include <unordered_map>
 
 #include "lexer.hh"
 #include "dprintf.hh"
 #include "binding.hh"
 #include "stringfun.hh" // For Trim()
+
+static const struct
+{
+    const char* string;
+    QBtoken     token;
+} ReservedWords_Const[] =
+{
+    { "ABS"        ,  ABS },
+    { "ACCESS"     ,  ACCESS },
+    { "ALIAS"      ,  ALIAS },
+    { "AND"        ,  AND },
+    { "ANY"        ,  ANY },
+    { "APPEND"     ,  APPEND },
+    { "AS"         ,  AS },
+    { "ASC"        ,  ASC },
+    { "ATN"        ,  ATN },
+    { "BASE"       ,  BASE },
+    { "BEEP"       ,  BEEP },
+    { "BINARY"     ,  BINARY },
+    { "BYVAL"      ,  BYVAL },
+    { "CALL"       ,  CALL },
+    { "CASE"       ,  CASE },
+    { "CDBL"       ,  CDBL },
+    { "CDECL"      ,  CDECL },
+    { "CHDIR"      ,  CHDIR },
+    { "CHR$"       ,  CHR_S },
+    { "CINT"       ,  CINT },
+    { "CIRCLE"     ,  CIRCLE },
+    { "CLEAR"      ,  CLEAR },
+    { "CLNG"       ,  CLNG },
+    { "CLOSE"      ,  CLOSE },
+    { "CLS"        ,  CLS },
+    { "COLOR"      ,  COLOR },
+    { "COMMAND$"   ,  COMMAND_S },
+    { "COMMON"     ,  COMMON },
+    { "CONST"      ,  CONST },
+    { "COS"        ,  COS },
+    { "CSNG"       ,  CSNG },
+    { "CSRLIN"     ,  CSRLIN },
+    { "CVD"        ,  CVD },
+    { "CVI"        ,  CVI },
+    { "CVL"        ,  CVL },
+    { "CVS"        ,  CVS },
+    { "DATE$"      ,  DATE_S },
+    { "DECLARE"    ,  DECLARE },
+    { "DEF"        ,  DEF },
+    { "DIM"        ,  DIM },
+    { "DO"         ,  DO },
+    { "DOUBLE"     ,  DOUBLE },
+    { "DRAW"       ,  DRAW },
+    { "ELSE"       ,  ELSE },
+    { "ELSEIF"     ,  ELSEIF },
+    { "END"        ,  END },
+    { "ENVIRON$"   ,  ENVIRON_S /* also takes strings */ },
+    { "EQV"        ,  EQV },
+    { "ERASE"      ,  ERASE },
+    { "ERL"        ,  ERL },
+    { "ERR"        ,  ERR },
+    { "ERROR"      ,  ERROR },
+    { "EXIT"       ,  EXIT },
+    { "EXP"        ,  EXP },
+    { "FIELD"      ,  FIELD },
+    { "FILEATTR"   ,  FILEATTR /* two args */ },
+    { "FILES"      ,  FILES },
+    { "FIX"        ,  FIX },
+    { "FOR"        ,  FOR },
+    { "FRE"        ,  FRE       /* also takes strings */ },
+    { "FREEFILE"   ,  FREEFILE },
+    { "FUNCTION"   ,  FUNCTION },
+    { "GET"        ,  GET },
+    { "GOSUB"      ,  GOSUB },
+    { "GOTO"       ,  GOTO },
+    { "HEX$"       ,  HEX_S },
+    { "IF"         ,  IF },
+    { "IMP"        ,  IMP },
+    { "INKEY$"     ,  INKEY_S },
+    { "INP"        ,  INP },
+    { "INPUT"      ,  INPUT },
+    { "INPUT$"     ,  INPUT_S },
+    { "INSTR"      ,  INSTR },
+    { "INT"        ,  INT },
+    { "INTEGER"    ,  INTEGER },
+    { "IS"         ,  IS },
+    { "KEY"        ,  KEY },
+    { "KILL"       ,  KILL },
+    { "LBOUND"     ,  LBOUND /* array */ },
+    { "LCASE$"     ,  LCASE_S },
+    { "LEFT$"      ,  LEFT_S },
+    { "LEN"        ,  LEN },
+    { "LET"        ,  LET },
+    { "LINE"       ,  LINE },
+    { "LIST"       ,  LIST },
+    { "LOC"        ,  LOC },
+    { "LOCATE"     ,  LOCATE },
+    { "LOCK"       ,  LOCK },
+    { "LOF"        ,  LOF },
+    { "LOG"        ,  LOG },
+    { "LONG"       ,  LONG },
+    { "LOOP"       ,  LOOP },
+    { "LPOS"       ,  LPOS },
+    { "LPRINT"     ,  LPRINT },
+    { "LSET"       ,  LSET },
+    { "LTRIM$"     ,  LTRIM_S },
+    { "MID$"       ,  MID_S },
+    { "MKD$"       ,  MKD_S },
+    { "MKDIR"      ,  MKDIR },
+    { "MKI$"       ,  MKI_S },
+    { "MKL$"       ,  MKL_S },
+    { "MKS$"       ,  MKS_S },
+    { "MOD"        ,  MOD },
+    { "NEXT"       ,  NEXT },
+    { "NOT"        ,  NOT },
+    { "OCT$"       ,  OCT_S },
+    { "OFF"        ,  OFF },
+    { "ON"         ,  ON },
+    { "OPEN"       ,  OPEN },
+    { "OPTION"     ,  OPTION },
+    { "OR"         ,  OR },
+    { "OUT"        ,  OUT },
+    { "OUTPUT"     ,  OUTPUT },
+    { "PAINT"      ,  PAINT },
+    { "PALETTE"    ,  PALETTE },
+    { "PEEK"       ,  PEEK },
+    { "PLAY"       ,  PLAY },
+    { "PMAP"       ,  PMAP },
+    { "POINT"      ,  POINT /* gfx */ },
+    { "POKE"       ,  POKE },
+    { "POS"        ,  POS },
+    { "PRESET"     ,  PRESET },
+    { "PRINT"      ,  PRINT },
+    { "PSET"       ,  PSET },
+    { "PUT"        ,  PUT },
+    { "RANDOM"     ,  RANDOM },
+    { "RANDOMIZE"  ,  RANDOMIZE },
+    { "READ"       ,  READ },
+    { "REDIM"      ,  REDIM },
+    { "RESTORE"    ,  RESTORE },
+    { "RESUME"     ,  RESUME },
+    { "RETURN"     ,  RETURN },
+    { "RIGHT$"     ,  RIGHT_S },
+    { "RMDIR"      ,  RMDIR },
+    { "RND"        ,  RND },
+    { "RSET"       ,  RSET },
+    { "RTRIM$"     ,  RTRIM_S },
+    { "SCREEN"     ,  SCREEN },
+    { "SEEK"       ,  SEEK },
+    { "SEG"        ,  SEG },
+    { "SELECT"     ,  SELECT },
+    { "SHARED"     ,  SHARED },
+    { "SHELL"      ,  SHELL },
+    { "SIN"        ,  SIN },
+    { "SINGLE"     ,  SINGLE },
+    { "SLEEP"      ,  SLEEP },
+    { "SPACE$"     ,  SPACE_S },
+    { "SPC"        ,  SPC },
+    { "SQR"        ,  SQR },
+    { "STATIC"     ,  STATIC },
+    { "STEP"       ,  STEP },
+    { "STOP"       ,  STOP },
+    { "STR$"       ,  STR_S },
+    { "STRING"     ,  STRING },
+    { "STRING$"    ,  STRING_S },
+    { "SUB"        ,  SUB },
+    { "SYSTEM"     ,  SYSTEM },
+    { "TAB"        ,  TAB },
+    { "TAN"        ,  TAN },
+    { "THEN"       ,  THEN },
+    { "TIME$"      ,  TIME_S },
+    { "TIMER"      ,  TIMER },
+    { "TO"         ,  TO },
+    { "TYPE"       ,  TYPE },
+    { "UBOUND"     ,  UBOUND /* array */ },
+    { "UCASE$"     ,  UCASE_S },
+    { "UNTIL"      ,  UNTIL },
+    { "USING"      ,  USING },
+    { "VAL"        ,  VAL },
+    { "VARPTR"     ,  VARPTR   /* any */ },
+    { "VARPTR$"    ,  VARPTR_S /* any */ },
+    { "VARSEG"     ,  VARSEG   /* any */ },
+    { "VIEW"       ,  VIEW },
+    { "WAIT"       ,  WAIT },
+    { "WEND"       ,  LOOP },
+    { "WHILE"      ,  WHILE },
+    { "WIDTH"      ,  WIDTH },
+    { "WINDOW"     ,  WINDOW },
+    { "WRITE"      ,  WRITE },
+    { "XOR"        ,  XOR },
+    { "_BIT"       ,  qb64BIT },
+    { "_BYTE"      ,  qb64BYTE },
+    { "_DONTBLEND" ,  qb64DONTBLEND },
+    { "_KEYDOWN"   ,  qb64KEYDOWN },
+    { "_NEWIMAGE"  ,  qb64NEWIMAGE },
+    { "_SHL"       ,  qbcSHL },
+    { "_SHR"       ,  qbcSHR },
+    { "_UNSIGNED"  ,  qb64UNSIGNED }
+};
+static const struct
+{
+    QBtoken token1, token2;
+    QBtoken result;
+} ComboTokens_Const[] =
+{
+    { PRINT,HASHSYM, PRINT_F },
+    { INPUT,HASHSYM, INPUT_F },
+    { WIDTH,HASHSYM, WIDTH_F },
+    { END,IF,     ENDIF },
+    { END,SELECT, ENDSELECT },
+    { DO,WHILE,   DOWHILE },
+    { DO,UNTIL,   DOUNTIL },
+    { LOOP,WHILE, LOOPWHILE },
+    { LOOP,UNTIL, LOOPUNTIL },
+    { EXIT,DO,    EXITDO },
+    { END,SUB,    ENDSUB },
+    { EXIT,SUB,   EXITSUB },
+    { DECLARE,SUB, DECLARESUB },
+    { END,FUNCTION,    ENDFUNCTION },
+    { EXIT,FUNCTION,   EXITFUNCTION },
+    { DECLARE,FUNCTION, DECLAREFUNCTION },
+    { EXIT,FOR, EXITFOR },
+    { qb64UNSIGNED, qb64BYTE, qb64UNSIGNEDBYTE },
+    { qb64UNSIGNED, qb64BIT,  qb64UNSIGNEDBIT },
+    { qb64UNSIGNED, INTEGER, qb64UNSIGNEDINTEGER },
+    { qb64UNSIGNED, LONG, qb64UNSIGNEDLONG },
+    { END,TYPE, ENDTYPE },
+    { OPTION,BASE, OPTION_BASE },
+    { RESUME,NEXT, RESUMENEXT },
+    { DEF,SEG, DEFSEG },
+    { LINE,INPUT, LINEINPUT },
+    { LINE,INPUT_F, LINEINPUT_F },
+    { LINEINPUT,HASHSYM, LINEINPUT_F },
+    { PALETTE,USING, PALETTE_USING },
+    { VIEW,PRINT, VIEWPRINT },
+    { WIDTH,LPRINT, WIDTH_LPRINT },
+    { ON,KEY, ON_KEY },
+    { ON,PLAY, ON_PLAY },
+    { ON,ERROR, ON_ERROR },
+    { ON,TIMER, ON_TIMER },
+    { END,DEF, ENDDEF },
+    { EXIT,DEF, EXITDEF }
+};
 
 struct saved_yy_context
 {
@@ -99,7 +340,8 @@ struct saved_yy_context
 static saved_yy_context ctx;
 static std::list<saved_yy_context> contexts;
 static QBtoken prev_return = CRLF;
-#define Return return prev_return=(QBtoken)
+static std::unordered_map<std::string, QBtoken> ReservedWords;
+static std::unordered_map<unsigned, std::unordered_map<unsigned, QBtoken>> ComboTokens;
 
 LexerResult yylval;
 
@@ -112,6 +354,14 @@ void yyStartFile(std::FILE *fp, const char *name)
     ctx.fp           = fp;
     ctx.condition    = -1;
     ctx.InitBuffer();
+
+    if(ReservedWords.empty())
+    {
+        for(const auto& w: ReservedWords_Const)
+            ReservedWords.insert( { w.string, w.token } );
+        for(const auto& c: ComboTokens_Const)
+            ComboTokens[c.token1].insert( { c.token2, c.result } );
+    }
 }
 bool yyEndFile(void)
 {
@@ -144,9 +394,9 @@ void yyerror(const std::string& msg, const LexLocation& loc)
 static char cur_deftype = '!';
 static void DefVarType(int begin, int end)
 {
-    begin = toupper(begin);
-    end   = toupper(end);
-    if(begin > end) { int c=begin;begin=end;end=c; } /* ensure correct order */
+    if(begin >= 'a' && begin <= 'z') begin += 'A' - 'a';
+    if(end   >= 'a' && end   <= 'z') end   += 'A' - 'a';
+    if(begin > end) { int c=begin;begin=end;end=c; } /* ensure ascending order */
     SetDefVarType( (char)begin, (char)end, cur_deftype);
 }
 
@@ -172,6 +422,18 @@ re2c:define:YYDEBUG  = "ctx.Debug";
     #define YYGETCONDITION()   ctx.condition
     #define YYSETCONDITION(n)  ctx.condition=(n)
 
+    static std::pair<LexerResult,QBtoken> pending;
+    static bool token_pending = false;
+
+    #define Return(val) do { prev_return=(QBtoken)val; goto CheckReturn; } while(0)
+
+    if(token_pending)
+    {
+        yylval = std::move( pending.first );
+        token_pending = false;
+        return pending.second;
+    }
+
 //RESCAN:
     ctx.Catchup();
 /*!re2c
@@ -186,276 +448,33 @@ re2c:define:YYDEBUG  = "ctx.Debug";
 <INITIAL>'DEFLNG'  => DEFCMD   { cur_deftype = '&'; ctx.Catchup(); goto yyc_DEFCMD; }
 
     /* Exception: DATA */
-<INITIAL>'DATA'    => DATA     { Return DATA; }
+<INITIAL>'DATA'    => DATA     { Return(DATA); }
 
     /* Exception: Comments */
-<INITIAL>'REM'        { if(prev_return != COLONCHAR && prev_return != CRLF && prev_return != NUMBER) Return REM;
+<INITIAL>'REM'        { if(prev_return != COLONCHAR && prev_return != CRLF && prev_return != NUMBER) Return(REM);
              /* REM starts a comment only when at statement boundary */
                         YYSETCONDITION(yycCOMMENT); ctx.Catchup(); goto yyc_COMMENT; }
 <INITIAL>"'"       => COMMENT { ctx.Catchup(); goto yyc_COMMENT; }
 
-    /* Logical operators */
-<INITIAL>'IMP'        { Return IMP; }
-<INITIAL>'EQV'        { Return EQV; }
-<INITIAL>'XOR'        { Return XOR; }
-<INITIAL>'OR'         { Return  OR; }
-<INITIAL>'AND'        { Return AND; }
-<INITIAL>'NOT'        { Return NOT; }
+<INITIAL>'GO' blank+ 'TO'    { Return(GOTO); }
+<INITIAL>"?"                 { Return(PRINT); }
 
-<INITIAL>'MOD'        { Return MOD; }
-<INITIAL>'_SHL'       { Return qbcSHL; }
-<INITIAL>'_SHR'       { Return qbcSHR; }
+<INITIAL>     [a-zA-Z] [a-z_A-Z0-9]* ("~"? "%%" | "~" [%&] | [!#$%&]?) |
+              "_"      [a-z_A-Z0-9]+ ("~"? "%%" | "~" [%&] | [!#$%&]?)
 
-    /* If stuff */
-<INITIAL>'IF'         { Return IF; }
-<INITIAL>'THEN'       { Return THEN; }
-<INITIAL>'ELSE'       { Return ELSE; }
-<INITIAL>'ELSEIF'     { Return ELSEIF; }
-<INITIAL>'END' blank+ 'IF'   { Return ENDIF; }
+    { yylval.str = std::move(ctx.Get());
 
-    /* Switch stuff */
-<INITIAL>'SELECT'     { Return SELECT; }
-<INITIAL>'CASE'       { Return CASE; }
-<INITIAL>'END' blank+ 'SELECT'  { Return ENDSELECT; }
-<INITIAL>'IS'         { Return IS; }
+      auto i = ReservedWords.find(UCase(yylval.str));
+      if(i != ReservedWords.end())
+      {
+          Return(i->second);
+      }
 
-    /* Loop stuff */
-<INITIAL>'DO' blank+ 'WHILE' { Return DOWHILE; }
-<INITIAL>'DO' blank+ 'UNTIL' { Return DOUNTIL; }
-<INITIAL>'LOOP' blank+ 'WHILE' { Return LOOPWHILE; }
-<INITIAL>'LOOP' blank+ 'UNTIL' { Return LOOPUNTIL; }
-<INITIAL>'DO'         { Return DO; }
-<INITIAL>'LOOP'       { Return LOOP; }
-<INITIAL>'WHILE'      { Return DOWHILE; }
-<INITIAL>'WEND'       { Return LOOP; }
-<INITIAL>'EXIT' blank+ 'DO'  { Return EXITDO; }
+      if( UCase(yylval.str.substr(0,2)) == "FN" )
+          Return(FNIDENTIFIER);
 
-    /* Sub stuff */
-<INITIAL>'SUB'           { Return SUB; }
-<INITIAL>'END' blank+ 'SUB'     { Return ENDSUB; }
-<INITIAL>'EXIT' blank+ 'SUB'    { Return EXITSUB; }
-<INITIAL>'DECLARE' blank+ 'SUB' { Return DECLARESUB; }
-<INITIAL>'FUNCTION'           { Return FUNCTION; }
-<INITIAL>'END' blank+ 'FUNCTION'     { Return ENDFUNCTION; }
-<INITIAL>'EXIT' blank+ 'FUNCTION'    { Return EXITFUNCTION; }
-<INITIAL>'DECLARE' blank+ 'FUNCTION' { Return DECLAREFUNCTION; }
-
-    /* For stuff */
-<INITIAL>'FOR'        { Return FOR; }
-<INITIAL>'TO'         { Return TO; }
-<INITIAL>'STEP'       { Return STEP; }
-<INITIAL>'NEXT'       { Return NEXT; }
-<INITIAL>'EXIT' blank+ 'FOR' { Return EXITFOR; }
-
-    /* Typedef stuff */
-<INITIAL>'ANY'        { Return ANY; }
-<INITIAL>'_BYTE'      { Return qb64BYTE; }
-<INITIAL>'_BIT'       { Return qb64BIT; }
-<INITIAL>'_UNSIGNED' blank+ '_BYTE'   { Return qb64UNSIGNEDBYTE; }
-<INITIAL>'_UNSIGNED' blank+ '_BIT'    { Return qb64UNSIGNEDBIT; }
-<INITIAL>'_UNSIGNED' blank+ 'INTEGER' { Return qb64UNSIGNEDINTEGER; }
-<INITIAL>'_UNSIGNED' blank+ 'LONG'    { Return qb64UNSIGNEDLONG; }
-<INITIAL>'INTEGER'    { Return INTEGER; }
-<INITIAL>'SINGLE'     { Return SINGLE; }
-<INITIAL>'DOUBLE'     { Return DOUBLE; }
-<INITIAL>'STRING'     { Return STRING; }
-<INITIAL>'LONG'       { Return LONG; }
-<INITIAL>'AS'         { Return AS; }
-<INITIAL>'TYPE'       { Return TYPE; }
-<INITIAL>'END' blank+ 'TYPE' { Return ENDTYPE; }
-<INITIAL>'SHARED'     { Return SHARED; }
-<INITIAL>'DIM'        { Return DIM; }
-<INITIAL>'REDIM'      { Return REDIM; }
-<INITIAL>'ERASE'      { Return ERASE; }
-<INITIAL>'CONST'      { Return CONST; }
-<INITIAL>'OPTION' blank+ 'BASE' { Return OPTION_BASE; }
-<INITIAL>'STATIC'     { Return STATIC; }
-
-    /* Control stuff */
-<INITIAL>'ERROR'      { Return ERROR; }
-<INITIAL>'RESUME'     { Return RESUME; }
-<INITIAL>'RESUME' blank+ 'NEXT' { Return RESUMENEXT; }
-<INITIAL>'GOTO'       |
-         'GO' blank+ 'TO'    { Return GOTO; }
-<INITIAL>'GOSUB'      { Return GOSUB; }
-<INITIAL>'RETURN'     { Return RETURN; }
-<INITIAL>'RESTORE'    { Return RESTORE; }
-<INITIAL>'READ'       { Return READ; }
-<INITIAL>'CALL'       { Return CALL; }
-<INITIAL>'END'        { Return END; }
-<INITIAL>'CLEAR'      { Return CLEAR; }
-
-    /* Something */
-<INITIAL>'DEF' blank+ 'SEG'  { Return DEFSEG; }
-<INITIAL>'BYVAL'      { Return BYVAL; }
-<INITIAL>'CDECL'      { Return CDECL; }
-<INITIAL>'ALIAS'      { Return ALIAS; }
-<INITIAL>'SEG'        { Return SEG; }
-<INITIAL>'COMMON'     { Return COMMON; }
-
-    /* File stuff */
-<INITIAL>'OPEN'       { Return OPEN; }
-<INITIAL>'OUTPUT'     { Return OUTPUT; }
-<INITIAL>'INPUT'      { Return INPUT; }
-<INITIAL>'APPEND'     { Return APPEND; }
-<INITIAL>'RANDOM'     { Return RANDOM; }
-<INITIAL>'BINARY'     { Return BINARY; }
-<INITIAL>'WRITE'      { Return WRITE; }
-<INITIAL>'ACCESS'     { Return ACCESS; }
-<INITIAL>'LOCK'       { Return LOCK; }
-<INITIAL>'CLOSE'      { Return CLOSE; }
-<INITIAL>'SEEK'       { Return SEEK; }
-<INITIAL>'KILL'       { Return KILL; }
-<INITIAL>'FILES'      { Return FILES; }
-<INITIAL>'CHDIR'      { Return CHDIR; }
-<INITIAL>'MKDIR'      { Return MKDIR; }
-<INITIAL>'RMDIR'      { Return RMDIR; }
-<INITIAL>'FIELD'      { Return FIELD; }
-
-    /* Other I/O stuff */
-<INITIAL>'LINE' blank+ 'INPUT'  { Return LINEINPUT; }
-<INITIAL>"?" blank+ "#"         { Return PRINT_F; }
-<INITIAL>'PRINT' blank+ "#"     { Return PRINT_F; }
-<INITIAL>'LINE' blank+ 'INPUT' blank+ "#" { Return LINEINPUT_F; }
-<INITIAL>'INPUT' blank+ "#"     { Return INPUT_F; }
-<INITIAL>"?"          { Return PRINT; }
-<INITIAL>'PRINT'      { Return PRINT; }
-<INITIAL>'USING'      { Return USING; }
-<INITIAL>'LPRINT'     { Return LPRINT; }
-<INITIAL>'LSET'       { Return LSET; }
-<INITIAL>'RSET'       { Return RSET; }
-
-    /* Graphics */
-<INITIAL>'LOCATE'     { Return LOCATE; }
-<INITIAL>'GET'        { Return GET; }
-<INITIAL>'PUT'        { Return PUT; }
-<INITIAL>'SCREEN'     { Return SCREEN; }
-<INITIAL>'PALETTE'    { Return PALETTE; }
-<INITIAL>'PALETTE' blank+ 'USING'  { Return PALETTE_USING; }
-<INITIAL>'VIEW' blank+ 'PRINT'  { Return VIEWPRINT; }
-<INITIAL>'VIEW'       { Return VIEW; }
-<INITIAL>'PSET'       { Return PSET; }
-<INITIAL>'PRESET'     { Return PRESET; }
-<INITIAL>'LINE'       { Return LINE; }
-<INITIAL>'CIRCLE'     { Return CIRCLE; }
-<INITIAL>'PAINT'      { Return PAINT; }
-<INITIAL>'DRAW'       { Return DRAW; }
-<INITIAL>'COLOR'      { Return COLOR; }
-<INITIAL>'CLS'        { Return CLS; }
-<INITIAL>'WIDTH'      { Return WIDTH; }
-<INITIAL>'WIDTH' blank+ 'LPRINT' { Return WIDTH_LPRINT; }
-<INITIAL>'WIDTH' blank+ "#" { Return WIDTH_F; }
-<INITIAL>'WINDOW'     { Return WINDOW; }
-<INITIAL>'PMAP'       { Return PMAP; }
-<INITIAL>'_NEWIMAGE'  { Return qb64NEWIMAGE; }
-<INITIAL>'_DONTBLEND' { Return qb64DONTBLEND; }
-<INITIAL>'_KEYDOWN'   { Return qb64KEYDOWN; }
-
-    /* Other */
-<INITIAL>'BEEP'       { Return BEEP; }
-<INITIAL>'SLEEP'      { Return SLEEP; }
-<INITIAL>'LET'        { Return LET; }
-<INITIAL>'ON'         { Return ON; }
-<INITIAL>'OFF'        { Return OFF; }
-<INITIAL>'LIST'       { Return LIST; }
-<INITIAL>'PLAY'       { Return PLAY; }
-<INITIAL>'STOP'       { Return STOP; }
-<INITIAL>'POKE'       { Return POKE; }
-<INITIAL>'SYSTEM'     { Return SYSTEM; }
-<INITIAL>'SHELL'      { Return SHELL; }
-<INITIAL>'OUT'        { Return OUT; }
-<INITIAL>'WAIT'       { Return WAIT; }
-<INITIAL>'ON' blank+ 'KEY'    { Return ON_KEY; }
-<INITIAL>'ON' blank+ 'PLAY'   { Return ON_PLAY; }
-<INITIAL>'ON' blank+ 'ERROR'  { Return ON_ERROR; }
-<INITIAL>'ON' blank+ 'TIMER'  { Return ON_TIMER; }
-<INITIAL>'KEY'        { Return KEY; }
-<INITIAL>'RANDOMIZE'  { Return RANDOMIZE; }
-
-    /* Functions without parameters*/
-<INITIAL>'INKEY$'     { Return INKEY_S; }
-<INITIAL>'CSRLIN'     { Return CSRLIN; }
-<INITIAL>'FREEFILE'   { Return FREEFILE; }
-<INITIAL>'COMMAND$'   { Return COMMAND_S; }
-<INITIAL>'DATE$'      { Return DATE_S; }
-<INITIAL>'TIME$'      { Return TIME_S; }
-<INITIAL>'TIMER'      { Return TIMER; }
-<INITIAL>'ERL'        { Return ERL; }
-<INITIAL>'ERR'        { Return ERR; }
-<INITIAL>'RND'        { Return RND; }
-        /* Functions taking strings */
-<INITIAL>'ASC'        { Return ASC; }
-<INITIAL>'LEN'        { Return LEN; }
-<INITIAL>'CVD'        { Return CVD; }
-<INITIAL>'CVI'        { Return CVI; }
-<INITIAL>'CVL'        { Return CVL; }
-<INITIAL>'CVS'        { Return CVS; }
-<INITIAL>'LTRIM$'     { Return LTRIM_S; }
-<INITIAL>'RTRIM$'     { Return RTRIM_S; }
-<INITIAL>'LCASE$'     { Return LCASE_S; }
-<INITIAL>'UCASE$'     { Return UCASE_S; }
-<INITIAL>'VAL'        { Return VAL; }
-        /* Functions with mixed parameters */
-<INITIAL>'ENVIRON$'   { Return ENVIRON_S; /* also takes strings */ }
-<INITIAL>'FILEATTR'   { Return FILEATTR; /* two args */ }
-<INITIAL>'FRE'        { Return FRE;       /* also takes strings */ }
-<INITIAL>'INSTR'      { Return INSTR; }
-<INITIAL>'MID$'       { Return MID_S; }
-<INITIAL>'LEFT$'      { Return LEFT_S; }
-<INITIAL>'RIGHT$'     { Return RIGHT_S; }
-        /* Functions taking numbers */
-<INITIAL>'ABS'        { Return ABS; }
-<INITIAL>'ATN'        { Return ATN; }
-<INITIAL>'CDBL'       { Return CDBL; }
-<INITIAL>'CINT'       { Return CINT; }
-<INITIAL>'CHR$'       { Return CHR_S; }
-<INITIAL>'CLNG'       { Return CLNG; }
-<INITIAL>'COS'        { Return COS; }
-<INITIAL>'SIN'        { Return SIN; }
-<INITIAL>'CSNG'       { Return CSNG; }
-<INITIAL>'EXP'        { Return EXP; }
-<INITIAL>'FIX'        { Return FIX; }
-<INITIAL>'HEX$'       { Return HEX_S; }
-<INITIAL>'INP'        { Return INP; }
-<INITIAL>'INPUT$'     { Return INPUT_S; }
-<INITIAL>'INT'        { Return INT; }
-<INITIAL>'LOC'        { Return LOC; }
-<INITIAL>'LOF'        { Return LOF; }
-<INITIAL>'LOG'        { Return LOG; }
-<INITIAL>'LPOS'       { Return LPOS; }
-<INITIAL>'MKD$'       { Return MKD_S; }
-<INITIAL>'MKI$'       { Return MKI_S; }
-<INITIAL>'MKL$'       { Return MKL_S; }
-<INITIAL>'MKS$'       { Return MKS_S; }
-<INITIAL>'OCT$'       { Return OCT_S; }
-<INITIAL>'POINT'      { Return POINT; /* gfx */ }
-<INITIAL>'PEEK'       { Return PEEK; }
-<INITIAL>'POS'        { Return POS; }
-<INITIAL>'SPC'        { Return SPC; }
-<INITIAL>'SQR'        { Return SQR; }
-<INITIAL>'STR$'       { Return STR_S; }
-<INITIAL>'STRING$'    { Return STRING_S; }
-<INITIAL>'TAB'        { Return TAB; }
-<INITIAL>'TAN'        { Return TAN; }
-<INITIAL>'SPACE$'     { Return SPACE_S; }
-        /* Meta-functions */
-<INITIAL>'LBOUND'     { Return LBOUND; /* array */ }
-<INITIAL>'UBOUND'     { Return UBOUND; /* array */ }
-<INITIAL>'VARPTR'     { Return VARPTR;   /* any */ }
-<INITIAL>'VARPTR$'    { Return VARPTR_S; /* any */ }
-<INITIAL>'VARSEG'     { Return VARSEG;   /* any */ }
-
-<INITIAL>'DEF'        { Return DEF; }
-<INITIAL>'END' blank+ 'DEF'    { Return ENDDEF; }
-<INITIAL>'EXIT' blank+ 'DEF'   { Return EXITDEF; }
-
-<INITIAL>'FN' [a-zA-Z] [a-zA-Z0-9]* ("~"? "%%" | "~" [%&] | [!#$%&]?)
-
-    { yylval.str = std::move(ctx.Get()); Return FNIDENTIFIER; }
-
-<INITIAL>     [a-zA-Z] [a-zA-Z0-9]* ("~"? "%%" | "~" [%&] | [!#$%&]?)
-
-    { yylval.str = std::move(ctx.Get()); Return IDENTIFIER; }
+      Return(IDENTIFIER);
+    }
 
 <INITIAL> [-+]?  digit+ [%&] {
     //fprintf(stderr, "Integer: '%s'\n", yytext);
@@ -466,7 +485,7 @@ re2c:define:YYDEBUG  = "ctx.Debug";
 
     yylval.number  = (strtoll(yytext,&endp,10));
     yylval.numtype = *endp;
-    Return NUMBER;
+    Return(NUMBER);
   }
 
 <INITIAL>'&H' [0-9a-fA-F]+ [%&]? {
@@ -476,7 +495,7 @@ re2c:define:YYDEBUG  = "ctx.Debug";
     yylval.number  = (strtoll(yytext+2,&endp,16));
     yylval.numtype = *endp ? *endp : '%';
     //fprintf(stderr, "-> %Lg\n", yylval.number);
-    Return NUMBER;
+    Return(NUMBER);
   }
 
 <INITIAL>'&O' [0-7]+ [%&]? {
@@ -486,7 +505,7 @@ re2c:define:YYDEBUG  = "ctx.Debug";
     yylval.number  = (strtoll(yytext+2,&endp,8));
     yylval.numtype = *endp ? *endp : '%';
     //fprintf(stderr, "-> %Lg\n", yylval.number);
-    Return NUMBER;
+    Return(NUMBER);
   }
 
 <INITIAL>'&B' [0-1]+ [%&]? {
@@ -496,7 +515,7 @@ re2c:define:YYDEBUG  = "ctx.Debug";
     yylval.number  = (strtoll(yytext+2,&endp,2));
     yylval.numtype = *endp ? *endp : '%';
     //fprintf(stderr, "-> %Lg\n", yylval.number);
-    Return NUMBER;
+    Return(NUMBER);
   }
 
 <INITIAL> [-+]? digit+ ("." digit*)? ('e' [+-]? digit+)? [!#]?   |
@@ -514,62 +533,55 @@ re2c:define:YYDEBUG  = "ctx.Debug";
         if(yylval.number == (long)yylval.number) yylval.numtype = '&';
         if(yylval.number == (short)yylval.number) yylval.numtype = '%';
     }
-    Return NUMBER;
+    Return(NUMBER);
   }
 
-<INITIAL> "#" digit* {
-    auto s = ctx.Get(1,0); // Skip '#'
-    const char* yytext = s.c_str();
-    yylval.number  = (strtoll(yytext,0,10));
-    yylval.numtype = '%';
-    Return FILENUM;
-  }
+<INITIAL> ":" [ \t:]* { Return(COLONCHAR); }
+<INITIAL> "\n"+       { Return(CRLF); }
 
-<INITIAL> ":" [ \t:]* { Return COLONCHAR; }
-<INITIAL> "\n"+       { Return CRLF; }
-
-<INITIAL> "<="    { Return LESSOREQUAL; }
-<INITIAL> ">="    { Return GREATEROREQUAL; }
+<INITIAL> "#"     { Return (HASHSYM); }
+<INITIAL> "<="    { Return (LESSOREQUAL); }
+<INITIAL> ">="    { Return (GREATEROREQUAL); }
 <INITIAL> "<>"    |
           "><"    |
-          "!="    { Return NOTEQUAL; }
+          "!="    { Return (NOTEQUAL); }
 
 <INITIAL>'"' [^"\n]* ["\n]  {
     yylval.str = ctx.Get(1,1); // Skip '#' and remove '"'
     //fprintf(stderr, "String: '%s'\n", yylval.str.c_str());
     if(ctx.buffer_cursor[-1] == '\n') --ctx.buffer_cursor; // unput linefeed
-    Return STRINGCONST;
+    Return (STRINGCONST);
   }
 
-<INITIAL>"-"     { Return MINUS; }
-<INITIAL>"<"     { Return LESSTHAN; }
-<INITIAL>">"     { Return GREATERTHAN; }
-<INITIAL>"="     { Return EQUALS; }
-<INITIAL>"+"     { Return PLUS; }
-<INITIAL>"*"     { Return ASTERISK; }
-<INITIAL>"/"     { Return SLASH; }
-<INITIAL>"\\"    { Return BKSLASH; }
-<INITIAL>","     { Return COMMA; }
-<INITIAL>";"     { Return SEMICOLON; }
-<INITIAL>"("     { Return OPENPARENS; }
-<INITIAL>")"     { Return CLOSEPARENS; }
-<INITIAL>"."     { Return PERIOD; }
-<INITIAL>"^"     { Return CIRCUMFLEX; }
+<INITIAL>"-"     { Return (MINUS); }
+<INITIAL>"<"     { Return (LESSTHAN); }
+<INITIAL>">"     { Return (GREATERTHAN); }
+<INITIAL>"="     { Return (EQUALS); }
+<INITIAL>"+"     { Return (PLUS); }
+<INITIAL>"*"     { Return (ASTERISK); }
+<INITIAL>"/"     { Return (SLASH); }
+<INITIAL>"\\"    { Return (BKSLASH); }
+<INITIAL>","     { Return (COMMA); }
+<INITIAL>";"     { Return (SEMICOLON); }
+<INITIAL>"("     { Return (OPENPARENS); }
+<INITIAL>")"     { Return (CLOSEPARENS); }
+<INITIAL>"."     { Return (PERIOD); }
+<INITIAL>"^"     { Return (CIRCUMFLEX); }
 
 <INITIAL>blank+  { /* blank   */ ctx.Catchup(); goto yyc_INITIAL; }
 
-<DEFCMD>  [A-Z] "-" [A-Z] { DefVarType(ctx.buffer_begin[0], ctx.buffer_begin[2]); ctx.Catchup(); goto yyc_DEFCMD; }
-<DEFCMD>  [A-Z]           { DefVarType(ctx.buffer_begin[0], ctx.buffer_begin[0]); ctx.Catchup(); goto yyc_DEFCMD; }
+<DEFCMD>  [a-zA-Z] "-" [a-zA-Z] { DefVarType(ctx.buffer_begin[0], ctx.buffer_begin[2]); ctx.Catchup(); goto yyc_DEFCMD; }
+<DEFCMD>  [a-zA-Z]              { DefVarType(ctx.buffer_begin[0], ctx.buffer_begin[0]); ctx.Catchup(); goto yyc_DEFCMD; }
 <DEFCMD>  [, \t]+         { /* Ignore comma and space */ ctx.Catchup();; goto yyc_DEFCMD; }
-<DEFCMD>  ":" [ \t:]    => INITIAL  { Return COLONCHAR; /* end of def */ }
-<DEFCMD>  "\n"+         => INITIAL  { Return CRLF;      /* end of def */ }
+<DEFCMD>  ":" [ \t:]    => INITIAL  { Return (COLONCHAR); /* end of def */ }
+<DEFCMD>  "\n"+         => INITIAL  { Return (CRLF);      /* end of def */ }
 <DEFCMD>  "'"           => COMMENT  { ctx.Catchup(); goto yyc_COMMENT; }
 
 <DATA>  '"' [^"\n]* ["\n]  {
     yylval.str = ctx.Get(1,1); // Skip '#' and remove '"'
     //fprintf(stderr, "Data string (quoted): '%s'\n", yylval.str.c_str());
     if(ctx.buffer_cursor[-1] == '\n') --ctx.buffer_cursor; // unput linefeed
-    Return STRINGCONST;
+    Return (STRINGCONST);
   }
 
 <DATA>  [ \t]+      { /* Ignore space in DATA */ ctx.Catchup(); goto yyc_DATA; }
@@ -577,21 +589,21 @@ re2c:define:YYDEBUG  = "ctx.Debug";
     yylval.str = Trim(ctx.Get(0,0));
     //fprintf(stderr, "Data string (unquoted): '%s'\n", yylval.str.c_str());
     /* ltrim and rtrim the string - qb does that too. */
-    Return STRINGCONST;
+    Return (STRINGCONST);
   }
-<DATA>  ","        { Return COMMA; }
-<DATA>  ":" [ \t:]*  => INITIAL { Return COLONCHAR; /* end of data */ }
-<DATA>  "\n"+        => INITIAL { Return CRLF;      /* end of data */ }
+<DATA>  ","        { Return (COMMA); }
+<DATA>  ":" [ \t:]*  => INITIAL { Return (COLONCHAR); /* end of data */ }
+<DATA>  "\n"+        => INITIAL { Return (CRLF);      /* end of data */ }
 
-<COMMENT>  '$DYNAMIC'       { Return metaDYNAMIC; }
-<COMMENT>  '$STATIC'        { Return metaSTATIC;  }
+<COMMENT>  '$DYNAMIC'       { Return (metaDYNAMIC); }
+<COMMENT>  '$STATIC'        { Return (metaSTATIC);  }
 <COMMENT>  '$INCLUDE:' blank+ "'" => INCLUDE { ctx.Catchup(); goto yyc_INCLUDE; }
-<COMMENT>  "\n"+    => INITIAL { Return CRLF; }
+<COMMENT>  "\n"+    => INITIAL { Return (CRLF); }
 <COMMENT>  [ \t]+           { /* ignore spaces */ goto yyc_COMMENT; }
                    /* anything else: meta-statements no longer recognized */
 <COMMENT>  .        :=> COMMENT_NOTMETA
 
-<COMMENT_NOTMETA>  "\n"+  => INITIAL  { Return CRLF; }
+<COMMENT_NOTMETA>  "\n"+  => INITIAL  { Return (CRLF); }
 <COMMENT_NOTMETA>  [^\n]+    { /* Ignore longest possible blobs until newline */ goto yyc_COMMENT_NOTMETA; }
 
 <INCLUDE>  [^'\n]* => INITIAL {
@@ -614,11 +626,30 @@ re2c:define:YYDEBUG  = "ctx.Debug";
 
 <*>      "\032" => INITIAL { // ^Z
     bool e = yyEndFile();
-    if(!e) { Return static_cast<QBtoken>(0); }
+    if(!e) { Return (0); }
     ctx.Catchup(); goto yyc_INITIAL;
 }
 <*> .      => INITIAL { dprintf(dp_errors, "Unknown character: '%c'\n", ctx.buffer_cursor[-1]); goto yyc_INITIAL; }
 */
 
+CheckReturn:
+    auto i = ComboTokens.find(prev_return);
+    if(i == ComboTokens.end())
+        return prev_return;
 
+    LexerResult first_result = std::move(yylval);
+    QBtoken first_token  = prev_return;
+    QBtoken second_token = LexerGetToken();
+    auto j = i->second.find(second_token);
+    if(j != i->second.end())
+        return j->second;
+
+    // Oops. Wasn't a combo. Now we have two tokens.
+    // Let's put the second one pending, and return the first one.
+    token_pending = true;
+    pending.first  = std::move(yylval);
+    pending.second = second_token;
+
+    yylval = std::move(first_result);
+    return first_token;
 }

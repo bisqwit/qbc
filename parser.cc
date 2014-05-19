@@ -785,7 +785,7 @@ public:
     autofilenum = LambdaParser(
         [this] (scanner_t& scan) -> bool
         {
-            if(tk(FILENUM).parse(scan)) { DoNumber(scan); return true; }
+            if(tk(HASHSYM).parse(scan)) { /* good, though omission is not an error */ }
             LambdaExpectNumExpr(expr, return false);
             return true;
         }, "file number");
@@ -1064,6 +1064,7 @@ public:
                     do ... loop while
                     do ... loop until */
                 case DO:
+                case WHILE:
                 case DOWHILE:
                 case DOUNTIL:
                     return parse_doloop(scan, false, tok);
@@ -1396,6 +1397,7 @@ public:
                     do ... loop while
                     do ... loop until */
                 case DO:
+                case WHILE:
                 case DOWHILE:
                 case DOUNTIL:
                     return parse_doloop(scan, true, tok);
