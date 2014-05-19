@@ -428,7 +428,7 @@ const SubRoutine* DefineSubFunc(bool is_declare,
 
             if(!sub.params[a].type)
             {
-                dprintf(dp_errors, "Warning: Param %u refined as %s\n", (unsigned)a, params[a].type->Dump().c_str());
+                dprintf(dp_warnings, "Warning: Param %u refined as %s\n", (unsigned)a, params[a].type->Dump().c_str());
                 sub.params[a].type = params[a].type;
             }
             else if(*params[a].type != *sub.params[a].type)
@@ -667,17 +667,17 @@ void AnalyzeSubParamUsage()
             if(!write_target.is_false())
             {
                 /* Maybe or definitely a write target */
+                if(dynamic_cast<const expr_returnvalueholder*> (&*expr)) return;
                 if(const expr_var* var = dynamic_cast<const expr_var*> (&*expr))
                 {
                     const std::string& name = var->getname();
 
                     VarContext ctx = FindVariableFromScope(name, var->isarray());
 
-                    dprintf(dp_param_tracking, "- Writes into variable '%s'%s\n", name.c_str(), write_target.is_maybe() ? " (maybe)" : "");
-
+                    //dprintf(dp_param_tracking, "- Writes into variable '%s'%s\n", name.c_str(), write_target.is_maybe() ? " (maybe)" : "");
                     if(!ctx)
                     {
-                        dprintf(dp_param_tracking, "- '%s' was used as sub parameter, but was not found in scope!\n", name.c_str());
+                        dprintf(dp_param_tracking, "- '%s' was not found in scope!\n", name.c_str());
                     }
                     else
                     {
@@ -721,8 +721,7 @@ void AnalyzeSubParamUsage()
             const std::string& subname = s.first;
             std::vector<ParamReport>& report = ParamsKnowledge[&sub];
 
-            dprintf(dp_param_tracking, "Checking sub %s\n", subname.c_str());
-
+            //dprintf(dp_param_tracking, "Checking sub %s\n", subname.c_str());
             for(std::size_t a=0; a<report.size(); ++a)
             {
                 if(sub.params[a].was_modified) continue;
@@ -733,7 +732,7 @@ void AnalyzeSubParamUsage()
                 if(param_report.AssignedTo)
                 {
                     // Yes. Mark it as such.
-                    dprintf(dp_param_tracking, "%s:%u was modified (assign)\n", subname.c_str(), (unsigned)a);
+                    dprintf(dp_param_tracking, "Subroutine %s: Parameter %s was assigned to; will not automatically convert to BYVAL\n", subname.c_str(), sub.params[a].name.c_str());
                     sub.params[a].was_modified = true;
                     changes = true;
                 }
@@ -745,7 +744,7 @@ void AnalyzeSubParamUsage()
 
                         if(callee_func->params[callee_paramno].was_modified)
                         {
-                            dprintf(dp_param_tracking, "%s:%u was modified (proxy)\n", subname.c_str(), (unsigned)a);
+                            dprintf(dp_param_tracking, "Subroutine %s: Pamameter %s was modified; will not automatically convert to BYVAL\n", subname.c_str(), sub.params[a].name.c_str());
 
                             sub.params[a].was_modified = true;
                             changes = true;

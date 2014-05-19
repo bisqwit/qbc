@@ -248,7 +248,6 @@ struct saved_yy_context
     std::vector<char>::iterator buffer_cursor;
     std::vector<char>::iterator buffer_marker;
     std::vector<char>::iterator buffer_begin;
-    std::vector<char>::iterator buffer_context;
     std::vector<char> buffer;
     int condition;
 
@@ -259,7 +258,6 @@ struct saved_yy_context
         buffer_cursor = buffer.begin();
         buffer_marker = buffer.begin();
         buffer_begin  = buffer.begin();
-        buffer_context = buffer.begin();
     }
     void Catchup()
     {
@@ -267,7 +265,6 @@ struct saved_yy_context
         buffer_cursor = buffer.begin();
         buffer_marker = buffer.begin();
         buffer_begin  = buffer.begin();
-        buffer_context = buffer.begin();
         buffer_limit  = buffer.end();
         loc_at_begin_of_token = loc;
         FillBuffer(1);
@@ -281,7 +278,6 @@ struct saved_yy_context
         std::size_t cursor = buffer_cursor - buffer.begin();
         std::size_t marker = buffer_marker - buffer.begin();
         std::size_t begin  = buffer_begin  - buffer.begin();
-        std::size_t context = buffer_context - buffer.begin();
 
         for(; n > 0; --n)
         {
@@ -310,7 +306,6 @@ struct saved_yy_context
         buffer_cursor = buffer.begin() + cursor;
         buffer_marker = buffer.begin() + marker;
         buffer_begin  = buffer.begin() + begin;
-        buffer_context = buffer.begin() + context;
         buffer_limit = buffer.end();
     }
 
@@ -420,7 +415,6 @@ re2c:define:YYDEBUG  = "ctx.Debug";
     #define YYLIMIT   ctx.buffer_limit
     #define YYCURSOR  ctx.buffer_cursor
     #define YYMARKER  ctx.buffer_marker
-    #define YYCTXMARKER ctx.buffer_context
     #define YYFILL(n) ctx.FillBuffer(n)
 
     static std::pair<LexerResult,QBtoken> pending;
@@ -599,7 +593,8 @@ re2c:define:YYDEBUG  = "ctx.Debug";
                                   for(char c=first; c<=last; ++c) yylval.str += c;
                                   ctx.Catchup(); goto yyc_DEFCMD;
                                 }
-<DEFCMD>  [a-zA-Z] / [, \t\n]   { yylval.str += std::toupper(ctx.buffer_begin[0]);
+<DEFCMD>  [a-zA-Z][, \t\n':;]   { yylval.str += std::toupper(ctx.buffer_begin[0]);
+                                  --YYCURSOR; // Discard that trailing character
                                   ctx.Catchup(); goto yyc_DEFCMD;
                                 }
 <DEFCMD>  [, \t]+               { /* Ignore comma and space */ ctx.Catchup();; goto yyc_DEFCMD; }
@@ -620,8 +615,7 @@ re2c:define:YYDEBUG  = "ctx.Debug";
     Return (STRINGCONST);
   }
 <DATA>  ","                   { Return (COMMA); }
-<DATA>  colons     => INITIAL { Return (COLONCHAR); /* end of data */ }
-<DATA>  newlines   => INITIAL { Return (CRLF);      /* end of data */ }
+<DATA>  .          => INITIAL { YYCURSOR = ctx.buffer_begin; goto yyc_INITIAL; /* end of data */ }
 
     /* Note that in QuickBASIC, $DYNAMICabcdef is interpreted as $DYNAMIC.
      * We replicate the same behavior here.
