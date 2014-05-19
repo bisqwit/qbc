@@ -5,7 +5,6 @@ include Makefile.sets
 all: qb qblib/libqblib.so
 
 ARCHFILES=\
-	qb.l \
 	parser.cc \
 	parser_lexiterator.hh \
 	parser.hh \
@@ -20,7 +19,8 @@ ARCHFILES=\
 	 parser_nonterminal.hh \
 	binding.cc binding.hh \
 	symtables.cc symtables.hh \
-	lexer.hh tokens.cc tokens.hh \
+	lexer.cc lexer.hh \
+	tokens.cc tokens.hh \
 	\
 	libdata-expr_numeric.inc \
 	libdata-expr_string.inc \
@@ -81,6 +81,7 @@ ARCHFILES=\
 	obsolete/parser-spirit.cc \
 	obsolete/parser-custom.cc \
 	obsolete/qb.y \
+	obsolete/qb.l \
 	\
 	Makefile.sets \
         progdesc.php COPYING
@@ -104,7 +105,7 @@ CXXFLAGS += -g
 CPPFLAGS += -std=c++11
 
 OBJS = \
-	qb.lex.o parser.o expr.o binding.o stringfun.o \
+	lexer.o parser.o expr.o binding.o stringfun.o \
 	tokens.o stmt.o basfun.o symtables.o compile.o \
 	dprintf.o
 
@@ -139,8 +140,15 @@ qb: $(OBJS)
 qblib/libqblib.so: $(LIBOBJS)
 	$(CXX) -shared -o $@ $(LIBOBJS) $(LIB_LDLIBS) $(LDFLAGS)
 
-qb.lex.cc: qb.l
-	flex -8 -B -s -Cem -o"$@" $<
+lexer.cc: lexer.cc.re
+	re2c -c -b -d -o "$@".tmp "$<"
+	sed -i 's/$@.tmp/$@/g' "$@".tmp
+	- rm -f "$@"
+	mv -f "$@".tmp "$@"
+	chmod -w "$@"
+
+lexer.dot: lexer.cc.re
+	re2c -D -c -o "$@" "$<"
 
 clean:
 	rm -f $(OBJS) qb.lex

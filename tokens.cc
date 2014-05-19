@@ -35,7 +35,6 @@ case BKSLASH:
 case CIRCUMFLEX:
     goto literal;
 
-case UNKNOWN_CHARACTER: return "UNKNOWN_CHARACTER";
 case ABS: return "ABS";
 case ACCESS: return "ACCESS";
 case ALIAS: return "ALIAS";

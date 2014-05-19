@@ -15,7 +15,6 @@
 
 #include "dprintf.hh"
 
-//#define LEXER_DEBUG
 //#define PARSER_DEBUG
 
 #include "parser.hh"

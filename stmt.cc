@@ -87,8 +87,7 @@ void stmt_print::OptimizeTail()
         else if(expr_number* num = dynamic_cast<expr_number*>(&*last.second))
         {
             if(!num->is_int()) break;
-            std::stringstream tmp; tmp << num->get_i();
-            buffered_string.insert(0, tmp.str());
+            buffered_string.insert(0, std::to_string(num->get_i()));
             params.erase(--params.end());
         }
         else break;

@@ -254,8 +254,7 @@ enum QBtoken
 
 
 
-    UNKNOWN_CHARACTER = 257,
-    ABS,
+    ABS = 256,
     ACCESS,
     ALIAS,
     AND,

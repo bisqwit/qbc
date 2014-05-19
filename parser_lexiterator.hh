@@ -196,7 +196,7 @@ private:
             return LexResultRec(loc, tok, yylval);
         }
 
-        T tok = (T)YY_LEXFUNAME();
+        T tok = LexerGetToken();
 #ifdef LEXER_DEBUG
         dprintf(dp_lexer, "Token[%ld]: %s\n",
             (long)(elements.size()+minimum),
