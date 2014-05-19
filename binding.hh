@@ -7,18 +7,10 @@
 #include "stmt.hh"
 
 /* Used by lexer */
-void SetDefVarType(char begin, char end, char type);
 void SetMetaDynamic();
 void SetMetaStatic();
 
 bool IsMetaDynamic();
-
-/* Used by parser */
-bool  HasTypeSuffix(const std::string& varname);
-std::string CalcTypeSuffix(const std::string& varname, bool force);
-std::string StripTypeSuffix(const std::string& varname);
-TypeInfo TypeSuffixIntoType(const std::string& type);
-std::string TypeIntoTypeSuffix(const TypeInfo& type);
 
 Scope* GetRootScope();
 Scope* GetCurrentScope();
@@ -41,10 +33,6 @@ struct VarContext
 
 const UserType* FindUserType(const std::string& name);
 bool DefineUserType(const std::string& name, UtypeP type);
-
-// Creates a type template for the use by DIM and Implicit definitions.
-// Uses the type suffix to initialize the "Type" field. Leaves other fields at default.
-TypeP CreateTypeTemplate(const std::string& name);
 
 expr* FindConstant(const std::string& name, bool duplicate_it);
 int DefineConstant(const std::string& name, exprp&& p); // 1=ok, 0=dupdef, -1=typemismatch

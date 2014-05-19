@@ -21,6 +21,7 @@ ARCHFILES=\
 	symtables.cc symtables.hh \
 	lexer.cc lexer.hh \
 	tokens.cc tokens.hh \
+	types.cc types.hh \
 	\
 	libdata-expr_numeric.inc \
 	libdata-expr_string.inc \
@@ -107,7 +108,7 @@ CPPFLAGS += -std=c++11
 OBJS = \
 	lexer.o parser.o expr.o binding.o stringfun.o \
 	tokens.o stmt.o basfun.o symtables.o compile.o \
-	dprintf.o
+	dprintf.o types.o
 
 LIBOBJS = \
 	qblib/basfun.o \
@@ -141,7 +142,7 @@ qblib/libqblib.so: $(LIBOBJS)
 	$(CXX) -shared -o $@ $(LIBOBJS) $(LIB_LDLIBS) $(LDFLAGS)
 
 lexer.cc: lexer.cc.re
-	re2c -c -d -o "$@".tmp "$<"
+	re2c -b -c -d -o "$@".tmp "$<"
 	sed -i 's/$@.tmp/$@/g' "$@".tmp
 	- rm -f "$@"
 	mv -f "$@".tmp "$@"
@@ -151,9 +152,7 @@ lexer.dot: lexer.cc.re
 	re2c -D -c -o "$@" "$<"
 
 clean:
-	rm -f $(OBJS) qb.lex
-	rm -f qb.tab.cc qb.tab.h qb.output
-	rm -f qb.lex.cc
+	rm -f $(OBJS)
 	rm -f $(LIBOBJS)
 distclean: clean
 	rm -f *~ core

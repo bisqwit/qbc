@@ -13,26 +13,12 @@
 #include "compile.hh"
 #include "dprintf.hh"
 
-static char DefVarType[26+1] = "!!!!!!!!!!!!!!!!!!!!!!!!!!"; // = DEFSNG A-Z
 static bool DynamicMode = false;
 static struct Scope RootScope_Actual;
 static Scope* RootScope    = &RootScope_Actual;
 static Scope* CurrentScope = &RootScope_Actual;
 static std::string CurrentSubBaseName;
 extern unsigned option_base; // from parser.cc
-
-void SetDefVarType(char begin, char end, char type)
-{
-    begin = std::toupper(begin);
-    end   = std::toupper(end);
-
-    if(begin > end) { std::swap(begin, end); }
-
-    fprintf(stderr, "DEF-%c characters %c-%c\n", type, begin, end);
-
-    while(begin<=end)
-        DefVarType[begin++ - 'A'] = type;
-}
 
 void SetMetaDynamic()
 {
@@ -47,118 +33,6 @@ void SetMetaStatic()
 }
 
 bool IsMetaDynamic() { return DynamicMode; }
-
-bool HasTypeSuffix(const std::string& varname)
-{
-    return !CalcTypeSuffix(varname, false).empty();
-}
-std::string CalcTypeSuffix(const std::string& name, bool force)
-{
-    std::size_t suffix_length = 0;
-    bool width_ok = false;
-
-    unsigned width_width=0;
-    while(name.size() > suffix_length)
-    {
-        char c = name[name.size() - 1 - suffix_length];
-        if(c < '0' || c > '9') break;
-        ++width_width;
-        ++suffix_length;
-    }
-
-    while(name.size() > suffix_length)
-    {
-        char c = name[name.size() - 1 - suffix_length];
-        // Possible suffices:
-        //   ! single
-        //   $ string
-        //   # double
-        //   % integer
-        //   %% _byte
-        //   & long
-        //   ` _bit
-        //   ~% _unsigned integer
-        //   ~%% _unsigned _byte
-        //   ~& _unsigned long
-        //   ~` _unsigned _bit
-        if(c == '!' || c == '#') { ++suffix_length; break; }
-        if(c == '$' || c == '~') { width_ok = true; ++suffix_length; break; }
-        if(c == '%' || c == '&') { ++suffix_length; continue; }
-        break;
-    }
-
-    if(!width_ok && width_width) suffix_length = 0;
-
-    std::string suffix = name.substr(name.size() - suffix_length);
-    if(suffix.empty() && force) suffix += DefVarType[ toupper(name[0]) - 'A' ];
-    return suffix;
-}
-
-std::string StripTypeSuffix(const std::string& varname)
-{
-    return varname.substr(0, varname.size() - CalcTypeSuffix(varname,false).size());
-}
-
-std::string TypeIntoTypeSuffix(const TypeInfo& type)
-{
-    std::string result;
-    switch(type.Type)
-    {
-        case TypeType::Single: result = "!"; break;
-        case TypeType::Double: result = "#"; break;
-        case TypeType::String: result = "$"; break;
-        case TypeType::Integer: result = "%"; break;
-        case TypeType::Long: result = "&"; break;
-        case TypeType::UnsignedInteger: result = "~%"; break;
-        case TypeType::UnsignedLong: result = "~&"; break;
-        case TypeType::Byte: result = "%%"; break;
-        case TypeType::UnsignedByte: result = "~%%"; break;
-        case TypeType::Bit:         result = "`"; break;
-        case TypeType::UnsignedBit: result = "~`"; break;
-        case TypeType::UserType: break;
-    }
-    if(type.fixlength) result += std::to_string(type.fixlength);
-    return "";
-}
-
-TypeInfo TypeSuffixIntoType(const std::string& type)
-{
-    #define m(s,a,b,c) (a)+(b)*0x100+(c)*0x10000+(s)*0x1000000
-    TypeInfo t(TypeType::UserType);
-    unsigned width_ok = 0;
-    switch(m(type.size(), type.size() > 0 ? type[0] : 0,
-                          type.size() > 1 ? type[1] : 0,
-                          type.size() > 2 ? type[2] : 0))
-    {
-        case m(1,'!',0,0): t.Type = TypeType::Single; break;
-        case m(1,'#',0,0): t.Type = TypeType::Double; break;
-        case m(1,'$',0,0): t.Type = TypeType::String; width_ok = 1; break;
-        case m(1,'%',0,0): t.Type = TypeType::Integer; break;
-        case m(1,'&',0,0): t.Type = TypeType::Long; break;
-        case m(1,'`',0,0): t.Type = TypeType::Bit; width_ok = 1; break;
-        case m(2,'~','%',0): t.Type = TypeType::UnsignedInteger; break;
-        case m(2,'~','&',0): t.Type = TypeType::UnsignedLong; break;
-        case m(2,'~','`',0): t.Type = TypeType::UnsignedBit; width_ok = 2; break;
-        case m(2,'%','%',0): t.Type = TypeType::Byte; break;
-        case m(3,'~','%','%'): t.Type = TypeType::UnsignedByte; break;
-    }
-    #undef m
-    if(width_ok)
-        for(; type.size() > width_ok && type[width_ok] >= '0' && type[width_ok] <= '9'; ++width_ok)
-            t.fixlength = t.fixlength * 10 + (type[width_ok] - '0');
-    //fprintf(stderr, "TypeSuffixIntoType(%s)=%d\n", type.c_str(), (int)t.Type);
-    return t;
-}
-
-TypeP CreateTypeTemplate(const std::string& name)
-{
-    std::string suffix = CalcTypeSuffix(name, true);
-    //if(suffix.empty()) suffix += DefVarType[ std::toupper(name[0]) - 'A' ];
-    TypeInfo t = TypeSuffixIntoType(suffix);
-    TypeP result;
-    if(t.Type != TypeType::UserType) result = std::make_shared<TypeInfo>(t);
-    return result;
-}
 
 Scope* GetCurrentScope()
 {
@@ -333,6 +207,7 @@ VarContext FindVariableFromScope(const std::string& name, bool match_arrays)
     result.is_global = false;
 
     Scope* scope = GetCurrentScope();
+    bool force_suffix = false;
 
 recheck_context:;
     auto i = scope->usage.find(basename);
@@ -357,9 +232,9 @@ recheck_context:;
     return result;
 
 found_context:
-    std::string typesuffix = CalcTypeSuffix(name, false);
-    /* First attempt to find the right scope using explicit type, if there is one */
 recheck_typesuffix:
+    std::string typesuffix = CalcTypeSuffix(name, force_suffix);
+    /* First attempt to find the right scope using explicit type, if there is one */
     const auto& c = scope->Scopes[(unsigned)TypeSuffixIntoType(typesuffix).Type][match_arrays];
     /*fprintf(stderr, "Trying to find '%s'(%s) -> %s\n", basename.c_str(), typesuffix.c_str(),
                     c.find(basename) != c.end() ? "found" : "not found");*/
@@ -372,7 +247,7 @@ recheck_typesuffix:
     else if(typesuffix.empty())
     {
         /* If it doesn't work, tack a type suffix and try again */
-        typesuffix += DefVarType[ std::toupper(name[0]) - 'A' ];
+        force_suffix = true;
         goto recheck_typesuffix;
     }
     return result;

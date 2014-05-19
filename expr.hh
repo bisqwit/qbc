@@ -15,6 +15,7 @@ typedef std::unique_ptr<class expr> exprp;
 #include "tokens.hh"
 #include "symtables.hh"
 #include "lexer.hh"
+#include "types.hh"
 
 enum ExprCompileDefs
 {

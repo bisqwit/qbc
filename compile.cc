@@ -1183,7 +1183,7 @@ void stmt_labelref::Compile() const
             else
                 std::cout << "B_RESUME();\n";
             break;
-        case RESUMENEXT:
+        case RESUME_NEXT:
             std::cout << "B_RESUME_NEXT();\n";
             break;
         case GOTO:

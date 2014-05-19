@@ -1,7 +1,7 @@
 #ifndef qbLexerHH
 #define qbLexerHH
 
-//#define LEXER_DEBUG
+#define LEXER_DEBUG
 
 #include <string>
 
@@ -25,7 +25,7 @@ extern struct LexerResult
     std::string str;
     long double number;
     bool had_sign;
-    char numtype;
+    std::string numtype;
 } yylval;
 
 #include "tokens.hh"

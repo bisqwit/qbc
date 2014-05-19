@@ -189,7 +189,7 @@ static const struct
     { "VARSEG"     ,  VARSEG   /* any */ },
     { "VIEW"       ,  VIEW },
     { "WAIT"       ,  WAIT },
-    { "WEND"       ,  LOOP },
+    { "WEND"       ,  WEND },
     { "WHILE"      ,  WHILE },
     { "WIDTH"      ,  WIDTH },
     { "WINDOW"     ,  WINDOW },
@@ -210,43 +210,32 @@ static const struct
     QBtoken result;
 } ComboTokens_Const[] =
 {
-    { PRINT,HASHSYM, PRINT_F },
-    { INPUT,HASHSYM, INPUT_F },
-    { WIDTH,HASHSYM, WIDTH_F },
-    { END,IF,     ENDIF },
-    { END,SELECT, ENDSELECT },
-    { DO,WHILE,   DOWHILE },
-    { DO,UNTIL,   DOUNTIL },
-    { LOOP,WHILE, LOOPWHILE },
-    { LOOP,UNTIL, LOOPUNTIL },
-    { EXIT,DO,    EXITDO },
-    { END,SUB,    ENDSUB },
-    { EXIT,SUB,   EXITSUB },
-    { DECLARE,SUB, DECLARESUB },
-    { END,FUNCTION,    ENDFUNCTION },
-    { EXIT,FUNCTION,   EXITFUNCTION },
-    { DECLARE,FUNCTION, DECLAREFUNCTION },
-    { EXIT,FOR, EXITFOR },
-    { qb64UNSIGNED, qb64BYTE, qb64UNSIGNEDBYTE },
-    { qb64UNSIGNED, qb64BIT,  qb64UNSIGNEDBIT },
-    { qb64UNSIGNED, INTEGER, qb64UNSIGNEDINTEGER },
-    { qb64UNSIGNED, LONG, qb64UNSIGNEDLONG },
-    { END,TYPE, ENDTYPE },
-    { OPTION,BASE, OPTION_BASE },
-    { RESUME,NEXT, RESUMENEXT },
-    { DEF,SEG, DEFSEG },
-    { LINE,INPUT, LINEINPUT },
-    { LINE,INPUT_F, LINEINPUT_F },
-    { LINEINPUT,HASHSYM, LINEINPUT_F },
+    { DEF,SEG,       DEFSEG },
+    { END,DEF,       ENDDEF },
+    { END,FUNCTION,  ENDFUNCTION },
+    { END,IF,        ENDIF },
+    { END,SELECT,    ENDSELECT },
+    { END,SUB,       ENDSUB },
+    { END,TYPE,      ENDTYPE },
+    { EXIT,DEF,      EXITDEF },
+    { EXIT,DO,       EXITDO },
+    { EXIT,FOR,      EXITFOR },
+    { EXIT,FUNCTION, EXITFUNCTION },
+    { EXIT,SUB,      EXITSUB },
+    { LINE,INPUT,    LINE_INPUT },
+    { ON,ERROR,      ON_ERROR },
+    { ON,KEY,        ON_KEY },
+    { ON,PLAY,       ON_PLAY },
+    { ON,TIMER,      ON_TIMER },
     { PALETTE,USING, PALETTE_USING },
-    { VIEW,PRINT, VIEWPRINT },
-    { WIDTH,LPRINT, WIDTH_LPRINT },
-    { ON,KEY, ON_KEY },
-    { ON,PLAY, ON_PLAY },
-    { ON,ERROR, ON_ERROR },
-    { ON,TIMER, ON_TIMER },
-    { END,DEF, ENDDEF },
-    { EXIT,DEF, EXITDEF }
+    { RESUME,NEXT,   RESUME_NEXT },
+    { VIEW,PRINT,    VIEW_PRINT },
+    { WIDTH,HASHSYM, WIDTH_F },
+    { WIDTH,LPRINT,  WIDTH_LPRINT },
+    { qb64UNSIGNED, INTEGER,  qb64UNSIGNEDINTEGER },
+    { qb64UNSIGNED, LONG,     qb64UNSIGNEDLONG },
+    { qb64UNSIGNED, qb64BIT,  qb64UNSIGNEDBIT },
+    { qb64UNSIGNED, qb64BYTE, qb64UNSIGNEDBYTE },
 };
 
 struct saved_yy_context
@@ -259,6 +248,7 @@ struct saved_yy_context
     std::vector<char>::iterator buffer_cursor;
     std::vector<char>::iterator buffer_marker;
     std::vector<char>::iterator buffer_begin;
+    std::vector<char>::iterator buffer_context;
     std::vector<char> buffer;
     int condition;
 
@@ -269,6 +259,7 @@ struct saved_yy_context
         buffer_cursor = buffer.begin();
         buffer_marker = buffer.begin();
         buffer_begin  = buffer.begin();
+        buffer_context = buffer.begin();
     }
     void Catchup()
     {
@@ -276,6 +267,7 @@ struct saved_yy_context
         buffer_cursor = buffer.begin();
         buffer_marker = buffer.begin();
         buffer_begin  = buffer.begin();
+        buffer_context = buffer.begin();
         buffer_limit  = buffer.end();
         loc_at_begin_of_token = loc;
         FillBuffer(1);
@@ -289,6 +281,7 @@ struct saved_yy_context
         std::size_t cursor = buffer_cursor - buffer.begin();
         std::size_t marker = buffer_marker - buffer.begin();
         std::size_t begin  = buffer_begin  - buffer.begin();
+        std::size_t context = buffer_context - buffer.begin();
 
         for(; n > 0; --n)
         {
@@ -317,6 +310,7 @@ struct saved_yy_context
         buffer_cursor = buffer.begin() + cursor;
         buffer_marker = buffer.begin() + marker;
         buffer_begin  = buffer.begin() + begin;
+        buffer_context = buffer.begin() + context;
         buffer_limit = buffer.end();
     }
 
@@ -362,6 +356,8 @@ void yyStartFile(std::FILE *fp, const char *name)
         for(const auto& c: ComboTokens_Const)
             ComboTokens[c.token1].insert( { c.token2, c.result } );
     }
+
+    SetDefVarType("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "!"); // DEFSNG A-Z
 }
 bool yyEndFile(void)
 {
@@ -391,41 +387,46 @@ void yyerror(const std::string& msg, const LexLocation& loc)
     dprintf(dp_errors, "\n%s: Error: %s\n", loc.stringify().c_str(), msg.c_str());
 }
 
-static char cur_deftype = '!';
-static void DefVarType(int begin, int end)
-{
-    if(begin >= 'a' && begin <= 'z') begin += 'A' - 'a';
-    if(end   >= 'a' && end   <= 'z') end   += 'A' - 'a';
-    if(begin > end) { int c=begin;begin=end;end=c; } /* ensure ascending order */
-    SetDefVarType( (char)begin, (char)end, cur_deftype);
-}
-
 QBtoken LexerGetToken()
 {
 /*!re2c
 
 digit = [0-9];
-blank = [ \t];
+bindigit = [0-1];
+octdigit = [0-7];
+hexdigit = [0-9A-Fa-f];
+blank = [ \t]+;
+sign  = [-+];
+colons   = ":"  (":" | blank)* ;
+newlines = "\n"+               ;
 
+typelengthsuffix  = ([1-9] [0-9]*)?;
+stringtypesuffix  = "$" typelengthsuffix?;
+floattypesuffix   = [!#];
+unsignedtypesuffix = "~";
+bittypesuffix     = unsignedtypesuffix? "`" typelengthsuffix?;
+integertypesuffix = unsignedtypesuffix? ( "%" | "%%" | "&" ) | bittypesuffix;
+typesuffix = stringtypesuffix | integertypesuffix | floattypesuffix;
 
 re2c:define:YYCTYPE = "unsigned char";
 re2c:yych:conversion = 1;
 re2c:indent:string = "    ";
-re2c:define:YYLIMIT  = "ctx.buffer_limit";
-re2c:define:YYCURSOR = "ctx.buffer_cursor";
-re2c:define:YYMARKER = "ctx.buffer_marker";
-re2c:define:YYFILL   = "ctx.FillBuffer";
 re2c:define:YYDEBUG  = "ctx.Debug";
 */
     enum YYCONDTYPE { yycINITIAL, yycDEFCMD, yycDATA, yycCOMMENT, yycCOMMENT_NOTMETA, yycINCLUDE };
 
     #define YYGETCONDITION()   ctx.condition
     #define YYSETCONDITION(n)  ctx.condition=(n)
+    #define YYLIMIT   ctx.buffer_limit
+    #define YYCURSOR  ctx.buffer_cursor
+    #define YYMARKER  ctx.buffer_marker
+    #define YYCTXMARKER ctx.buffer_context
+    #define YYFILL(n) ctx.FillBuffer(n)
 
     static std::pair<LexerResult,QBtoken> pending;
     static bool token_pending = false;
 
-    #define Return(val) do { prev_return=(QBtoken)val; goto CheckReturn; } while(0)
+    #define Return(val) do { prev_return = (QBtoken)(val); goto CheckReturn; } while(0)
 
     if(token_pending)
     {
@@ -441,26 +442,41 @@ re2c:define:YYDEBUG  = "ctx.Debug";
     /* Grammar begins: */
 
     /* Exception: DEFTYPE commands */
-<INITIAL>'DEFINT'  => DEFCMD   { cur_deftype = '%'; ctx.Catchup(); goto yyc_DEFCMD; }
-<INITIAL>'DEFSNG'  => DEFCMD   { cur_deftype = '!'; ctx.Catchup(); goto yyc_DEFCMD; }
-<INITIAL>'DEFDBL'  => DEFCMD   { cur_deftype = '#'; ctx.Catchup(); goto yyc_DEFCMD; }
-<INITIAL>'DEFSTR'  => DEFCMD   { cur_deftype = '$'; ctx.Catchup(); goto yyc_DEFCMD; }
-<INITIAL>'DEFLNG'  => DEFCMD   { cur_deftype = '&'; ctx.Catchup(); goto yyc_DEFCMD; }
+<INITIAL>'DEFINT'  => DEFCMD   { yylval.numtype = "%"; ctx.Catchup(); yylval.str.clear(); goto yyc_DEFCMD; }
+<INITIAL>'DEFSNG'  => DEFCMD   { yylval.numtype = "!"; ctx.Catchup(); yylval.str.clear(); goto yyc_DEFCMD; }
+<INITIAL>'DEFDBL'  => DEFCMD   { yylval.numtype = "#"; ctx.Catchup(); yylval.str.clear(); goto yyc_DEFCMD; }
+<INITIAL>'DEFSTR'  => DEFCMD   { yylval.numtype = "$"; ctx.Catchup(); yylval.str.clear(); goto yyc_DEFCMD; }
+<INITIAL>'DEFLNG'  => DEFCMD   { yylval.numtype = "&"; ctx.Catchup(); yylval.str.clear(); goto yyc_DEFCMD; }
+<INITIAL>'_DEFINE' => DEFCMD   { yylval.numtype.clear(); ctx.Catchup(); yylval.str.clear(); goto yyc_DEFCMD; }
 
     /* Exception: DATA */
 <INITIAL>'DATA'    => DATA     { Return(DATA); }
 
     /* Exception: Comments */
-<INITIAL>'REM'        { if(prev_return != COLONCHAR && prev_return != CRLF && prev_return != NUMBER) Return(REM);
-             /* REM starts a comment only when at statement boundary */
-                        YYSETCONDITION(yycCOMMENT); ctx.Catchup(); goto yyc_COMMENT; }
+<INITIAL>'REM'     => COMMENT  {
+                      #ifdef LEXER_DEBUG
+                        dprintf(dp_lexer, "REM acquired. Prev_return = %s\n", GetTokenName(prev_return).c_str());
+                      #endif
+                        if(prev_return == THEN || prev_return == ELSE)
+                        {
+                            // If REM follows a THEN or ELSE, it is treated as a statement.
+                            // This means that "IF 0 THEN REM xx" is a shortif, not a longif.
+                            Return(REM);
+                        }
+                        if(prev_return != COLONCHAR
+                        && prev_return != CRLF
+                        && prev_return != NUMBER)
+                        {
+                            dprintf(dp_errors, "Error: Unexpected REM\n");
+                            YYSETCONDITION(yycINITIAL);
+                            Return(REM);
+                        }
+                        /* REM starts a comment only when at statement boundary */
+                        ctx.Catchup(); goto yyc_COMMENT; }
 <INITIAL>"'"       => COMMENT { ctx.Catchup(); goto yyc_COMMENT; }
 
-<INITIAL>'GO' blank+ 'TO'    { Return(GOTO); }
-<INITIAL>"?"                 { Return(PRINT); }
-
-<INITIAL>     [a-zA-Z] [a-z_A-Z0-9]* ("~"? "%%" | "~" [%&] | [!#$%&]?) |
-              "_"      [a-z_A-Z0-9]+ ("~"? "%%" | "~" [%&] | [!#$%&]?)
+<INITIAL>     [a-zA-Z] [a-z_A-Z0-9]* typesuffix? |
+              "_"      [a-z_A-Z0-9]+ typesuffix?
 
     { yylval.str = std::move(ctx.Get());
 
@@ -476,7 +492,7 @@ re2c:define:YYDEBUG  = "ctx.Debug";
       Return(IDENTIFIER);
     }
 
-<INITIAL> [-+]?  digit+ [%&] {
+<INITIAL> sign? digit+ integertypesuffix {
     //fprintf(stderr, "Integer: '%s'\n", yytext);
     auto s = ctx.Get(); const char* yytext = s.c_str();
     char *endp;
@@ -484,60 +500,67 @@ re2c:define:YYDEBUG  = "ctx.Debug";
     if(*yytext=='+') ++yytext;
 
     yylval.number  = (strtoll(yytext,&endp,10));
-    yylval.numtype = *endp;
+    yylval.numtype = endp;
     Return(NUMBER);
   }
 
-<INITIAL>'&H' [0-9a-fA-F]+ [%&]? {
+<INITIAL>"+"? '&H' hexdigit+ integertypesuffix? {
     //fprintf(stderr, "Hex integer: '%s'\n", yytext);
     auto s = ctx.Get(); const char* yytext = s.c_str();
+    if(*yytext=='+') ++yytext;
     char*endp;
     yylval.number  = (strtoll(yytext+2,&endp,16));
-    yylval.numtype = *endp ? *endp : '%';
+    yylval.numtype = *endp ? endp : "%";
     //fprintf(stderr, "-> %Lg\n", yylval.number);
     Return(NUMBER);
   }
 
-<INITIAL>'&O' [0-7]+ [%&]? {
+<INITIAL>"+"? '&O' octdigit+ integertypesuffix? {
     //fprintf(stderr, "Octal integer: '%s'\n", yytext);
     auto s = ctx.Get(); const char* yytext = s.c_str();
+    if(*yytext=='+') ++yytext;
     char*endp;
     yylval.number  = (strtoll(yytext+2,&endp,8));
-    yylval.numtype = *endp ? *endp : '%';
+    yylval.numtype = *endp ? endp : "%";
     //fprintf(stderr, "-> %Lg\n", yylval.number);
     Return(NUMBER);
   }
 
-<INITIAL>'&B' [0-1]+ [%&]? {
+<INITIAL>"+"? '&B' bindigit+ integertypesuffix? {
     //fprintf(stderr, "Binary integer: '%s'\n", yytext);
     auto s = ctx.Get(); const char* yytext = s.c_str();
+    if(*yytext=='+') ++yytext;
     char*endp;
     yylval.number  = (strtoll(yytext+2,&endp,2));
-    yylval.numtype = *endp ? *endp : '%';
+    yylval.numtype = *endp ? endp : "%";
     //fprintf(stderr, "-> %Lg\n", yylval.number);
     Return(NUMBER);
   }
 
-<INITIAL> [-+]? digit+ ("." digit*)? ('e' [+-]? digit+)? [!#]?   |
-          [-+]?         "." digit+   ('e' [+-]? digit+)? [!#]? {
+<INITIAL> sign? digit+ ("." digit*)? ('e' sign? digit+)? floattypesuffix?   |
+          sign?         "." digit+   ('e' sign? digit+)? floattypesuffix? {
     auto s = ctx.Get(); const char* yytext = s.c_str();
     char*endp;
     yylval.had_sign = *yytext=='-' || *yytext=='+';
     if(*yytext=='+') ++yytext;
     yylval.number   = (strtold(yytext,&endp));
-    yylval.numtype  = *endp;
+    yylval.numtype  = endp;
     if(!*endp)
     {
-        yylval.numtype = '#';
-        if(yylval.number == (float)yylval.number) yylval.numtype = '!';
-        if(yylval.number == (long)yylval.number) yylval.numtype = '&';
-        if(yylval.number == (short)yylval.number) yylval.numtype = '%';
+        yylval.numtype = "#";
+        if(yylval.number == (float)yylval.number) yylval.numtype = "!";
+        if(yylval.number == (long)yylval.number)  yylval.numtype = "&";
+        if(yylval.number == (short)yylval.number) yylval.numtype = "%";
     }
     Return(NUMBER);
   }
 
-<INITIAL> ":" [ \t:]* { Return(COLONCHAR); }
-<INITIAL> "\n"+       { Return(CRLF); }
+    /* GO TO is recognized, but GO must not be a token. */
+<INITIAL>'GO' blank 'TO'  { Return(GOTO); }
+<INITIAL>"?"              { Return(PRINT); }
+
+<INITIAL> colons          { Return(COLONCHAR); }
+<INITIAL> newlines        { Return(CRLF); }
 
 <INITIAL> "#"     { Return (HASHSYM); }
 <INITIAL> "<="    { Return (LESSOREQUAL); }
@@ -549,7 +572,7 @@ re2c:define:YYDEBUG  = "ctx.Debug";
 <INITIAL>'"' [^"\n]* ["\n]  {
     yylval.str = ctx.Get(1,1); // Skip '#' and remove '"'
     //fprintf(stderr, "String: '%s'\n", yylval.str.c_str());
-    if(ctx.buffer_cursor[-1] == '\n') --ctx.buffer_cursor; // unput linefeed
+    if(YYCURSOR[-1] == '\n') --YYCURSOR; // unput linefeed
     Return (STRINGCONST);
   }
 
@@ -568,19 +591,24 @@ re2c:define:YYDEBUG  = "ctx.Debug";
 <INITIAL>"."     { Return (PERIOD); }
 <INITIAL>"^"     { Return (CIRCUMFLEX); }
 
-<INITIAL>blank+  { /* blank   */ ctx.Catchup(); goto yyc_INITIAL; }
+<INITIAL>blank  { /* blank   */ ctx.Catchup(); goto yyc_INITIAL; }
 
-<DEFCMD>  [a-zA-Z] "-" [a-zA-Z] { DefVarType(ctx.buffer_begin[0], ctx.buffer_begin[2]); ctx.Catchup(); goto yyc_DEFCMD; }
-<DEFCMD>  [a-zA-Z]              { DefVarType(ctx.buffer_begin[0], ctx.buffer_begin[0]); ctx.Catchup(); goto yyc_DEFCMD; }
-<DEFCMD>  [, \t]+         { /* Ignore comma and space */ ctx.Catchup();; goto yyc_DEFCMD; }
-<DEFCMD>  ":" [ \t:]    => INITIAL  { Return (COLONCHAR); /* end of def */ }
-<DEFCMD>  "\n"+         => INITIAL  { Return (CRLF);      /* end of def */ }
-<DEFCMD>  "'"           => COMMENT  { ctx.Catchup(); goto yyc_COMMENT; }
+<DEFCMD>  [a-zA-Z] "-" [a-zA-Z] { char first = std::toupper(ctx.buffer_begin[0]);
+                                  char last  = std::toupper(ctx.buffer_begin[2]);
+                                  if(first > last) std::swap(first, last);
+                                  for(char c=first; c<=last; ++c) yylval.str += c;
+                                  ctx.Catchup(); goto yyc_DEFCMD;
+                                }
+<DEFCMD>  [a-zA-Z] / [, \t\n]   { yylval.str += std::toupper(ctx.buffer_begin[0]);
+                                  ctx.Catchup(); goto yyc_DEFCMD;
+                                }
+<DEFCMD>  [, \t]+               { /* Ignore comma and space */ ctx.Catchup();; goto yyc_DEFCMD; }
+<DEFCMD>  .        => INITIAL   { YYCURSOR = ctx.buffer_begin; Return (qb64DEFINE); /* end of def */ }
 
 <DATA>  '"' [^"\n]* ["\n]  {
     yylval.str = ctx.Get(1,1); // Skip '#' and remove '"'
     //fprintf(stderr, "Data string (quoted): '%s'\n", yylval.str.c_str());
-    if(ctx.buffer_cursor[-1] == '\n') --ctx.buffer_cursor; // unput linefeed
+    if(YYCURSOR[-1] == '\n') --YYCURSOR; // unput linefeed
     Return (STRINGCONST);
   }
 
@@ -591,19 +619,22 @@ re2c:define:YYDEBUG  = "ctx.Debug";
     /* ltrim and rtrim the string - qb does that too. */
     Return (STRINGCONST);
   }
-<DATA>  ","        { Return (COMMA); }
-<DATA>  ":" [ \t:]*  => INITIAL { Return (COLONCHAR); /* end of data */ }
-<DATA>  "\n"+        => INITIAL { Return (CRLF);      /* end of data */ }
+<DATA>  ","                   { Return (COMMA); }
+<DATA>  colons     => INITIAL { Return (COLONCHAR); /* end of data */ }
+<DATA>  newlines   => INITIAL { Return (CRLF);      /* end of data */ }
 
+    /* Note that in QuickBASIC, $DYNAMICabcdef is interpreted as $DYNAMIC.
+     * We replicate the same behavior here.
+     */
 <COMMENT>  '$DYNAMIC'       { Return (metaDYNAMIC); }
 <COMMENT>  '$STATIC'        { Return (metaSTATIC);  }
-<COMMENT>  '$INCLUDE:' blank+ "'" => INCLUDE { ctx.Catchup(); goto yyc_INCLUDE; }
-<COMMENT>  "\n"+    => INITIAL { Return (CRLF); }
-<COMMENT>  [ \t]+           { /* ignore spaces */ goto yyc_COMMENT; }
+<COMMENT>  '$INCLUDE:' blank "'" => INCLUDE { ctx.Catchup(); goto yyc_INCLUDE; }
+<COMMENT>  newlines    => INITIAL { Return (CRLF); }
+<COMMENT>  blank            { /* ignore spaces */ goto yyc_COMMENT; }
                    /* anything else: meta-statements no longer recognized */
 <COMMENT>  .        :=> COMMENT_NOTMETA
 
-<COMMENT_NOTMETA>  "\n"+  => INITIAL  { Return (CRLF); }
+<COMMENT_NOTMETA>  newlines  => INITIAL  { Return (CRLF); }
 <COMMENT_NOTMETA>  [^\n]+    { /* Ignore longest possible blobs until newline */ goto yyc_COMMENT_NOTMETA; }
 
 <INCLUDE>  [^'\n]* => INITIAL {
@@ -629,7 +660,7 @@ re2c:define:YYDEBUG  = "ctx.Debug";
     if(!e) { Return (0); }
     ctx.Catchup(); goto yyc_INITIAL;
 }
-<*> .      => INITIAL { dprintf(dp_errors, "Unknown character: '%c'\n", ctx.buffer_cursor[-1]); goto yyc_INITIAL; }
+<*> .      => INITIAL { dprintf(dp_errors, "Unknown character: '%c'\n", YYCURSOR[-1]); goto yyc_INITIAL; }
 */
 
 CheckReturn:

@@ -4,7 +4,7 @@ tokcase(EXITDO,       "");
 tokcase(EXITFOR,      "");
 tokcase(EXITSUB,      "");
 tokcase(EXITFUNCTION, "");
-tokcase(RESUMENEXT,   "");
+tokcase(RESUME_NEXT,  "");
 tokcase(RESUME,       "l");
 tokcase(ON_ERROR,     "ZO l");
 tokcase(RETURN,       "l");

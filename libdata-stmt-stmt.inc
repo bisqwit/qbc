@@ -43,8 +43,8 @@ tokcase(GET,      "P-P,A"
 tokcase(PUT,      "P,A?,zp"
                   "|"
                   "F?%n?,V");
-tokcase(VIEWPRINT,    "N ZT N"
-                      "|");
+tokcase(VIEW_PRINT,    "N ZT N"
+                       "|");
 tokcase(VIEW,           "zs C-C?,n?,n"); // [SCREEN] coord-coord,color,border
 tokcase(PALETTE_USING,  "A");
 tokcase(PALETTE,        "n?,n");
