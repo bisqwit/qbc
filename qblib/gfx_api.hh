@@ -122,6 +122,7 @@ private:
     std::pair<std::pair<double,double>, std::pair<double,double> > GFXtransformation;
     bool VIEWscreen;
     bool WINDOWscreen;
+protected:
     bool GFXwindowSet;
     bool GFXviewSet;
 public:
@@ -255,6 +256,7 @@ public:
     {
         FailIfNotGraphicsMode();
         VIEWscreen = false;
+        GFXviewSet = false;
         GFXview.first  = std::pair<int,int>(1,1);
         GFXview.second = GFXresolution;
     }

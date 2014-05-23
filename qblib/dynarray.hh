@@ -59,13 +59,13 @@ public:
     {
         std::size_t i = which_index - 1; // unsigned result
         if(i >= numdims) B_ERROR(9); // subscript out of range
-        return begin[which_index];
+        return begin[i];
     }
     int Ubound(int which_index) const
     {
         std::size_t i = which_index - 1; // unsigned result
         if(i >= numdims) B_ERROR(9); // subscript out of range
-        return begin[which_index] + length[which_index] - 1;
+        return begin[i] + length[i] - 1;
     }
 
     T& Index(std::size_t start,unsigned)

@@ -1,5 +1,6 @@
 #include "stringfun.hh"
 #include "basfun.hh"
+#include "dprintf.hh"
 
 #include "types.hh"
 
@@ -177,7 +178,15 @@ std::string CalcTypeSuffix(const std::string& name, bool force)
     if(!width_ok && width_width) suffix_length = 0;
 
     std::string suffix = name.substr(name.size() - suffix_length);
-    if(suffix.empty() && force) suffix += DefVarType[ toupper(name[0]) - 'A' ];
+    if(suffix.empty() && force)
+    {
+        if(name[0] == '_')
+        {
+            dprintf(dp_warnings, "Warning: Unrecognized QB64 extension identifier '%s', treating as INTEGER variable\n", name.c_str());
+            return "%";
+        }
+        suffix += DefVarType[ toupper(name[0]) - 'A' ];
+    }
     return suffix;
 }
 
@@ -240,7 +249,6 @@ TypeInfo TypeSuffixIntoType(const std::string& type)
 TypeP CreateTypeTemplate(const std::string& name)
 {
     std::string suffix = CalcTypeSuffix(name, true);
-    //if(suffix.empty()) suffix += DefVarType[ std::toupper(name[0]) - 'A' ];
     TypeInfo t = TypeSuffixIntoType(suffix);
     TypeP result;
     if(t.Type != TypeType::UserType) result = std::make_shared<TypeInfo>(t);

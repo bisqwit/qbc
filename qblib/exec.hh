@@ -70,4 +70,12 @@ static inline const BAS_STR B_FuncVARPTR_S(const BAS_STR& s)
 
 /* QB64 uses INT64=5, FLOAT=6, BIT=64+n , but for now we don't support them */
 
+template<typename T, typename U>
+static inline void B_StmtSWAP(T& a, U& b)
+{
+    auto tmp = std::move(a);
+    a = std::move(b);
+    b = std::move(tmp);
+}
+
 #endif

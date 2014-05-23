@@ -232,11 +232,53 @@ expr* expr_binary::optimized() &&
         #define numberop(t,op,p) if(n0&&n1) return (new t((n0->get_f() op n1->get_f()) p)); break
         case PLUS: numberop(expr_number,+,);
         case MINUS: numberop(expr_number,-,);
-        case ASTERISK: numberop(expr_number,*,);
         case SLASH:
         {
             // FIXME: Avoid division by zero
+
             numberop(expr_number,/,);
+        }
+
+        case ASTERISK:
+        {
+            // Change a * (1 SHL b)  into a SHL b
+
+            expr_binary* b1 = dynamic_cast<expr_binary*> (&*p1);
+            if(b1 && b1->token == qbcSHL)
+            {
+                expr_number *bn0 = dynamic_cast<expr_number*> (&*b1->p0);
+                if(bn0 && bn0->is_int() && bn0->get_i() == 1)
+                {
+                    // Move their p1 here
+                    exprp tmp = std::move(b1->p1); p1 = std::move(tmp);
+                    token = qbcSHL;
+                    // reoptimize
+                    return std::move(*this).optimized();
+                }
+            }
+
+            numberop(expr_number,*,);
+        }
+
+        case BKSLASH:
+        {
+            // Change  a / (1 SHL b)  into a SHR b
+
+            expr_binary* b1 = dynamic_cast<expr_binary*> (&*p1);
+            if(b1 && b1->token == qbcSHL)
+            {
+                expr_number *bn0 = dynamic_cast<expr_number*> (&*b1->p0);
+                if(bn0 && bn0->is_int() && bn0->get_i() == 1)
+                {
+                    // Move their p1 here
+                    exprp tmp = std::move(b1->p1); p1 = std::move(tmp);
+                    token = qbcSHR;
+                    // reoptimize
+                    return std::move(*this).optimized();
+                }
+            }
+
+            if(n0&&n1) return (new expr_number(BasINT(n0->get_i() / n1->get_i()))); // FIXME: How about longs?
         }
 
         case CIRCUMFLEX:
@@ -269,8 +311,6 @@ expr* expr_binary::optimized() &&
         case AND: if(n0&&n1) return (new expr_number(n0->get_i() & n1->get_i()));
         case qbcSHL: if(n0&&n1) return (new expr_number(n0->get_i() << n1->get_i()));
         case qbcSHR: if(n0&&n1) return (new expr_number(n0->get_i() >> n1->get_i()));
-
-        case BKSLASH: if(n0&&n1) return (new expr_number(BasINT(n0->get_i() / n1->get_i()))); // FIXME: How about longs?
 
         #undef numberop
 
@@ -379,11 +419,9 @@ expr_userfun* expr_var::convert_to_functioncall(TypeP type) &&
 }
 
 
-void expr::Compile(ExprCompileDefs) const
+std::string expr::Compile(ExprCompileDefs) const
 {
-    std::cout << "    /* Compilation of "
-              << typenameof(*this)
-              << " not supported */\n";
+    return "    /* Compilation of " + typenameof(*this) + " not supported */\n";
 }
 
 void expr_string::ForEachSubExpr(const expr_visitor& func) const
@@ -479,4 +517,94 @@ void expr_lubound::ForEachSubExpr(const expr_visitor& func) const
     func(&*var);
     func(&*num_index);
     expr::ForEachSubExpr(func);
+}
+
+bool expr_string::IsSameAs(const expr& b) const
+{
+    if(auto e = dynamic_cast<const expr_string*>(&b)) return value == e->value;
+    return false;
+}
+bool expr_number::IsSameAs(const expr& b) const
+{
+    if(auto e = dynamic_cast<const expr_number*>(&b)) return int_val==e->int_val && float_val==e->float_val;
+    return false;
+}
+bool expr_unary::IsSameAs(const expr& b) const
+{
+    if(auto e = dynamic_cast<const expr_unary*>(&b)) return token==e->token && p->IsSameAs(*e->p);
+    return false;
+}
+bool expr_binary::IsSameAs(const expr& b) const
+{
+    if(auto e = dynamic_cast<const expr_binary*>(&b)) return token==e->token && p0->IsSameAs(*e->p0) && p1->IsSameAs(*e->p1);
+    return false;
+}
+bool expr_label::IsSameAs(const expr& b) const
+{
+    if(auto e = dynamic_cast<const expr_label*>(&b)) return label == e->label;
+    return false;
+}
+bool expr_userfun::IsSameAs(const expr& b) const
+{
+    return false; // User functions may have side effects
+}
+bool expr_builtin_numeric::IsSameAs(const expr& b) const
+{
+    if(auto e = dynamic_cast<const expr_builtin_numeric*>(&b))
+    {
+        switch(token)
+        {
+            // Only consider functions that we know don't have side effects
+            case ABS: case ATN: case CDBL: case CINT: case CLNG: case COS: case SIN: case CSNG:
+            case EXP: case FIX: case INT: case LOG: case SQR: case TAN: case ASC:
+            case CVD: case CVI: case CVL: case CVS: case VAL: case CSRLIN:
+            case ERL: case ERR: case LEN: case VARPTR: case VARSEG:
+                if(params.size() != e->params.size()) return false;
+                for(std::size_t a=0; a<params.size(); ++a)
+                    if(!params[a]->IsSameAs(*e->params[a])) return false;
+                return true;
+            default: return false;
+        }
+    }
+    return false;
+}
+bool expr_builtin_string::IsSameAs(const expr& b) const
+{
+    if(auto e = dynamic_cast<const expr_builtin_string*>(&b))
+    {
+        switch(token)
+        {
+            // Only consider functions that we know don't have side effects
+            case CHR_S: case HEX_S: case MKD_S: case MKI_S: case MKL_S: case MKS_S:
+            case OCT_S: case SPACE_S: case STR_S: case LCASE_S: case UCASE_S:
+            case RTRIM_S: case LTRIM_S: case VARPTR_S: case LEFT_S: case RIGHT_S:
+            case STRING_S: case MID_S:
+                if(params.size() != e->params.size()) return false;
+                for(std::size_t a=0; a<params.size(); ++a)
+                    if(!params[a]->IsSameAs(*e->params[a])) return false;
+                return true;
+            default: return false;
+        }
+    }
+    return false;
+}
+bool expr_var::IsSameAs(const expr& b) const
+{
+    if(auto e = dynamic_cast<const expr_var*>(&b))
+    {
+        if(name != e->name) return false;
+        if(hasmember() != e->hasmember()) return false;
+        if(hasmember() && !getmember().IsSameAs(e->getmember())) return false;
+        if(array_as_whole != e->array_as_whole) return false;
+        if(indexes.size() != e->indexes.size()) return false;
+        for(std::size_t a=0; a<indexes.size(); ++a)
+            if(!indexes[a]->IsSameAs(*e->indexes[a])) return false;
+        return true;
+    }
+    return false;
+}
+bool expr_lubound::IsSameAs(const expr& b) const
+{
+    if(auto e = dynamic_cast<const expr_lubound*>(&b)) return token==e->token && var->IsSameAs(*e->var) && num_index->IsSameAs(*e->num_index);
+    return false;
 }

@@ -13,9 +13,9 @@ BAS_SGN B_FuncTIMER()
 
     struct timeval tv;
     gettimeofday(&tv, 0);
-    
+
     IOemu_tick(tv);
-    
+
     time_t midnight = tv.tv_sec;
     struct tm tm;
     localtime_r(&midnight, &tm);
@@ -23,14 +23,14 @@ BAS_SGN B_FuncTIMER()
     tm.tm_min = 0;
     tm.tm_hour = 0;
     midnight = mktime(&tm);
-    
+
     double result = (tv.tv_sec - midnight) + tv.tv_usec * 1e-6;
     //return result;
-    
+
     /* Artificially add a 18.2 hz precision for QB compatibility */
     const double precision = 65536.0 / 0x1234DD;
     //const double precision = 0.5;
-    
+
     return floor(result / precision) * precision;
 }
 
@@ -72,10 +72,10 @@ static void TrySetTime(const std::string& str)
         &minute,
         &second);
     if(year >= 0 && year < 100) year += 1900;
-    
+
     if(n < 3) { Error: B_ERROR(5); // Illegal function call 
                 return; }
-    
+
     struct tm tm;
     tm.tm_sec  = second;
     tm.tm_min  = minute;

@@ -54,12 +54,14 @@ TypeP ImplicitlyDefineArray(const std::string& name,
 
 // The DIM statement.
 const VarContextDef* ExplicitlyDefine_C(const std::string& name, TypeP type,
-                                        bool is_static, bool is_shared,
+                                        bool is_static,
+                                        bool is_shared,
                                         bool was_implicit = false,
                                         int param_index = -1
                                        );
 TypeP ExplicitlyDefine(const std::string& name, TypeP type,
-                       bool is_static, bool is_shared,
+                       bool is_static,
+                       bool is_shared,
                        bool was_implicit = false);
 
 // The same SUB/FUNCTION can have a DECLARE and a definition call.

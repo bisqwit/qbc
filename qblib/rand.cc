@@ -11,7 +11,6 @@ BAS_DBL  B_FuncRND(int n)
     // n > 0 or
     // n omitted : next number in sequence
     // n = 0     : returns last number generated
-    
     if(n > 0)
     {
         // generate new
@@ -29,7 +28,7 @@ BAS_DBL  B_FuncRND(int n)
 void B_StmtRANDOMIZE(BAS_DBL n)
 {
     const uint_least16_t* words = (const uint_least16_t*) (&n);
-    
+
     unsigned mask = words[2] ^ words[3];
     B_RANDOMIZE(mask);
 }
@@ -41,10 +40,9 @@ void B_RANDOMIZE(int i)
 
 void B_StmtRANDOMIZE()
 {
-    /* TODO:
-        INPUT "Random Number Seed (-32768 to 32767)?"; seed
-        Seed = (Seed & 0xFF0000FFu) | seed
-      */
+    /* INPUT "Random Number Seed (-32768 to 32767)?"; seed
+       Seed = (Seed & 0xFF0000FFu) | seed
+    */
     InputStreamBase& i = GET_STDIN();
     PrintStreamBase& o = GET_STDOUT();
     BAS_INT result = 0;

@@ -204,15 +204,15 @@ static inline void B_FIELD_Cont(const B_FIELD_Temp&) {}
 
 template<typename...T>
 static inline void B_FIELD_Cont(B_FIELD_Temp&& info,
-                                unsigned width, std::string& stringvar, T... rest)
+                                unsigned width, std::string& stringvar, T&&... rest)
 {
-    B_FIELD_Cont(B_FIELD(std::move(info), width, stringvar), rest...);
+    B_FIELD_Cont(B_FIELD(std::move(info), width, stringvar), std::forward<T>(rest)...);
 }
 
 template<typename...T>
-static inline void B_StmtFIELD(BAS_INT filenumber, T... rest)
+static inline void B_StmtFIELD(BAS_INT filenumber, T&&... rest)
 {
-    B_FIELD_Cont(B_FIELD_Init(filenumber), rest...);
+    B_FIELD_Cont(B_FIELD_Init(filenumber), std::forward<T>(rest)...);
 }
 
 extern void B_StmtCLOSE();

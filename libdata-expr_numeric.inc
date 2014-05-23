@@ -14,6 +14,7 @@ tokcase(LOG,          "(N)");
 tokcase(LPOS,         "(N)");
 tokcase(PEEK,         "(N)");
 tokcase(SQR,          "(N)");
+tokcase(SGN,          "(N)");
 tokcase(TAN,          "(N)");
 tokcase(LOC,          "(N)");
 tokcase(LOF,          "(N)");

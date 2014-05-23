@@ -62,9 +62,11 @@ public:
         return this;
     }
 
-    virtual void Compile(ExprCompileDefs defs=exprdef_nothingparticular) const;
+    virtual std::string Compile(ExprCompileDefs defs=exprdef_nothingparticular) const;
 
     virtual void ForEachSubExpr(const expr_visitor& ) const {  }
+
+    virtual bool IsSameAs(const expr& ) const { return false; }
 };
 
 class expr_string: public expr
@@ -80,10 +82,12 @@ public:
 
     const std::string& get() const { return value; }
 
-    virtual void Compile(ExprCompileDefs defs) const;
+    virtual std::string Compile(ExprCompileDefs defs) const;
     virtual bool MayErr() const { return false; }
 
     virtual void ForEachSubExpr(const expr_visitor& func) const;
+
+    virtual bool IsSameAs(const expr& ) const;
 };
 
 class expr_number: public expr
@@ -127,10 +131,12 @@ private:
     }
 
 public:
-    virtual void Compile(ExprCompileDefs defs) const;
+    virtual std::string Compile(ExprCompileDefs defs) const;
     virtual bool MayErr() const { return false; }
 
     virtual void ForEachSubExpr(const expr_visitor& func) const;
+
+    virtual bool IsSameAs(const expr& ) const;
 };
 
 
@@ -146,12 +152,14 @@ public:
 
     virtual expr* optimized() &&;
 
-    virtual void Compile(ExprCompileDefs defs) const;
+    virtual std::string Compile(ExprCompileDefs defs) const;
     virtual bool MayErr() const { return false; }
 
     virtual bool IsComparison() const { return token==NOT && p->IsComparison(); }
 
     virtual void ForEachSubExpr(const expr_visitor& func) const;
+
+    virtual bool IsSameAs(const expr& ) const;
 };
 
 class expr_binary: public expr
@@ -167,7 +175,7 @@ public:
 
     virtual expr* optimized() &&;
 
-    virtual void Compile(ExprCompileDefs defs) const;
+    virtual std::string Compile(ExprCompileDefs defs) const;
 
     virtual bool IsComparison() const;
 
@@ -175,6 +183,8 @@ public:
 
     exprp& get_p0() { return p0; }
     exprp& get_p1() { return p1; }
+
+    virtual bool IsSameAs(const expr& ) const;
 };
 
 class expr_label: public expr
@@ -189,10 +199,12 @@ public:
 
     const std::string& get_label() const { return label; }
 
-    virtual void Compile(ExprCompileDefs defs) const;
+    virtual std::string Compile(ExprCompileDefs defs) const;
     virtual bool MayErr() const { return false; }
 
     virtual void ForEachSubExpr(const expr_visitor& func) const;
+
+    virtual bool IsSameAs(const expr& ) const;
 };
 
 class expr_userfun: public expr
@@ -212,26 +224,29 @@ public:
 
     friend class expr_var;
 
-    virtual void Compile(ExprCompileDefs defs) const;
+    virtual std::string Compile(ExprCompileDefs defs) const;
 
-    void Compile(ExprCompileDefs defs, bool is_statement) const;
+    std::string Compile(ExprCompileDefs defs, bool is_statement) const;
 
     virtual void ForEachSubExpr(const expr_visitor& func) const;
 
     exprp& get_param(std::size_t a) { return params[a]; }
+
+    virtual bool IsSameAs(const expr& ) const;
 };
 
 class expr_builtin_numeric: public expr
 {
+    LexLocation lexloc;
     QBtoken token;
     std::vector<exprp> params;
     std::vector<bool> lvaluemap;
     std::string pattern;
 public:
-    expr_builtin_numeric(const LexLocation&, QBtoken tok, const std::string& p="")
-        : token(tok), params(), lvaluemap(), pattern(p) { }
-    expr_builtin_numeric(const LexLocation&, QBtoken tok, exprp&& a)
-        : token(tok), params(), lvaluemap(), pattern()
+    expr_builtin_numeric(const LexLocation& l, QBtoken tok, const std::string& p="")
+        : lexloc(l), token(tok), params(), lvaluemap(), pattern(p) { }
+    expr_builtin_numeric(const LexLocation& l, QBtoken tok, exprp&& a)
+        : lexloc(l), token(tok), params(), lvaluemap(), pattern()
         { params.emplace_back(std::move(a)); }
 
     expr_builtin_numeric(QBtoken tok, const std::string& p="")
@@ -248,22 +263,25 @@ public:
 
     virtual expr* optimized() &&;
 
-    virtual void Compile(ExprCompileDefs defs) const;
+    virtual std::string Compile(ExprCompileDefs defs) const;
 
     virtual void ForEachSubExpr(const expr_visitor& func) const;
+
+    virtual bool IsSameAs(const expr& ) const;
 };
 
 class expr_builtin_string: public expr
 {
+    LexLocation lexloc;
     QBtoken token;
     std::vector<exprp> params;
     std::vector<bool> lvaluemap;
     std::string pattern;
 public:
-    expr_builtin_string(const LexLocation&, QBtoken tok, const std::string& p="")
-        : token(tok), params(), lvaluemap(), pattern(p) { }
-    expr_builtin_string(const LexLocation&, QBtoken tok, exprp&& a)
-        : token(tok), params(), lvaluemap(), pattern()
+    expr_builtin_string(const LexLocation& l, QBtoken tok, const std::string& p="")
+        : lexloc(l), token(tok), params(), lvaluemap(), pattern(p) { }
+    expr_builtin_string(const LexLocation& l, QBtoken tok, exprp&& a)
+        : lexloc(l), token(tok), params(), lvaluemap(), pattern()
       { params.emplace_back(std::move(a)); }
 
     expr_builtin_string(QBtoken tok, const std::string& p="")
@@ -285,9 +303,11 @@ public:
 
     virtual expr* optimized() &&;
 
-    virtual void Compile(ExprCompileDefs defs) const;
+    virtual std::string Compile(ExprCompileDefs defs) const;
 
     virtual void ForEachSubExpr(const expr_visitor& func) const;
+
+    virtual bool IsSameAs(const expr& ) const;
 };
 
 /* These can only occur in select-case */
@@ -300,7 +320,7 @@ public:
 
     virtual bool is_const() const { return true; }
 
-    virtual void Compile(ExprCompileDefs defs) const;
+    virtual std::string Compile(ExprCompileDefs defs) const;
 
     virtual void ForEachSubExpr(const expr_visitor& func) const;
 };
@@ -316,7 +336,7 @@ public:
 
     virtual bool is_const() const { return ref->is_const(); }
 
-    virtual void Compile(ExprCompileDefs defs) const;
+    virtual std::string Compile(ExprCompileDefs defs) const;
 
     virtual void ForEachSubExpr(const expr_visitor& func) const;
 };
@@ -331,7 +351,7 @@ public:
 
     virtual bool is_const() const { return min->is_const() && max->is_const(); }
 
-    virtual void Compile(ExprCompileDefs defs) const;
+    virtual std::string Compile(ExprCompileDefs defs) const;
 
     virtual void ForEachSubExpr(const expr_visitor& func) const;
 };
@@ -346,7 +366,7 @@ public:
 
     virtual bool is_const() const { return a->is_const() && b->is_const(); }
 
-    virtual void Compile(ExprCompileDefs defs) const;
+    virtual std::string Compile(ExprCompileDefs defs) const;
 
     virtual void ForEachSubExpr(const expr_visitor& func) const;
 };
@@ -384,7 +404,7 @@ public:
 
     expr_userfun* convert_to_functioncall(TypeP type) &&;
 
-    virtual void Compile(ExprCompileDefs defs) const;
+    virtual std::string Compile(ExprCompileDefs defs) const;
     virtual bool MayErr() const
     {
         if(type && (
@@ -398,6 +418,8 @@ public:
     }
 
     virtual void ForEachSubExpr(const expr_visitor& func) const;
+
+    virtual bool IsSameAs(const expr& ) const;
 };
 
 class expr_returnvalueholder: public expr_var
@@ -406,7 +428,7 @@ public :
     explicit expr_returnvalueholder(const std::string& n)
         : expr_var(n) { }
 
-    virtual void Compile(ExprCompileDefs defs) const;
+    virtual std::string Compile(ExprCompileDefs defs) const;
     virtual bool MayErr() const { return false; }
 
     virtual void ForEachSubExpr(const expr_visitor& func) const;
@@ -429,9 +451,11 @@ public:
         return false;
     }
 
-    virtual void Compile(ExprCompileDefs defs) const;
+    virtual std::string Compile(ExprCompileDefs defs) const;
 
     virtual void ForEachSubExpr(const expr_visitor& func) const;
+
+    virtual bool IsSameAs(const expr& ) const;
 };
 
 

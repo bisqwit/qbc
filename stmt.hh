@@ -25,7 +25,7 @@ public:
 
     virtual bool MayErr() const { return true; }
 
-    virtual void Compile() const;
+    virtual std::string Compile() const;
 
     virtual void ForEachSubStmt(const std::function<void(const stmt*)>& func) const { func(prev.get()); }
     virtual void ForEachSubExpr(const expr_visitor& ) const {  }
@@ -45,7 +45,7 @@ public:
 public:
     stmt_if(const LexLocation& ll, exprp&& c): stmt(ll), condition(std::move(c)) { }
 
-    virtual void Compile() const;
+    virtual std::string Compile() const;
     virtual bool MayErr() const
     {
         /* FIXME: Error may happen in elseifs too */
@@ -70,7 +70,7 @@ public:
 public:
     stmt_select(const LexLocation& ll, exprp&& r): stmt(ll), ref(std::move(r)) { }
 
-    virtual void Compile() const;
+    virtual std::string Compile() const;
     virtual bool MayErr() const { return ref->MayErr(); }
 
     bool IsEntirelyIntegerCase() const;
@@ -90,7 +90,7 @@ public:
 public:
     stmt_doloop(const LexLocation& ll): stmt(ll), is_while(false) { }
 
-    virtual void Compile() const;
+    virtual std::string Compile() const;
     virtual bool MayErr() const { return (precondition&&precondition->MayErr())
                                      || (postcondition&&postcondition->MayErr()); }
 
@@ -109,7 +109,7 @@ public:
                                     exprp&& b,
                                     exprp&& e): stmt(ll), var(std::move(v)), begin(std::move(b)), end(std::move(e)) { }
 
-    virtual void Compile() const;
+    virtual std::string Compile() const;
     virtual bool MayErr() const { return var->MayErr()
                                      || (begin&&begin->MayErr())
                                      || (end&&end->MayErr())
@@ -160,7 +160,7 @@ public:
     void set_pattern(const std::string&) { }
 
 public:
-    virtual void Compile() const;
+    virtual std::string Compile() const;
 
     virtual void ForEachSubStmt(const std::function<void(const stmt*)>& func) const;
     virtual void ForEachSubExpr(const expr_visitor& func) const;
@@ -171,7 +171,7 @@ class stmt_read: public stmt
 public:
     stmt_read(const LexLocation& ll, exprp&& t) : stmt(ll), target(std::move(t)) { }
 public:
-    virtual void Compile() const;
+    virtual std::string Compile() const;
 
     virtual void ForEachSubStmt(const std::function<void(const stmt*)>& func) const;
     virtual void ForEachSubExpr(const expr_visitor& func) const;
@@ -183,7 +183,7 @@ class stmt_let: public stmt
 public:
     stmt_let(const LexLocation& ll, exprp&& t, exprp&& v): stmt(ll), target(std::move(t)), value(std::move(v)) { }
 public:
-    virtual void Compile() const;
+    virtual std::string Compile() const;
     virtual bool MayErr() const { return target->MayErr() || value->MayErr(); }
 
     virtual void ForEachSubStmt(const std::function<void(const stmt*)>& func) const;
@@ -224,7 +224,7 @@ public:
 private:
     void OptimizeTail();
 public:
-    virtual void Compile() const;
+    virtual std::string Compile() const;
 
     virtual void ForEachSubStmt(const std::function<void(const stmt*)>& func) const;
     virtual void ForEachSubExpr(const expr_visitor& func) const;
@@ -247,7 +247,7 @@ public:
     void SetKeepCursor()         { keep_cursor=true; }
     void AppendTarget(exprp&& p) { params.emplace_back(std::move(p)); }
 public:
-    virtual void Compile() const;
+    virtual std::string Compile() const;
 
     virtual void ForEachSubStmt(const std::function<void(const stmt*)>& func) const;
     virtual void ForEachSubExpr(const expr_visitor& func) const;
@@ -272,7 +272,7 @@ public:
     {
     }
 public:
-    virtual void Compile() const;
+    virtual std::string Compile() const;
 
     virtual void ForEachSubStmt(const std::function<void(const stmt*)>& func) const;
     virtual void ForEachSubExpr(const expr_visitor& func) const;
@@ -288,7 +288,7 @@ public:
     {
     }
 public:
-    virtual void Compile() const;
+    virtual std::string Compile() const;
 
     virtual void ForEachSubStmt(const std::function<void(const stmt*)>& func) const;
     virtual void ForEachSubExpr(const expr_visitor& func) const;
@@ -302,7 +302,7 @@ public:
     {
     }
 public:
-    virtual void Compile() const;
+    virtual std::string Compile() const;
 
     virtual void ForEachSubStmt(const std::function<void(const stmt*)>& func) const;
     virtual void ForEachSubExpr(const expr_visitor& func) const;
@@ -326,7 +326,7 @@ public:
         return false;
     }
 
-    virtual void Compile() const;
+    virtual std::string Compile() const;
 
     virtual void ForEachSubStmt(const std::function<void(const stmt*)>& func) const;
     virtual void ForEachSubExpr(const expr_visitor& func) const;
@@ -340,7 +340,7 @@ public:
     stmt_label(const LexLocation& ll, const std::string& l) : stmt(ll), label(l) { }
 
 public:
-    virtual void Compile() const;
+    virtual std::string Compile() const;
     virtual bool MayErr() const { return false; }
 
     virtual void ForEachSubStmt(const std::function<void(const stmt*)>& func) const;
@@ -378,7 +378,7 @@ public:
     void set_pattern(const std::string& p) { pattern=p; }
 
 public:
-    virtual void Compile() const;
+    virtual std::string Compile() const;
 
     virtual void ForEachSubStmt(const std::function<void(const stmt*)>& func) const;
     virtual void ForEachSubExpr(const expr_visitor& func) const;

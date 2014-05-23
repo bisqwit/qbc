@@ -269,6 +269,7 @@ int B_FuncINP(int port)
     { int res;
       if(VGA_Palette_Emulator.DoINP(port,res)) return res;
       if(VGA_Adlib_Emulator.DoINP(port,res)) return res;
+      // TODO: Keyboard I/O
     }
 
     GetPerm(port);

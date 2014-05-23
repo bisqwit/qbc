@@ -11,11 +11,9 @@ stmt::~stmt()
 {
 }
 
-void stmt::Compile() const
+std::string stmt::Compile() const
 {
-    std::cout << "    /* Compilation of "
-              << typenameof(*this)
-              << " not supported */\n";
+    return "    /* Compilation of " + typenameof(*this) + " not supported */\n";
 }
 
 static bool IsEntirelyIntegerCase(expr* exp)

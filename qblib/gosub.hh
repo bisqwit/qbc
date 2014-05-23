@@ -8,12 +8,14 @@
 
 extern std::vector<void*> GosubStack; // used by B_CLEAR() in exec.cc
 
+// Note: B_GOSUB_Push is required by ON..GOSUB. B_GOSUB_Pop() is not, though.
+
 void B_GOSUB_Push(void* label);
 void* B_GOSUB_Pop();
 
-#define B_GOSUB_ptr(ptr) \
+/*#define B_GOSUB_ptr(ptr) \
     { __label__ gosub_return; B_GOSUB_Push(&&gosub_return); \
-      goto* ptr; gosub_return:; }
+      goto* ptr; gosub_return:; }*/
 
 #define B_GOSUB(label) \
     { __label__ gosub_return; B_GOSUB_Push(&&gosub_return); \

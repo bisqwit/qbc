@@ -79,6 +79,8 @@ void B_RerenderTextScreen();
 int B_Funcqb64NEWIMAGE(int width, int height, int bpp=0);
 void B_Stmtqb64DONTBLEND(int screen_number=-1);
 
+void B_Stmtqb64DISPLAY();
+
 #include "gfx.tcc"
 
 

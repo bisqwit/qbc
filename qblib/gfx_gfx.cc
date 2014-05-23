@@ -68,8 +68,11 @@ static void PaletteTranslate(unsigned cpmode, int value, SDL_Color& result)
 
 void GraphicScreen::SetGFXresolution(int xs,int ys, unsigned cpmode)
 {
+    this->cpmode = cpmode;
     surface = SDL_SetVideoMode(xs,ys, (cpmode % 10) == CM_RGB32 ? 32 : 8, 0);
     SDL_WM_SetCaption("QuickBASIC application", 0);
+
+    SetNewResolution(xs,ys);
 
     /* Set maximum allowed value for COLOR command and the default palette */
     switch(cpmode % 10)
@@ -130,7 +133,7 @@ void GraphicScreen::SetGFXresolution(int xs,int ys, unsigned cpmode)
             SDL_SetColors(surface, mode13palette, 0, 256);
             break;
         }
-        case CM_RGB32: ncolors = ~0u; break;
+        case CM_RGB32: ncolors = 0x7FFFFFFF; break;
     }
 
     /* Set maximum allowed value for PALETTE command */
@@ -198,8 +201,9 @@ unsigned GraphicScreen::GetPixel(int x,int y)
 {
     const std::pair<std::pair<int,int>, std::pair<int,int> >& view = GetGFXview();
 
-    if(x < view.first.first || y < view.first.second
-    || x >= view.second.first || y >= view.second.second) return 0;
+    if(GFXviewSet
+    && (x < view.first.first || y < view.first.second
+     || x >= view.second.first || y >= view.second.second)) return 0;
 
     if((cpmode % 10) == CM_RGB32)
     {
@@ -217,8 +221,9 @@ void GraphicScreen::SetPixel(int x,int y,unsigned color)
 {
     const std::pair<std::pair<int,int>, std::pair<int,int> >& view = GetGFXview();
 
-    if(x < view.first.first || y < view.first.second
-    || x >= view.second.first || y >= view.second.second) return;
+    /*if(GFXviewSet
+    && (x < view.first.first || y < view.first.second
+     || x >= view.second.first || y >= view.second.second)) return;*/
 
     if((cpmode % 10) == CM_RGB32)
     {
@@ -316,7 +321,7 @@ void GraphicScreen::SetBorderColor(int border)
 
 void GraphicScreen::OutS(const char* buffer, size_t nbytes)
 {
-    // TODO
+    // TODO text output
 }
 
 std::pair<int,int> GraphicScreen::ReadScreen(int x,int y)
@@ -325,5 +330,10 @@ std::pair<int,int> GraphicScreen::ReadScreen(int x,int y)
 }
 
 
-// SDL_Flip(surface)
 // unsigned char* target = (unsigned char*)surface->pixels;
+
+void B_Stmtqb64DISPLAY()
+{
+    if(surface) SDL_Flip(surface);
+}
+

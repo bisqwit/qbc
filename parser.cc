@@ -151,7 +151,7 @@ namespace
             VarContext previous_def = FindVariableFromScope(varname, false);
             if(previous_def)
             {
-                throw InvalidateAction("Duplicate definition");
+                throw InvalidateAction("Duplicate definition of " + varname);
             }
             if(type)
                 return ExplicitlyDefine(varname, type, is_static, is_shared).get();
@@ -271,7 +271,7 @@ namespace
 
             if(!ExplicitlyDefine(varname, type, is_static, is_shared))
             {
-                throw InvalidateAction("Duplicate definition");
+                throw InvalidateAction("Duplicate definition of "+varname);
             }
             /* Then, if dynamic, generate a REDIM function call. */
         }
@@ -401,301 +401,7 @@ class QB_parser: public parser<QB_parser>
         } while(0)
 
 public:
-    rule_t program;
-
-
-    rule_t separator = switch_p [ case_p<COLONCHAR> (eps_p),
-                                  case_p<CRLF> (eps_p)
-                                ];
-
-
-    rule_t type = LambdaTokParser(
-        [] (QBtoken tok, scanner_t& scan) -> bool
-        {
-            switch(tok)
-            {
-                case INTEGER: GotBit16: SetType(std::make_shared<TypeInfo>(*TypeInt)); return true;
-                case SINGLE:  SetType(std::make_shared<TypeInfo>(*TypeSng)); return true;
-                case DOUBLE:  SetType(std::make_shared<TypeInfo>(*TypeDbl)); return true;
-                case LONG:    SetType(std::make_shared<TypeInfo>(*TypeLng)); return true;
-                case qb64BYTE:            GotBit8: SetType(std::make_shared<TypeInfo>(*TypeByte)); return true;
-                case qb64UNSIGNEDBYTE:    GotUbit8: SetType(std::make_shared<TypeInfo>(*TypeUbyte)); return true;
-                case qb64UNSIGNEDINTEGER: GotUbit32: SetType(std::make_shared<TypeInfo>(*TypeUint));  return true;
-                case qb64UNSIGNEDLONG:    SetType(std::make_shared<TypeInfo>(*TypeUlong)); return true;
-                case STRING:
-                case qb64BIT:
-                case qb64UNSIGNEDBIT:
-                {
-                    TypeP t;
-                    if(tok == STRING)          t = std::make_shared<TypeInfo>(TypeType::String);
-                    if(tok == qb64BIT)         t = std::make_shared<TypeInfo>(TypeType::Bit);
-                    if(tok == qb64UNSIGNEDBIT) t = std::make_shared<TypeInfo>(TypeType::UnsignedBit);
-                    if((tk(ASTERISK).parse(scan)))
-                    {
-                        LambdaExpectToken(NUMBER, break);
-                        long len = BasCLNG(scan.GetInfo().number);
-                        if(len < 1 || len > 65535)
-                            dprintf(dp_errors, "STRING/_BIT length must be 1..65535, %ld encountered\n", len);
-                        t->fixlength = len;
-
-                        if(tok == qb64BIT && len == 8) goto GotBit8;
-                        if(tok == qb64BIT && len ==32) goto GotBit8;
-                        if(tok == qb64UNSIGNEDBIT && len == 8) goto GotUbit8;
-                        if(tok == qb64UNSIGNEDBIT && len ==32) goto GotUbit32;
-                    }
-                    else if(tok != STRING)
-                        t->fixlength = 1; // Default _BIT*1
-
-                    SetType( std::move(t) );
-                    return true;
-                }
-                case IDENTIFIER:
-                {
-                    TypeP t = std::make_shared<TypeInfo>(TypeType::UserType);
-                    const std::string utypename = scan.GetInfo().str;
-                    if(HasTypeSuffix(utypename))
-                        throw InvalidateAction("A type name cannot have a type suffix");
-
-                    t->members   = FindUserType(utypename);
-
-                    if(!t->members)
-                        throw InvalidateAction("Undefined type");
-
-                    t->utypename = BasUCASE(StripTypeSuffix(utypename));
-
-                    SetType( std::move(t) );
-                    return true;
-                }
-                default: break;
-            }
-            return false;
-        }, "type").expected();
-
-    rule_t anylabeltarget;
-    rule_t plain_coordinate;
-    rule_t step_coordinate;
-
-    rule_t longstatement;
-    rule_t shortstatement;
-    rule_t colonchars_shortstatements_and_colonchar;
-    rule_t shortif;
-    rule_t casematch, simplestatement;
-
-    rule_t expr_meat;
-    rule_t var_target;
-    rule_t autofilenum;
-    rule_t ambiguous_id;
-
-    rule_t expr, func_param;
-
-    std::function<bool(scanner_t&, bool)> parse_for, parse_select;
-    std::function<bool(scanner_t&, bool, QBtoken)> parse_doloop;
-
-    /* ParseVarDef:
-     *   bool handle_const(expr_var&& var, exprp&& c)
-     *      The returning will be delegated to handle_const,
-     *      if the expression happens to be a compile-time constant.
-     *      c is a pointer to expression containing the constant value.
-     *      The pointer can be moved, changed, etc.
-     *
-     *   bool handle_sub(expr_var&& var, const SubRoutine& s, bool params)
-     *      The returning will be delegated to handle_sub,
-     *      if it is determined that the expression is a sub-function call.
-     *      var = the expression that is actually a function call.
-     *      s   = the subfunction that we think var is actually invoking.
-     *      params = true if var includes "()".
-     *
-     *   During both of these calls, var may be stripped of its possessions,
-     *   but it will not be deallocated, and a pointer to it will not be stored anywhere.
-     */
-    bool ParseVarDef(scanner_t& scan,
-                     const std::function<bool(expr_var&&, exprp&&)>& handle_const,
-                     const std::function<bool(expr_var&&, const SubRoutine& s, bool params)>& handle_sub)
-    {
-        if(!ambiguous_id.parse(scan))
-        {
-            // fail quietly, because this rule is an alternative
-            return false;
-        }
-
-        /* If it has indexes, it can be ARRAY/FUNCTION/DEF name.
-         * If it has no indexes, it can be CONST/SCALAR/FUNCTIONNAME.
-         * If it has members, it was an user type.
-         */
-        expr_var* var = dynamic_cast<expr_var*> (&*ctx.exp_result);
-        if(!var) throw InvalidateAction("Invalid result from ambiguous_id");
-
-        const std::string name = var->getname();
-
-        bool is_static = in_sub && in_sub->is_static;
-
-        bool can_be_scalar = true;
-        bool can_be_array  = true;
-        bool can_be_funct  = true;
-        bool can_be_const  = true;
-
-        if(var->hasmember())
-        {
-            // If it has '.', it cannot be a CONST, a FUNCTION or a DEF.
-            // It can still be an array or a scalar.
-            can_be_const  = false;
-            can_be_funct  = false;
-        }
-
-        if(var->isarray())
-        {
-            // If it has '(', it cannot be a CONST or a scalar.
-            // It can still be an array, a FUNCTION call, or a DEF call.
-            can_be_const  = false;
-            can_be_scalar = false;
-            for(std::size_t b = var->numindexes(), a=0; a<b; ++a)
-            {
-                if(expr_var* v = dynamic_cast<expr_var*> (&* var->getindex(a)))
-                    if(v->iswholearray())
-                    {
-                        // "a()" is only valid in a function call.
-                        // It cannot be an array index.
-                        can_be_array = false;
-                    }
-            }
-        }
-        else
-        {
-            //can_be_array = false; -- it can still be an array!
-            // TODO: Explain how. Maybe the GET statement?
-        }
-
-        /* Create the relevant type of expression */
-
-#ifdef BINDING_DEBUG
-        dprintf(dp_declare, "%s may be: %s %s %s %s\n",
-            name.c_str(),
-            can_be_scalar ? "scalar" : "",
-            can_be_array  ? "array" : "",
-            can_be_funct  ? "funct" : "",
-            can_be_const  ? "const" : "");
-#endif
-        if(can_be_const)
-        {
-            // true = allocates a new expr.
-            class expr* c = FindConstant(name, true);
-            if(c) return handle_const( std::move(*var), exprp(c) );
-        }
-        if(can_be_funct)
-        {
-            const SubRoutine* s = FindSubFunc(name);
-            if(s) return handle_sub( std::move(*var), *s, var->isarray() );
-        }
-
-        TypeP got_var;
-        if(can_be_scalar)
-        {
-            VarContext c = FindVariableFromScope(name, false);
-            if(c.info && c.info->type)
-            {
-                got_var = c.info->type;
-            }
-            else
-            {
-                // Implicitly define. Can however only implicitly define standard types.
-                if(var->hasmember())
-                    throw InvalidateAction("Not defined as an user type (missing DIM?): " + name);
-                if(!var->isarray())
-                {
-                    got_var = ImplicitlyDefineScalar(name, is_static);
-#ifdef BINDING_DEBUG
-                    dprintf(dp_declare, "Tried to implicitly define scalar %s - %s\n",
-                        name.c_str(), got_var?"success":"fail");
-#endif
-                }
-            }
-        }
-        if(can_be_array && !got_var)
-        {
-            VarContext c = FindVariableFromScope(name, true);
-            if(c.info && c.info->type)
-            {
-                got_var = c.info->type;
-            }
-            else
-            {
-                // Implicitly define. Can however only implicitly define standard types.
-                if(var->hasmember())
-                    throw InvalidateAction("Not defined as an user type (missing DIM?): " + name);
-                if(var->isarray())
-                {
-                    got_var = ImplicitlyDefineArray(name,
-                                                    var->numindexes(),
-                                                    option_base, 10,
-                                                    is_static);
-#ifdef BINDING_DEBUG
-                    dprintf(dp_declare, "Tried to implicitly define array %s - %s\n",
-                        name.c_str(), got_var?"success":"fail");
-#endif
-                }
-            }
-        }
-        if(!got_var)
-        {
-            throw InvalidateAction("Duplicate definition?");
-        }
-
-        TypeP pivot_found   = std::make_shared<TypeInfo>(*got_var);
-        expr_var* pivot_var = var;
-
-        for(;;)
-        {
-    #ifdef BINDING_DEBUG
-            dprintf(dp_declare, "DeeperCheck: pivot(%s)=%s\n",
-                name.c_str(), pivot_found->Dump().c_str());
-    #endif
-            /* Check the members and number of array dimensions for match */
-            if(pivot_found->arraytype != TypeInfo::ParamArray)
-            {
-                if(pivot_var->numindexes() != pivot_found->dimensions.size())
-                    throw InvalidateAction("Array dimensions do not match");
-
-                // addressing an element, not the array
-                pivot_found->dimensions.clear();
-                pivot_found->arraytype = TypeInfo::NotArray;
-            }
-            else
-            {
-                // Parameter arrays are more complicated, because their
-                // dimensions are unknown
-                // Assume the dimensions were matching. Check runtime!
-                pivot_found->dimensions.clear();
-                pivot_found->arraytype = TypeInfo::NotArray;
-            }
-
-            if(!pivot_var->hasmember())
-                break;
-
-            if(!pivot_found->members)
-                throw InvalidateAction("Cannot pass a struct as rvalue");
-
-            expr_var& mem = pivot_var->getmember();
-            const std::string mem_name = mem.getname();
-
-            TypeP memtype = pivot_found->members->GetMember(mem_name);
-            if(!memtype) throw InvalidateAction("No such member variable");
-            mem.set_type(memtype);
-
-            pivot_found = memtype;
-            pivot_var   = &mem;
-        }
-
-        var->set_type(pivot_found);
-        // var is typecast pointer from ctx.exp_result.
-        // The actual pointer in ctx.exp_result is not modified.
-
-        return true;
-    }
-
-public:
-    QB_parser()
-    {
-    program = LambdaParser([&] (scanner_t& scan) -> bool
+    rule_t program = LambdaParser([this] (scanner_t& scan) -> bool
     {
         /* THE MAIN RULE */
 
@@ -726,73 +432,83 @@ public:
         return true;
     });
 
-    /**** LVAL */
-    var_target = LambdaParser(
-        [this] (scanner_t& scan) -> bool
+    rule_t separator = switch_p [ case_p<COLONCHAR> (eps_p),
+                                  case_p<CRLF> (eps_p)
+                                ];
+
+    rule_t type = LambdaTokParser([] (QBtoken tok, scanner_t& scan) -> bool
         {
-            /* It cannot be a CONST (parse error)
-             * It cannot be a FUNCTIONNAME (fail rule without error)
-             *   However, it can be the name of current function,
-             *   or the name of current DEF.
-             */
-            bool res = this->ParseVarDef(scan,
-                // handle_const
-                [&] (expr_var&&, exprp&& ) -> bool
+            switch(tok)
+            {
+                case INTEGER: GotBit16: SetType(std::make_shared<TypeInfo>(*TypeInt)); return true;
+                case SINGLE:  SetType(std::make_shared<TypeInfo>(*TypeSng)); return true;
+                case DOUBLE:  SetType(std::make_shared<TypeInfo>(*TypeDbl)); return true;
+                case LONG:    SetType(std::make_shared<TypeInfo>(*TypeLng)); return true;
+                case qb64BYTE:            GotBit8: SetType(std::make_shared<TypeInfo>(*TypeByte)); return true;
+                case qb64UNSIGNEDBYTE:    GotUbit8: SetType(std::make_shared<TypeInfo>(*TypeUbyte)); return true;
+                case qb64UNSIGNEDINTEGER: GotUbit32: SetType(std::make_shared<TypeInfo>(*TypeUint));  return true;
+                case qb64UNSIGNEDLONG:    SetType(std::make_shared<TypeInfo>(*TypeUlong)); return true;
+                case STRING:
+                case qb64BIT:
+                case qb64UNSIGNEDBIT:
                 {
-                    throw InvalidateAction("Invalid use of a CONST");
-                },
-                // handle_sub
-                [&] (expr_var&& var, const SubRoutine& s, bool params) -> bool
-                {
-                    if(!s.returntype)
+                    TypeP t;
+                    if(tok == STRING)          t = std::make_shared<TypeInfo>(TypeType::String);
+                    if(tok == qb64BIT)         t = std::make_shared<TypeInfo>(TypeType::Bit);
+                    if(tok == qb64UNSIGNEDBIT) t = std::make_shared<TypeInfo>(TypeType::UnsignedBit);
+                    if((tk(ASTERISK).parse(scan)))
                     {
-#ifdef BINDING_DEBUG
-                        //dprintf(dp_declare, "Sub call?");
-#endif
-                        return false; // It may be a sub call instead!
+                        // TODO: Accept constant-expression here
+                        LambdaExpectToken(NUMBER, goto asterisk_expr_missing);
+                      {
+                        long len = BasCLNG(scan.GetInfo().number);
+                        if(len < 1 || len > 65535)
+                            dprintf(dp_errors, "STRING/_BIT length must be 1..65535, %ld encountered\n", len);
+                        t->fixlength = len;
+
+                        if(tok == qb64BIT && len == 8) goto GotBit8;
+                        if(tok == qb64BIT && len ==32) goto GotBit8;
+                        if(tok == qb64UNSIGNEDBIT && len == 8) goto GotUbit8;
+                        if(tok == qb64UNSIGNEDBIT && len ==32) goto GotUbit32;
+                      }
+                    asterisk_expr_missing:;
                     }
+                    else if(tok != STRING)
+                        t->fixlength = 1; // Default _BIT*1
 
-                    const std::string name = var.getname();
-                    const std::string basename = BasUCASE(StripTypeSuffix(name));
-
-                    if(params || basename != GetCurrentSubBaseName())
-                    {
-                        throw InvalidateAction("Invalid function call syntax");
-                    }
-
-                    SetExpr( exprp(new expr_returnvalueholder(name)) );
-#ifdef BINDING_DEBUG
-                    //fprintf(stderr, "retval \n");
-#endif
+                    SetType( std::move(t) );
                     return true;
                 }
-            );
-            if(!res) return false;
+                case IDENTIFIER:
+                {
+                    TypeP t = std::make_shared<TypeInfo>(TypeType::UserType);
+                    const std::string utypename = scan.GetInfo().str;
+                    if(HasTypeSuffix(utypename))
+                        throw InvalidateAction("A type name cannot have a type suffix");
 
+                    t->members   = FindUserType(utypename);
 
-            return true;
-        }, "lvalue");
+                    if(!t->members)
+                        throw InvalidateAction("Undefined type");
 
-    autofilenum = LambdaParser(
-        [this] (scanner_t& scan) -> bool
+                    t->utypename = BasUCASE(StripTypeSuffix(utypename));
+
+                    SetType( std::move(t) );
+                    return true;
+                }
+                default: break;
+            }
+            return false;
+        }, "type").expected();
+
+    rule_t anylabeltarget = LambdaTokParser([this] (QBtoken tok, scanner_t& scan) -> bool
         {
-            if(tk(HASHSYM).parse(scan)) { /* good, though omission is not an error */ }
-            LambdaExpectNumExpr(expr, return false);
-            return true;
-        }, "file number");
-
-    anylabeltarget = LambdaTokParser(
-        [this] (QBtoken tok, scanner_t& scan) -> bool
-        {
-            if(tok == NUMBER)
-                { DoNumericLabelRef(scan); return true; }
-            if(tok == IDENTIFIER)
-                { DoIdLabelRef(scan); return true; }
+            if(tok == NUMBER)     { DoNumericLabelRef(scan); return true; }
+            if(tok == IDENTIFIER) { DoIdLabelRef(scan); return true; }
             return false;
         }, "anylabeltarget");
 
-    plain_coordinate = LambdaParser(
-        [this] (scanner_t& scan) -> bool
+    rule_t plain_coordinate = LambdaParser([this] (scanner_t& scan) -> bool
         {
             if(!tk(OPENPARENS).parse(scan)) return false;
             if(!num_expr.parse(scan)) return false;
@@ -804,511 +520,36 @@ public:
             return true;
         }, "coordinate");
 
-    step_coordinate = LambdaParser(
-        [this] (scanner_t& scan) -> bool
+    rule_t step_coordinate = LambdaParser([this] (scanner_t& scan) -> bool
         {
             coord_res.step = tk(STEP).parse(scan);
             return plain_coordinate.parse(scan);
         }, "step coordinate");
 
-    parse_for = [this](scanner_t& scan, bool short_statement) -> bool
-    {
-        const block_setting<bool> block_marker(in_block, true);
-
-        if(!(this->ParseVarDef)(scan,
-            // handle_const
-            [&] (expr_var&&, exprp&& ) -> bool
-            {
-                throw InvalidateAction("Invalid use of a CONST");
-            },
-            // handle_sub
-            [&] (expr_var&&, const SubRoutine&, bool) -> bool
-            {
-                throw InvalidateAction("Invalid use of a SUB name");
-            }
-        )) return false;
-
-        LambdaExpectToken(EQUALS, break);
-
-        exprp var  = std::move(ctx.exp_result);
-
-        const expr_var& vardef = *dynamic_cast<const expr_var*>(var.get());
-
-        const std::string& loopvar = vardef.getname();
-        TypeP vartype = vardef.GetType();
-        if(!vartype) throw InvalidateAction("Duplicate definition");
-        if(!vartype->is_num()) throw InvalidateAction("Type mismatch");
-        if(vardef.isarray()) throw InvalidateAction("FOR loop variable cannot be an array member");
-
-        LambdaExpectNumExpr((expr),  break );
-        exprp begin = std::move(ctx.exp_result);
-
-        LambdaExpectToken(TO, break);
-        LambdaExpectNumExpr((expr),  break );
-        std::unique_ptr<stmt_for> for_stmt(new stmt_for(scan.GetLoc(), std::move(var),
-                                                        std::move(begin), std::move(ctx.exp_result)) );
-
-        if(tk(STEP).parse(scan))
+    rule_t colonchars_shortstatements_and_colonchar = LambdaParser([this] (scanner_t& scan) -> bool
         {
-            LambdaExpectNumExpr((expr),  break );
-            for_stmt->step = std::move(ctx.exp_result);
-        }
-
-        stmtp prev = std::move(ctx.stm_result); // Save the end of statements chain
-
-        if(short_statement)
-        {
-            LambdaExpectSubRule((colonchars_shortstatements_and_colonchar), return false);
-        }
-        else
-        {
-            LambdaExpectSubRule((separator), return false);
-
             SetStmt(nullptr); // begin a new chain of statements
-            while(!scan.eof() && longstatement.parse(scan)) {}
-        }
-
-        for_stmt->bodyp = std::move(ctx.stm_result);
-
-        LambdaExpectToken(NEXT, break);
-
-        if(tk(IDENTIFIER).parse(scan))
-        {
-            std::string gotvar = scan.GetInfo().str;
-            if(gotvar != loopvar)
-                throw InvalidateAction
-                    ("NEXT without FOR (expected "+loopvar+", got "+gotvar+")");
-        }
-
-        SetStmt( std::move(for_stmt), std::move(prev) );
-
-        return true;
-    };
-
-    parse_select = [this](scanner_t& scan, bool short_statement) -> bool
-    {
-        const block_setting<bool> block_marker(in_block, true);
-
-        LambdaExpectToken(CASE, return false);
-
-        LambdaExpectAnyExpr((expr), return false);
-
-        std::unique_ptr<stmt_select> select_stmt(new stmt_select(scan.GetLoc(), std::move(ctx.exp_result)));
-
-        stmtp prev = std::move(ctx.stm_result); // Save the end of statements chain
-
-        LambdaExpectSubRule((separator), return false);
-        for(;;)
-        {
-            while(separator.parse(scan)) {}
-            if(!tk(CASE).parse(scan)) break;
-
-            LambdaExpectSubRule((casematch), return false);
-            exprp cond = std::move(ctx.exp_result);
-
-            if(short_statement)
+            LambdaExpectToken(COLONCHAR, return false);
+            bool got_colonchar = true;
+            iterator_t it = scan.pos();
+            while(!scan.eof())
             {
-                LambdaExpectSubRule((colonchars_shortstatements_and_colonchar), return false);
+                if(tk(COLONCHAR).parse(scan))
+                {
+                    it = scan.pos();
+                    got_colonchar = true;
+                    continue;
+                }
+                if(!got_colonchar) break;
+                if(!shortstatement.parse(scan)) break;
+                got_colonchar=false;
             }
-            else
-            {
-                LambdaExpectSubRule((separator), break);
-                SetStmt(nullptr); // begin a new chain of statements
-                while(!scan.eof() && longstatement.parse(scan)) {}
-            }
-
-            select_stmt->cases.emplace_back( std::move(cond), std::move(ctx.stm_result) );
-        }
-        SetStmt( std::move(select_stmt), std::move(prev) );
-        return tq(ENDSELECT).parse(scan);
-    };
-
-    parse_doloop = [this](scanner_t& scan, bool short_statement, QBtoken tok) -> bool
-    {
-        const block_setting<bool> block_marker(in_block, true);
-
-        bool has_starting_condition = false;
-        bool negated_condition      = false;
-
-        std::unique_ptr<stmt_doloop> doloop_stmt(new stmt_doloop(scan.GetLoc()));
-        if(tok == WHILE)
-        {
-            has_starting_condition = true;
-            doloop_stmt->DisableEXITDO();
-        }
-        else
-        {
-            if(tk(WHILE).parse(scan))
-                { has_starting_condition = true; }
-            else if(tk(UNTIL).parse(scan))
-                { has_starting_condition = negated_condition = true; }
-        }
-
-        if(has_starting_condition)
-        {
-            LambdaExpectNumExpr((expr), );
-            if(negated_condition)
-                ctx.exp_result.reset( new expr_unary(NOT, std::move(ctx.exp_result)) );
-            doloop_stmt->precondition = std::move(ctx.exp_result);
-        }
-
-        stmtp prev = std::move(ctx.stm_result); // Save the end of statements chain
-
-        if(short_statement)
-        {
-            LambdaExpectSubRule((colonchars_shortstatements_and_colonchar), return false);
-        }
-        else
-        {
-            LambdaExpectSubRule((separator), return false);
-            SetStmt(nullptr); // begin a new chain of statements
-            while(!scan.eof() && longstatement.parse(scan)) {}
-        }
-
-        doloop_stmt->bodyp = std::move(ctx.stm_result);
-
-        LambdaExpectToken( tok==WHILE ? WEND : LOOP, return false );
-
-        if(tok != WHILE && !has_starting_condition)
-        {
-            bool has_ending_condition = false;
-            if(tk(WHILE).parse(scan))
-                { has_ending_condition = true; }
-            else if(tk(UNTIL).parse(scan))
-                { has_ending_condition = negated_condition = true; }
-
-            if(has_ending_condition)
-            {
-                LambdaExpectNumExpr((expr), break);
-                if(negated_condition)
-                    ctx.exp_result.reset( new expr_unary(NOT, std::move(ctx.exp_result)) );
-                doloop_stmt->postcondition = std::move(ctx.exp_result);
-            }
-        }
-
-        SetStmt( std::move(doloop_stmt) , std::move(prev) );
-        return true;
-    };
-
-    longstatement =
-        /* A label (that does not end in a newline/terminator) */
-        LambdaTokParser(
-        [&] (QBtoken tok, scanner_t& scan) -> bool
-        {
-            switch(tok)
-            {
-                /* a label statement */
-                /* must be checked before simplestatement */
-                case NUMBER:
-                    DoNumericLabelDef(scan); return true;
-                case IDENTIFIER:
-                    // Labels should only be recognized in the beginning of line
-                    // This conflicts with parameterless SUB calls
-                    if(!tk(COLONCHAR).parse(scan)) break;
-                    DoIdLabelDef(scan); return true;
-
-                // filler
-                case COLONCHAR: return true;
-                case CRLF: return true;
-
-                case metaDYNAMIC: SetMetaDynamic(); return true;
-                case metaSTATIC:  SetMetaStatic(); return true;
-                default:break;
-            }
+            if(got_colonchar) return true;
+            scan.revert(it);
             return false;
-        })
-        /* Or, a statement (that must end in a newline/terminator) */
-    | ( LambdaTokParser(
-        [this] (QBtoken tok, scanner_t& scan) -> bool
-        {
-            switch(tok)
-            {
-                case IF:
-                {
-                    const block_setting<bool> block_marker(in_block, true);
+        }, "statements");
 
-                    LambdaExpectNumExpr((expr), break);
-
-                    std::unique_ptr<stmt_if> if_stmt(new stmt_if(scan.GetLoc(), std::move(ctx.exp_result)));
-
-                    /* Use tk instead of tq, to enable shortif without problems */
-                    if(!tk(THEN).parse(scan)) break;
-                    if(!tk(CRLF).parse(scan)) break;
-
-                    stmtp prev = std::move(ctx.stm_result); // Save the end of statements chain
-
-                    SetStmt(nullptr); // begin a new chain of statements
-                    while(!scan.eof() && longstatement.parse(scan)) {}
-                    if_stmt->thenp = std::move(ctx.stm_result);
-
-                    while(tk(ELSEIF).parse(scan))
-                    {
-                        LambdaExpectNumExpr((expr), break);
-                        exprp ex = std::move(ctx.exp_result);
-
-                        LambdaExpectToken(THEN, return false);
-
-                        SetStmt(nullptr); // begin a new chain of statements
-                        while(!scan.eof() && longstatement.parse(scan)) {}
-
-                        if_stmt->elseifp.emplace_back( std::move(ex), std::move(ctx.stm_result) );
-                    }
-                    if(tk(ELSE).parse(scan))
-                    {
-                        SetStmt(nullptr); // begin a new chain of statements
-                        while(!scan.eof() && longstatement.parse(scan)) {}
-                        if_stmt->elsep = std::move(ctx.stm_result);
-                    }
-                    SetStmt( std::move(if_stmt), std::move(prev) );
-                    return tq(ENDIF).parse(scan);
-                }
-
-                case SELECT:
-                    return parse_select(scan, false);
-
-                case FOR:
-                    return parse_for(scan, false);
-
-                 /* do while ... loop
-                    do until ... loop
-                    do ... loop
-                    do ... loop while
-                    do ... loop until */
-                case DO:
-                case WHILE:
-                    return parse_doloop(scan, false, tok);
-
-                /* Note: SUBs cannot exist in SUBs. */
-                case SUB:
-                case FUNCTION:
-                case DEF:
-                case DECLARE:
-                {
-                    bool is_declare = false;
-                    if(tok == DECLARE)
-                    {
-                        is_declare = true;
-                        iterator_t it = scan.pos();
-                        tok = tk(SUB).parse(scan) ? SUB : FUNCTION;
-                        scan.revert(it);
-                        if(!(tk(SUB) | tk(FUNCTION)).expected().parse(scan)) break;
-                    }
-
-#ifdef BINDING_DEBUG
-                    dprintf(dp_declare, "Declare sub/func/def...\n");
-#endif
-                    if(in_sub || in_block)
-                        throw InvalidateAction("SUB/FUNCTION/DEF/DECLARE not allowed in control statements");
-
-                    QBtoken endtoken = tok==SUB ? ENDSUB : ENDFUNCTION;
-
-                    if(tok == DEF)
-                    {
-                        LambdaExpectToken(FNIDENTIFIER, break);
-                        endtoken = ENDDEF;
-                    }
-                    else
-                    {
-                        LambdaExpectToken(IDENTIFIER, break);
-                    }
-                    std::string subname = scan.GetInfo().str;
-                    std::vector<SubRoutine::ParamSpec> params;
-                    bool is_cdecl = false;
-                    bool is_static = false;
-                    std::string alias;
-
-                    if((tok == SUB) && HasTypeSuffix(subname))
-                        throw InvalidateAction("Invalid SUB name");
-
-                    if(  (is_declare ? tq(OPENPARENS).parse(scan)
-                                      : tk(OPENPARENS).parse(scan) )
-                    && !tk(CLOSEPARENS).parse(scan)) /* optional, but mandatory for DECLAREs */
-                    {
-                        do {
-                            SubRoutine::ParamSpec param;
-
-                            if(tk(BYVAL).parse(scan)) { param.SetByval(); }
-                            else if(tk(SEG).parse(scan)) { param.SetSeg(); }
-
-                            LambdaExpectToken(IDENTIFIER, return false);
-                            param.name     = scan.GetInfo().str;
-                            param.is_array = false;
-                            param.was_modified = true; // assume worst
-                            if(tk(OPENPARENS).parse(scan))
-                            {
-                                LambdaExpectToken(CLOSEPARENS, break);
-                                param.is_array = true;
-                            }
-
-                            param.type = CreateTypeTemplate(param.name);
-                            if(tk(AS).parse(scan))
-                            {
-                                if(HasTypeSuffix(param.name))
-                                {
-                                    throw InvalidateAction("Invalid AS together with type suffix");
-                                }
-                                if(tk(ANY).parse(scan))
-                                {
-                                    if(!is_declare || !param.is_array)
-                                        throw InvalidateAction("AS ANY is only valid with arrays in DECLARE");
-                                    param.type = 0;
-                                }
-                                else
-                                {
-                                    LambdaExpectSubRule((type), return false);
-                                    param.type = ctx.typ_result;
-                                }
-                            }
-                            if(param.type && param.is_array)
-                            {
-                                param.type->arraytype = TypeInfo::ParamArray;
-                            }
-                            params.push_back(param);
-                        } while(tk(COMMA).parse(scan));
-                        LambdaExpectToken(CLOSEPARENS, break);
-                    }
-
-                    if(!is_declare && tk(STATIC).parse(scan)) // optional
-                    {
-                        if(tok == DEF)
-                            throw InvalidateAction("DEFs cannot be 'STATIC'");
-                        else
-                            is_static = true;
-                    }
-
-
-                    if(is_declare)
-                    {
-                        if(tk(CDECL).parse(scan)) { is_cdecl = true;  }
-                        if(tk(ALIAS).parse(scan))
-                        {
-                            LambdaExpectToken(STRINGCONST, break);
-                            alias = scan.GetInfo().str;
-                        }
-                    }
-
-                    iterator_t it = scan.pos();
-                    if(!tk(CRLF).parse(scan))
-                    {
-                        if(tok == DEF) break; // no harm, try an oneliner format later!
-                        // otherwise (SUB/FUNCTION):
-                        throw InvalidateAction("Expected: CRLF");
-                    }
-                    else
-                    {
-                        if(is_declare)
-                        {
-                            // Revert the CRLF so that subrule "separator"
-                            // will match properly.
-                            scan.revert(it);
-                        }
-                    }
-
-                    TypeP returntype;
-                    if(tok == FUNCTION || tok == DEF)
-                        returntype = CreateTypeTemplate(subname);
-
-                    auto sub = DefineSubFunc(is_declare, subname, returntype, params, is_static, is_cdecl, alias);
-                    if(!sub)
-                        throw InvalidateAction("Duplicate definition");
-
-                    if(!is_declare)
-                    {
-                        /* For DEFs, ALL variables are SHARED even if not declared SHARED */
-                        EnterSubFuncScope(subname, tok == DEF);
-
-                        const block_setting<const SubRoutine*> block_marker(in_sub, sub);
-
-                        stmtp prev = std::move(ctx.stm_result); // Save the end of statements chain
-
-                        SetStmt(nullptr); // begin a new chain of statements
-                        while(!scan.eof() && longstatement.parse(scan)) {}
-
-                        ExitSubFuncScope(subname, std::move(ctx.stm_result));
-
-                        if(!tk(endtoken).parse(scan))
-                        {
-                            // Check if there is another type of end-token instead.
-                            if(!(tk(ENDSUB) | tk(ENDFUNCTION) | tk(ENDDEF)).expected().parse(scan))
-                                break;
-                            dprintf(dp_warnings, "Warning: Expected: %s\n", GetTokenName(endtoken).c_str());
-                        }
-
-                        // Reset the statement context from earlier.
-                        // Note that we did not add any new statements to the chain.
-                        SetStmt( std::move(prev), nullptr );
-                    }
-                    return true;
-                }
-
-                /* Note: TYPE cannot exist in SUBs.
-                 * However, Quickbasic allows them inside control structures.
-                 * But they are unconditional.
-                 */
-                case TYPE:
-                {
-                    if(in_sub)
-                        throw InvalidateAction("TYPE not allowed in SUB/FUNCTION/DEF");
-
-                    LambdaExpectToken(IDENTIFIER, break);
-                    const std::string utypename = scan.GetInfo().str;
-
-                    if(HasTypeSuffix(utypename))
-                        throw InvalidateAction("TYPE name cannot have a type suffix");
-
-                    UtypeP utype = std::make_shared<UserType>();
-
-                    LambdaExpectToken(CRLF, break);
-                    while(!scan.eof())
-                    {
-                        // empty line is ok in typedef
-                        if(tk(CRLF).parse(scan)) continue;
-
-                        if(!tk(IDENTIFIER).parse(scan)) break;
-
-                        while(!scan.eof())
-                        {
-                            const std::string membername = scan.GetInfo().str;
-                            if(HasTypeSuffix(membername))
-                                throw InvalidateAction("TYPE member cannot have a type suffix");
-
-                            LambdaExpectToken(AS, return false);
-                            LambdaExpectSubRule((type), return false);
-
-                            if(!utype->DeclareMember(membername, ctx.typ_result))
-                                throw InvalidateAction("Duplicate definition");
-
-                            if(!tk(COMMA).parse(scan)) break;
-
-                            LambdaExpectToken(IDENTIFIER, break);
-                        }
-                        LambdaExpectToken(CRLF, break);
-                    }
-                    LambdaExpectToken(ENDTYPE, break);
-
-                    if(!DefineUserType(utypename, utype))
-                    {
-                        throw InvalidateAction("Duplicate definition");
-                    }
-
-                    return true;
-                }
-
-                default: break;
-            }
-            return false;
-        })
-      | simplestatement
-      | shortif
-     ) >> LambdaParser([this] (scanner_t& scan) -> bool
-          {
-              if(scan.eof()) throw InvalidateAction("File must end in a newline");
-              LambdaExpectSubRule((separator), return false);
-              return true;
-          });
-
-    shortif = LambdaTokParser(
-        [this] (QBtoken tok, scanner_t& scan) -> bool
+    rule_t shortif = LambdaTokParser([this] (QBtoken tok, scanner_t& scan) -> bool
         {
             if(tok != IF) return false;
 
@@ -1318,7 +559,7 @@ public:
 
             std::unique_ptr<stmt_if> if_stmt(new stmt_if(scan.GetLoc(), std::move(ctx.exp_result)));
 
-            LambdaExpectToken(THEN, return false);
+            LambdaExpectToken(THEN, return true);
 
             stmtp prev = std::move(ctx.stm_result); // Save the end of statements chain
             bool got_else = false, got_stmt = false;
@@ -1364,63 +605,7 @@ public:
             return true;
         }, "IF clause");
 
-    colonchars_shortstatements_and_colonchar =
-        LambdaParser(
-        [this] (scanner_t& scan) -> bool
-        {
-            SetStmt(nullptr); // begin a new chain of statements
-            LambdaExpectToken(COLONCHAR, return false);
-            bool got_colonchar = true;
-            iterator_t it = scan.pos();
-            while(!scan.eof())
-            {
-                if(tk(COLONCHAR).parse(scan))
-                {
-                    it = scan.pos();
-                    got_colonchar = true;
-                    continue;
-                }
-                if(!got_colonchar) break;
-                if(!shortstatement.parse(scan)) break;
-                got_colonchar=false;
-            }
-            if(got_colonchar) return true;
-            scan.revert(it);
-            return false;
-        }, "statements");
-
-    /* shortstatement does not include trailing COLONCHARs. */
-    shortstatement =
-        /* statements that can be included between online THEN and ELSE */
-        /* Does not include shortif. */
-        simplestatement
-    |   LambdaTokParser(
-        [&] (QBtoken tok, scanner_t& scan) -> bool
-        {
-            switch(tok)
-            {
-                case FOR:
-                    return parse_for(scan, true);
-
-                case SELECT:
-                    return parse_select(scan, true);
-
-                 /* do while ... loop
-                    do until ... loop
-                    do ... loop
-                    do ... loop while
-                    do ... loop until */
-                case DO:
-                case WHILE:
-                    return parse_doloop(scan, true, tok);
-
-                default: break;
-            }
-            return false;
-        }, "statement");
-
-    casematch = LambdaParser(
-        [&] (scanner_t& scan) -> bool
+    rule_t casematch = LambdaParser([this] (scanner_t& scan) -> bool
         {
             exprp prev;
             for(;;)
@@ -1465,16 +650,16 @@ public:
                             case LESSOREQUAL:   comptok = GREATERTHAN; break;
                             case GREATEROREQUAL:comptok = LESSTHAN; break;
                         }
-                    LambdaExpectAnyExpr((expr), return false);
+                    LambdaExpectAnyExpr((expr), goto expr_missing);
                     SetExpr( exprp(new expr_caseis(comptok, std::move(ctx.exp_result))) );
                 }
                 else
                 {
-                    LambdaExpectAnyExpr((expr), return false);
+                    LambdaExpectAnyExpr((expr), goto expr_missing);
                     exprp e = std::move(ctx.exp_result);
                     if(tk(TO).parse(scan))
                     {
-                        LambdaExpectAnyExpr((expr), return false);
+                        LambdaExpectAnyExpr((expr), goto expr_missing);
                         SetExpr( exprp(new expr_caserange( std::move(e), std::move(ctx.exp_result))) );
                     }
                     else
@@ -1482,6 +667,8 @@ public:
                 }
                 if(prev)
                     SetExpr( exprp( new expr_caseor( std::move(prev), std::move(ctx.exp_result) ) ) );
+
+            expr_missing:;
                 if(!tk(COMMA).parse(scan)) break;
 
                 prev = std::move(ctx.exp_result);
@@ -1489,10 +676,10 @@ public:
             return true;
         }, "case option list");
 
-    simplestatement =
+    rule_t simplestatement =
         LambdaTokParser
         (
-            [&] (QBtoken tok, scanner_t& scan) -> bool
+            [this] (QBtoken tok, scanner_t& scan) -> bool
             {
                 const char* pattern = nullptr;
 
@@ -1521,10 +708,10 @@ public:
 
                     case LET:
                     {
-                        LambdaExpectSubRule((var_target), break);
+                        LambdaExpectSubRule((var_target), return true);
                         exprp target = std::move(ctx.exp_result);
-                        LambdaExpectToken(EQUALS, break);
-                        LambdaExpectSubRule((expr),break);
+                        LambdaExpectToken(EQUALS,   return true);
+                        LambdaExpectSubRule((expr), return true);
                         SetStmt( stmtp(new stmt_let(lexloc, std::move(target), std::move(ctx.exp_result) )) );
                         return true;
                     }
@@ -1532,17 +719,18 @@ public:
                     /* explicit sub call */
                     case CALL:
                     {
-                        LambdaExpectToken(IDENTIFIER, break);
+                        LambdaExpectToken(IDENTIFIER, return true);
                         // TODO: check namespace
                         const std::string subname = scan.GetInfo().str;
                         std::vector<exprp> params;
                         if(tk(OPENPARENS).parse(scan))
                         {
                             do {
-                                LambdaExpectSubRule((func_param), return false);
+                                LambdaExpectSubRule((func_param), goto call_expr_missing);
                                 params.emplace_back( std::move(ctx.exp_result) );
+                            call_expr_missing:;
                             } while(tk(COMMA).parse(scan));
-                            LambdaExpectToken(CLOSEPARENS, break);
+                            LambdaExpectToken(CLOSEPARENS, );
                         }
                         SetStmt( stmtp(new stmt_subcall(lexloc, subname, std::move(params) )) );
                         return true;
@@ -1555,7 +743,7 @@ public:
                             throw InvalidateAction("SUB/FUNCTION/DEF not allowed in control statements");
 
 
-                        LambdaExpectToken(FNIDENTIFIER, break);
+                        LambdaExpectToken(FNIDENTIFIER, return true);
                         std::string subname = scan.GetInfo().str;
                         std::vector<SubRoutine::ParamSpec> params;
 
@@ -1572,7 +760,7 @@ public:
 
                                 if(tk(BYVAL).parse(scan)) { param.SetByval(); }
 
-                                LambdaExpectToken(IDENTIFIER, return false);
+                                LambdaExpectToken(IDENTIFIER, goto def_param_incomplete);
                                 param.name     = scan.GetInfo().str;
                                 param.is_array = false;
                                 param.was_modified = true; // assume worst
@@ -1584,24 +772,25 @@ public:
                                     {
                                         throw InvalidateAction("Invalid AS together with type suffix");
                                     }
-                                    LambdaExpectSubRule((type), return false);
+                                    LambdaExpectSubRule((type), return true);
                                     param.type = ctx.typ_result;
                                 }
                                 params.push_back(param);
+                            def_param_incomplete:;
                             } while(tk(COMMA).parse(scan));
-                            LambdaExpectToken(CLOSEPARENS, break);
+                            LambdaExpectToken(CLOSEPARENS, );
                         }
-                        LambdaExpectToken(EQUALS, break);
+                        LambdaExpectToken(EQUALS, );
 
                         const SubRoutine* sub = DefineSubFunc(false, subname, returntype, params);
-                        if(!sub) throw InvalidateAction("Duplicate definition");
+                        if(!sub) throw InvalidateAction("Duplicate definition of "+subname);
 
                         /* For DEFs, ALL variables are SHARED even if not declared SHARED */
                         EnterSubFuncScope(subname, true);
 
                         const block_setting<const SubRoutine*> block_marker(in_sub, sub);
 
-                        LambdaExpectSubRule((expr),break);
+                        LambdaExpectSubRule((expr), return true);
 
                         // The sub contains just one statement.
                         ExitSubFuncScope(subname,
@@ -1618,19 +807,22 @@ public:
                     case CONST:
                     {
                         do {
-                            LambdaExpectToken(IDENTIFIER, break);
+                            LambdaExpectToken(IDENTIFIER, );
                             std::string id = scan.GetInfo().str;
-                            LambdaExpectToken(EQUALS, break);
-                            LambdaExpectSubRule((expr), break);
+                            LambdaExpectToken(EQUALS, );
+                            LambdaExpectSubRule((expr), );
 
-                            OptimizeExprp(ctx.exp_result);
-                            if(!ctx.exp_result->is_const())
+                            if(!id.empty() && ctx.exp_result)
                             {
-                                throw InvalidateAction("Expression is not constant");
+                                OptimizeExprp(ctx.exp_result);
+                                if(!ctx.exp_result->is_const())
+                                {
+                                    throw InvalidateAction("Expression is not constant");
+                                }
+                                int r = DefineConstant(id, std::move(ctx.exp_result));
+                                if(r == -1) throw InvalidateAction("Type mismatch");
+                                if(r == 0) throw InvalidateAction("Duplicate definition of "+id);
                             }
-                            int r = DefineConstant(id, std::move(ctx.exp_result));
-                            if(r == -1) throw InvalidateAction("Type mismatch");
-                            if(r == 0) throw InvalidateAction("Duplicate definition");
                         } while( tk(COMMA).parse(scan) );
                         return true;
                     }
@@ -1642,12 +834,12 @@ public:
                      */
                     case OPTION:
                     {
-                        LambdaExpectToken(BASE, break);
+                        LambdaExpectToken(BASE, return true);
 
                         if(in_sub)
                             throw InvalidateAction("OPTION BASE not allowed in SUB/FUNCTION/DEF");
 
-                        LambdaExpectToken(NUMBER, return false);
+                        LambdaExpectToken(NUMBER, return true);
                         if(scan.GetInfo().number != 0.0
                         && scan.GetInfo().number != 1.0)
                         {
@@ -1684,22 +876,22 @@ public:
                             throw InvalidateAction("SHARED invalid outside SUB/FUNCTION");
 
                         do {
-                            LambdaExpectToken(IDENTIFIER, return false);
+                            LambdaExpectToken(IDENTIFIER, );
                             std::string gotvar   = scan.GetInfo().str;
                             bool        is_array = false;
                             TypeP       type;
                             if(tk(OPENPARENS).parse(scan))
                             {
-                                LambdaExpectToken(CLOSEPARENS, return false);
+                                LambdaExpectToken(CLOSEPARENS, );
                                 is_array = true;
                             }
                             if(tk(AS).parse(scan))
                             {
-                                LambdaExpectSubRule((this->type), return false);
+                                LambdaExpectSubRule((this->type), );
                                 type = ctx.typ_result;
                             }
-
-                            SubScopeImportSharedVariable(BasUCASE(gotvar), type, is_array);
+                            if(!gotvar.empty())
+                                SubScopeImportSharedVariable(BasUCASE(gotvar), type, is_array);
                         } while( tk(COMMA).parse(scan) );
                         return true;
 
@@ -1721,9 +913,9 @@ public:
                     /* data commands */
                     case READ:
                         do {
-                            LambdaExpectSubRule((var_target), return false);
-
+                            LambdaExpectSubRule((var_target), goto read_failure);
                             SetStmt( stmtp(new stmt_read(lexloc, std::move(ctx.exp_result))) );
+                        read_failure:;
                         } while(tk(COMMA).parse(scan));
                         return true;
 
@@ -1772,42 +964,51 @@ public:
                          */
 
                         do {
-                            LambdaExpectToken(IDENTIFIER, return false);
-                            std::string varname = scan.GetInfo().str;
+                            std::string varname;
+                            LambdaExpectToken(IDENTIFIER, goto dim_fail_ident);
+
+                            varname = scan.GetInfo().str;
+                        dim_fail_ident:;
                             std::vector<std::pair<exprp,exprp> > dim_exprs;
 
                             if(tk(OPENPARENS).parse(scan))
                             {
                                 /* FIXME/TODO: Should also support mere () for STATIC */
                                 do {
-                                    LambdaExpectNumExpr((expr), return false);
-                                    exprp first;
-                                    exprp second = std::move(ctx.exp_result);
+                                    exprp first, second;
+
+                                    LambdaExpectNumExpr((expr), goto dim_fail_second);
+
+                                    second = std::move(ctx.exp_result);
+                                dim_fail_second:;
                                     if(tk(TO).parse(scan))
                                     {
                                         first = std::move(second);
-                                        LambdaExpectNumExpr((expr), return false);
+                                        LambdaExpectNumExpr((expr), goto dim_fail_second_again);
                                         second = std::move(ctx.exp_result);
+                                dim_fail_second_again:;
                                     }
                                     if(!first)
                                         first.reset( new expr_number((long)option_base, TypeInt) );
 
                                     dim_exprs.emplace_back(std::move(first), std::move(second));
                                 } while(tk(COMMA).parse(scan));
-                                LambdaExpectToken(CLOSEPARENS, return false);
+                                LambdaExpectToken(CLOSEPARENS, );
                             }
 
                             TypeP type;
 
                             if(tk(AS).parse(scan))
                             {
-                                LambdaExpectSubRule((this->type), return false);
+                                LambdaExpectSubRule((this->type), goto dim_fail_expr);
                                 type = ctx.typ_result;
 #ifdef BINDING_DEBUG
                                 dprintf(dp_declare, "DIM AS type: %s\n",
                                     type ? type->Dump().c_str() : "NULL");
 #endif
                             }
+
+                            if(varname.empty()) goto dim_fail_expr;
 
                             if(!Do_Dim(lexloc, varname,
                                        std::move(dim_exprs),
@@ -1818,6 +1019,7 @@ public:
                             {
                                 throw InvalidateAction("Invalid function call");
                             }
+                        dim_fail_expr:;
                         } while(tk(COMMA).parse(scan));
                         return true;
                     }
@@ -1829,7 +1031,8 @@ public:
                          * For magic arrays, it delegates the work.
                          */
                         do {
-                            LambdaExpectToken(IDENTIFIER, return false);
+                            LambdaExpectToken(IDENTIFIER, goto erase_ident_missing);
+                          {
                             const std::string arrayname = scan.GetInfo().str;
                             VarContext c = FindVariableFromScope(arrayname, true);
                             if(!c.info)
@@ -1839,13 +1042,15 @@ public:
                             v->set_type(c.info->type);
                             v->setwholearray();
                             SetStmt( stmtp(new stmt_erase(lexloc, exprp(v))) );
+                          }
+                        erase_ident_missing:;
                         } while(tk(COMMA).parse(scan));
                         return true;
                     }
 
                     case OPEN:
                     {
-                        LambdaExpectStringExpr((expr),  return false );
+                        LambdaExpectStringExpr((expr),  return true );
                         exprp param1 = std::move(ctx.exp_result); /* 1:filename, 2:mode */
 
                         QBtoken mode = RANDOM;
@@ -1897,11 +1102,12 @@ public:
                             }
                             case AS:  break;  // it's syntax 1
                             case COMMA: break; // it's syntax 2
-                            default: return false;
+                            default:
+                                throw InvalidateAction("Expected FOR, ACCESS, SHARED, LOCK, AS or ','");
                         }
                         bool oldsyntax = access == 0;
 
-                        LambdaExpectSubRule((autofilenum), return false);
+                        LambdaExpectSubRule((autofilenum), return true);
                         exprp filenum = std::move(ctx.exp_result);
 
                         exprp reclen;
@@ -1921,22 +1127,25 @@ public:
                                 else throw InvalidateAction("Expected string expression, or \"O\", \"I\", \"R\", \"B\" or \"A\"");
                             }
 
-                            LambdaExpectToken(COMMA, return false);
+                            LambdaExpectToken(COMMA, return true);
 
-                            LambdaExpectStringExpr((expr),  return false );
+                            LambdaExpectStringExpr((expr),  goto open_filename_expr_missing2);
                             filename = std::move(ctx.exp_result);
+                        open_filename_expr_missing2:;
 
                             if(tk(COMMA).parse(scan))
                             {
-                                LambdaExpectNumExpr((expr),  return false );
+                                LambdaExpectNumExpr((expr),  goto open_reclen_expr_missing);
                                 reclen = std::move(ctx.exp_result);
+                            open_reclen_expr_missing:;
                             }
                         }
                         else if(tk(LEN).parse(scan))
                         {
-                            LambdaExpectToken(EQUALS, return false);
-                            LambdaExpectNumExpr((expr),  return false );
+                            LambdaExpectToken(EQUALS, );
+                            LambdaExpectNumExpr((expr),  goto open_len_expr_missing);
                             reclen = std::move(ctx.exp_result);
+                        open_len_expr_missing:;
                         }
 
                         // We now have:
@@ -1966,8 +1175,9 @@ public:
                         if(tok != LPRINT && tk(HASHSYM).parse(scan))
                         {
                             // A file number is allowed with PRINT and WRITE
-                            LambdaExpectSubRule((autofilenum), break);
-                            LambdaExpectToken(COMMA, break);
+                            ctx.exp_result.reset( nullptr );
+                            LambdaExpectSubRule((autofilenum), );
+                            LambdaExpectToken(COMMA, );
 
                             print_stmt->SetFile( std::move(ctx.exp_result) );
                         }
@@ -1975,8 +1185,9 @@ public:
                         bool was_using = false;
                         if(tok != WRITE && tk(USING).parse(scan))
                         {
+                            ctx.exp_result.reset( nullptr );
                             LambdaExpectStringExpr((expr), break);
-                            if(!(tk(SEMICOLON) | tk(COMMA)).expected().parse(scan)) break;
+                            (tk(SEMICOLON) | tk(COMMA)).expected().parse(scan);
                             was_using = true;
 
                             print_stmt->SetFormat( std::move(ctx.exp_result) );
@@ -2010,11 +1221,13 @@ public:
                             {
                                 if(tk(SPC).parse(scan))
                                 {
-                                    LambdaExpectToken(OPENPARENS, return false);
-                                    LambdaExpectNumExpr((expr), return false);
-                                    LambdaExpectToken(CLOSEPARENS, return false);
+                                    ctx.exp_result.reset( nullptr );
+                                    LambdaExpectToken(OPENPARENS, );
+                                    LambdaExpectNumExpr((expr), );
+                                    LambdaExpectToken(CLOSEPARENS, );
 
-                                    print_stmt->AppendSPCfunc( std::move(ctx.exp_result) );
+                                    if(ctx.exp_result)
+                                        print_stmt->AppendSPCfunc( std::move(ctx.exp_result) );
 
                                     need_delim = true;
                                     ends_bare  = true;
@@ -2022,11 +1235,13 @@ public:
                                 }
                                 if(tk(TAB).parse(scan))
                                 {
-                                    LambdaExpectToken(OPENPARENS, return false);
-                                    LambdaExpectNumExpr((expr), return false);
-                                    LambdaExpectToken(CLOSEPARENS, return false);
+                                    ctx.exp_result.reset( nullptr );
+                                    LambdaExpectToken(OPENPARENS, );
+                                    LambdaExpectNumExpr((expr),   );
+                                    LambdaExpectToken(CLOSEPARENS, );
 
-                                    print_stmt->AppendTABfunc( std::move(ctx.exp_result) );
+                                    if(ctx.exp_result)
+                                        print_stmt->AppendTABfunc( std::move(ctx.exp_result) );
 
                                     need_delim = true;
                                     ends_bare  = true;
@@ -2037,12 +1252,14 @@ public:
                             {
                                 print_stmt->AppendCommaCh();
                             }
-                            if(!(expr).parse(scan))
+
+                            // USING requires at least one arg.
+                            if(! ( (was_using && first) ? expr.expected().parse(scan)
+                                                        : expr.parse(scan) ) )
                             {
-                                // USING requires at least one arg.
-                                if(was_using && first) return false;
                                 break;
                             }
+
                             exprp param = std::move(ctx.exp_result);
 
                             if(tok == WRITE && param->is_string())
@@ -2086,7 +1303,7 @@ public:
                                             {
                                                 long long int i = n->get_i();
                                                 if(i < 0 || i > 255)
-                                                    throw InvalidateAction("Invalid parameter for CHR$");
+                                                    dprintf(dp_errors, "Error: Invalid parameter for CHR$");
                                                 param.reset( new expr_string( std::string( std::size_t(1), char(i) ) ) );
                                             }
                                         }
@@ -2116,8 +1333,9 @@ public:
                         if(is_line) input_stmt->SetLINEINPUT();
                         if(is_file)
                         {
-                            LambdaExpectSubRule((autofilenum), break);
-                            LambdaExpectToken(COMMA, break);
+                            ctx.exp_result.reset( nullptr );
+                            LambdaExpectSubRule((autofilenum), );
+                            LambdaExpectToken(COMMA, );
                             input_stmt->SetFile( std::move(ctx.exp_result) );
                         }
                         else
@@ -2130,20 +1348,23 @@ public:
                             {
                                 DoString(scan);
                                 input_stmt->SetPrompt( std::move(ctx.exp_result) );
-                                if(!(tk(SEMICOLON) | tk(COMMA)).expected().parse(scan))
-                                    break;
+                                (tk(SEMICOLON) | tk(COMMA)).expected().parse(scan);
                             }
                         }
                         if(is_line)
                         {
-                            LambdaExpectStringExpr((var_target), break);
-                            input_stmt->AppendTarget( std::move(ctx.exp_result) );
+                            ctx.exp_result.reset( nullptr );
+                            LambdaExpectStringExpr((var_target), );
+                            if(ctx.exp_result)
+                                input_stmt->AppendTarget( std::move(ctx.exp_result) );
                         }
                         else
                         {
                             do {
-                                LambdaExpectSubRule((var_target), return false);
-                                input_stmt->AppendTarget( std::move(ctx.exp_result) );
+                                ctx.exp_result.reset( nullptr );
+                                LambdaExpectSubRule((var_target), );
+                                if(ctx.exp_result)
+                                    input_stmt->AppendTarget( std::move(ctx.exp_result) );
                             } while(tk(COMMA).parse(scan));
                         }
                         SetStmt( std::move(input_stmt) );
@@ -2152,7 +1373,7 @@ public:
 
                     case ON:
                     {
-                        LambdaExpectNumExpr((expr), break);
+                        LambdaExpectNumExpr((expr), return true);
 
                         std::unique_ptr<stmt_select> select_stmt(new stmt_select(lexloc, std::move(ctx.exp_result)));
 
@@ -2165,13 +1386,16 @@ public:
                         {
                             lexloc = scan.GetLoc();
 
-                            LambdaExpectSubRule((anylabeltarget), break);
-                            exprp tg = std::move(ctx.exp_result);
-                            exprp ex ( new expr_caseis( EQUALS, exprp(new expr_number(value))) );
+                            ctx.exp_result.reset( nullptr );
+                            LambdaExpectSubRule((anylabeltarget), );
+                            if(ctx.exp_result)
+                            {
+                                exprp tg = std::move(ctx.exp_result);
+                                exprp ex ( new expr_caseis( EQUALS, exprp(new expr_number(value))) );
 
-                            select_stmt->cases.emplace_back(std::move(ex), stmtp(new stmt_labelref
-                                (lexloc, is_goto?GOTO:GOSUB, std::move(tg))));
-
+                                select_stmt->cases.emplace_back(std::move(ex), stmtp(new stmt_labelref
+                                    (lexloc, is_goto?GOTO:GOSUB, std::move(tg))));
+                            }
                             if(!tk(COMMA).parse(scan)) break;
                         }
 
@@ -2195,11 +1419,15 @@ public:
 
                         if(as_def.empty())
                         {
-                            LambdaExpectToken(AS,       return false);
-                            LambdaExpectSubRule((type), return false);
-                            as_def = TypeIntoTypeSuffix(*ctx.typ_result);
-                            if(as_def.empty())
-                                throw InvalidateAction("Type " + ctx.typ_result->Dump() + " cannot be used in _DEFINE");
+                            ctx.typ_result = ( nullptr );
+                            LambdaExpectToken(AS,       );
+                            LambdaExpectSubRule((type), );
+                            if(ctx.typ_result)
+                            {
+                                as_def = TypeIntoTypeSuffix(*ctx.typ_result);
+                                if(as_def.empty())
+                                    throw InvalidateAction("Type " + ctx.typ_result->Dump() + " cannot be used in _DEFINE");
+                            }
                         }
                         SetDefVarType(charlist, as_def);
                         return true;
@@ -2208,15 +1436,14 @@ public:
                 return false;
             }
         )
-
     |   /* Assign statements without "LET" */
-        LambdaParser([&] (scanner_t& scan) -> bool
+        LambdaParser([this] (scanner_t& scan) -> bool
         {
             if(!(var_target).parse(scan)) return false;
             LexLocation lexloc = scan.GetLoc();
             exprp target = std::move(ctx.exp_result);
             if(!tk(EQUALS).parse(scan)) return false;
-            LambdaExpectSubRule((expr), return false);
+            LambdaExpectSubRule((expr), return true);
             exprp source = std::move(ctx.exp_result);
 
             /* TODO: Check type more carefully */
@@ -2235,7 +1462,7 @@ public:
             return true;
         })
     |   /* SUB call without "CALL" */
-        LambdaParser([&] (scanner_t& scan) -> bool
+        LambdaParser([this] (scanner_t& scan) -> bool
         {
             LexLocation lexloc = scan.GetLoc();
             if(!tk(IDENTIFIER).parse(scan)) return false;
@@ -2244,44 +1471,145 @@ public:
             // TODO: check namespace
 
             std::vector<exprp> params;
-            if((func_param).parse(scan))
-                for(;;)
-                {
+            bool expected = false;
+            do {
+                ctx.exp_result.reset( nullptr );
+
+                if(expected)
+                    func_param.expected().parse(scan);
+                else
+                    if(!func_param.parse(scan)) break;
+
+                if(ctx.exp_result)
                     params.emplace_back( std::move(ctx.exp_result) );
-                    if(!tk(COMMA).parse(scan)) break;
-                    LambdaExpectSubRule((func_param), return false);
-                }
+
+                expected = true;
+            } while(tk(COMMA).parse(scan));
             SetStmt(stmtp(new stmt_subcall(lexloc, subname, std::move(params))));
             return true;
         });
 
-    func_param = LambdaParser(
-        [&] (scanner_t& scan) -> bool
+    /**** LVAL */
+    rule_t var_target = LambdaParser([this] (scanner_t& scan) -> bool
         {
-            iterator_t it = scan.pos();
-            if(tk(IDENTIFIER).parse(scan))
-            {
-                const std::string arrayname = scan.GetInfo().str;
-                if(tk(OPENPARENS).parse(scan)
-                && tk(CLOSEPARENS).parse(scan))
+            /* It cannot be a CONST (parse error)
+             * It cannot be a FUNCTIONNAME (fail rule without error)
+             *   However, it can be the name of current function,
+             *   or the name of current DEF.
+             */
+            bool res = this->ParseVarDef(scan,
+                // handle_const
+                [&] (expr_var&&, exprp&& ) -> bool
                 {
-                    // Magic array!
-                    VarContext c = FindVariableFromScope(arrayname, true);
-                    if(!c.info)
-                        throw InvalidateAction("Array not defined");
-                    expr_var* v = new expr_var(arrayname);
-                    v->set_type(c.info->type);
-                    v->setwholearray();
-                    SetExpr( exprp(v) );
+                    throw InvalidateAction("Invalid use of a CONST");
+                },
+                // handle_sub
+                [&] (expr_var&& var, const SubRoutine& s, bool params) -> bool
+                {
+                    if(!s.returntype)
+                    {
+#ifdef BINDING_DEBUG
+                        //dprintf(dp_declare, "Sub call?");
+#endif
+                        return false; // It may be a sub call instead!
+                    }
+
+                    const std::string name = var.getname();
+                    const std::string basename = BasUCASE(StripTypeSuffix(name));
+
+                    if(params || basename != GetCurrentSubBaseName())
+                    {
+                        throw InvalidateAction("Invalid function call syntax");
+                    }
+
+                    SetExpr( exprp(new expr_returnvalueholder(name)) );
+#ifdef BINDING_DEBUG
+                    //fprintf(stderr, "retval \n");
+#endif
                     return true;
                 }
-            }
-            scan.revert(it);
-            return (expr).parse(scan);
-        }, "SUB/FUNCTION parameter");
+            );
+            if(!res) return false;
 
-    expr = LambdaParser(
-        [&] (scanner_t& scan) -> bool
+
+            return true;
+        }, "lvalue");
+
+    rule_t autofilenum = LambdaParser([this] (scanner_t& scan) -> bool
+        {
+            if(tk(HASHSYM).parse(scan)) { /* good, though omission is not an error */ }
+            LambdaExpectNumExpr(expr, return false);
+            return true;
+        }, "file number");
+
+    rule_t ambiguous_id = LambdaParser([this] (scanner_t& scan) -> bool
+    {
+        iterator_t it = scan.pos();
+
+        /* This merely parses stuff, without context or type info */
+        std::unique_ptr<expr_var> root(nullptr);
+        expr_var* pivot = nullptr;
+
+        bool is_fn = false;
+
+        do {
+            if(tk(FNIDENTIFIER).parse(scan))
+            {
+                if(root)
+                    throw InvalidateAction("TYPEs cannot contain FN members");
+                is_fn = true;
+            }
+            else
+            {
+                if(!tk(IDENTIFIER).parse(scan)) goto Fail;
+                if(is_fn)
+                    throw InvalidateAction("FNs cannot contain TYPE elements");
+            }
+
+            std::string identifier = scan.GetInfo().str;
+
+            if(root)
+            {
+                if(HasTypeSuffix(identifier))
+                    throw InvalidateAction("TYPE member cannot have a type suffix");
+            }
+
+            std::unique_ptr<expr_var> v(new expr_var(identifier));
+
+            if(tk(OPENPARENS).parse(scan))
+            {
+                /* indexes */
+                do {
+                    LambdaExpectAnyExpr((func_param), goto Fail);
+                    v->addindex( std::move(ctx.exp_result) );
+                } while(tk(COMMA).parse(scan));
+
+                LambdaExpectToken(CLOSEPARENS, goto Fail);
+            }
+
+            if(!pivot)
+            {
+                root.reset(pivot = v.release());
+            }
+            else
+            {
+                /* It's a member. Therefore this whole construct
+                 * is a user type. User types cannot contain type suffixes.
+                 */
+                auto p = v.release();
+                pivot->addmember(p);
+                pivot = p;
+            }
+        } while(tk(PERIOD).parse(scan));
+
+        SetExpr( std::move(root) );
+        return true;
+    Fail:
+        scan.revert(it);
+        return false;
+    });
+
+    rule_t expr = LambdaParser([this] (scanner_t& scan) -> bool
         {
             struct ExprPrioItem
             {
@@ -2465,11 +1793,393 @@ public:
             return false;
         }, "expression");
 
-    expr_meat =
+    rule_t func_param = LambdaParser([this] (scanner_t& scan) -> bool
+        {
+            iterator_t it = scan.pos();
+            if(tk(IDENTIFIER).parse(scan))
+            {
+                const std::string arrayname = scan.GetInfo().str;
+                if(tk(OPENPARENS).parse(scan)
+                && tk(CLOSEPARENS).parse(scan))
+                {
+                    // Magic array!
+                    VarContext c = FindVariableFromScope(arrayname, true);
+                    if(!c.info)
+                        throw InvalidateAction("Array not defined");
+                    expr_var* v = new expr_var(arrayname);
+                    v->set_type(c.info->type);
+                    v->setwholearray();
+                    SetExpr( exprp(v) );
+                    return true;
+                }
+            }
+            scan.revert(it);
+            return (expr).parse(scan);
+        }, "SUB/FUNCTION parameter");
+
+    rule_t longstatement =
+        /* A label (that does not end in a newline/terminator) */
+        LambdaTokParser(
+        [this] (QBtoken tok, scanner_t& scan) -> bool
+        {
+            switch(tok)
+            {
+                /* a label statement */
+                /* must be checked before simplestatement */
+                case NUMBER:
+                    DoNumericLabelDef(scan); return true;
+                case IDENTIFIER:
+                    // Labels should only be recognized in the beginning of line
+                    // This conflicts with parameterless SUB calls
+                    if(!tk(COLONCHAR).parse(scan)) break;
+                    DoIdLabelDef(scan); return true;
+
+                // filler
+                case COLONCHAR: return true;
+                case CRLF: return true;
+
+                case metaDYNAMIC: SetMetaDynamic(); return true;
+                case metaSTATIC:  SetMetaStatic(); return true;
+                default:break;
+            }
+            return false;
+        })
+        /* Or, a statement (that must end in a newline/terminator) */
+    | ( LambdaTokParser(
+        [this] (QBtoken tok, scanner_t& scan) -> bool
+        {
+            switch(tok)
+            {
+                case IF:
+                {
+                    const block_setting<bool> block_marker(in_block, true);
+
+                    LambdaExpectNumExpr((expr), break);
+
+                    std::unique_ptr<stmt_if> if_stmt(new stmt_if(scan.GetLoc(), std::move(ctx.exp_result)));
+
+                    /* Use tk instead of tq, to enable shortif without problems */
+                    if(!tk(THEN).parse(scan)) break;
+                    if(!tk(CRLF).parse(scan)) break;
+
+                    // Now that we are definitely in longstatement context (we saw a CRLF),
+                    // we can begin using expected().
+
+                    stmtp prev = std::move(ctx.stm_result); // Save the end of statements chain
+
+                    SetStmt(nullptr); // begin a new chain of statements
+                    while(!scan.eof() && longstatement.parse(scan)) {}
+                    if_stmt->thenp = std::move(ctx.stm_result);
+
+                    while(tk(ELSEIF).parse(scan))
+                    {
+                        LambdaExpectNumExpr((expr), );
+                        exprp ex = std::move(ctx.exp_result);
+
+                        LambdaExpectToken(THEN, );
+
+                        SetStmt(nullptr); // begin a new chain of statements
+                        while(!scan.eof() && longstatement.parse(scan)) {}
+
+                        if(ex)
+                            if_stmt->elseifp.emplace_back( std::move(ex), std::move(ctx.stm_result) );
+                    }
+                    if(tk(ELSE).parse(scan))
+                    {
+                        SetStmt(nullptr); // begin a new chain of statements
+                        while(!scan.eof() && longstatement.parse(scan)) {}
+                        if_stmt->elsep = std::move(ctx.stm_result);
+                    }
+                    SetStmt( std::move(if_stmt), std::move(prev) );
+                    return tq(ENDIF).parse(scan);
+                }
+
+                case SELECT:
+                    return parse_select(scan, false);
+
+                case FOR:
+                    return parse_for(scan, false);
+
+                 /* do while ... loop
+                    do until ... loop
+                    do ... loop
+                    do ... loop while
+                    do ... loop until */
+                case DO:
+                case WHILE:
+                    return parse_doloop(scan, false, tok);
+
+                /* Note: SUBs cannot exist in SUBs. */
+                case SUB:
+                case FUNCTION:
+                case DEF:
+                case DECLARE:
+                {
+                    bool is_declare = false;
+                    if(tok == DECLARE)
+                    {
+                        is_declare = true;
+                        iterator_t it = scan.pos();
+                        tok = tk(SUB).parse(scan) ? SUB : FUNCTION;
+                        scan.revert(it);
+                        if(!(tk(SUB) | tk(FUNCTION)).expected().parse(scan)) return true;
+                    }
+
+#ifdef BINDING_DEBUG
+                    dprintf(dp_declare, "Declare sub/func/def...\n");
+#endif
+                    if(in_sub || in_block)
+                        throw InvalidateAction("SUB/FUNCTION/DEF/DECLARE not allowed in control statements");
+
+                    QBtoken endtoken = tok==SUB ? ENDSUB : ENDFUNCTION;
+
+                    if(tok == DEF)
+                    {
+                        LambdaExpectToken(FNIDENTIFIER, return true);
+                        endtoken = ENDDEF;
+                    }
+                    else
+                    {
+                        LambdaExpectToken(IDENTIFIER, return true);
+                    }
+                    std::string subname = scan.GetInfo().str;
+                    std::vector<SubRoutine::ParamSpec> params;
+                    bool is_cdecl = false;
+                    bool is_static = false;
+                    std::string alias;
+
+                    if((tok == SUB) && HasTypeSuffix(subname))
+                        throw InvalidateAction("Invalid SUB name");
+
+                    if(  (is_declare ? tq(OPENPARENS).parse(scan)
+                                      : tk(OPENPARENS).parse(scan) )
+                    && !tk(CLOSEPARENS).parse(scan)) /* optional, but mandatory for DECLAREs */
+                    {
+                        do {
+                            SubRoutine::ParamSpec param;
+
+                            if(tk(BYVAL).parse(scan)) { param.SetByval(); }
+                            else if(tk(SEG).parse(scan)) { param.SetSeg(); }
+
+                            LambdaExpectToken(IDENTIFIER, goto sub_param_identifier_missing);
+
+                            param.name     = scan.GetInfo().str;
+                        sub_param_identifier_missing:;
+                            param.is_array = false;
+                            param.was_modified = true; // assume worst
+                            if(tk(OPENPARENS).parse(scan))
+                            {
+                                LambdaExpectToken(CLOSEPARENS, );
+                                param.is_array = true;
+                            }
+
+                            param.type = CreateTypeTemplate(param.name);
+                            if(tk(AS).parse(scan))
+                            {
+                                if(HasTypeSuffix(param.name))
+                                {
+                                    throw InvalidateAction("Invalid AS together with type suffix");
+                                }
+                                if(tk(ANY).parse(scan))
+                                {
+                                    if(!is_declare || !param.is_array)
+                                        throw InvalidateAction("AS ANY is only valid with arrays in DECLARE");
+                                    param.type = nullptr;
+                                }
+                                else
+                                {
+                                    ctx.typ_result = ( nullptr );
+                                    LambdaExpectSubRule((type), );
+                                    param.type = ctx.typ_result;
+                                }
+                            }
+                            if(param.type && param.is_array)
+                            {
+                                param.type->arraytype = TypeInfo::ParamArray;
+                            }
+                            if(!param.name.empty())
+                                params.emplace_back( std::move(param) );
+                        } while(tk(COMMA).parse(scan));
+                        LambdaExpectToken(CLOSEPARENS, );
+                    }
+
+                    if(!is_declare && tk(STATIC).parse(scan)) // optional
+                    {
+                        if(tok == DEF)
+                            throw InvalidateAction("DEFs cannot be 'STATIC'");
+                        else
+                            is_static = true;
+                    }
+
+                    if(is_declare)
+                    {
+                        if(tk(CDECL).parse(scan)) { is_cdecl = true;  }
+                        if(tk(ALIAS).parse(scan))
+                        {
+                            LambdaExpectToken(STRINGCONST, goto sub_alias_missing);
+                            alias = scan.GetInfo().str;
+                        sub_alias_missing:;
+                        }
+                    }
+
+                    iterator_t it = scan.pos();
+
+                    if(tok == DEF)
+                    {
+                        if(!tk(CRLF).parse(scan)) return false; // no harm, try an oneliner format later.
+                    }
+                    else
+                    {
+                        if(tq(CRLF).parse(scan)) // Expect CRLF here.
+                        {
+                            if(is_declare)
+                            {
+                                // Revert the CRLF so that subrule "separator"
+                                // will match properly.
+                                scan.revert(it);
+                            }
+                        }
+                    }
+
+                    TypeP returntype;
+                    if(tok == FUNCTION || tok == DEF)
+                        returntype = CreateTypeTemplate(subname);
+
+                    auto sub = DefineSubFunc(is_declare, subname, returntype, params, is_static, is_cdecl, alias);
+                    if(!sub)
+                        throw InvalidateAction("Duplicate definition of "+subname);
+
+                    if(!is_declare)
+                    {
+                        /* For DEFs, ALL variables are SHARED even if not declared SHARED */
+                        EnterSubFuncScope(subname, tok == DEF);
+
+                        const block_setting<const SubRoutine*> block_marker(in_sub, sub);
+
+                        stmtp prev = std::move(ctx.stm_result); // Save the end of statements chain
+
+                        SetStmt(nullptr); // begin a new chain of statements
+                        while(!scan.eof() && longstatement.parse(scan)) {}
+
+                        ExitSubFuncScope(subname, std::move(ctx.stm_result));
+
+                        if(!tk(endtoken).parse(scan))
+                        {
+                            // Check if there is another type of end-token instead.
+                            if((tk(ENDSUB) | tk(ENDFUNCTION) | tk(ENDDEF)).expected().parse(scan))
+                            {
+                                dprintf(dp_warnings, "Warning: Expected: %s\n", GetTokenName(endtoken).c_str());
+                            }
+                        }
+
+                        // Reset the statement context from earlier.
+                        // Note that we did not add any new statements to the chain.
+                        SetStmt( std::move(prev), nullptr );
+                    }
+                    return true;
+                }
+
+                /* Note: TYPE cannot exist in SUBs.
+                 * However, Quickbasic allows them inside control structures.
+                 * But they are unconditional.
+                 */
+                case TYPE:
+                {
+                    if(in_sub)
+                        throw InvalidateAction("TYPE not allowed in SUB/FUNCTION/DEF");
+
+                    LambdaExpectToken(IDENTIFIER, return true);
+                    const std::string utypename = scan.GetInfo().str;
+
+                    if(HasTypeSuffix(utypename))
+                        throw InvalidateAction("TYPE name cannot have a type suffix");
+
+                    UtypeP utype = std::make_shared<UserType>();
+
+                    LambdaExpectToken(CRLF, break);
+                    while(!scan.eof())
+                    {
+                        // empty line is ok in typedef
+                        if(tk(CRLF).parse(scan)) continue;
+
+                        if(!tk(IDENTIFIER).parse(scan)) break;
+
+                        while(!scan.eof())
+                        {
+                            const std::string membername = scan.GetInfo().str;
+                            if(HasTypeSuffix(membername))
+                                throw InvalidateAction("TYPE member cannot have a type suffix");
+
+                            LambdaExpectToken(AS, break);
+                            LambdaExpectSubRule((type), break);
+
+                            if(!utype->DeclareMember(membername, ctx.typ_result))
+                                throw InvalidateAction("Duplicate definition of "+membername);
+
+                            if(!tk(COMMA).parse(scan)) break;
+
+                            LambdaExpectToken(IDENTIFIER, break);
+                        }
+                        LambdaExpectToken(CRLF, break);
+                    }
+                    LambdaExpectToken(ENDTYPE, return true);
+
+                    if(!DefineUserType(utypename, utype))
+                    {
+                        throw InvalidateAction("Duplicate definition of "+utypename);
+                    }
+
+                    return true;
+                }
+
+                default: break;
+            }
+            return false;
+        })
+      | simplestatement
+      | shortif
+     ) >> LambdaParser([this] (scanner_t& scan) -> bool
+          {
+              if(scan.eof()) throw InvalidateAction("File must end in a newline");
+              LambdaExpectSubRule((separator), return false);
+              return true;
+          });
+
+    rule_t shortstatement =
+        /* statements that can be included between online THEN and ELSE */
+        /* Does not include shortif. Does not include trailing COLONCHARs. */
+        simplestatement
+    |   LambdaTokParser(
+        [this] (QBtoken tok, scanner_t& scan) -> bool
+        {
+            switch(tok)
+            {
+                case FOR:
+                    return parse_for(scan, true);
+
+                case SELECT:
+                    return parse_select(scan, true);
+
+                 /* do while ... loop
+                    do until ... loop
+                    do ... loop
+                    do ... loop while
+                    do ... loop until */
+                case DO:
+                case WHILE:
+                    return parse_doloop(scan, true, tok);
+
+                default: break;
+            }
+            return false;
+        }, "statement");
+
+
+    rule_t expr_meat =
         OPENPARENS >> expr >> CLOSEPARENS
 
     |   LambdaTokParser(
-        [&] (QBtoken tok, scanner_t& scan) -> bool
+        [this] (QBtoken tok, scanner_t& scan) -> bool
         {
             const char* pattern = 0;
             /* LIBFUNCTIONS */
@@ -2498,8 +2208,8 @@ public:
                 case LBOUND:
                 case UBOUND:
                 {
-                    LambdaExpectToken('(', break);
-                    LambdaExpectToken(IDENTIFIER, break);
+                    LambdaExpectToken('(',        return true);
+                    LambdaExpectToken(IDENTIFIER, return true);
                     const std::string arrayname = scan.GetInfo().str;
                     VarContext c = FindVariableFromScope(arrayname, true);
                     if(!c.info)
@@ -2513,17 +2223,15 @@ public:
                     ctx.exp_result.reset( nullptr );
                     if(tk(COMMA).parse(scan))
                     {
-                        LambdaExpectNumExpr((expr), break);
+                        LambdaExpectNumExpr((expr), return true);
                     }
-                    LambdaExpectToken(CLOSEPARENS, break);
+                    LambdaExpectToken(CLOSEPARENS, );
                     SetExpr(exprp(new expr_lubound(tok, std::move(p1), std::move(ctx.exp_result))));
                     return true;
                 }
 
-                case NUMBER:
-                    { DoNumber(scan); return true; }
-                case STRINGCONST:
-                    { DoString(scan); return true; }
+                case NUMBER:      { DoNumber(scan); return true; }
+                case STRINGCONST: { DoString(scan); return true; }
             }
             return false;
         }, "a constant or a built-in function")
@@ -2559,86 +2267,403 @@ public:
         }
         , "rvalue");
 
-    ambiguous_id = LambdaParser([this] (scanner_t& scan) -> bool
+    std::function<bool(scanner_t&, bool)> parse_for = [this](scanner_t& scan, bool short_statement) -> bool
     {
-        iterator_t it = scan.pos();
+        const block_setting<bool> block_marker(in_block, true);
 
-        /* This merely parses stuff, without context or type info */
-        std::unique_ptr<expr_var> root(nullptr);
-        expr_var* pivot = nullptr;
-
-        bool is_fn = false;
-
-        do {
-            if(tk(FNIDENTIFIER).parse(scan))
+        if(!(this->ParseVarDef)(scan,
+            // handle_const
+            [&] (expr_var&&, exprp&& ) -> bool
             {
-                if(root)
-                    throw InvalidateAction("TYPEs cannot contain FN members");
-                is_fn = true;
-            }
-            else
+                throw InvalidateAction("Invalid use of a CONST");
+            },
+            // handle_sub
+            [&] (expr_var&&, const SubRoutine&, bool) -> bool
             {
-                if(!tk(IDENTIFIER).parse(scan)) goto Fail;
-                if(is_fn)
-                    throw InvalidateAction("FNs cannot contain TYPE elements");
+                throw InvalidateAction("Invalid use of a SUB name");
             }
+        )) return false;
 
-            std::string identifier = scan.GetInfo().str;
+        LambdaExpectToken(EQUALS, return true);
 
-            if(root)
-            {
-                if(HasTypeSuffix(identifier))
-                    throw InvalidateAction("TYPE member cannot have a type suffix");
-            }
+        exprp var  = std::move(ctx.exp_result);
 
-            std::unique_ptr<expr_var> v(new expr_var(identifier));
+        const expr_var& vardef = *dynamic_cast<const expr_var*>(var.get());
 
-            if(tk(OPENPARENS).parse(scan))
-            {
-                /* indexes */
-                do {
-                    LambdaExpectAnyExpr((func_param), goto Fail);
-                    v->addindex( std::move(ctx.exp_result) );
-                } while(tk(COMMA).parse(scan));
+        const std::string& loopvar = vardef.getname();
+        TypeP vartype = vardef.GetType();
+        if(!vartype) throw InvalidateAction("Duplicate definition");
+        if(!vartype->is_num()) throw InvalidateAction("Type mismatch");
+        if(vardef.isarray()) throw InvalidateAction("FOR loop variable cannot be an array member");
 
-                LambdaExpectToken(CLOSEPARENS, goto Fail);
-            }
+        LambdaExpectNumExpr((expr),  return true );
+        exprp begin = std::move(ctx.exp_result);
 
-            if(!pivot)
-            {
-                root.reset(pivot = v.release());
-            }
-            else
-            {
-                /* It's a member. Therefore this whole construct
-                 * is an user type. User types cannot contain type suffixes.
-                 */
-                auto p = v.release();
-                pivot->addmember(p);
-                pivot = p;
-            }
-        } while(tk(PERIOD).parse(scan));
+        LambdaExpectToken(TO, return true);
+        LambdaExpectNumExpr((expr),  return true );
+        std::unique_ptr<stmt_for> for_stmt(new stmt_for(scan.GetLoc(), std::move(var),
+                                                        std::move(begin), std::move(ctx.exp_result)) );
 
-        SetExpr( std::move(root) );
+        if(tk(STEP).parse(scan))
+        {
+            LambdaExpectNumExpr((expr),  return true );
+            for_stmt->step = std::move(ctx.exp_result);
+        }
+
+        stmtp prev = std::move(ctx.stm_result); // Save the end of statements chain
+
+        if(short_statement)
+        {
+            LambdaExpectSubRule((colonchars_shortstatements_and_colonchar), return false);
+        }
+        else
+        {
+            LambdaExpectSubRule((separator), return false);
+
+            SetStmt(nullptr); // begin a new chain of statements
+            while(!scan.eof() && longstatement.parse(scan)) {}
+        }
+
+        for_stmt->bodyp = std::move(ctx.stm_result);
+
+        LambdaExpectToken(NEXT, return true);
+
+        if(tk(IDENTIFIER).parse(scan))
+        {
+            std::string gotvar = scan.GetInfo().str;
+            if(gotvar != loopvar)
+                throw InvalidateAction
+                    ("NEXT without FOR (expected "+loopvar+", got "+gotvar+")");
+        }
+
+        SetStmt( std::move(for_stmt), std::move(prev) );
+
         return true;
-    Fail:
-        scan.revert(it);
-        return false;
-    });
+    };
 
-program.setname("program");
-separator.setname("separator");
-type.setname("type");
-longstatement.setname("longstatement");
-shortstatement.setname("shortstatement");
-shortif.setname("shortif");
-casematch.setname("casematch");
-simplestatement.setname("simplestatement");
-expr_meat.setname("expr_meat");
-var_target.setname("var_target");
-autofilenum.setname("autofilenum");
-ambiguous_id.setname("ambiguous_id");
-func_param.setname("func_param");
+    std::function<bool(scanner_t&, bool)> parse_select = [this](scanner_t& scan, bool short_statement) -> bool
+    {
+        const block_setting<bool> block_marker(in_block, true);
+
+        LambdaExpectToken(CASE, return false);
+
+        LambdaExpectAnyExpr((expr), return true);
+
+        std::unique_ptr<stmt_select> select_stmt(new stmt_select(scan.GetLoc(), std::move(ctx.exp_result)));
+
+        stmtp prev = std::move(ctx.stm_result); // Save the end of statements chain
+
+        LambdaExpectSubRule((separator), return true);
+        for(;;)
+        {
+            while(separator.parse(scan)) {}
+            if(!tk(CASE).parse(scan)) break;
+
+            LambdaExpectSubRule((casematch), break);
+            exprp cond = std::move(ctx.exp_result);
+
+            if(short_statement)
+            {
+                LambdaExpectSubRule((colonchars_shortstatements_and_colonchar), break);
+            }
+            else
+            {
+                LambdaExpectSubRule((separator), break);
+                SetStmt(nullptr); // begin a new chain of statements
+                while(!scan.eof() && longstatement.parse(scan)) {}
+            }
+
+            select_stmt->cases.emplace_back( std::move(cond), std::move(ctx.stm_result) );
+        }
+        SetStmt( std::move(select_stmt), std::move(prev) );
+        return tq(ENDSELECT).parse(scan);
+    };
+
+    std::function<bool(scanner_t&, bool, QBtoken)> parse_doloop = [this](scanner_t& scan, bool short_statement, QBtoken tok) -> bool
+    {
+        const block_setting<bool> block_marker(in_block, true);
+
+        bool has_starting_condition = false;
+        bool negated_condition      = false;
+
+        std::unique_ptr<stmt_doloop> doloop_stmt(new stmt_doloop(scan.GetLoc()));
+        if(tok == WHILE)
+        {
+            has_starting_condition = true;
+            doloop_stmt->DisableEXITDO();
+        }
+        else
+        {
+            if(tk(WHILE).parse(scan))
+                { has_starting_condition = true; }
+            else if(tk(UNTIL).parse(scan))
+                { has_starting_condition = negated_condition = true; }
+        }
+
+        if(has_starting_condition)
+        {
+            LambdaExpectNumExpr((expr), goto condition_missing1);
+            if(negated_condition)
+                ctx.exp_result.reset( new expr_unary(NOT, std::move(ctx.exp_result)) );
+            doloop_stmt->precondition = std::move(ctx.exp_result);
+          condition_missing1:;
+        }
+
+        stmtp prev = std::move(ctx.stm_result); // Save the end of statements chain
+
+        if(short_statement)
+        {
+            LambdaExpectSubRule((colonchars_shortstatements_and_colonchar), return true);
+        }
+        else
+        {
+            LambdaExpectSubRule((separator), );
+            SetStmt(nullptr); // begin a new chain of statements
+            while(!scan.eof() && longstatement.parse(scan)) {}
+        }
+
+        doloop_stmt->bodyp = std::move(ctx.stm_result);
+
+        LambdaExpectToken( tok==WHILE ? WEND : LOOP, return true );
+
+        if(tok != WHILE && !has_starting_condition)
+        {
+            bool has_ending_condition = false;
+            if(tk(WHILE).parse(scan))
+                { has_ending_condition = true; }
+            else if(tk(UNTIL).parse(scan))
+                { has_ending_condition = negated_condition = true; }
+
+            if(has_ending_condition)
+            {
+                LambdaExpectNumExpr((expr), break);
+                if(negated_condition)
+                    ctx.exp_result.reset( new expr_unary(NOT, std::move(ctx.exp_result)) );
+                doloop_stmt->postcondition = std::move(ctx.exp_result);
+            }
+        }
+
+        SetStmt( std::move(doloop_stmt) , std::move(prev) );
+        return true;
+    };
+
+    /* ParseVarDef:
+     *   bool handle_const(expr_var&& var, exprp&& c)
+     *      The returning will be delegated to handle_const,
+     *      if the expression happens to be a compile-time constant.
+     *      c is a pointer to expression containing the constant value.
+     *      The pointer can be moved, changed, etc.
+     *
+     *   bool handle_sub(expr_var&& var, const SubRoutine& s, bool params)
+     *      The returning will be delegated to handle_sub,
+     *      if it is determined that the expression is a sub-function call.
+     *      var = the expression that is actually a function call.
+     *      s   = the subfunction that we think var is actually invoking.
+     *      params = true if var includes "()".
+     *
+     *   During both of these calls, var may be stripped of its possessions,
+     *   but it will not be deallocated, and a pointer to it will not be stored anywhere.
+     */
+    bool ParseVarDef(scanner_t& scan,
+                     const std::function<bool(expr_var&&, exprp&&)>& handle_const,
+                     const std::function<bool(expr_var&&, const SubRoutine& s, bool params)>& handle_sub)
+    {
+        if(!ambiguous_id.parse(scan))
+        {
+            // fail quietly, because this rule is an alternative
+            return false;
+        }
+
+        /* If it has indexes, it can be ARRAY/FUNCTION/DEF name.
+         * If it has no indexes, it can be CONST/SCALAR/FUNCTIONNAME.
+         * If it has members, it was a user type.
+         */
+        expr_var* var = dynamic_cast<expr_var*> (&*ctx.exp_result);
+        if(!var) throw InvalidateAction("Invalid result from ambiguous_id");
+
+        const std::string name = var->getname();
+
+        bool is_static = in_sub && in_sub->is_static;
+
+        bool can_be_scalar = true;
+        bool can_be_array  = true;
+        bool can_be_funct  = true;
+        bool can_be_const  = true;
+
+        if(var->hasmember())
+        {
+            // If it has '.', it cannot be a CONST, a FUNCTION or a DEF.
+            // It can still be an array or a scalar.
+            can_be_const  = false;
+            can_be_funct  = false;
+        }
+
+        if(var->isarray())
+        {
+            // If it has '(', it cannot be a CONST or a scalar.
+            // It can still be an array, a FUNCTION call, or a DEF call.
+            can_be_const  = false;
+            can_be_scalar = false;
+            for(std::size_t b = var->numindexes(), a=0; a<b; ++a)
+            {
+                if(expr_var* v = dynamic_cast<expr_var*> (&* var->getindex(a)))
+                    if(v->iswholearray())
+                    {
+                        // "a()" is only valid in a function call.
+                        // It cannot be an array index.
+                        can_be_array = false;
+                    }
+            }
+        }
+        else
+        {
+            //can_be_array = false; -- it can still be an array!
+            // TODO: Explain how. Maybe the GET statement?
+        }
+
+        /* Create the relevant type of expression */
+
+#ifdef BINDING_DEBUG
+        dprintf(dp_declare, "%s may be: %s %s %s %s\n",
+            name.c_str(),
+            can_be_scalar ? "scalar" : "",
+            can_be_array  ? "array" : "",
+            can_be_funct  ? "funct" : "",
+            can_be_const  ? "const" : "");
+#endif
+        if(can_be_const)
+        {
+            // true = allocates a new expr.
+            class expr* c = FindConstant(name, true);
+            if(c) return handle_const( std::move(*var), exprp(c) );
+        }
+        if(can_be_funct)
+        {
+            const SubRoutine* s = FindSubFunc(name);
+            if(s) return handle_sub( std::move(*var), *s, var->isarray() );
+        }
+
+        TypeP got_var;
+        if(can_be_scalar)
+        {
+            VarContext c = FindVariableFromScope(name, false);
+            if(c.info && c.info->type)
+            {
+                got_var = c.info->type;
+            }
+            else
+            {
+                // Implicitly define. Can however only implicitly define standard types.
+                if(var->hasmember())
+                    throw InvalidateAction("Not defined as a user type (missing DIM?): " + name);
+                if(!var->isarray())
+                {
+                    got_var = ImplicitlyDefineScalar(name, is_static);
+#ifdef BINDING_DEBUG
+                    dprintf(dp_declare, "Tried to implicitly define scalar %s - %s\n",
+                        name.c_str(), got_var?"success":"fail");
+#endif
+                }
+            }
+        }
+        if(can_be_array && !got_var)
+        {
+            VarContext c = FindVariableFromScope(name, true);
+            if(c.info && c.info->type)
+            {
+                got_var = c.info->type;
+            }
+            else
+            {
+                // Implicitly define. Can however only implicitly define standard types.
+                if(var->hasmember())
+                    throw InvalidateAction("Not defined as a user type (missing DIM?): " + name);
+                if(var->isarray())
+                {
+                    got_var = ImplicitlyDefineArray(name,
+                                                    var->numindexes(),
+                                                    option_base, 10,
+                                                    is_static);
+#ifdef BINDING_DEBUG
+                    dprintf(dp_declare, "Tried to implicitly define array %s - %s\n",
+                        name.c_str(), got_var?"success":"fail");
+#endif
+                }
+            }
+        }
+        if(!got_var)
+        {
+            throw InvalidateAction("Duplicate definition?");
+        }
+
+        TypeP pivot_found   = std::make_shared<TypeInfo>(*got_var);
+        expr_var* pivot_var = var;
+
+        for(;;)
+        {
+    #ifdef BINDING_DEBUG
+            dprintf(dp_declare, "DeeperCheck: pivot(%s)=%s\n",
+                name.c_str(), pivot_found->Dump().c_str());
+    #endif
+            /* Check the members and number of array dimensions for match */
+            if(pivot_found->arraytype != TypeInfo::ParamArray)
+            {
+                if(pivot_var->numindexes() != pivot_found->dimensions.size())
+                    throw InvalidateAction("Array dimensions do not match");
+
+                // addressing an element, not the array
+                pivot_found->dimensions.clear();
+                pivot_found->arraytype = TypeInfo::NotArray;
+            }
+            else
+            {
+                // Parameter arrays are more complicated, because their
+                // dimensions are unknown
+                // Assume the dimensions were matching. Check runtime!
+                pivot_found->dimensions.clear();
+                pivot_found->arraytype = TypeInfo::NotArray;
+            }
+
+            if(!pivot_var->hasmember())
+                break;
+
+            if(!pivot_found->members)
+                throw InvalidateAction("Cannot pass a struct as rvalue");
+
+            expr_var& mem = pivot_var->getmember();
+            const std::string mem_name = mem.getname();
+
+            TypeP memtype = pivot_found->members->GetMember(mem_name);
+            if(!memtype) throw InvalidateAction("No such member variable");
+            mem.set_type(memtype);
+
+            pivot_found = memtype;
+            pivot_var   = &mem;
+        }
+
+        var->set_type(pivot_found);
+        // var is typecast pointer from ctx.exp_result.
+        // The actual pointer in ctx.exp_result is not modified.
+
+        return true;
+    }
+
+public:
+    QB_parser()
+    {
+        program.setname("program");
+        separator.setname("separator");
+        type.setname("type");
+        longstatement.setname("longstatement");
+        shortstatement.setname("shortstatement");
+        shortif.setname("shortif");
+        casematch.setname("casematch");
+        simplestatement.setname("simplestatement");
+        expr_meat.setname("expr_meat");
+        var_target.setname("var_target");
+        autofilenum.setname("autofilenum");
+        ambiguous_id.setname("ambiguous_id");
+        func_param.setname("func_param");
     }
 
     bool parse(scanner_t& scanner) const
@@ -2667,6 +2692,7 @@ func_param.setname("func_param");
 // ZK      STOP/OFF/ON                               (PLAY,TIMER)       param: 0/-1/1
 // ZL      B/BF                                      (LINE)             param: 1/2 [0]
 // ZO      GOTO                                      (ON ERROR)
+// ZA      AS                                        (FIELD)
 // ZP      XOR/PSET/PRESET/AND/OR, XOR being default (PSET/PRESET)      param: 0/1/2/3/4 [0]
 // ZS      SCREEN                                    (VIEW)
 // ZT      TO                                        (VIEW PRINT)
@@ -2868,6 +2894,10 @@ static bool ParseLibItem(QB_parser& parser, scanner_t& scan, QBtoken tok,
                         if(!tk(GOTO).parse(scan))
                             goto Zfail;
                         ++defs; break;
+                    case 'A': case 'a': // AS
+                        if(!tk(AS).parse(scan))
+                            goto Zfail;
+                        ++defs; break;
                 }
             }
         }
@@ -2932,7 +2962,7 @@ int main(int argc, char** argv)
     if(!scan.eof())
         yyerror("Incomplete parse\n", scan.pos().GetLoc());
 
-    Compile(&*ctx.stm_result, global_data);
+    Compile(std::cout, &*ctx.stm_result, global_data);
 
     return 0;
 }

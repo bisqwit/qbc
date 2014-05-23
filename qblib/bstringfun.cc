@@ -37,12 +37,12 @@ const BAS_STR B_FuncSTR_S(BAS_UINT  i) { return " " + std::to_string(i); }
 const BAS_STR B_FuncSTR_S(BAS_ULONG i) { return " " + std::to_string(i); }
 
 const BAS_STR B_FuncHEX_S(BAS_DBL d)   { return B_FuncHEX_S( (BAS_LNG) BasCLNG(d)); }
-const BAS_STR B_FuncHEX_S(BAS_BYTE i)  { std::stringstream s;  s << std::uppercase << std::hex << i; return s.str(); }
-const BAS_STR B_FuncHEX_S(BAS_INT  i)  { std::stringstream s;  s << std::uppercase << std::hex << i; return s.str(); }
-const BAS_STR B_FuncHEX_S(BAS_LNG  i)  { std::stringstream s;  s << std::uppercase << std::hex << i; return s.str(); }
-const BAS_STR B_FuncHEX_S(BAS_UBYTE i) { std::stringstream s;  s << std::uppercase << std::hex << i; return s.str(); }
-const BAS_STR B_FuncHEX_S(BAS_UINT  i) { std::stringstream s;  s << std::uppercase << std::hex << i; return s.str(); }
-const BAS_STR B_FuncHEX_S(BAS_ULONG i) { std::stringstream s;  s << std::uppercase << std::hex << i; return s.str(); }
+const BAS_STR B_FuncHEX_S(BAS_BYTE i)  { std::stringstream s;  s << std::uppercase << std::hex << (long)i; return s.str(); }
+const BAS_STR B_FuncHEX_S(BAS_INT  i)  { std::stringstream s;  s << std::uppercase << std::hex << (long)i; return s.str(); }
+const BAS_STR B_FuncHEX_S(BAS_LNG  i)  { std::stringstream s;  s << std::uppercase << std::hex << (long)i; return s.str(); }
+const BAS_STR B_FuncHEX_S(BAS_UBYTE i) { std::stringstream s;  s << std::uppercase << std::hex << (unsigned long)i; return s.str(); }
+const BAS_STR B_FuncHEX_S(BAS_UINT  i) { std::stringstream s;  s << std::uppercase << std::hex << (unsigned long)i; return s.str(); }
+const BAS_STR B_FuncHEX_S(BAS_ULONG i) { std::stringstream s;  s << std::uppercase << std::hex << (unsigned long)i; return s.str(); }
 
 
 BAS_INT B_FuncASC(const BAS_STR& s)

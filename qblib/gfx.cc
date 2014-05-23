@@ -302,17 +302,23 @@ void B_StmtLINE(bool step1, double x1,double y1,
     if(color==-1) color=CurScreen->GetFGC();
 
     if(fill==1)
+    {
         CurScreen->Rectangle(coord1.first,coord1.second,
                              coord2.first,coord2.second,
                              color,style);
+    }
     else if(fill==2)
+    {
         CurScreen->FilledRectangle(coord1.first,coord1.second,
                                    coord2.first,coord2.second,
                                    color);
+    }
     else
+    {
         CurScreen->Line(coord1.first,coord1.second,
                         coord2.first,coord2.second,
                         color,style);
+    }
 }
 
 void B_StmtCIRCLE(bool step, double x,double y, double radius, int color, double start, double end, double aspect)

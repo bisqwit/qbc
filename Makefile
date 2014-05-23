@@ -2,7 +2,7 @@ VERSION=0.6.0
 
 include Makefile.sets
 
-all: qb qblib/libqblib.so
+all: qb qblib/libqblib.so qblib/libqblib.a
 
 ARCHFILES=\
 	parser.cc \
@@ -105,6 +105,8 @@ LIB_LDLIBS += `sdl-config --libs` -lslang
 CXXFLAGS += -g
 CPPFLAGS += -std=c++11
 
+AR = ar
+
 OBJS = \
 	lexer.o parser.o expr.o binding.o stringfun.o \
 	tokens.o stmt.o basfun.o symtables.o compile.o \
@@ -140,6 +142,9 @@ qb: $(OBJS)
 
 qblib/libqblib.so: $(LIBOBJS)
 	$(CXX) -shared -o $@ $(LIBOBJS) $(LIB_LDLIBS) $(LDFLAGS)
+
+qblib/libqblib.a: $(LIBOBJS)
+	$(AR) -rc $@ $^
 
 lexer.cc: lexer.cc.re
 	re2c -b -c -d -o "$@".tmp "$<"

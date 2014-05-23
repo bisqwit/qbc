@@ -156,6 +156,7 @@ static const struct
     { "SEEK"       ,  SEEK },
     { "SEG"        ,  SEG },
     { "SELECT"     ,  SELECT },
+    { "SGN"        ,  SGN },
     { "SHARED"     ,  SHARED },
     { "SHELL"      ,  SHELL },
     { "SIN"        ,  SIN },
@@ -171,6 +172,7 @@ static const struct
     { "STRING"     ,  STRING },
     { "STRING$"    ,  STRING_S },
     { "SUB"        ,  SUB },
+    { "SWAP"       ,  SWAP },
     { "SYSTEM"     ,  SYSTEM },
     { "TAB"        ,  TAB },
     { "TAN"        ,  TAN },
@@ -197,6 +199,7 @@ static const struct
     { "XOR"        ,  XOR },
     { "_BIT"       ,  qb64BIT },
     { "_BYTE"      ,  qb64BYTE },
+    { "_DISPLAY"   ,  qb64DISPLAY },
     { "_DONTBLEND" ,  qb64DONTBLEND },
     { "_KEYDOWN"   ,  qb64KEYDOWN },
     { "_NEWIMAGE"  ,  qb64NEWIMAGE },
@@ -501,6 +504,7 @@ re2c:define:YYDEBUG  = "ctx.Debug";
 <INITIAL>"+"? '&H' hexdigit+ integertypesuffix? {
     //fprintf(stderr, "Hex integer: '%s'\n", yytext);
     auto s = ctx.Get(); const char* yytext = s.c_str();
+    yylval.had_sign = *yytext=='+';
     if(*yytext=='+') ++yytext;
     char*endp;
     yylval.number  = (strtoll(yytext+2,&endp,16));
@@ -512,6 +516,7 @@ re2c:define:YYDEBUG  = "ctx.Debug";
 <INITIAL>"+"? '&O' octdigit+ integertypesuffix? {
     //fprintf(stderr, "Octal integer: '%s'\n", yytext);
     auto s = ctx.Get(); const char* yytext = s.c_str();
+    yylval.had_sign = *yytext=='+';
     if(*yytext=='+') ++yytext;
     char*endp;
     yylval.number  = (strtoll(yytext+2,&endp,8));
@@ -523,6 +528,7 @@ re2c:define:YYDEBUG  = "ctx.Debug";
 <INITIAL>"+"? '&B' bindigit+ integertypesuffix? {
     //fprintf(stderr, "Binary integer: '%s'\n", yytext);
     auto s = ctx.Get(); const char* yytext = s.c_str();
+    yylval.had_sign = *yytext=='+';
     if(*yytext=='+') ++yytext;
     char*endp;
     yylval.number  = (strtoll(yytext+2,&endp,2));

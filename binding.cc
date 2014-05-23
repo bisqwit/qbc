@@ -308,6 +308,14 @@ const VarContextDef* ExplicitlyDefine_C(const std::string& name, TypeP type,
         param_index
     );
 #endif
+    if(was_implicit && param_index==-1) // param_index check should be unnecessary here
+    {
+        dprintf(dp_declare, "Warning: Implicitly declaring %s%s %s%s\n",
+            is_static ? "STATIC ":"",
+            type ? type->Dump().c_str() : "(null)",
+            name.c_str(),
+            is_shared ? " (SHARED)":"");
+    }
 
     bool is_array = type->is_array();
     if(FindVariableFromScope(name, is_array)) return 0;

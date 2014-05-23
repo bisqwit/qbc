@@ -1,5 +1,6 @@
 tokcase(MID_S,    "(V,N?,N)=S");
 tokcase(ASC,      "(V,N)=N"); // qb64 extension. Does MID$(s,index,1)=CHR$(value)
+tokcase(SWAP,     "V,V");
      /* system commands */
 tokcase(STOP,      "");
 tokcase(END,       "");
@@ -57,6 +58,7 @@ tokcase(WIDTH,    "S,N"
 tokcase(WINDOW,   "zs C-C"
                   "|");
 
+tokcase(qb64DISPLAY,   "");
 tokcase(qb64DONTBLEND, "n");
 
      /* event commands */
@@ -75,5 +77,5 @@ tokcase(RANDOMIZE, "N"
     /* file commands */
 tokcase(LSET, "V=S");
 tokcase(RSET, "V=S");
-tokcase(FIELD, "F,%NV");
+tokcase(FIELD, "F,%N ZA V");
 tokcase(CLOSE, "?%F");

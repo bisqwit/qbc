@@ -335,8 +335,10 @@ B_FIELD_Temp B_FIELD(B_FIELD_Temp&& info, unsigned width, std::string& stringvar
     std::size_t record_offset = info.second;
     if(record_offset + width > r.record_width) B_ERROR(50); // field overflow
 
-    stringvar.assign(width, ' ');
+    stringvar.assign(std::size_t(width), ' ');
     r.fields.emplace_back( FileDescriptor::Field{record_offset, width, &stringvar} );
+    /*fprintf(stderr, "Field: assigned (%p) %u(%s)\n",
+        &stringvar, (unsigned)stringvar.size(), stringvar.c_str());*/
 
     return { r, record_offset + width };
 }
@@ -346,6 +348,7 @@ B_FIELD_Temp B_FIELD_Init(BAS_INT filenumber)
     auto i = fdmap.find(filenumber);
     if(i == fdmap.end()) B_ERROR(52); // bad file number
     auto& r = *i->second;
+    //r.fields.clear();
 
     return { r, 0 };
 }
@@ -456,6 +459,10 @@ void B_StmtGET(BAS_INT filenumber, BAS_LNG recnumber)
 
     for(const auto& field: r.fields)
     {
+        /*fprintf(stderr, "Field offset %u, width %u, buffer is %u, target (%p) is %u(%s)\n",
+            (unsigned)field.offset, (unsigned)field.width,
+            (unsigned)buffer.size(), field.target, (unsigned)field.target->size(), field.target->c_str());*/
+
         assert(field.offset + field.width <= buffer.size());
         assert(field.width <= field.target->size());
         field.target->assign( &buffer[field.offset], field.width );
