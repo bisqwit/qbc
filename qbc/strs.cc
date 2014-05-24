@@ -1,0 +1,8 @@
+#include "types.hh"
+#include "error.hh"
+
+#include <sstream>
+
+const BAS_STR B_FuncSTR_S(BAS_DBL d)   { std::stringstream s;  s << ' ' << d; return s.str(); }
+const BAS_STR B_FuncSTR_S(BAS_LNG  i)  { return " " + std::to_string(i); }
+const BAS_STR B_FuncSTR_S(BAS_ULONG i) { return " " + std::to_string(i); }

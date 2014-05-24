@@ -209,14 +209,16 @@ public:
 
 class expr_userfun: public expr
 {
+    LexLocation lexloc; // FIXME: uninitialized
     std::string name;
     TypeP type;
     std::vector<exprp> params;
 public:
-    expr_userfun(const std::string& n) : name(n), type(), params() { }
-    expr_userfun(const std::string& n,
+    expr_userfun(const LexLocation& l, const std::string& n) : lexloc(l), name(n), type(), params() { }
+    expr_userfun(const LexLocation& l,
+                 const std::string& n,
                  TypeP t,
-                 std::vector<exprp>&& p) : name(n), type(t), params(std::move(p)) { }
+                 std::vector<exprp>&& p) : lexloc(l), name(n), type(t), params(std::move(p)) { }
 
     const std::string& getname() const { return name; }
 
@@ -235,35 +237,29 @@ public:
     virtual bool IsSameAs(const expr& ) const;
 };
 
-class expr_builtin_numeric: public expr
+class expr_builtin_function: public expr
 {
+protected:
     LexLocation lexloc;
     QBtoken token;
     std::vector<exprp> params;
     std::vector<bool> lvaluemap;
     std::string pattern;
 public:
-    expr_builtin_numeric(const LexLocation& l, QBtoken tok, const std::string& p="")
+    expr_builtin_function(const LexLocation& l, QBtoken tok, const std::string& p="")
         : lexloc(l), token(tok), params(), lvaluemap(), pattern(p) { }
-    expr_builtin_numeric(const LexLocation& l, QBtoken tok, exprp&& a)
+    expr_builtin_function(const LexLocation& l, QBtoken tok, exprp&& a)
         : lexloc(l), token(tok), params(), lvaluemap(), pattern()
-        { params.emplace_back(std::move(a)); }
-
-    expr_builtin_numeric(QBtoken tok, const std::string& p="")
-        : token(tok), params(), lvaluemap(), pattern(p) { }
-    expr_builtin_numeric(QBtoken tok, exprp&& a)
-        : token(tok), params(), lvaluemap(), pattern()
         { params.emplace_back(std::move(a)); }
 
     void set_params(std::vector<exprp>&& p) { params=std::move(p); }
     void set_lvalue_map(const std::vector<bool>& l) { lvaluemap=l; }
     void set_pattern(const std::string& p) { pattern=p; }
+    exprp&  GetParam(std::size_t n)            { return params[n]; }
+    const exprp& GetParam(std::size_t n) const { return params[n]; }
+    std::size_t GetNumParams() const { return params.size(); }
 
     QBtoken GetToken() const { return token; }
-
-    virtual TypeP GetType() const;
-
-    virtual expr* optimized() &&;
 
     virtual std::string Compile(ExprCompileDefs defs) const;
 
@@ -272,44 +268,28 @@ public:
     virtual bool IsSameAs(const expr& ) const;
 };
 
-class expr_builtin_string: public expr
+class expr_builtin_numeric: public expr_builtin_function
 {
-    LexLocation lexloc;
-    QBtoken token;
-    std::vector<exprp> params;
-    std::vector<bool> lvaluemap;
-    std::string pattern;
 public:
-    expr_builtin_string(const LexLocation& l, QBtoken tok, const std::string& p="")
-        : lexloc(l), token(tok), params(), lvaluemap(), pattern(p) { }
-    expr_builtin_string(const LexLocation& l, QBtoken tok, exprp&& a)
-        : lexloc(l), token(tok), params(), lvaluemap(), pattern()
-      { params.emplace_back(std::move(a)); }
+    template<typename...T>
+    expr_builtin_numeric(T&&... args)
+        : expr_builtin_function(std::forward<T>(args)...) { }
 
-    expr_builtin_string(QBtoken tok, const std::string& p="")
-        : token(tok), params(), lvaluemap(), pattern(p) { }
-    expr_builtin_string(QBtoken tok, exprp&& a)
-        : token(tok), params(), lvaluemap(), pattern()
-      { params.emplace_back(std::move(a)); }
+    virtual TypeP GetType() const;
 
-    void set_params(std::vector<exprp>&& p) { params=std::move(p); }
-    void set_lvalue_map(const std::vector<bool>& l) { lvaluemap=l; }
-    void set_pattern(const std::string& p) { pattern=p; }
+    virtual expr* optimized() &&;
+};
 
-    QBtoken GetToken() const { return token; }
-    exprp&  GetParam(std::size_t n)            { return params[n]; }
-    const exprp& GetParam(std::size_t n) const { return params[n]; }
-    std::size_t GetNumParams() const { return params.size(); }
+class expr_builtin_string: public expr_builtin_function
+{
+public:
+    template<typename... T>
+    expr_builtin_string(T&&... args)
+        : expr_builtin_function(std::forward<T>(args)...) { }
 
     virtual TypeP GetType() const { return TypeStr; }
 
     virtual expr* optimized() &&;
-
-    virtual std::string Compile(ExprCompileDefs defs) const;
-
-    virtual void ForEachSubExpr(const expr_visitor& func) const;
-
-    virtual bool IsSameAs(const expr& ) const;
 };
 
 /* These can only occur in select-case */
@@ -376,13 +356,14 @@ public:
 
 class expr_var: public expr
 {
+    LexLocation lexloc;
     std::string name;
     std::vector<exprp> indexes;
     bool array_as_whole = false;
     std::unique_ptr<expr_var> member;            // NULL if none
     TypeP type;
 public:
-    expr_var(const std::string& n) : name(n) {}
+    expr_var(const LexLocation& l, const std::string& n) : lexloc(l), name(n) {}
 
     virtual TypeP GetType() const { return type; }
     virtual bool is_const() const { return false; }
@@ -427,8 +408,8 @@ public:
 class expr_returnvalueholder: public expr_var
 {
 public :
-    explicit expr_returnvalueholder(const std::string& n)
-        : expr_var(n) { }
+    explicit expr_returnvalueholder(const LexLocation& lexloc, const std::string& n)
+        : expr_var(lexloc, n) { }
 
     virtual std::string Compile(ExprCompileDefs defs) const;
     virtual bool MayErr() const { return false; }
@@ -438,12 +419,13 @@ public :
 
 class expr_lubound: public expr
 {
+    LexLocation lexloc;
     QBtoken token;
     exprp var;
     exprp num_index;
 public:
-    expr_lubound(QBtoken t, exprp&& a, exprp&& b = std::unique_ptr<expr>(new expr_number(1)))
-        : token(t), var(std::move(a)), num_index(std::move(b)) { }
+    expr_lubound(const LexLocation& l, QBtoken t, exprp&& a, exprp&& b = std::unique_ptr<expr>(new expr_number(1)))
+        : lexloc(l), token(t), var(std::move(a)), num_index(std::move(b)) { }
 
     virtual TypeP GetType() const { return TypeLng; }
     virtual bool is_const() const

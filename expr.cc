@@ -1,12 +1,11 @@
-#include <iostream>
+#include <ostream>
+#include <sstream>
 #include <cmath>
 
-using namespace std;
-
 #include "expr.hh"
-#include "basfun.hh"
 #include "stmt.hh"
 #include "typenameof.hh"
+#include "util.hh"
 
 expr::expr()
 {
@@ -53,7 +52,7 @@ bool expr_number::is_int() const
         || float_val == int_val;
 }
 long double   expr_number::get_f() const { return is_int() ? int_val : float_val; }
-long long int expr_number::get_i() const { return is_int() ? int_val : BasCINT(float_val); }
+long long int expr_number::get_i() const { return is_int() ? int_val : (int)std::floor(float_val + 0.5); }
 
 TypeP expr_unary::GetType() const
 {
@@ -278,7 +277,7 @@ expr* expr_binary::optimized() &&
                 }
             }
 
-            if(n0&&n1) return (new expr_number(BasINT(n0->get_i() / n1->get_i()))); // FIXME: How about longs?
+            if(n0&&n1) return (new expr_number( (int) (n0->get_i() / n1->get_i()))); // FIXME: How about longs?
         }
 
         case CIRCUMFLEX:
@@ -325,26 +324,29 @@ expr* expr_builtin_numeric::optimized() &&
         params.size() >= 1
         ? dynamic_cast<expr_number*> (&*params[0])
         : 0;
-    expr_string* s0 =
-        params.size() >= 1
-        ? dynamic_cast<expr_string*> (&*params[0])
-        : 0;
 
     switch(token)
     {
-        case ABS: if(n0) return (new expr_number(fabsl(n0->get_f())));
-        case ATN: if(n0) return (new expr_number(atanl(n0->get_f())));
+        case ABS: if(n0) return (new expr_number(std::fabs(n0->get_f())));
+        case ATN: if(n0) return (new expr_number(std::atan(n0->get_f())));
         case CINT: if(n0) return (new expr_number(n0->get_i(), TypeInt));
         case CLNG: if(n0) return (new expr_number(n0->get_i(), TypeLng));
         case CSNG: if(n0) return (new expr_number(n0->get_f(), TypeSng));
         case CDBL: if(n0) return (new expr_number(n0->get_f(), TypeDbl));
-        case COS: if(n0) return (new expr_number(cosl(n0->get_f())));
-        case EXP: if(n0) return (new expr_number(expl(n0->get_f())));
-        case FIX: if(n0) return (new expr_number(truncl(n0->get_f())));
-        case LOG: if(n0) return (new expr_number(logl(n0->get_f())));
-        case SQR: if(n0) return (new expr_number(sqrtl(n0->get_f())));
-        case TAN: if(n0) return (new expr_number(tanl(n0->get_f())));
-        case VAL: if(s0) return (new expr_number(BasVAL(s0->get())));
+        case COS: if(n0) return (new expr_number(std::cos(n0->get_f())));
+        case EXP: if(n0) return (new expr_number(std::exp(n0->get_f())));
+        case FIX: if(n0) return (new expr_number(std::trunc(n0->get_f())));
+        case LOG: if(n0) return (new expr_number(std::log(n0->get_f())));
+        case SQR: if(n0) return (new expr_number(std::sqrt(n0->get_f())));
+        case TAN: if(n0) return (new expr_number(std::tan(n0->get_f())));
+        /*case VAL:
+        {
+            expr_string* s0 =
+                params.size() >= 1
+                ? dynamic_cast<expr_string*> (&*params[0])
+                : 0;
+            if(s0) return (new expr_number(BasVAL(s0->get())));
+        }*/
         default: break;
     }
     return std::move(*this).expr::optimized();
@@ -397,16 +399,37 @@ expr* expr_builtin_string::optimized() &&
 #endif
     switch(token)
     {
-        case LTRIM_S: if(s0) return (new expr_string(BasLTRIM(s0->get()))); break;
-        case RTRIM_S: if(s0) return (new expr_string(BasRTRIM(s0->get()))); break;
-        case LCASE_S: if(s0) return (new expr_string(BasLCASE(s0->get()))); break;
-        case UCASE_S: if(s0) return (new expr_string(BasUCASE(s0->get()))); break;
+        case LTRIM_S: if(s0) return (new expr_string(LTrim(s0->get()))); break;
+        case RTRIM_S: if(s0) return (new expr_string(RTrim(s0->get()))); break;
+        case LCASE_S: if(s0) return (new expr_string(LCase(s0->get()))); break;
+        case UCASE_S: if(s0) return (new expr_string(UCase(s0->get()))); break;
 
-        case STR_S: if(n0) return (new expr_string(BasSTRs(n0->get_f()))); break;
-        case CHR_S: if(n0) return (new expr_string(BasCHRs(n0->get_i()))); break;
+        case STR_S: if(n0)
+        {
+            if(n0->is_int()) return new expr_string(" " + std::to_string(n0->get_i()));
+            std::ostringstream s;
+            s << ' ' << n0->get_f();
+            return new expr_string(s.str());
+        } break;
+        case CHR_S: if(n0)
+        {
+            int i = n0->get_i();
+            if(i >= 0 && i <= 255) return (new expr_string(std::string(std::size_t(1), char(i))));
+        } break;
 
-        case LEFT_S: if(s0 && n1) return (new expr_string(BasLEFTs(s0->get(), n1->get_i()))); break;
-        case RIGHT_S: if(s0 && n1) return (new expr_string(BasRIGHTs(s0->get(), n1->get_i()))); break;
+        case LEFT_S: if(s0 && n1)
+        {
+            std::size_t i = n1->get_i();
+            if(i <= s0->get().size())
+                return (new expr_string(s0->get().substr(0, i)));
+        } break;
+
+        case RIGHT_S: if(s0 && n1)
+        {
+            std::size_t i = n1->get_i();
+            if(i <= s0->get().size())
+                return (new expr_string(s0->get().substr(s0->get().size()-i, i)));
+        } break;
 
         default: break;
     }
@@ -415,7 +438,7 @@ expr* expr_builtin_string::optimized() &&
 
 expr_userfun* expr_var::convert_to_functioncall(TypeP type) &&
 {
-    return new expr_userfun(name, type, std::move(indexes));
+    return new expr_userfun(lexloc, name, type, std::move(indexes));
 }
 
 
@@ -459,18 +482,10 @@ void expr_userfun::ForEachSubExpr(const expr_visitor& func) const
     expr::ForEachSubExpr(func);
 }
 
-void expr_builtin_numeric::ForEachSubExpr(const expr_visitor& func) const
+void expr_builtin_function::ForEachSubExpr(const expr_visitor& func) const
 {
     for(std::size_t a=0; a<params.size(); ++a)
         func(&*params[a], lvaluemap.size() > a && lvaluemap[a]);
-    expr::ForEachSubExpr(func);
-}
-
-void expr_builtin_string::ForEachSubExpr(const expr_visitor& func) const
-{
-    for(std::size_t a=0; a<params.size(); ++a)
-        func(&*params[a],
-          lvaluemap.size() > a && lvaluemap[a]);
     expr::ForEachSubExpr(func);
 }
 
@@ -548,9 +563,9 @@ bool expr_userfun::IsSameAs(const expr& ) const
 {
     return false; // User functions may have side effects
 }
-bool expr_builtin_numeric::IsSameAs(const expr& b) const
+bool expr_builtin_function::IsSameAs(const expr& b) const
 {
-    if(auto e = dynamic_cast<const expr_builtin_numeric*>(&b))
+    if(auto e = dynamic_cast<const expr_builtin_function*>(&b))
     {
         switch(token)
         {
@@ -559,26 +574,12 @@ bool expr_builtin_numeric::IsSameAs(const expr& b) const
             case EXP: case FIX: case INT: case LOG: case SQR: case TAN: case ASC:
             case CVD: case CVI: case CVL: case CVS: case VAL: case CSRLIN:
             case ERL: case ERR: case LEN: case VARPTR: case VARSEG:
-                if(params.size() != e->params.size()) return false;
-                for(std::size_t a=0; a<params.size(); ++a)
-                    if(!params[a]->IsSameAs(*e->params[a])) return false;
-                return true;
-            default: return false;
-        }
-    }
-    return false;
-}
-bool expr_builtin_string::IsSameAs(const expr& b) const
-{
-    if(auto e = dynamic_cast<const expr_builtin_string*>(&b))
-    {
-        switch(token)
-        {
-            // Only consider functions that we know don't have side effects
+            // String functions:
             case CHR_S: case HEX_S: case MKD_S: case MKI_S: case MKL_S: case MKS_S:
             case OCT_S: case SPACE_S: case STR_S: case LCASE_S: case UCASE_S:
             case RTRIM_S: case LTRIM_S: case VARPTR_S: case LEFT_S: case RIGHT_S:
             case STRING_S: case MID_S:
+
                 if(params.size() != e->params.size()) return false;
                 for(std::size_t a=0; a<params.size(); ++a)
                     if(!params[a]->IsSameAs(*e->params[a])) return false;

@@ -1,8 +1,8 @@
 #include "stringfun.hh"
-#include "basfun.hh"
 #include "dprintf.hh"
 
 #include "types.hh"
+#include "util.hh"
 
 static std::string DefVarType[26+1]; // A-Z
 
@@ -111,7 +111,7 @@ bool UserType::operator==(const UserType& b)const
 
 bool UserType::DeclareMember(const std::string& name, TypeP p)
 {
-    const std::string basename = BasUCASE(StripTypeSuffix(name));
+    const std::string basename = UCase(StripTypeSuffix(name));
 
     if(Names.find(basename) != Names.end()) return false;
     Names.insert(std::make_pair(basename, size()));
@@ -121,7 +121,7 @@ bool UserType::DeclareMember(const std::string& name, TypeP p)
 
 TypeP UserType::GetMember(const std::string& name) const
 {
-    const std::string basename = BasUCASE(StripTypeSuffix(name));
+    const std::string basename = UCase(StripTypeSuffix(name));
 
     auto i = Names.find(basename);
     if(i != Names.end())

@@ -8,7 +8,6 @@
 
 #include "lexer.hh"
 #include "tokens.hh"
-#include "basfun.hh"
 #include "compile.hh"
 
 #include "dprintf.hh"
@@ -18,6 +17,8 @@
 #include "parser.hh"
 #include "parser_framework.hh"
 #include "parser_lexiterator.hh"
+
+#include "util.hh"
 
 typedef Lex<QBtoken>::iterator iterator_t;
 typedef scanner<iterator_t> scanner_t;
@@ -94,7 +95,7 @@ namespace
 
     void DoNumericLabelRef(scanner_t& scan)
     {
-        long number = BasCLNG(scan.GetInfo().number);
+        long number = (scan.GetInfo().number);
         if(!number) { SetExpr(exprp(nullptr)); return; }
         SetExpr( exprp(new expr_label( std::to_string( number ) )) );
     }
@@ -106,7 +107,7 @@ namespace
     }
     void DoNumericLabelDef(scanner_t& scan)
     {
-        std::string name = std::to_string( BasCINT(scan.GetInfo().number) );
+        std::string name = std::to_string( (scan.GetInfo().number) );
         if(!AnchorLabelHere(name)) throw InvalidateAction("Duplicate label");
         SetStmt( stmtp(new stmt_label(scan.GetLoc(), name)) );
     }
@@ -152,10 +153,8 @@ namespace
             {
                 throw InvalidateAction("Duplicate definition of " + varname);
             }
-            if(type)
-                return ExplicitlyDefine(varname, type, is_static, is_shared, false, lexloc).get();
-
-            return ImplicitlyDefineScalar(varname, is_static, is_shared, nullptr, lexloc).get();
+            if(!type) type = CreateTypeTemplate(varname);
+            return ExplicitlyDefine(varname, type, is_static, is_shared, false, lexloc).get();
         }
 
         // Array:
@@ -213,6 +212,8 @@ namespace
             varname.c_str(),
             previous_def ? "previously known" : "previously unknown");
 #endif
+        bool nonconstant_initial_dimensions = false;
+
         if(is_redim)
         {
             /* Check the number of dimensions, and if it matches,
@@ -240,44 +241,52 @@ namespace
         else
         {
             /* Create the variable first. */
-            if(!type) type = CreateTypeTemplate(varname);
 
             // Default array dimensions
+            if(!type) type = CreateTypeTemplate(varname);
             type->dimensions.resize(dim_exprs.size(),
                                     std::make_pair((long)option_base,
                                                    (unsigned)(10+(1-option_base))));
-            type->arraytype = create_dynamic ? TypeInfo::DynamicArray : TypeInfo::StaticArray;
 
-            //if(!create_dynamic)
+            /* Create the specific dimensions. */
+            for(std::size_t a=0; a<dim_exprs.size(); ++a)
             {
-                /* Create the specific dimensions. */
-                for(unsigned a=0; a<dim_exprs.size(); ++a)
+                OptimizeExprp(dim_exprs[a].first);
+                OptimizeExprp(dim_exprs[a].second);
+                expr_number* begin = dynamic_cast<expr_number*> (&*dim_exprs[a].first);
+                expr_number* end   = dynamic_cast<expr_number*> (&*dim_exprs[a].second);
+
+                if(!begin || !end)
                 {
-                    OptimizeExprp(dim_exprs[a].first);
-                    OptimizeExprp(dim_exprs[a].second);
-                    expr_number* begin = dynamic_cast<expr_number*> (&*dim_exprs[a].first);
-                    expr_number* end   = dynamic_cast<expr_number*> (&*dim_exprs[a].second);
-
-                    if(!begin || !end) continue;
-
-                    long long int min = begin->get_i(), count = end->get_i() - min + 1;
-                    if(count < 0) throw InvalidateAction("Invalid function call");
-
-                    type->dimensions[a].first  = min;
-                    type->dimensions[a].second = count;
+                    nonconstant_initial_dimensions = true;
+                    if(!create_dynamic)
+                    {
+                        dprintf(dp_warnings, "Warning: $STATIC array %s turned into a $DYNAMIC one because dimensions are non-constant\n",
+                            varname.c_str());
+                        create_dynamic = true;
+                    }
+                    continue;
                 }
+
+                long long int min = begin->get_i(), count = end->get_i() - min + 1;
+                if(count < 0) throw InvalidateAction("Invalid function call");
+
+                type->dimensions[a].first  = min;
+                type->dimensions[a].second = count;
             }
 
-            if(!ExplicitlyDefine(varname, type, is_static, is_shared, true, lexloc))
+            type->arraytype = create_dynamic ? TypeInfo::DynamicArray : TypeInfo::StaticArray;
+
+            if(!ExplicitlyDefine(varname, type, is_static, is_shared, false, lexloc))
             {
                 throw InvalidateAction("Duplicate definition of "+varname);
             }
             /* Then, if dynamic, generate a REDIM function call. */
         }
 
-        if(create_dynamic)
+        if(create_dynamic && (nonconstant_initial_dimensions || is_redim))
         {
-            expr_var* e = new expr_var(varname);
+            expr_var* e = new expr_var(lexloc, varname);
             e->set_type(type);
             e->setwholearray();
             SetStmt( stmtp(new stmt_redim(lexloc, exprp(e), std::move(dim_exprs))) );
@@ -460,7 +469,7 @@ public:
                         // TODO: Accept constant-expression here
                         LambdaExpectToken(NUMBER, goto asterisk_expr_missing);
                       {
-                        long len = BasCLNG(scan.GetInfo().number);
+                        long len = (scan.GetInfo().number);
                         if(len < 1 || len > 65535)
                             yyerror("STRING/_BIT length must be 1..65535\n", scan.GetLoc());
                         t->fixlength = len;
@@ -490,7 +499,7 @@ public:
                     if(!t->members)
                         throw InvalidateAction("Undefined type");
 
-                    t->utypename = BasUCASE(StripTypeSuffix(utypename));
+                    t->utypename = UCase(StripTypeSuffix(utypename));
 
                     SetType( std::move(t) );
                     return true;
@@ -793,7 +802,7 @@ public:
 
                         // The sub contains just one statement.
                         ExitSubFuncScope(subname,
-                                         stmtp(new stmt_let(lexloc, exprp(new expr_returnvalueholder(subname)),
+                                         stmtp(new stmt_let(lexloc, exprp(new expr_returnvalueholder(lexloc, subname)),
                                                            std::move(ctx.exp_result)) ) );
 
                         // We did not change ctx.stm_result.
@@ -890,7 +899,7 @@ public:
                                 type = ctx.typ_result;
                             }
                             if(!gotvar.empty())
-                                SubScopeImportSharedVariable(BasUCASE(gotvar), type, is_array);
+                                SubScopeImportSharedVariable(UCase(gotvar), type, is_array);
                         } while( tk(COMMA).parse(scan) );
                         return true;
 
@@ -1037,7 +1046,7 @@ public:
                             if(!c.info)
                                 throw InvalidateAction("Array not defined");
 
-                            expr_var* v = new expr_var(arrayname);
+                            expr_var* v = new expr_var(lexloc, arrayname);
                             v->set_type(c.info->type);
                             v->setwholearray();
                             SetStmt( stmtp(new stmt_erase(lexloc, exprp(v))) );
@@ -1496,6 +1505,7 @@ public:
              *   However, it can be the name of current function,
              *   or the name of current DEF.
              */
+            LexLocation lexloc = scan.GetLoc();
             bool res = this->ParseVarDef(scan,
                 // handle_const
                 [&] (expr_var&&, exprp&& ) -> bool
@@ -1514,14 +1524,14 @@ public:
                     }
 
                     const std::string name = var.getname();
-                    const std::string basename = BasUCASE(StripTypeSuffix(name));
+                    const std::string basename = UCase(StripTypeSuffix(name));
 
                     if(params || basename != GetCurrentSubBaseName())
                     {
                         throw InvalidateAction("Invalid function call syntax");
                     }
 
-                    SetExpr( exprp(new expr_returnvalueholder(name)) );
+                    SetExpr( exprp(new expr_returnvalueholder(lexloc, name)) );
 #ifdef BINDING_DEBUG
                     //fprintf(stderr, "retval \n");
 #endif
@@ -1552,6 +1562,8 @@ public:
         bool is_fn = false;
 
         do {
+            LexLocation lexloc = scan.GetLoc();
+
             if(tk(FNIDENTIFIER).parse(scan))
             {
                 if(root)
@@ -1573,7 +1585,7 @@ public:
                     throw InvalidateAction("TYPE member cannot have a type suffix");
             }
 
-            std::unique_ptr<expr_var> v(new expr_var(identifier));
+            std::unique_ptr<expr_var> v(new expr_var(lexloc, identifier));
 
             if(tk(OPENPARENS).parse(scan))
             {
@@ -1795,6 +1807,7 @@ public:
     rule_t func_param = LambdaParser([this] (scanner_t& scan) -> bool
         {
             iterator_t it = scan.pos();
+            LexLocation lexloc = scan.GetLoc();
             if(tk(IDENTIFIER).parse(scan))
             {
                 const std::string arrayname = scan.GetInfo().str;
@@ -1805,7 +1818,7 @@ public:
                     VarContext c = FindVariableFromScope(arrayname, true);
                     if(!c.info)
                         throw InvalidateAction("Array not defined");
-                    expr_var* v = new expr_var(arrayname);
+                    expr_var* v = new expr_var(lexloc, arrayname);
                     v->set_type(c.info->type);
                     v->setwholearray();
                     SetExpr( exprp(v) );
@@ -1974,17 +1987,17 @@ public:
                                 param.is_array = true;
                             }
 
+                            LexLocation lexloc = scan.GetLoc();
                             param.type = CreateTypeTemplate(param.name);
                             if(tk(AS).parse(scan))
                             {
                                 if(HasTypeSuffix(param.name))
-                                {
-                                    throw InvalidateAction("Invalid AS together with type suffix");
-                                }
+                                    yyerror("Invalid AS together with type suffix");
                                 if(tk(ANY).parse(scan))
                                 {
                                     if(!is_declare || !param.is_array)
-                                        throw InvalidateAction("AS ANY is only valid with arrays in DECLARE");
+                                        dprintf(dp_warnings, "%s: Warning: AS ANY is only valid with arrays in DECLARE\n",
+                                                lexloc.stringify().c_str());
                                     param.type = nullptr;
                                 }
                                 else
@@ -2007,7 +2020,7 @@ public:
                     if(!is_declare && tk(STATIC).parse(scan)) // optional
                     {
                         if(tok == DEF)
-                            throw InvalidateAction("DEFs cannot be 'STATIC'");
+                            yyerror("DEFs cannot be 'STATIC'");
                         else
                             is_static = true;
                     }
@@ -2207,6 +2220,12 @@ public:
                      // numeric -> numeric functions
 #include "libdata-expr_numeric.inc"
 
+                // These 7 functions are handled separately in compile.cc,
+                // and for convenience they are also removed from libdata-expr_numeric.inc .
+                case COS: case SIN: case ATN: case TAN:
+                case ABS: case LOG: case EXP:
+                    Do("(N)"); goto got_expr_builtin_numeric;
+
                 #undef Do
                 #define Do(p) { pattern=p; goto got_expr_builtin_string; }
 
@@ -2218,6 +2237,7 @@ public:
                 case LBOUND:
                 case UBOUND:
                 {
+                    LexLocation lexloc = scan.GetLoc();
                     LambdaExpectToken('(',        return true);
                     LambdaExpectToken(IDENTIFIER, return true);
                     const std::string arrayname = scan.GetInfo().str;
@@ -2225,7 +2245,7 @@ public:
                     if(!c.info)
                         throw InvalidateAction("Array not defined");
 
-                    expr_var* v = new expr_var(arrayname);
+                    expr_var* v = new expr_var(lexloc, arrayname);
                     v->set_type(c.info->type);
                     v->setwholearray();
                     exprp p1 ( v );
@@ -2236,7 +2256,7 @@ public:
                         LambdaExpectNumExpr((expr), return true);
                     }
                     LambdaExpectToken(CLOSEPARENS, );
-                    SetExpr(exprp(new expr_lubound(tok, std::move(p1), std::move(ctx.exp_result))));
+                    SetExpr(exprp(new expr_lubound(lexloc, tok, std::move(p1), std::move(ctx.exp_result))));
                     return true;
                 }
 
@@ -2871,7 +2891,7 @@ static bool ParseLibItem(QB_parser& parser, scanner_t& scan, QBtoken tok,
                         MatchType='N';
                       { if(!tk(IDENTIFIER).parse(scan))
                             goto Zfail;
-                        const std::string id = BasUCASE(scan.GetInfo().str);
+                        const std::string id = UCase(scan.GetInfo().str);
                         if(id == "B") { MATCH(); params.emplace_back(new expr_number(1)); }
                         else if(id == "BF") { MATCH(); params.emplace_back(new expr_number(2)); }
                         else goto Zfail;
@@ -2953,6 +2973,7 @@ static bool ParseLibItem(QB_parser& parser, scanner_t& scan, QBtoken tok,
 
 /************************************/
 
+#include <iostream> // For std::cout
 #include <fstream>
 
 bool ParseAndCompile(const std::string& filename, const std::string& outfilename)

@@ -8,10 +8,10 @@
 #include "assert.h"
 
 #include "binding.hh"
-#include "basfun.hh"
 #include "typenameof.hh"
 #include "compile.hh"
 #include "dprintf.hh"
+#include "util.hh"
 
 static bool DynamicMode = false;
 static struct Scope RootScope_Actual;
@@ -53,7 +53,7 @@ std::string DeclareAsLabelInCurrentScope(const std::string& varname, bool is_def
     if(i != RootScope->labelnames.end()) return i->second;
     //if(&scope == &*RootScope && is_definition) return "";
 
-    std::string name = "L_" + BasUCASE(varname);
+    std::string name = "L_" + UCase(varname);
     CurrentScope->labelnames[varname] = name;
     CurrentScope->labels[name].defined = false;
     return name;
@@ -89,7 +89,7 @@ bool AnchorLabelHere(const std::string& l)
 
 const UserType* FindUserType(const std::string& name)
 {
-    const std::string basename = BasUCASE(StripTypeSuffix(name));
+    const std::string basename = UCase(StripTypeSuffix(name));
 
     auto i = CurrentScope->types.find(basename);
     if(i != CurrentScope->types.end()) return i->second.get();
@@ -104,7 +104,7 @@ bool DefineUserType(const std::string& name, UtypeP type)
 {
     if(FindUserType(name)) return false;
 
-    const std::string basename = BasUCASE(StripTypeSuffix(name));
+    const std::string basename = UCase(StripTypeSuffix(name));
 
     GetRootScope()->types[basename] = type;
 
@@ -114,7 +114,7 @@ bool DefineUserType(const std::string& name, UtypeP type)
 expr* FindConstant(const std::string& name, bool duplicate_it)
 {
     expr* result = nullptr;
-    const std::string basename = BasUCASE(StripTypeSuffix(name));
+    const std::string basename = UCase(StripTypeSuffix(name));
 
     auto i = CurrentScope->constants.find(basename);
     if(i != CurrentScope->constants.end())
@@ -139,7 +139,7 @@ expr* FindConstant(const std::string& name, bool duplicate_it)
 
 int DefineConstant(const std::string& name, exprp&& p)
 {
-    const std::string basename = BasUCASE(StripTypeSuffix(name));
+    const std::string basename = UCase(StripTypeSuffix(name));
 
     auto i = CurrentScope->usage.find(basename);
     if(i != CurrentScope->usage.end())
@@ -175,15 +175,15 @@ int DefineConstant(const std::string& name, exprp&& p)
                 /* With numeric types, we can delegate the work to these functions. */
                 case TypeType::Byte:
                 case TypeType::UnsignedByte:
-                case TypeType::Integer: p.reset(new expr_builtin_numeric(CINT, std::move(p))); break;
+                case TypeType::Integer: p.reset(new expr_builtin_numeric(LexLocation(), CINT, std::move(p))); break;
 
-                case TypeType::Single:  p.reset(new expr_builtin_numeric(CSNG, std::move(p))); break;
+                case TypeType::Single:  p.reset(new expr_builtin_numeric(LexLocation(), CSNG, std::move(p))); break;
 
                 case TypeType::UnsignedLong:
-                case TypeType::Double:  p.reset(new expr_builtin_numeric(CDBL, std::move(p))); break;
+                case TypeType::Double:  p.reset(new expr_builtin_numeric(LexLocation(), CDBL, std::move(p))); break;
 
                 case TypeType::UnsignedInteger:
-                case TypeType::Long:    p.reset(new expr_builtin_numeric(CLNG, std::move(p))); break;
+                case TypeType::Long:    p.reset(new expr_builtin_numeric(LexLocation(), CLNG, std::move(p))); break;
                 /* If the functions comply, they will return a const, which we check
                  * below. If there's a type mismatch, they will not return a const.
                  */
@@ -201,7 +201,7 @@ int DefineConstant(const std::string& name, exprp&& p)
 
 VarContext FindVariableFromScope(const std::string& name, bool match_arrays)
 {
-    const std::string basename = BasUCASE(StripTypeSuffix(name));
+    const std::string basename = UCase(StripTypeSuffix(name));
 
     VarContext result;
     result.is_global = false;
@@ -298,7 +298,7 @@ const VarContextDef* ExplicitlyDefine_C(const std::string& name, TypeP type,
                                         bool was_implicit,
                                         int param_index)
 {
-    const std::string basename = BasUCASE(StripTypeSuffix(name));
+    const std::string basename = UCase(StripTypeSuffix(name));
 
 #ifdef BINDING_DEBUG
     dprintf(dp_declare, "Defining '%s'%s as '%s'%s%s (paramindex=%d)\n",
@@ -382,7 +382,7 @@ const SubRoutine* DefineSubFunc(bool is_declare,
                                 int callconvention,
                                 const std::string& linkername)
 {
-    const std::string basename = BasUCASE(StripTypeSuffix(name));
+    const std::string basename = UCase(StripTypeSuffix(name));
 
     Scope& scope = *GetRootScope();
     TypeFlagSet& typeset = scope.usage[basename];
@@ -456,7 +456,7 @@ const SubRoutine* DefineSubFunc(bool is_declare,
     {
         const std::string oldname = sub.params[a].name;
 
-        sub.params[a].name = BasUCASE(StripTypeSuffix(params[a].name));
+        sub.params[a].name = UCase(StripTypeSuffix(params[a].name));
 
         if(!first_def && oldname != sub.params[a].name)
         {
@@ -486,7 +486,7 @@ const SubRoutine* DefineSubFunc(bool is_declare,
 
 void EnterSubFuncScope(const std::string& name, bool everything_is_shared)
 {
-    const std::string basename = BasUCASE(StripTypeSuffix(name));
+    const std::string basename = UCase(StripTypeSuffix(name));
     Scope& rootscope = *GetRootScope();
     assert(&*GetCurrentScope() == &rootscope);
 
@@ -546,7 +546,7 @@ void EnterSubFuncScope(const std::string& name, bool everything_is_shared)
 
 void ExitSubFuncScope(const std::string& name, stmtp&& code)
 {
-    const std::string basename = BasUCASE(StripTypeSuffix(name));
+    const std::string basename = UCase(StripTypeSuffix(name));
     Scope& rootscope = *GetRootScope();
     Scope& curscope  = *GetCurrentScope();
     assert(&curscope != &rootscope);
@@ -630,7 +630,7 @@ try_finding_again:
 
 const SubRoutine* FindSubFunc(const std::string& name)
 {
-    const std::string basename = BasUCASE(StripTypeSuffix(name));
+    const std::string basename = UCase(StripTypeSuffix(name));
 
     Scope& rootscope = *GetRootScope();
     if(rootscope.usage[basename].is_subroutine)

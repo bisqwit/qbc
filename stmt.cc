@@ -1,4 +1,4 @@
-#include <iostream>
+#include <ostream>
 #include <sstream>
 
 #include "typenameof.hh"

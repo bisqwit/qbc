@@ -1,4 +1,4 @@
-#include <iostream>
+#include <ostream>
 #include <sstream>
 
 #include "assert.h"
@@ -6,9 +6,10 @@
 #include "compile.hh"
 #include "symtables.hh"
 #include "binding.hh"
-#include "basfun.hh"
 #include "tristate"
 #include "dprintf.hh"
+
+#include "util.hh"
 
 #define CPP_SUBFUNC_NAME(x) (std::string(x)+"_f")
 #define CPP_MEMBER_NAME(x) (std::string(x))
@@ -156,7 +157,9 @@ static std::string CompileVarDeclaration
 
     if(!typep)
     {
-        out << "/* " << name << " has no type? */";
+        out << name;
+        dprintf(dp_errors, "Error: Type of '%s' is unknown\n", name.c_str());
+        return name;
     }
     out << std::flush;
 
@@ -215,7 +218,8 @@ static std::string CompileVarDeclaration
         {
             if(decl_type == Clear_Var)
             {
-                expr_var *t = new expr_var(name + TypeIntoTypeSuffix(typep->Type));
+                // FIXME: Lexlocation
+                expr_var *t = new expr_var(LexLocation(), name + TypeIntoTypeSuffix(typep->Type));
                 t->set_type(typep);
                 stmt_erase e{LexLocation(), exprp(t)};
                 out << e.Compile();
@@ -511,7 +515,7 @@ static std::string CompileExpr(const expr* e, ExprCompileDefs defs=exprdef_nothi
 
             defs = exprdef_nothingparticular;
 
-            return "BasCLNG(" + e->Compile(defs) + ")";
+            return "B_FuncCLNG(" + e->Compile(defs) + ")";
         }
     }
 NormalExprCompile:
@@ -1072,19 +1076,18 @@ std::string stmt_labelref::Compile() const
     && token != EXITDEF && token != EXITFUNCTION
     && token != RESUME && token != RESTORE && token != RETURN)
     {
-        dprintf(dp_errors, "Error: 0 is a permitted label only in ON ERROR GOTO and similar constructs.\n");
+        dprintf(dp_errors, "%s: Error: 0 is a permitted label only in ON ERROR GOTO and similar constructs.\n", GetLoc().stringify().c_str());
     }
 
     switch(token)
     {
         case EXITDO:
-            if(Current_EXITDO_label.empty())
-                dprintf(dp_errors, "Error: EXIT DO without DO\n");
+            if(Current_EXITDO_label.empty()) dprintf(dp_errors, "%s: Error: EXIT DO without DO\n", GetLoc().stringify().c_str());
             out << "goto " << Current_EXITDO_label << ";";
             break;
         case EXITFOR:
             if(Current_EXITFOR_label.empty())
-                dprintf(dp_errors, "Error: EXIT FOR without FOR\n");
+                dprintf(dp_errors, "%s: Error: EXIT FOR without FOR\n", GetLoc().stringify().c_str());
             out << "goto " << Current_EXITFOR_label << ";";
             break;
         case EXITSUB:
@@ -1227,7 +1230,7 @@ std::string stmt_subcall::Compile() const
     for(std::size_t a=0; a<params.size(); ++a)
         f_params[a].reset( params[a].get() );
 
-    expr_userfun f(name, nullptr, std::move(f_params));
+    expr_userfun f(GetLoc(), name, nullptr, std::move(f_params));
     std::string result = f.Compile(exprdef_nothingparticular, true);
 
     for(std::size_t a=0; a<params.size(); ++a)
@@ -1248,11 +1251,12 @@ std::string stmt_redim::Compile() const
     const std::string& name = v->getname();
 
     VarContext ctx = FindVariableFromScope(name, true);
-    if(!ctx) dprintf(dp_errors, "Error: Cannot find definition of '%s' in stmt_redim\n", name.c_str());
+    if(!ctx)
+        dprintf(dp_errors, "%s: Error: Cannot find definition of '%s' in stmt_redim\n", GetLoc().stringify().c_str(), name.c_str());
     TypeP type = ctx.info->type;
 
     std::pair<std::string, std::string>
-        base = GetTypeBaseNames(*type, BasUCASE(StripTypeSuffix(name)));
+        base = GetTypeBaseNames(*type, UCase(StripTypeSuffix(name)));
 
     switch(type->arraytype)
     {
@@ -1285,9 +1289,10 @@ std::string stmt_erase::Compile() const
     assert(v);
     const std::string& name = v->getname();
     std::pair<std::string, std::string>
-        base = GetTypeBaseNames(*v->GetType(), BasUCASE(StripTypeSuffix(name)));
+        base = GetTypeBaseNames(*v->GetType(), UCase(StripTypeSuffix(name)));
     VarContext ctx = FindVariableFromScope(name, true);
-    if(!ctx) dprintf(dp_errors, "Error: Cannot find definition of '%s' in stmt_erase\n", name.c_str());
+    if(!ctx)
+        dprintf(dp_errors, "%s: Error: Cannot find definition of '%s' in stmt_erase\n", GetLoc().stringify().c_str(), name.c_str());
     TypeP type = ctx.info->type;
     switch(type->arraytype)
     {
@@ -1333,7 +1338,8 @@ std::string stmt_erase::Compile() const
 }
 
 static std::string CompileFunctionCall
-    (const std::string& functionname,
+    (const LexLocation& lexloc,
+     const std::string& functionname,
      const std::vector<exprp>& params,
      const std::vector<SubRoutine::ParamSpec>& paramdefs,
      bool is_statement
@@ -1367,7 +1373,11 @@ static std::string CompileFunctionCall
 
         if(!paramdefs[a].type)
         {
-            dprintf(dp_errors, "Error: Type of parameter %u of function %s is undefined\n", (unsigned)a, functionname.c_str());
+            dprintf(dp_errors, "%s: Error: Type of parameter %u of function %s is undefined\n",
+                    lexloc.stringify().c_str(),
+                    (unsigned)a, functionname.c_str());
+            out << CompileExpr(&*params[a], exprdef_nothingparticular);
+            continue;
         }
 
         expr_var* v = dynamic_cast<expr_var*>(&*params[a]);
@@ -1378,12 +1388,20 @@ static std::string CompileFunctionCall
             {
                 case TypeInfo::NotArray:
                 {
-                    dprintf(dp_errors, "Error: Attempt to pass a non-array to a function that expects array\n");
+                    dprintf(dp_errors, "%s: Error: Attempt to pass a non-array to a function that expects array\n",
+                            lexloc.stringify().c_str());
                     break;
                 }
                 case TypeInfo::StaticArray:
                 {
                     const auto base = GetTypeBaseNames(*paramdefs[a].type, "");
+                    if(paramdefs[a].type->Type != vtype.Type)
+                    {
+                        dprintf(dp_errors, "%s: Error: Attempt to pass an array of incorrect type (expected %s, got %s)\n",
+                            lexloc.stringify().c_str(),
+                            base.first.c_str(), GetTypeBaseNames(vtype,"").first.c_str());
+                    }
+
                     out << "BAS_MAGICARRAY<" << base.first << ">(";
                     out << "&";
                     out << CompileExpr(&*params[a], exprdef_nothingparticular);
@@ -1557,6 +1575,7 @@ DoParams:
     std::vector<SubRoutine::ParamSpec> paramdefs = CreateParamDefsFromPattern(pattern, plist);
 
     std::string result = CompileFunctionCall(
+        GetLoc(),
         funcname,
         plist,
         paramdefs,
@@ -1861,23 +1880,24 @@ std::string expr_userfun::Compile(ExprCompileDefs defs) const
 
 std::string expr_userfun::Compile(ExprCompileDefs defs, bool is_statement) const
 {
-    std::string basename = BasUCASE(StripTypeSuffix(name));
+    std::string basename = UCase(StripTypeSuffix(name));
     const SubRoutine* subp = FindSubFunc(basename);
     if(!subp)
     {
-        dprintf(dp_errors, "Error: Sub/Func %s (%s) not found\n", name.c_str(), basename.c_str());
+        dprintf(dp_errors, "%s: Error: Sub/Func %s (%s) not found\n", lexloc.stringify().c_str(), name.c_str(), basename.c_str());
         return "";
     }
     const auto& paramdefs = subp->params;
 
     if(params.size() != paramdefs.size())
     {
-        dprintf(dp_errors, "Error: Function %s is given %u arguments, expects only %u\n",
+        dprintf(dp_errors, "%s: Error: Function %s is given %u arguments, expects only %u\n", lexloc.stringify().c_str(),
             name.c_str(), (unsigned)params.size(), (unsigned)paramdefs.size());
         return "";
     }
 
     return CompileFunctionCall(
+        lexloc,
         CPP_SUBFUNC_NAME(basename),
         params,
         paramdefs,
@@ -1885,14 +1905,28 @@ std::string expr_userfun::Compile(ExprCompileDefs defs, bool is_statement) const
     );
 }
 
-static std::string TranslateBuiltinFunc(QBtoken token, const std::vector<exprp>& params,
-                                        const std::string& pattern, ExprCompileDefs defs)
+std::string expr_builtin_function::Compile(ExprCompileDefs defs) const
 {
+    std::string result;
+    if(lexloc.line)
+    {
+        result += "\n#line " + std::to_string(lexloc.line)
+                + " " + CompileStringConst(lexloc.filename, StrCompileConstOnly) + "\n";
+    }
+
     const char* funcname = 0;
     #define tokcase(t, p) \
         case t: funcname = "B_Func"#t; goto DoParams;
     switch(token)
     {
+        case COS: funcname = "std::cos"; break;
+        case SIN: funcname = "std::sin"; break;
+        case ATN: funcname = "std::atan"; break;
+        case TAN: funcname = "std::tan"; break;
+        case ABS: funcname = "std::fabs"; break;
+        case LOG: funcname = "std::log"; break;
+        case EXP: funcname = "std::exp"; break;
+
 #include "libdata-expr_numeric.inc"
 #include "libdata-expr_string.inc"
 
@@ -1900,7 +1934,7 @@ static std::string TranslateBuiltinFunc(QBtoken token, const std::vector<exprp>&
             dprintf(dp_errors, "Internal Error: Unknown expr token: %s\n", GetTokenName(token).c_str());
             assert(!"unknown expr token");
     }
-    return "";
+    return result;
 DoParams:
 
     // Check if we can do special optimizations
@@ -1923,30 +1957,30 @@ DoParams:
                 { return "std::string(" + std::to_string(p0n->get_i()) + ", char(" + std::to_string((int)p1s->get()[0]) + "))"; }
             break;
         case ASC:
-            if(const expr_builtin_string* es = dynamic_cast<const expr_builtin_string*>(params[0].get()))
-                if(es->GetToken() == MID_S)
+            if(GetToken() == MID_S)
+            {
+                // Check if the third parameter of MID_S is a constant 1
+                const expr_number* p3n = dynamic_cast<const expr_number*>(GetParam(2).get());
+                if(p3n && p3n->get_i() == 1)
                 {
-                    // Check if the third parameter of MID_S is a constant 1
-                    const expr_number* p3n = dynamic_cast<const expr_number*>(es->GetParam(2).get());
-                    if(p3n && p3n->get_i() == 1)
-                    {
-                        // Change this function into an ASCMID.
-                        std::vector<exprp> plist;
-                        // temporary sharing of unique_ptr
-                        plist.emplace_back(es->GetParam(0).get());
-                        plist.emplace_back(es->GetParam(1).get());
-                        std::vector<SubRoutine::ParamSpec> paramdefs = CreateParamDefsFromPattern("SN", plist);
-                        std::string result = CompileFunctionCall(
-                            "B_ASC_MID",
-                            plist,
-                            paramdefs,
-                            false
-                        );
-                        plist[0].release();
-                        plist[1].release();
-                        return result;
-                    }
+                    // Change this function into an ASCMID.
+                    std::vector<exprp> plist;
+                    // temporary sharing of unique_ptr
+                    plist.emplace_back(GetParam(0).get());
+                    plist.emplace_back(GetParam(1).get());
+                    std::vector<SubRoutine::ParamSpec> paramdefs = CreateParamDefsFromPattern("SN", plist);
+                    std::string result = CompileFunctionCall(
+                        lexloc,
+                        "B_ASC_MID",
+                        plist,
+                        paramdefs,
+                        false
+                    );
+                    plist[0].release();
+                    plist[1].release();
+                    return result;
                 }
+            }
         default: ;
     }
 
@@ -1956,7 +1990,8 @@ DoParams:
 
     std::vector<SubRoutine::ParamSpec> paramdefs = CreateParamDefsFromPattern(pattern, plist);
 
-    std::string result = CompileFunctionCall(
+    result += CompileFunctionCall(
+        lexloc,
         funcname,
         plist,
         paramdefs,
@@ -1969,28 +2004,6 @@ DoParams:
     return result;
 }
 
-
-std::string expr_builtin_numeric::Compile(ExprCompileDefs defs) const
-{
-    std::string result;
-    if(lexloc.line)
-    {
-        result += "\n#line " + std::to_string(lexloc.line)
-                + " " + CompileStringConst(lexloc.filename, StrCompileConstOnly) + "\n";
-    }
-    return result += TranslateBuiltinFunc(token, params, pattern, defs);
-}
-std::string expr_builtin_string::Compile(ExprCompileDefs defs) const
-{
-    std::string result;
-    if(lexloc.line)
-    {
-        result += "\n#line " + std::to_string(lexloc.line)
-                + " " + CompileStringConst(lexloc.filename, StrCompileConstOnly) + "\n";
-    }
-    return result += TranslateBuiltinFunc(token, params, pattern, defs);
-}
-
 std::string expr_lubound::Compile(ExprCompileDefs defs) const
 {
     bool kind_u = token==UBOUND;
@@ -1999,12 +2012,12 @@ std::string expr_lubound::Compile(ExprCompileDefs defs) const
     const char* bname = kind_u?"Ubound":"Lbound";
 
     expr_var* v = dynamic_cast<expr_var*>(&*var);
-    if(!v) { ae:dprintf(dp_errors, "Error: %s must only be used on arrays\n",fname); return ""; }
+    if(!v) { ae:dprintf(dp_errors, "%s: Error: %s must only be used on arrays\n", lexloc.stringify().c_str(),fname); return ""; }
     if(!v->isarray()) goto ae;
 
     const std::string& name = v->getname();
     VarContext ctx = FindVariableFromScope(name, true);
-    if(!ctx) dprintf(dp_errors, "Error: Cannot find definition of '%s' in expr_lubound\n", name.c_str());
+    if(!ctx) dprintf(dp_errors, "%s: Error: Cannot find definition of '%s' in expr_lubound\n", lexloc.stringify().c_str(), name.c_str());
     TypeP type = ctx.info->type;
 
     std::ostringstream out;
@@ -2019,7 +2032,7 @@ std::string expr_lubound::Compile(ExprCompileDefs defs) const
                 std::size_t index = e->get_i() - 1;
 
                 if(index >= type->dimensions.size())
-                    dprintf(dp_errors, "Error: Array subscript out of range\n");
+                    dprintf(dp_errors, "%s: Error: Array subscript out of range\n", lexloc.stringify().c_str());
                 else
                 {
                     expr_number e(
@@ -2060,7 +2073,7 @@ std::string expr_lubound::Compile(ExprCompileDefs defs) const
         case TypeInfo::ParamArray:
         {
             std::pair<std::string, std::string>
-                base = GetTypeBaseNames(*type, BasUCASE(StripTypeSuffix(name)));
+                base = GetTypeBaseNames(*type, UCase(StripTypeSuffix(name)));
 
             out << CPP_ARRAY_NAME(base.second)
                 << '.' << bname
@@ -2089,7 +2102,7 @@ std::string expr_var::Compile(ExprCompileDefs defs) const
         VarContext ctx = FindVariableFromScope(name, isarray());
         if(!ctx)
         {
-            dprintf(dp_errors, "Error: Cannot find definition of '%s' in expr_var\n", name.c_str());
+            dprintf(dp_errors, "%s: Error: Cannot find definition of '%s' in expr_var\n", lexloc.stringify().c_str(), name.c_str());
         }
         assert(ctx);
         assert(ctx.info);
@@ -2098,7 +2111,7 @@ std::string expr_var::Compile(ExprCompileDefs defs) const
     assert(basetype);
 
     std::pair<std::string, std::string>
-        base = GetTypeBaseNames(*basetype, BasUCASE(StripTypeSuffix(name)));
+        base = GetTypeBaseNames(*basetype, UCase(StripTypeSuffix(name)));
 
     if(defs==exprdef_membername)
         base.second = CPP_MEMBER_NAME(base.second);
@@ -2281,7 +2294,7 @@ void Compile(
     if(DoResumeHandling.is_false())
         out << "#define B_NO_ERROR_HANDLING 1\n";
 
-    out << "#include <qblib/qblib.hh>\n";
+    out << "#include <qblib.hh>\n";
 
     out << "constexpr std::size_t DATA_COUNT = " << global_data.size() << ";\n";
     if(!global_data.empty())

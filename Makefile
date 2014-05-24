@@ -2,7 +2,7 @@ VERSION=0.7.0
 
 include Makefile.sets
 
-all: qb qblib/libqblib.so qblib/libqblib.a
+all: qb qbc/libqblib.so qbc/libqblib.a
 
 ARCHFILES=\
 	main.cc \
@@ -23,6 +23,7 @@ ARCHFILES=\
 	lexer.cc lexer.hh \
 	tokens.cc tokens.hh \
 	types.cc types.hh \
+	util.cc util.hh \
 	\
 	libdata-expr_numeric.inc \
 	libdata-expr_string.inc \
@@ -30,46 +31,59 @@ ARCHFILES=\
 	libdata-stmt-stmt.inc \
 	\
 	expr.cc expr.hh \
-	basfun.cc basfun.hh error.hh \
 	compile.cc compile.hh \
-	stringfun.cc stringfun.hh \
 	typenameof.hh \
 	stmt.cc stmt.hh \
 	dprintf.cc dprintf.hh \
 	tristate blocksetting \
 	\
-	qblib/qblib.hh qblib/qblib.cc \
-	qblib/data.cc qblib/data.hh \
-	qblib/error.cc qblib/error.hh \
-	qblib/exec.cc qblib/exec.hh \
-	qblib/ioemu.cc qblib/ioemu.hh \
-	qblib/gosub.cc qblib/gosub.hh \
-	qblib/gfx.cc qblib/gfx.hh qblib/gfx.tcc \
-	qblib/dynarray.hh \
-	qblib/magicarray.hh \
-	qblib/bstringfun.cc qblib/bstringfun.hh \
-	qblib/rand.cc qblib/rand.hh \
-	qblib/time.cc qblib/time.hh \
-	qblib/play.cc qblib/play.hh \
-	qblib/math.cc qblib/math.hh \
-	qblib/events.cc qblib/events.hh \
-	qblib/types.hh \
-	qblib/string.hh \
-	qblib/stream.cc qblib/stream.hh \
-	qblib/numconv.cc qblib/numconv.hh \
-	qblib/print.cc \
-	qblib/printusing.cc \
-	qblib/input.cc qblib/input.hh \
-	qblib/gfx_api.hh \
-	qblib/gfx_term.cc qblib/gfx_term.hh \
-	qblib/gfx_gfx.cc qblib/gfx_gfx.hh \
-	qblib/depfun.mak \
+	qbc/mids.cc \
+	qbc/rights.cc \
+	qbc/lefts.cc \
+	qbc/ltrims.cc \
+	qbc/rtrims.cc \
+	qbc/lcases.cc \
+	qbc/ucases.cc \
+	qbc/asc_stmt.cc \
+	qbc/ascmid.cc \
+	qbc/instr.cc \
+	qbc/asc.cc \
+	qbc/strings.cc \
+	qbc/spaces.cc \
+	qbc/chrs.cc \
+	qbc/hexs.cc \
+	qbc/strs.cc \
+	qbc/varptr.cc \
+	qbc/qblib.hh qbc/qblib.cc \
+	qbc/data.cc qbc/data.hh \
+	qbc/error.cc qbc/error.hh \
+	qbc/exec.cc qbc/exec.hh \
+	qbc/ioemu.cc qbc/ioemu.hh \
+	qbc/gosub.cc qbc/gosub.hh \
+	qbc/gfx.cc qbc/gfx.hh qbc/gfx.tcc \
+	qbc/dynarray.hh \
+	qbc/magicarray.hh \
+	qbc/bstringfun.hh \
+	qbc/rand.cc qbc/rand.hh \
+	qbc/time.cc qbc/time.hh \
+	qbc/play.cc qbc/play.hh \
+	qbc/math.cc qbc/math.hh \
+	qbc/events.cc qbc/events.hh \
+	qbc/types.hh \
+	qbc/string.hh \
+	qbc/stream.cc qbc/stream.hh \
+	qbc/print.cc \
+	qbc/printusing.cc \
+	qbc/input.cc qbc/input.hh \
+	qbc/gfx_api.hh \
+	qbc/gfx_term.cc qbc/gfx_term.hh \
+	qbc/gfx_gfx.cc qbc/gfx_gfx.hh \
+	qbc/depfun.mak \
 	\
-	qblib/basfun.cc qblib/basfun.hh \
-	qblib/stringfun.cc qblib/stringfun.hh \
+	qbc/stringfun.cc qbc/stringfun.hh \
 	\
-	qblib/fmopl.c qblib/fmopl.h \
-	qblib/likely.hh qblib/bittypes.hh \
+	qbc/fmopl.c qbc/fmopl.h \
+	qbc/likely.hh qbc/bittypes.hh \
 	\
 	doc/Statements.txt \
 	doc/ToFigureOut.txt \
@@ -95,7 +109,7 @@ ARCHNAME=qbc-$(VERSION)
 
 CPPFLAGS += -fPIC
 
-CPPFLAGS += -Iqblib -I.
+CPPFLAGS += -Iqbc -I.
 
 CPPFLAGS += -DHAS_YM3812=1
 CPPFLAGS += -DHAS_Y8950=0
@@ -106,47 +120,62 @@ LIB_LDLIBS += `sdl-config --libs` -lslang
 
 CXXFLAGS += -g
 CPPFLAGS += -std=c++11
+CXXFLAGS += -ffunction-sections
 
 AR = ar
 
 OBJS = \
-	lexer.o parser.o expr.o binding.o stringfun.o \
-	tokens.o stmt.o basfun.o symtables.o compile.o \
-	dprintf.o types.o main.o
+	lexer.o parser.o expr.o binding.o \
+	tokens.o stmt.o symtables.o compile.o \
+	dprintf.o types.o main.o util.o
 
 LIBOBJS = \
-	qblib/basfun.o \
-	qblib/bstringfun.o \
-	qblib/data.o \
-	qblib/error.o \
-	qblib/exec.o \
-	qblib/ioemu.o \
-	qblib/gfx.o \
-	qblib/gfx_term.o \
-	qblib/gfx_gfx.o \
-	qblib/gosub.o \
-	qblib/input.o \
-	qblib/numconv.o \
-	qblib/play.o \
-	qblib/math.o \
-	qblib/print.o \
-	qblib/printusing.o \
-	qblib/qblib.o \
-	qblib/rand.o \
-	qblib/stream.o \
-	qblib/stringfun.o \
-	qblib/time.o \
-	qblib/fmopl.o \
-	qblib/Blip_Buffer.o \
-	qblib/events.o
+	qbc/mids.o \
+	qbc/rights.o \
+	qbc/lefts.o \
+	qbc/ltrims.o \
+	qbc/rtrims.o \
+	qbc/lcases.o \
+	qbc/ucases.o \
+	qbc/asc_stmt.o \
+	qbc/ascmid.o \
+	qbc/instr.o \
+	qbc/asc.o \
+	qbc/strings.o \
+	qbc/spaces.o \
+	qbc/chrs.o \
+	qbc/hexs.o \
+	qbc/strs.o \
+	qbc/data.o \
+	qbc/error.o \
+	qbc/exec.o \
+	qbc/ioemu.o \
+	qbc/gfx.o \
+	qbc/gfx_term.o \
+	qbc/gfx_gfx.o \
+	qbc/gosub.o \
+	qbc/input.o \
+	qbc/play.o \
+	qbc/math.o \
+	qbc/print.o \
+	qbc/printusing.o \
+	qbc/qblib.o \
+	qbc/rand.o \
+	qbc/stream.o \
+	qbc/stringfun.o \
+	qbc/time.o \
+	qbc/fmopl.o \
+	qbc/Blip_Buffer.o \
+	qbc/events.o \
+	qbc/varptr.o
 
 qb: $(OBJS)
 	$(CXX) $(CPPDEBUG) -o $@ $^                   $(LDFLAGS) $(LDLIBS)
 
-qblib/libqblib.so: $(LIBOBJS)
+qbc/libqblib.so: $(LIBOBJS)
 	$(CXX) -shared -o $@ $(LIBOBJS) $(LIB_LDLIBS) $(LDFLAGS)
 
-qblib/libqblib.a: $(LIBOBJS)
+qbc/libqblib.a: $(LIBOBJS)
 	$(AR) -rc $@ $^
 
 lexer.cc: lexer.cc.re
@@ -169,9 +198,9 @@ realclean: distclean
 include depfun.mak
 
 
-qblib/.depend: FORCE
-	@$(MAKE) -C qblib -fdepfun.mak dep CXXFLAGS="$(CXXFLAGS)" CPPFLAGS="$(CPPFLAGS)"
-include qblib/.depend
+qbc/.depend: FORCE
+	@$(MAKE) -C qbc -fdepfun.mak dep CXXFLAGS="$(CXXFLAGS)" CPPFLAGS="$(CPPFLAGS)"
+include qbc/.depend
 
 FORCE: ;
 .PHONY:

@@ -7,7 +7,7 @@
 #include "lexer.hh"
 #include "dprintf.hh"
 #include "binding.hh"
-#include "stringfun.hh" // For Trim()
+#include "util.hh"
 
 static const struct
 {
@@ -585,12 +585,12 @@ re2c:define:YYDEBUG  = "ctx.Debug";
 <INITIAL> colons          { Return(COLONCHAR); }
 <INITIAL> newlines        { Return(CRLF); }
 
-<INITIAL> "#"     { Return (HASHSYM); }
-<INITIAL> "<="    { Return (LESSOREQUAL); }
-<INITIAL> ">="    { Return (GREATEROREQUAL); }
-<INITIAL> "<>"    |
-          "><"    |
-          "!="    { Return (NOTEQUAL); }
+<INITIAL> "#"   blank? { Return (HASHSYM); }
+<INITIAL> "<="  blank? { Return (LESSOREQUAL); }
+<INITIAL> ">="  blank? { Return (GREATEROREQUAL); }
+<INITIAL> "<>"  blank? |
+          "><"  blank? |
+          "!="  blank? { Return (NOTEQUAL); }
 
 <INITIAL>'"' [^"\n]* ["\n]  {
     yylval.str = ctx.Get(1,1); // Skip '#' and remove '"'
@@ -599,20 +599,20 @@ re2c:define:YYDEBUG  = "ctx.Debug";
     Return (STRINGCONST);
   }
 
-<INITIAL>"-"     { Return (MINUS); }
-<INITIAL>"<"     { Return (LESSTHAN); }
-<INITIAL>">"     { Return (GREATERTHAN); }
-<INITIAL>"="     { Return (EQUALS); }
-<INITIAL>"+"     { Return (PLUS); }
-<INITIAL>"*"     { Return (ASTERISK); }
-<INITIAL>"/"     { Return (SLASH); }
-<INITIAL>"\\"    { Return (BKSLASH); }
-<INITIAL>","     { Return (COMMA); }
-<INITIAL>";"     { Return (SEMICOLON); }
-<INITIAL>"("     { Return (OPENPARENS); }
-<INITIAL>")"     { Return (CLOSEPARENS); }
-<INITIAL>"."     { Return (PERIOD); }
-<INITIAL>"^"     { Return (CIRCUMFLEX); }
+<INITIAL>"-"  blank? { Return (MINUS); }
+<INITIAL>"<"  blank? { Return (LESSTHAN); }
+<INITIAL>">"  blank? { Return (GREATERTHAN); }
+<INITIAL>"="  blank? { Return (EQUALS); }
+<INITIAL>"+"  blank? { Return (PLUS); }
+<INITIAL>"*"  blank? { Return (ASTERISK); }
+<INITIAL>"/"  blank? { Return (SLASH); }
+<INITIAL>"\\" blank? { Return (BKSLASH); }
+<INITIAL>","  blank? { Return (COMMA); }
+<INITIAL>";"  blank? { Return (SEMICOLON); }
+<INITIAL>"("  blank? { Return (OPENPARENS); }
+<INITIAL>")"  blank? { Return (CLOSEPARENS); }
+<INITIAL>"."  blank? { Return (PERIOD); }
+<INITIAL>"^"  blank? { Return (CIRCUMFLEX); }
 
 <INITIAL>blank  { /* blank   */ ctx.Catchup(); goto yyc_INITIAL; }
 
@@ -643,7 +643,7 @@ re2c:define:YYDEBUG  = "ctx.Debug";
     /* ltrim and rtrim the string - qb does that too. */
     Return (STRINGCONST);
   }
-<DATA>  ","                   { Return (COMMA); }
+<DATA>  "," blank?            { Return (COMMA); }
 <DATA>  .          => INITIAL { YYCURSOR = ctx.buffer_begin; goto yyc_INITIAL; /* end of data */ }
 
     /* Note that in QuickBASIC, $DYNAMICabcdef is interpreted as $DYNAMIC.
@@ -651,6 +651,11 @@ re2c:define:YYDEBUG  = "ctx.Debug";
      */
 <COMMENT>  '$DYNAMIC'       { Return (metaDYNAMIC); }
 <COMMENT>  '$STATIC'        { Return (metaSTATIC);  }
+<COMMENT>  '$MAGICAL'       {
+    dprintf(dp_warnings, "There is no $MAGICAL keyword. It is qbc's term for arrays that are passed as function parameters, because they can be of any type and size, only determined at runtime. Any occurrence of $MAGICAL is treated just as a regular comment.\n");
+                              ctx.Catchup();
+                              goto yyc_COMMENT;
+                            }
 <COMMENT>  '$INCLUDE:' blank "'" => INCLUDE { ctx.Catchup(); goto yyc_INCLUDE; }
 <COMMENT>  newlines          => INITIAL { Return (CRLF); }
 <COMMENT>  blank            { /* ignore spaces */ goto yyc_COMMENT; }
