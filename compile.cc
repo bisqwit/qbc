@@ -439,8 +439,21 @@ static std::string CompileCode(const stmt* codep)
 
         std::string repeat_label = "erp" + std::to_string(EventLabelCounter);
         std::string ignore_label = "eri" + std::to_string(EventLabelCounter);
+        ++EventLabelCounter;
 
-        if(HasErrorHandler && DoResumeHandling)
+        bool no_error_frames = false;
+        if(dynamic_cast<const stmt_if*>(codep)
+        || dynamic_cast<const stmt_select*>(codep)
+        || dynamic_cast<const stmt_doloop*>(codep)
+        || dynamic_cast<const stmt_for*>(codep))
+        {
+            // FIXME: Disables error frames for IF/SELECT/DO/FOR, because
+            //        there may be GOTO from outside to inside and GCC would
+            //        complain about entering a try-block through GOTO.
+            no_error_frames = true;
+        }
+
+        if(HasErrorHandler && DoResumeHandling && !no_error_frames)
         {
             result += "B_ERR_STMT_BEGIN(" + repeat_label + "); ";
         }
@@ -449,10 +462,10 @@ static std::string CompileCode(const stmt* codep)
 
         if(DoEventChecks)
         {
-            result += " B_CHECK_EVENTS(eve" + std::to_string(EventLabelCounter) + ");";
+            result += " B_CHECK_EVENTS(eve" + std::to_string(EventLabelCounter++) + ");";
         }
 
-        if(HasErrorHandler && DoResumeHandling)
+        if(HasErrorHandler && DoResumeHandling && !no_error_frames)
         {
             if(DoERLhandling)
                 result += " B_ERR_STMT_END(" + repeat_label + "," + ignore_label + ","
@@ -553,8 +566,20 @@ std::string stmt_doloop::Compile() const
 {
     std::string previous_EXITDO_label = Current_EXITDO_label;
 
+    bool needs_do_exit_label = false;
+    std::function<void(const stmt*)> scan_stmt = [&](const stmt* s) {
+        if(!s) return;
+        if(auto l = dynamic_cast<const stmt_labelref*>(s))
+            if(l->token == EXITDO)
+                { needs_do_exit_label = true; }
+        s->ForEachSubStmt(scan_stmt);
+    };
+    scan_stmt(&*bodyp);
+
     std::ostringstream out;
-    if(!is_while) Current_EXITDO_label = "do_exit" + std::to_string(EXITlabelCounter++);
+    if(!is_while && needs_do_exit_label)
+        Current_EXITDO_label = "do_exit" + std::to_string(EXITlabelCounter++);
+
     if(precondition)
     {
         out << "while(" << CompileExpr(&*precondition, exprdef_pure_condition) << ") {\n";
@@ -582,8 +607,10 @@ std::string stmt_doloop::Compile() const
     }
     else
         out << "}";
-    if(!is_while) out << " goto " << Current_EXITDO_label << "; " << Current_EXITDO_label << ":;";
-    // the goto above supresses a compiler warning.
+
+    if(!is_while && needs_do_exit_label)
+        out << ' ' << Current_EXITDO_label << ":;";
+
     Current_EXITDO_label = previous_EXITDO_label;
     return out.str();
 }
@@ -620,8 +647,21 @@ std::string stmt_for::Compile() const
         ForTemp = GetTypeBaseNames(*step->GetType(), ForTempName);
     }
 
+    bool needs_for_exit_label = false;
+    std::function<void(const stmt*)> scan_stmt = [&](const stmt* s) {
+        if(!s) return;
+        if(auto l = dynamic_cast<const stmt_labelref*>(s))
+            if(l->token == EXITFOR)
+                { needs_for_exit_label = true; }
+        s->ForEachSubStmt(scan_stmt);
+    };
+    scan_stmt(&*bodyp);
+
     if(!dummyloop)
-        Current_EXITFOR_label = "for_exit" + std::to_string(EXITlabelCounter++);
+    {
+        if(needs_for_exit_label)
+            Current_EXITFOR_label = "for_exit" + std::to_string(EXITlabelCounter++);
+    }
     else
     {
         out << "{ unsigned long loop_iterations = 0; ";
@@ -677,8 +717,10 @@ std::string stmt_for::Compile() const
 
     if(!dummyloop)
     {
-        out << " goto " << Current_EXITFOR_label << "; " << Current_EXITFOR_label << ":;";
-        // The purpose of this "goto" is just to suppress a compiler warning.
+        if(needs_for_exit_label)
+        {
+            out << ' ' << Current_EXITFOR_label << ":;";
+        }
     }
     else
     {
@@ -1092,7 +1134,9 @@ std::string stmt_labelref::Compile() const
             break;
         case EXITSUB:
         case EXITFUNCTION:
-        case EXITDEF: out << "goto subfunc_exit;"; break;
+        case EXITDEF:
+            out << "goto subfunc_exit;";
+            break;
         case RETURN:
             if(label)
                 out << "B_RETURN_TO(" << lname << ");";
@@ -2379,10 +2423,22 @@ void Compile(
 
         CompileVars(out, subscope, false/*, sub->is_static*/); // local only
 
+        bool needs_sub_exit_label = false;
+        std::function<void(const stmt*)> scan_stmt = [&](const stmt* s) {
+            if(!s) return;
+            if(auto l = dynamic_cast<const stmt_labelref*>(s))
+                if(l->token == EXITSUB
+                || l->token == EXITFUNCTION
+                || l->token == EXITDEF)
+                    { needs_sub_exit_label = true; }
+            s->ForEachSubStmt(scan_stmt);
+        };
+        scan_stmt(&*sub.code);
+
         out << CompileCode(sub.code.get());
 
-        out << "goto subfunc_exit; subfunc_exit:; \n";
-        // the goto above supresses a compiler warning.
+        if(needs_sub_exit_label)
+            out << ' ' << "subfunc_exit:; \n";
 
         if(sub.returntype)
             out << "    return " << FunctionReturnVarName << ";\n";

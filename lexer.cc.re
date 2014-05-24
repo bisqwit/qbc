@@ -468,7 +468,7 @@ re2c:define:YYDEBUG  = "ctx.Debug";
 <INITIAL>'_DEFINE' => DEFCMD   { yylval.numtype.clear(); ctx.Catchup(); yylval.str.clear(); goto yyc_DEFCMD; }
 
     /* Exception: DATA */
-<INITIAL>'DATA'    => DATA     { Return(DATA); }
+<INITIAL>'DATA' blank? => DATA  { Return(DATA); }
 
     /* Exception: Comments */
 <INITIAL>'REM'     => COMMENT  {

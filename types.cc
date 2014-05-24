@@ -1,8 +1,7 @@
-#include "stringfun.hh"
-#include "dprintf.hh"
-
 #include "types.hh"
 #include "util.hh"
+
+#include "dprintf.hh"
 
 static std::string DefVarType[26+1]; // A-Z
 
