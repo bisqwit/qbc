@@ -67,7 +67,7 @@ public:
         }
         catch(const InvalidateAction& inv)
         {
-            yyerror(inv.what(), it.GetLoc());
+            yyerror(inv.what(), scan.eof() ? LexLocation() : it.GetLoc());
         }
         scan.revert(it);
         return false;

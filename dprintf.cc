@@ -11,7 +11,7 @@ static const unsigned colors[] =
     0305, // dp_rulematch
     0010, // dp_lexer
     0151, // dp_lexer_important
-    0522, // dp_declare
+    0222, // dp_declare
     0330, // dp_param_tracking
     0544, // dp_warnings
     0522, // dp_errors

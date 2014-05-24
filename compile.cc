@@ -27,13 +27,16 @@
 #define CPP_ULONG_NAME(x)  (std::string(x)+"_U")
 #define CPP_BIT_NAME(x)   (std::string(x)+"_b")
 
-static bool DoResumeHandling = false; /* FIXME: Make a commandline option or something */
-static bool DoERLhandling    = true;
-static bool DoEventChecks    = true;
+tristate DoResumeHandling = maybe;
+tristate DoERLhandling    = maybe;
+tristate DoEventChecks    = maybe;
 
 std::vector<std::string> global_data;
 
 static std::string FunctionReturnVarName;
+static std::string Current_EXITDO_label;
+static std::string Current_EXITFOR_label;
+static unsigned EXITlabelCounter=0, GOSUBlabelCounter=0, EventLabelCounter=0;
 
 static const std::pair<std::string, std::string>
     GetTypeBaseNames(const TypeInfo& type, const std::string& name)
@@ -430,32 +433,37 @@ static std::string CompileCode(const stmt* codep)
         result += "#line " + std::to_string(codep->GetLoc().line)
                 + " " + CompileStringConst(codep->GetLoc().filename, StrCompileConstOnly) + "\n";
 
+        std::string repeat_label = "erp" + std::to_string(EventLabelCounter);
+        std::string ignore_label = "eri" + std::to_string(EventLabelCounter);
+
         if(HasErrorHandler && DoResumeHandling)
         {
-            result += "B_ERR_STMT_BEGIN(); ";
+            result += "B_ERR_STMT_BEGIN(" + repeat_label + "); ";
         }
 
         result += codep->Compile();
 
         if(DoEventChecks)
         {
-            result += " B_CHECK_EVENTS();";
+            result += " B_CHECK_EVENTS(eve" + std::to_string(EventLabelCounter) + ");";
         }
 
         if(HasErrorHandler && DoResumeHandling)
         {
             if(DoERLhandling)
-                result += " B_ERR_STMT_END("
+                result += " B_ERR_STMT_END(" + repeat_label + "," + ignore_label + ","
                        + std::to_string(codep->GetLoc().line) + ","
                        + std::to_string(codep->GetLoc().col)  + ","
                        + CompileStringConst(codep->GetLoc().filename, StrCompileConstOnly) + ","
                        + std::to_string(discriminator++)
                        + ");\n";
             else
-                result += " B_ERR_STMT_END_BRIEF();";
+                result += " B_ERR_STMT_END_BRIEF(" + repeat_label + "," + ignore_label + ");";
         }
         else
             result += "\n";
+
+        ++EventLabelCounter;
 
         stack.erase(i);
     }
@@ -510,140 +518,6 @@ NormalExprCompile:
     return e->Compile(defs);
 }
 
-static void VerifyLabels(const Scope& scope)
-{
-    for(const auto& l: scope.labels)
-    {
-        if(!l.second.defined)
-            dprintf(dp_errors, "Error: Label %s not defined\n", l.first.c_str());
-    }
-}
-
-void Compile(
-    std::ostream& out,
-    const stmt* main_codep,
-    const std::vector<std::string>& global_data)
-{
-    Scope& scope = *GetRootScope();
-    SetCurrentScope(&scope);
-
-    VerifyLabels(scope);
-    AnalyzeSubParamUsage();
-
-    if(!DoResumeHandling)
-        out << "#define B_NO_ERROR_HANDLING 1\n";
-
-    out << "#include <qblib/qblib.hh>\n";
-
-    out << "constexpr std::size_t DATA_COUNT = " << global_data.size() << ";\n";
-    if(!global_data.empty())
-    {
-        out << "static std::size_t DATA_PTR = 0;\n";
-        out << "static const char* const DATA_TABLE[DATA_COUNT] = {\n";
-        unsigned line_length = 0;
-        for(std::size_t a=0; a<global_data.size(); ++a)
-        {
-            //out << "// " << a << "\n";
-            std::string s = CompileStringConst(global_data[a], StrCompileConstOnly);
-            if(line_length > 0 && line_length + s.size() >= 79)
-                { out << "\n"; line_length = 0; }
-            else if(line_length)
-                { out << ' '; ++line_length; }
-            out << s;
-            if(a+1 < global_data.size()) out << ',';
-            line_length += s.size() + 1;
-        }
-        if(line_length) out << "\n";
-        out << "};\n";
-    }
-
-    CompileTypeDefs(out, scope);
-
-    out << "/* These are global */\n";
-    CompileVars(out, scope, true); // shared only
-
-    out << "/* These are local to this module */\n";
-    out << "template<bool insub>\n";
-    out << "static void B_StmtCLEAR(int=-1, int=-1, int=-1);\n";
-    CompileSubDeclarations(out, scope);
-
-    out << "namespace {\n";
-
-    out << "/* These are local to main() */\n";
-    CompileVars(out, scope, false); // local only
-    out << "}\n";
-
-    out << "int main(int argc, char**argv)\n";
-    out << "{\n";
-    out << "B_LibInit(argc, argv);\n";
-    out << "B_ERR_FRAME_MAIN_BEGIN();\n";
-    out << CompileCode(main_codep);
-
-    out << "return 0;\n";
-
-    out << "B_ERR_FRAME_MAIN_END();\n";
-    out << "}\n";
-
-    /* Compile subs */
-    for(const auto& s: scope.subroutines)
-    {
-        out << "\n\n";
-
-        out << "/* BODY OF SUB " << s.first << " */\n" << std::flush;
-
-        const SubRoutine& sub = s.second;
-
-        if(!sub.sub_scope)
-        {
-            dprintf(dp_warnings, "Warning: SUB %s was declared, but never defined\n", s.first.c_str());
-            continue;
-        }
-
-        Scope& subscope = *sub.sub_scope;
-
-        SetCurrentScope(&subscope);
-
-        VerifyLabels(subscope);
-
-        CompileSubFunc(out, s.first, sub, false);
-        out << "{\n";
-
-        out << "B_ERR_FRAME_SUB_BEGIN();\n";
-
-        if(sub.returntype)
-        {
-            FunctionReturnVarName = CompileVarDeclaration(out, "FunctionReturn", sub.returntype);
-            out << ";\n";
-        }
-
-        CompileVars(out, subscope, false/*, sub->is_static*/); // local only
-
-        out << CompileCode(sub.code.get());
-
-        out << "goto subfunc_exit; subfunc_exit:; \n";
-        // the goto above supresses a gcc warning.
-
-        if(sub.returntype)
-            out << "    return " << FunctionReturnVarName << ";\n";
-        else
-            out << "    return;\n";
-
-        out << "B_ERR_FRAME_SUB_END();\n";
-
-        out << "}\n";
-    }
-
-    out << "\n\n";
-
-    /* Create a B_StmtCLEAR function */
-    SetCurrentScope(GetRootScope());
-    out << "template<bool insub>\n";
-    out << "static void B_StmtCLEAR(int ds, int x, int ss)\n{\n";
-    EmitClearVars(out, scope);
-    out << "B_CLEAR(ds,x,ss, insub);\n";
-    out << "}\n";
-}
-
 std::string stmt_if::Compile() const
 {
     if(!thenp && elsep && elseifp.empty())
@@ -673,8 +547,10 @@ std::string stmt_if::Compile() const
 }
 std::string stmt_doloop::Compile() const
 {
+    std::string previous_EXITDO_label = Current_EXITDO_label;
+
     std::ostringstream out;
-    if(!is_while) out << "{ __label__ do_exit; ";
+    if(!is_while) Current_EXITDO_label = "do_exit" + std::to_string(EXITlabelCounter++);
     if(precondition)
     {
         out << "while(" << CompileExpr(&*precondition, exprdef_pure_condition) << ") {\n";
@@ -702,12 +578,15 @@ std::string stmt_doloop::Compile() const
     }
     else
         out << "}";
-    if(!is_while) out << " goto do_exit; do_exit:; }";
-    // the goto above supresses a gcc warning.
+    if(!is_while) out << " goto " << Current_EXITDO_label << "; " << Current_EXITDO_label << ":;";
+    // the goto above supresses a compiler warning.
+    Current_EXITDO_label = previous_EXITDO_label;
     return out.str();
 }
 std::string stmt_for::Compile() const
 {
+    std::string previous_EXITFOR_label = Current_EXITFOR_label;
+
     std::ostringstream out;
     bool dummyloop = !bodyp;
     /* Dummy loop? It's probably for delay purposes.
@@ -737,7 +616,8 @@ std::string stmt_for::Compile() const
         ForTemp = GetTypeBaseNames(*step->GetType(), ForTempName);
     }
 
-    if(!dummyloop) out << "{ __label__ for_exit; ";
+    if(!dummyloop)
+        Current_EXITFOR_label = "for_exit" + std::to_string(EXITlabelCounter++);
     else
     {
         out << "{ unsigned long loop_iterations = 0; ";
@@ -789,17 +669,18 @@ std::string stmt_for::Compile() const
     out << CompileCode(bodyp.get());
 
     if(dummyloop) out << "++loop_iterations;";
-    out << "} ";
+    out << "}";
 
     if(!dummyloop)
     {
-        out << "goto for_exit; for_exit:; }";
+        out << " goto " << Current_EXITFOR_label << "; " << Current_EXITFOR_label << ":;";
         // The purpose of this "goto" is just to suppress a compiler warning.
     }
     else
     {
-        out << "B_DummyLoop(loop_iterations); }";
+        out << " B_DummyLoop(loop_iterations); }";
     }
+    Current_EXITFOR_label = previous_EXITFOR_label;
     return out.str();
 }
 std::string stmt_let::Compile() const
@@ -905,9 +786,13 @@ std::string stmt_select::Compile() const
         bool gosubcase = IsEntirelyGosubCase();
         bool had_caseelse = false;
 
+        static unsigned gosubcase_counter = 0;
+        std::string gosub_return_label = "on_gosub_return" + std::to_string(gosubcase_counter++);
+
         if(gosubcase)
         {
-            out << "{ __label__ gosub_return; B_GOSUB_Push(&&gosub_return); ";
+            // Note: This depends on GCC extension.
+            out << "B_GOSUB_Push(&&" << gosub_return_label << "); ";
             /* GCC already optimizes switch-case-gotos as jump tables.
              * GOSUB is not much different; we just need to push a return
              * address beforehand. We utilize GCC's existing ability, and
@@ -942,13 +827,13 @@ std::string stmt_select::Compile() const
 
         if(gosubcase && !had_caseelse)
         {
-            out << "default: B_RETURN_TO(gosub_return);\n";
+            out << "default: B_RETURN_TO(" << gosub_return_label << ");\n";
         }
 
-        out << "}";
+        out << "}"; // end switch
         if(gosubcase)
         {
-            out << " gosub_return:; }";
+            out << " " << gosub_return_label << ":;";
         }
     }
     else
@@ -1192,8 +1077,16 @@ std::string stmt_labelref::Compile() const
 
     switch(token)
     {
-        case EXITDO: out << "goto do_exit;"; break;
-        case EXITFOR: out << "goto for_exit;"; break;
+        case EXITDO:
+            if(Current_EXITDO_label.empty())
+                dprintf(dp_errors, "Error: EXIT DO without DO\n");
+            out << "goto " << Current_EXITDO_label << ";";
+            break;
+        case EXITFOR:
+            if(Current_EXITFOR_label.empty())
+                dprintf(dp_errors, "Error: EXIT FOR without FOR\n");
+            out << "goto " << Current_EXITFOR_label << ";";
+            break;
         case EXITSUB:
         case EXITFUNCTION:
         case EXITDEF: out << "goto subfunc_exit;"; break;
@@ -1216,8 +1109,9 @@ std::string stmt_labelref::Compile() const
             out << "goto " << lname << ";";
             break;
         case GOSUB:
-            out << "B_GOSUB(" << lname << ");";
+            out << "B_GOSUB(" << lname << ", gex" << GOSUBlabelCounter++ << ");";
             break;
+
         case ON_ERROR:
             if(label)
                 out << "ON_ERROR_GOTO(" << lname << ");";
@@ -1451,52 +1345,7 @@ static std::string CompileFunctionCall
         */
     )
 {
-    std::vector<std::pair<bool, std::string> > temps(params.size());
-    bool has_temps = false;
-
     std::ostringstream out;
-
-    for(std::size_t a=0; a<params.size(); ++a)
-    {
-        temps[a].first = false;
-
-        /* If the parameter needs to be passed by reference */
-        if(!paramdefs[a].type)
-        {
-            dprintf(dp_errors, "Error: Type of parameter %u of function %s is undefined\n", (unsigned)a, functionname.c_str());
-        }
-
-        if(paramdefs[a].passconvention != SubRoutine::ParamSpec::ByVal
-        && paramdefs[a].was_modified
-        && paramdefs[a].type->arraytype != TypeInfo::ParamArray)
-        {
-            /* Check if the parameter to be passed is a temporary. */
-            /* If it is, a temporary holder needs to be constructed. */
-            if(!dynamic_cast<expr_var*>(&*params[a]))
-            {
-                /* It's not a var, so it's a temporary then. */
-                if(!has_temps)
-                {
-                    has_temps = true;
-                    if(is_statement)
-                        out << "{";
-                    else
-                        out << "({ "; // GCC extension: statement expressions
-                }
-
-                static unsigned RefCounter=0;
-                    std::string TempName = "R_" + std::to_string(RefCounter++);
-
-                temps[a].first  = true;
-                temps[a].second = CompileVarDeclaration(out, TempName,
-                                                        paramdefs[a].type,
-                                                        Param_Copy);
-                out << '=';
-                out << CompileExpr(&*params[a], exprdef_nothingparticular);
-                out << ';';
-            }
-        }
-    }
 
     out << functionname;
 
@@ -1515,6 +1364,11 @@ static std::string CompileFunctionCall
     for(std::size_t a=0; a<params.size(); ++a)
     {
         if(a) out << ", ";
+
+        if(!paramdefs[a].type)
+        {
+            dprintf(dp_errors, "Error: Type of parameter %u of function %s is undefined\n", (unsigned)a, functionname.c_str());
+        }
 
         expr_var* v = dynamic_cast<expr_var*>(&*params[a]);
         if(paramdefs[a].type->arraytype == TypeInfo::ParamArray && v->isarray())
@@ -1558,20 +1412,36 @@ static std::string CompileFunctionCall
             }
         }
 
-        if(temps[a].first)
-            out << temps[a].second;
-        else
-            out << CompileExpr(&*params[a], exprdef_nothingparticular);
+        bool needed_cast = false;
+
+        if(paramdefs[a].passconvention != SubRoutine::ParamSpec::ByVal
+        && paramdefs[a].was_modified
+        && paramdefs[a].type->arraytype != TypeInfo::ParamArray)
+        {
+            /* Check if the parameter to be passed is a temporary. */
+            /* If it is, a temporary holder needs to be constructed. */
+            if(!dynamic_cast<expr_var*>(&*params[a]))
+            {
+                /* It's not a var, so we need a temporary for the reference to work. */
+                /* Let's have the C++ compiler create the temporary for us.
+                 * We need to prod a bit the compiler towards creating a temporary
+                 * reference with static_cast<const type&> (which is permitted
+                 * by C++ standard and happens pretty frequently), and then we
+                 * just cast the const away and everyone is happy.
+                 */
+                needed_cast = true;
+                std::string typestr = GetTypeBaseNames(*paramdefs[a].type, "").first;
+                out << "const_cast<" << typestr << "&>(static_cast<const " << typestr << "&>(";
+            }
+        }
+
+        out << CompileExpr(&*params[a], exprdef_nothingparticular);
+
+        if(needed_cast)
+            out << "))";
     }
     out << ')';
 
-    if(has_temps)
-    {
-        if(is_statement)
-            out << "; }";
-        else
-            out << "; })";
-    }
     return out.str();
 }
 
@@ -2160,16 +2030,29 @@ std::string expr_lubound::Compile(ExprCompileDefs defs) const
             }
             else
             {
-                out << "({ int bound=0; switch(";
-                out << CompileExpr(&*num_index, exprdef_cast_to_int);
-                out << ") {\n";
+                int min=0, max=0;
                 for(std::size_t a=0; a<type->dimensions.size(); ++a)
-                    out << "case " << (a+1) << ": bound="
-                    << (type->dimensions[a].first
-                      + (kind_u ? type->dimensions[a].second-1 : 0))
-                    <<  "; break;\n"
-                             "default: B_ERROR(9); \n" /* Subscript out of range */
-                             "} bound; })";
+                {
+                    int v = (type->dimensions[a].first + (kind_u ? type->dimensions[a].second-1 : 0));
+                    if(a==0 || v<min) min=v;
+                    if(a==0 || v>max) max=v;
+                }
+                std::string typestr;
+                if(min>=-128 && max<=127) typestr="BAS_BYTE";
+                else if(min>=0 && max<=255) typestr="BAS_UBYTE";
+                else if(min>=-32768 && max<=32767) typestr="BAS_INT";
+                else if(min>=0 && max<=65535) typestr="BAS_UINT";
+                else typestr = (min<0) ? "BAS_LNG" : "BAS_ULONG";
+
+                out << "B_StaticBoundFunction<" << typestr
+                    << ">(" << CompileExpr(&*num_index, exprdef_cast_to_int)
+                    << ", {";
+                for(std::size_t a=0; a<type->dimensions.size(); ++a)
+                {
+                    if(a) out << ",";
+                    out << (type->dimensions[a].first + (kind_u ? type->dimensions[a].second-1 : 0));
+                }
+                out << "} )";
             }
             break;
         }
@@ -2278,7 +2161,233 @@ std::string expr_var::Compile(ExprCompileDefs defs) const
     }
     return out.str();
 }
+
 std::string expr_returnvalueholder::Compile(ExprCompileDefs defs) const
 {
     return FunctionReturnVarName;
+}
+
+static void VerifyLabels(const Scope& scope)
+{
+    for(const auto& l: scope.labels)
+    {
+        if(!l.second.defined)
+            dprintf(dp_errors, "Error: Label %s not defined\n", l.first.c_str());
+    }
+}
+
+static void VerifyProgramOptions(const stmt* main_codep)
+{
+    std::function<void(const class stmt*)> AnalyzeCode;
+    std::function<void(const class expr*,tristate,const std::string&,unsigned)> AnalyzeExpr;
+
+    /* If we encounter ERL, set DoERLhandling = true;
+     * If we encounter RESUME or ON ERROR GOTO <not nowhere>, set DoResumeHandling = true;
+     * If we encounter ON_PLAY, ON_ERROR, ON_KEY, or ON_TIMER, and the label is set, DoEventChecks = true;
+     */
+    bool found_resume   = false;
+    bool found_on_event = false;
+    bool found_on_error = false;
+    bool found_erl      = false;
+
+    AnalyzeExpr = [&](const class expr* expr, tristate, const std::string&, unsigned)
+    {
+        if(!expr) return;
+        if(auto e = dynamic_cast<const expr_builtin_numeric*>(expr))
+            if(e->GetToken() == ERL)
+                found_erl = true;
+        expr->ForEachSubExpr(AnalyzeExpr);
+    };
+
+    AnalyzeCode = [&](const class stmt* stmt)
+    {
+        if(!stmt) return;
+
+        if(auto s = dynamic_cast<const stmt_labelref*>(stmt))
+            switch(s->token)
+            {
+                case ON_PLAY:
+                case ON_KEY:
+                case ON_TIMER:
+                    if(!s->label) break;
+                    found_on_event = true;
+                    break;
+
+                case ON_ERROR:
+                    if(!s->label) break;
+                    found_on_error = true;
+                    break;
+
+                case RESUME:
+                    found_resume = true;
+                    break;
+
+                default:;
+            }
+
+        stmt->ForEachSubStmt(AnalyzeCode);
+        stmt->ForEachSubExpr(AnalyzeExpr);
+    };
+
+    SetCurrentScope( GetRootScope() );
+    AnalyzeCode(main_codep);
+
+    for(const auto& s: GetRootScope()->subroutines)
+    {
+        SetCurrentScope( s.second.sub_scope );
+        AnalyzeCode(s.second.code.get());
+    }
+    SetCurrentScope( GetRootScope() );
+
+    if(found_on_event && !DoEventChecks.is_true())
+    {
+        dprintf(dp_warnings, "ON PLAY/ON KEY/ON TIMER found, %s\n",
+            DoEventChecks.is_false() ? "but will not work because manually disabled"
+                                     : "event checking automatically enabled");
+        if(!DoEventChecks.is_false())
+            DoEventChecks = true;
+    }
+    if((found_resume || found_on_error) && !DoResumeHandling.is_true())
+    {
+        dprintf(dp_warnings, "RESUME/ON ERROR found, %s\n",
+            DoResumeHandling.is_false() ? "but will not work because manually disabled"
+                                        : "resume support automatically enabled");
+        if(!DoResumeHandling.is_false())
+            DoResumeHandling = true;
+    }
+    if(found_erl && !DoERLhandling.is_true() && !DoResumeHandling.is_false())
+    {
+        dprintf(dp_warnings, "ERL found, %s\n",
+            DoResumeHandling.is_false() ? "but will not work because manually disabled"
+                                        : "line number information automatically enabled");
+        if(!DoERLhandling.is_false())
+            DoERLhandling = true;
+    }
+}
+
+void Compile(
+    std::ostream& out,
+    const stmt* main_codep,
+    const std::vector<std::string>& global_data)
+{
+    Scope& scope = *GetRootScope();
+    SetCurrentScope(&scope);
+
+    VerifyLabels(scope);
+    AnalyzeSubParamUsage();
+
+    VerifyProgramOptions(main_codep);
+
+    if(DoResumeHandling.is_false())
+        out << "#define B_NO_ERROR_HANDLING 1\n";
+
+    out << "#include <qblib/qblib.hh>\n";
+
+    out << "constexpr std::size_t DATA_COUNT = " << global_data.size() << ";\n";
+    if(!global_data.empty())
+    {
+        out << "static std::size_t DATA_PTR = 0;\n";
+        out << "static const char* const DATA_TABLE[DATA_COUNT] = {\n";
+        unsigned line_length = 0;
+        for(std::size_t a=0; a<global_data.size(); ++a)
+        {
+            //out << "// " << a << "\n";
+            std::string s = CompileStringConst(global_data[a], StrCompileConstOnly);
+            if(line_length > 0 && line_length + s.size() >= 79)
+                { out << "\n"; line_length = 0; }
+            else if(line_length)
+                { out << ' '; ++line_length; }
+            out << s;
+            if(a+1 < global_data.size()) out << ',';
+            line_length += s.size() + 1;
+        }
+        if(line_length) out << "\n";
+        out << "};\n";
+    }
+
+    CompileTypeDefs(out, scope);
+
+    out << "/* These are global */\n";
+    CompileVars(out, scope, true); // shared only
+
+    out << "/* These are local to this module */\n";
+    out << "template<bool insub>\n";
+    out << "static void B_StmtCLEAR(int=-1, int=-1, int=-1);\n";
+    CompileSubDeclarations(out, scope);
+
+    out << "namespace {\n";
+
+    out << "/* These are local to main() */\n";
+    CompileVars(out, scope, false); // local only
+    out << "}\n";
+
+    out << "int main(int argc, char**argv)\n";
+    out << "{\n";
+    out << "B_LibInit(argc, argv);\n";
+    out << "B_ERR_FRAME_MAIN_BEGIN();\n";
+    out << CompileCode(main_codep);
+
+    out << "return 0;\n";
+
+    out << "B_ERR_FRAME_MAIN_END();\n";
+    out << "}\n";
+
+    /* Compile subs */
+    for(const auto& s: scope.subroutines)
+    {
+        out << "\n\n";
+
+        out << "/* BODY OF SUB " << s.first << " */\n" << std::flush;
+
+        const SubRoutine& sub = s.second;
+
+        if(!sub.sub_scope)
+        {
+            dprintf(dp_warnings, "Warning: SUB %s was declared, but never defined\n", s.first.c_str());
+            continue;
+        }
+
+        Scope& subscope = *sub.sub_scope;
+
+        SetCurrentScope(&subscope);
+
+        VerifyLabels(subscope);
+
+        CompileSubFunc(out, s.first, sub, false);
+        out << "{\n";
+
+        out << "B_ERR_FRAME_SUB_BEGIN();\n";
+
+        if(sub.returntype)
+        {
+            FunctionReturnVarName = CompileVarDeclaration(out, "FunctionReturn", sub.returntype);
+            out << ";\n";
+        }
+
+        CompileVars(out, subscope, false/*, sub->is_static*/); // local only
+
+        out << CompileCode(sub.code.get());
+
+        out << "goto subfunc_exit; subfunc_exit:; \n";
+        // the goto above supresses a compiler warning.
+
+        if(sub.returntype)
+            out << "    return " << FunctionReturnVarName << ";\n";
+        else
+            out << "    return;\n";
+
+        out << "B_ERR_FRAME_SUB_END();\n";
+
+        out << "}\n";
+    }
+
+    out << "\n\n";
+
+    /* Create a B_StmtCLEAR function */
+    SetCurrentScope(GetRootScope());
+    out << "template<bool insub>\n";
+    out << "static void B_StmtCLEAR(int ds, int x, int ss)\n{\n";
+    EmitClearVars(out, scope);
+    out << "B_CLEAR(ds,x,ss, insub);\n";
+    out << "}\n";
 }

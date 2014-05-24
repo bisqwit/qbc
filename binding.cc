@@ -22,13 +22,13 @@ extern unsigned option_base; // from parser.cc
 
 void SetMetaDynamic()
 {
-    fprintf(stderr, "Meta $DYNAMIC\n");
+    //fprintf(stderr, "Meta $DYNAMIC\n");
     DynamicMode = true;
 }
 
 void SetMetaStatic()
 {
-    fprintf(stderr, "Meta $STATIC\n");
+    //fprintf(stderr, "Meta $STATIC\n");
     DynamicMode = false;
 }
 

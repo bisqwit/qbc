@@ -412,8 +412,12 @@ octdigit = [0-7];
 hexdigit = [0-9A-Fa-f];
 blank = [ \t]+;
 sign  = [-+];
-colons   = ":"  (":" | blank)* ;
-newlines = "\n"+               ;
+
+/* Newlines also yank spaces, so we can get more relevant lex-locations for statements */
+newlines = "\n" [ \t\n]* ;
+
+/* Colon characters do the same. */
+colons   = ":"  [: \t]*  ;
 
 typelengthsuffix  = ([1-9] [0-9]*)?;
 stringtypesuffix  = "$" typelengthsuffix?;
@@ -486,8 +490,10 @@ re2c:define:YYDEBUG  = "ctx.Debug";
                             Return(REM);
                         }
                         /* REM starts a comment only when at statement boundary */
-                        ctx.Catchup(); goto yyc_COMMENT; }
-<INITIAL>"'"       => COMMENT { ctx.Catchup(); goto yyc_COMMENT; }
+                        /* REM always ends in a CRLF, so return the CRLF now.   */
+                        return CRLF;
+                      }
+<INITIAL>"'"       => COMMENT { return(CRLF); }
 
 <INITIAL>     [a-zA-Z] [a-z_A-Z0-9]* typesuffix? |
               "_"      [a-z_A-Z0-9]+ typesuffix?
@@ -646,7 +652,7 @@ re2c:define:YYDEBUG  = "ctx.Debug";
 <COMMENT>  '$DYNAMIC'       { Return (metaDYNAMIC); }
 <COMMENT>  '$STATIC'        { Return (metaSTATIC);  }
 <COMMENT>  '$INCLUDE:' blank "'" => INCLUDE { ctx.Catchup(); goto yyc_INCLUDE; }
-<COMMENT>  newlines    => INITIAL { Return (CRLF); }
+<COMMENT>  newlines          => INITIAL { Return (CRLF); }
 <COMMENT>  blank            { /* ignore spaces */ goto yyc_COMMENT; }
                    /* anything else: meta-statements no longer recognized */
 <COMMENT>  .        :=> COMMENT_NOTMETA

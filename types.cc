@@ -8,7 +8,7 @@ static std::string DefVarType[26+1]; // A-Z
 
 void SetDefVarType(const std::string& charlist, const std::string& type)
 {
-    fprintf(stderr, "DEF-%s characters %s\n", type.c_str(), charlist.c_str());
+    //fprintf(stderr, "DEF-%s characters %s\n", type.c_str(), charlist.c_str());
 
     for(char c: charlist)
     {

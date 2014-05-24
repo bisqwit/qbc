@@ -1,13 +1,14 @@
-VERSION=0.6.0
+VERSION=0.7.0
 
 include Makefile.sets
 
 all: qb qblib/libqblib.so qblib/libqblib.a
 
 ARCHFILES=\
-	parser.cc \
+	main.cc \
+	parser.cc parser.hh \
 	parser_lexiterator.hh \
-	parser.hh \
+	 parser_framework.hh \
 	 parser_meat.hh \
 	 parser_operators.hh \
 	 parser_clike.hh \
@@ -92,8 +93,7 @@ ARCHFILES=\
 ARCHDIR=archives/
 ARCHNAME=qbc-$(VERSION)
 
-CPPDEBUG=-g -fPIC
-OPTIM=-Ofast
+CPPFLAGS += -fPIC
 
 CPPFLAGS += -Iqblib -I.
 
@@ -112,7 +112,7 @@ AR = ar
 OBJS = \
 	lexer.o parser.o expr.o binding.o stringfun.o \
 	tokens.o stmt.o basfun.o symtables.o compile.o \
-	dprintf.o types.o
+	dprintf.o types.o main.o
 
 LIBOBJS = \
 	qblib/basfun.o \

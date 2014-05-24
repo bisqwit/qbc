@@ -259,6 +259,8 @@ public:
     void set_lvalue_map(const std::vector<bool>& l) { lvaluemap=l; }
     void set_pattern(const std::string& p) { pattern=p; }
 
+    QBtoken GetToken() const { return token; }
+
     virtual TypeP GetType() const;
 
     virtual expr* optimized() &&;

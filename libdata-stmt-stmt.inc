@@ -2,9 +2,9 @@ tokcase(MID_S,    "(V,N?,N)=S");
 tokcase(ASC,      "(V,N)=N"); // qb64 extension. Does MID$(s,index,1)=CHR$(value)
 tokcase(SWAP,     "V,V");
      /* system commands */
-tokcase(STOP,      "");
-tokcase(END,       "");
-tokcase(SYSTEM,   "");
+tokcase(STOP,     "");
+tokcase(END,      "");
+tokcase(SYSTEM,   "?N");
 tokcase(SHELL,    "s");
 tokcase(SLEEP,    "n");
 tokcase(POKE,     "N,N");

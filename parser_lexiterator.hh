@@ -188,14 +188,6 @@ private:
     {
         LexLocation loc = yyGetLocation();
 
-        if(pending_urgent)
-        {
-            pending_urgent = false;
-            T tok = pending_metatoken;
-            pending_metatoken = T();
-            return LexResultRec(loc, tok, yylval);
-        }
-
         T tok = LexerGetToken();
 #ifdef LEXER_DEBUG
         dprintf(dp_lexer, "Token[%ld]: %s\n",
@@ -206,20 +198,6 @@ private:
         {
             supplementable = false;
             throw EOF;
-        }
-        switch(tok)
-        {
-            case CRLF:
-                if(pending_metatoken)
-                    pending_urgent = true;
-                break;
-
-            case metaSTATIC:
-            case metaDYNAMIC:
-                pending_metatoken = tok;
-                return GetToken();
-
-            default:;
         }
 
         return LexResultRec(loc, tok, yylval);
@@ -235,6 +213,4 @@ private:
     std::set<iterator*> referrer_list;
     long minimum        = 0l;
     bool supplementable = true;
-    T    pending_metatoken = T();
-    bool pending_urgent    = false;
 };

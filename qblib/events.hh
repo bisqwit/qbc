@@ -11,7 +11,7 @@ extern "C" {
     extern void  B_SetEvent(void*);
 }
 
-#define B_CHECK_EVENTS() do { __label__ event_end; \
+#define B_CHECK_EVENTS(event_end) do { \
     if(unlikely(EventTriggered)) { \
                                      EventReturn = &&event_end; \
                                      goto B_Event_Dispatch; \

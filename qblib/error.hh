@@ -15,31 +15,29 @@ struct B_ErrorEv     { };
 struct B_ErrorPacket_Brief { void *repeat, *ignore; };
 struct B_ErrorPacket_Full  { void *repeat, *ignore; const char* filename; unsigned line, column; };
 
-#define B_ERR_STMT_BEGIN() \
-    { __label__ Repeat_Label; Repeat_Label: \
+#define B_ERR_STMT_BEGIN(Repeat_Label) \
+    Repeat_Label: \
     try {
 
-#define B_ERR_STMT_END(line, col, filename, discriminator) \
+#define B_ERR_STMT_END(Repeat_Label,Ignore_Label, line, col, filename, discriminator) \
     } \
     catch(const B_ErrorEv&) \
     { \
-        __label__ Ignore_Label; \
         static const B_ErrorPacket_Full err {&&Repeat_Label,&&Ignore_Label, filename,line,col }; \
         B_ERROR_Init2(err); \
         goto *B_ErrorHandler; \
         Ignore_Label:; \
-    } }
+    }
 
-#define B_ERR_STMT_END_BRIEF() \
+#define B_ERR_STMT_END_BRIEF(Repeat_Label,Ignore_Label) \
     } \
     catch(const B_ErrorEv&) \
     { \
-        __label__ Ignore_Label; \
         static const B_ErrorPacket_Brief err { &&Repeat_Label,&&Ignore_Label }; \
         B_ERROR_Init(err); \
         goto *B_ErrorHandler; \
         Ignore_Label:; \
-    } }
+    }
 
 #ifdef B_NO_ERROR_HANDLING
 # define B_ERR_FRAME_MAIN_BEGIN() \

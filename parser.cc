@@ -3,8 +3,6 @@
 #include "blocksetting"
 
 #include "expr.hh"
-//#include "dimdef.hh"
-//#include "casevalue.hh"
 #include "binding.hh"
 #include "stmt.hh"
 
@@ -18,6 +16,7 @@
 //#define PARSER_DEBUG
 
 #include "parser.hh"
+#include "parser_framework.hh"
 #include "parser_lexiterator.hh"
 
 typedef Lex<QBtoken>::iterator iterator_t;
@@ -463,7 +462,7 @@ public:
                       {
                         long len = BasCLNG(scan.GetInfo().number);
                         if(len < 1 || len > 65535)
-                            dprintf(dp_errors, "STRING/_BIT length must be 1..65535, %ld encountered\n", len);
+                            yyerror("STRING/_BIT length must be 1..65535\n", scan.GetLoc());
                         t->fixlength = len;
 
                         if(tok == qb64BIT && len == 8) goto GotBit8;
@@ -1303,7 +1302,7 @@ public:
                                             {
                                                 long long int i = n->get_i();
                                                 if(i < 0 || i > 255)
-                                                    dprintf(dp_errors, "Error: Invalid parameter for CHR$");
+                                                    yyerror("Error: Invalid parameter for CHR$", scan.GetLoc());
                                                 param.reset( new expr_string( std::string( std::size_t(1), char(i) ) ) );
                                             }
                                         }
@@ -2147,8 +2146,12 @@ public:
       | shortif
      ) >> LambdaParser([this] (scanner_t& scan) -> bool
           {
-              if(scan.eof()) throw InvalidateAction("File must end in a newline");
-              LambdaExpectSubRule((separator), return false);
+              if(scan.eof())
+              {
+                  yyerror("File must end in a newline");
+                  return true;
+              }
+              LambdaExpectSubRule((separator), return true);
               return true;
           });
 
@@ -2950,22 +2953,25 @@ static bool ParseLibItem(QB_parser& parser, scanner_t& scan, QBtoken tok,
 
 /************************************/
 
-int main(int argc, char** argv)
+#include <fstream>
+
+bool ParseAndCompile(const std::string& filename, const std::string& outfilename)
 {
     /*setbuf(stdin,NULL);*/
-    const char* fn = 0;
     FILE* fp = stdin;
-    if(argv[1])
+    bool want_stdin = filename.empty() || filename == "-";
+
+    if(!want_stdin)
     {
-        fp = std::fopen(fn = argv[1], "rt");
+        fp = std::fopen(filename.c_str(), "rt");
         if(!fp)
         {
-            std::perror(fn);
-            return -1;
+            std::perror(filename.c_str());
+            return false;
         }
     }
 
-    yyStartFile(fp, fn ? fn : "<stdin>");
+    yyStartFile(fp, want_stdin ? "<stdin>" : filename.c_str());
 
     Lex<QBtoken> lexer;
     scanner_t scan(lexer.begin(), lexer.end());
@@ -2976,7 +2982,13 @@ int main(int argc, char** argv)
     if(!scan.eof())
         yyerror("Incomplete parse\n", scan.pos().GetLoc());
 
-    Compile(std::cout, &*ctx.stm_result, global_data);
-
-    return 0;
+    if(outfilename.empty() || outfilename == "-")
+        Compile(std::cout, &*ctx.stm_result, global_data);
+    else
+    {
+        std::ofstream out;
+        out.open(outfilename, std::ios_base::out | std::ios_base::trunc);
+        Compile(out, &*ctx.stm_result, global_data);
+    }
+    return true;
 }
