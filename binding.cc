@@ -312,7 +312,8 @@ const VarContextDef* ExplicitlyDefine_C(const std::string& name, TypeP type,
 #endif
     if(was_implicit && param_index==-1) // param_index check should be unnecessary here
     {
-        dprintf(dp_declare, "Warning: Implicitly declaring %s%s %s%s\n",
+        dprintf(dp_declare, "Warning: In %s, implicitly declaring %s%s %s%s\n",
+            CurrentSubBaseName.empty() ? "global scope" : CurrentSubBaseName.c_str(),
             is_static ? "STATIC ":"",
             type ? type->Dump().c_str() : "(null)",
             name.c_str(),
@@ -489,7 +490,7 @@ void EnterSubFuncScope(const std::string& name, bool everything_is_shared)
     Scope& rootscope = *GetRootScope();
     assert(&*GetCurrentScope() == &rootscope);
 
-    dprintf(dp_rulecomego, "Enter sub '%s' (%s)\n", name.c_str(), basename.c_str());
+    //dprintf(dp_rulecomego, "Enter sub '%s' (%s)\n", name.c_str(), basename.c_str());
 
     TypeFlagSet& typeset = rootscope.usage[basename];
     assert(typeset.is_subroutine);
@@ -551,7 +552,7 @@ void ExitSubFuncScope(const std::string& name, stmtp&& code)
     assert(&curscope != &rootscope);
     assert(basename == CurrentSubBaseName);
 
-    dprintf(dp_rulecomego, "Exiting sub '%s' (%s)\n", name.c_str(), basename.c_str());
+    //dprintf(dp_rulecomego, "Exiting sub '%s' (%s)\n", name.c_str(), basename.c_str());
 
     assert(rootscope.subroutines.find(basename) != rootscope.subroutines.end());
 

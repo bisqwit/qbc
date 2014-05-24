@@ -1,7 +1,7 @@
 CPPDEBUG=-g -pipe
 
 # Options for compiling, generally.
-CPPFLAGS=-DVERSION=\"$(VERSION)\" $(CPPDEBUG) -DDEFAULT_CXX=\"$(DEFAULT_CXX)\"
+CPPFLAGS=-DVERSION=\"$(VERSION)\" $(CPPDEBUG) -DDEFAULT_CXX=\"$(DEFAULT_CXX)\" -DTARGET=\"$(TARGET)\"
 #         -fmessage-length=0
 
 # C specific warnings
@@ -35,3 +35,4 @@ CWARNINGS +=
 CXXWARNINGS += 
 
 DEFAULT_CXX=c++
+TARGET=$$($(CXX) -dumpmachine)
