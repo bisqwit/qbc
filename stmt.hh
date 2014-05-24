@@ -19,7 +19,7 @@ public:
     stmt(const LexLocation& ll);
     virtual ~stmt();
 
-    void set_prev(stmtp&& p) { prev = std::move(p); }
+    void set_prev(stmtp&& p);
 
     const stmtp& get_prev() const { return prev; }
 

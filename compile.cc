@@ -708,7 +708,7 @@ std::string stmt_for::Compile() const
             { out << " += " << ForTempName; }
         else
             { out << " += " << CompileExpr(&*step); }
-    out << ")\n{\n";
+    out << ") {\n";
 
     out << CompileCode(bodyp.get());
 

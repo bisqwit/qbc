@@ -11,6 +11,34 @@ stmt::~stmt()
 {
 }
 
+void stmt::set_prev(stmtp&& p)
+{
+    prev = std::move(p);
+
+    // As a special optimization, check if both this and the previous statement
+    // is a string-assign statement, and they both address the same variable.
+    // This converts the following paradigm:
+    //    s = a
+    //    s = s + b
+    // Into s = (a + b)
+    if(prev)
+    {
+        auto let0 = dynamic_cast<stmt_let*> (&*prev);
+        auto let1 = dynamic_cast<stmt_let*> (this);
+        if(let0 && let1 && let0->get_target()->IsSameAs(*let1->get_target()))
+        {
+            auto eb = dynamic_cast<expr_binary*> (&*let1->get_value());
+            if(eb && eb->p0->IsSameAs(*let1->get_target()))
+            {
+                //fprintf(stderr, "Still same target... (%s)\n", (dynamic_cast<expr_var*>(&*let1->get_target()))->getname().c_str());
+                eb->p0 = std::move(let0->get_value());
+                OptimizeExprp(let1->get_value());
+                return set_prev( std::move(let0->prev) );
+            }
+        }
+    }
+}
+
 std::string stmt::Compile() const
 {
     return "    /* Compilation of " + typenameof(*this) + " not supported */\n";
