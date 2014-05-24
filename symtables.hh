@@ -12,6 +12,8 @@
 #include "types.hh"
 #include "expr.hh"
 
+#include "lexer.hh" // For LexLocation
+
 struct TypeFlagSet
 {
     //union {
@@ -58,6 +60,8 @@ struct SubRoutine
         void SetSeg() { passconvention=Seg; }
     };
 
+    LexLocation defined_at, declared_at;
+
     TypeP returntype = nullptr; // 0=SUB, otherwise FUNCTION/DEF
     std::vector<ParamSpec> params;
     bool is_static = false;
@@ -78,6 +82,7 @@ struct LabelDef
 
 struct VarContextDef
 {
+    LexLocation defined_at;
     TypeP type     = nullptr;
     bool is_static = false; // STATIC to the given function
     bool is_shared = false; // SHARED to the subfunctions (towards children)

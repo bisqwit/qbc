@@ -1,3 +1,6 @@
+#ifndef bqtQBlibGosubHH
+#define bqtQBlibGosubHH
+
 #include <vector>
 
 /* NOTE: This relies on a GNU extension.
@@ -23,3 +26,5 @@ void* B_GOSUB_Pop();
 
 #define B_RETURN()         { goto* (B_GOSUB_Pop());     }
 #define B_RETURN_TO(label) { B_GOSUB_Pop(); goto label; }
+
+#endif

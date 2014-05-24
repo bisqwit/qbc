@@ -4,6 +4,7 @@
 #include <string>
 
 #include "symtables.hh"
+#include "lexer.hh" // for LexLocation
 #include "stmt.hh"
 
 /* Used by lexer */
@@ -43,14 +44,16 @@ VarContext FindVariableFromScope(const std::string& name, bool match_arrays); //
 TypeP ImplicitlyDefineScalar(const std::string& name,
                              bool is_static=false,
                              bool is_shared=false,
-                             TypeP type = nullptr); // typesuffix optionally allowed
+                             TypeP type = nullptr,
+                             LexLocation context = {}); // typesuffix optionally allowed
 TypeP ImplicitlyDefineArray(const std::string& name,
                             unsigned num_dimensions,
                             long starting_index,
                             unsigned ending_index,
                             bool is_static=false,
                             bool is_shared=false,
-                            TypeP type = nullptr); // typesuffix optionally allowed
+                            TypeP type = nullptr,
+                            LexLocation context = {}); // typesuffix optionally allowed
 
 // The DIM statement.
 const VarContextDef* ExplicitlyDefine_C(const std::string& name, TypeP type,
@@ -62,7 +65,8 @@ const VarContextDef* ExplicitlyDefine_C(const std::string& name, TypeP type,
 TypeP ExplicitlyDefine(const std::string& name, TypeP type,
                        bool is_static,
                        bool is_shared,
-                       bool was_implicit = false);
+                       bool was_implicit,
+                       LexLocation context = {});
 
 // The same SUB/FUNCTION can have a DECLARE and a definition call.
 const SubRoutine* DefineSubFunc(bool is_declare,

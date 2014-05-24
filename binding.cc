@@ -253,13 +253,13 @@ recheck_typesuffix:
     return result;
 }
 
-TypeP ImplicitlyDefineScalar(const std::string& name, bool is_static, bool is_shared, TypeP type)
+TypeP ImplicitlyDefineScalar(const std::string& name, bool is_static, bool is_shared, TypeP type, LexLocation context)
 {
     if(!type) type = CreateTypeTemplate(name);
 #ifdef BINDING_DEBUG
     dprintf(dp_declare, "Implicit scalar: %s, type = %s\n", name.c_str(), type ? type->Dump().c_str() : "(null)");
 #endif
-    return ExplicitlyDefine(name, type, is_static, is_shared, true);
+    return ExplicitlyDefine(name, type, is_static, is_shared, true, context);
 }
 
 TypeP ImplicitlyDefineArray(const std::string& name,
@@ -267,7 +267,7 @@ TypeP ImplicitlyDefineArray(const std::string& name,
                             long starting_index,
                             unsigned ending_index,
                             bool is_static,
-                            bool is_shared, TypeP type)
+                            bool is_shared, TypeP type, LexLocation context)
 {
 #ifdef BINDING_DEBUG
     dprintf(dp_declare, "Implicit array: %s\n", name.c_str());
@@ -278,15 +278,17 @@ TypeP ImplicitlyDefineArray(const std::string& name,
                             std::make_pair((long)(starting_index),
                                            (unsigned)(ending_index-starting_index+1))
                            );
-    return ExplicitlyDefine(name, type, is_static, is_shared, true);
+    return ExplicitlyDefine(name, type, is_static, is_shared, true, context);
 }
 
 TypeP ExplicitlyDefine(const std::string& name, TypeP type,
                        bool is_static,
                        bool is_shared,
-                       bool was_implicit)
+                       bool was_implicit,
+                       LexLocation context)
 {
     auto res = ExplicitlyDefine_C(name,type,is_static,is_shared, was_implicit);
+    if(res) (const_cast<VarContextDef*> (res))->defined_at = context;
     return res ? res->type : nullptr;
 }
 

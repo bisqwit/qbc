@@ -51,6 +51,7 @@ ARCHFILES=\
 	qblib/time.cc qblib/time.hh \
 	qblib/play.cc qblib/play.hh \
 	qblib/math.cc qblib/math.hh \
+	qblib/events.cc qblib/events.hh \
 	qblib/types.hh \
 	qblib/string.hh \
 	qblib/stream.cc qblib/stream.hh \
@@ -67,6 +68,7 @@ ARCHFILES=\
 	qblib/stringfun.cc qblib/stringfun.hh \
 	\
 	qblib/fmopl.c qblib/fmopl.h \
+	qblib/likely.hh qblib/bittypes.hh \
 	\
 	doc/Statements.txt \
 	doc/ToFigureOut.txt \
@@ -91,7 +93,7 @@ ARCHDIR=archives/
 ARCHNAME=qbc-$(VERSION)
 
 CPPDEBUG=-g -fPIC
-OPTIM=-O1 -fno-inline
+OPTIM=-Ofast
 
 CPPFLAGS += -Iqblib -I.
 
@@ -135,7 +137,8 @@ LIBOBJS = \
 	qblib/stringfun.o \
 	qblib/time.o \
 	qblib/fmopl.o \
-	qblib/Blip_Buffer.o
+	qblib/Blip_Buffer.o \
+	qblib/events.o
 
 qb: $(OBJS)
 	$(CXX) $(CPPDEBUG) -o $@ $^                   $(LDFLAGS) $(LDLIBS)
@@ -167,7 +170,7 @@ include depfun.mak
 
 
 qblib/.depend: FORCE
-	@$(MAKE) -C qblib -fdepfun.mak dep
+	@$(MAKE) -C qblib -fdepfun.mak dep CXXFLAGS="$(CXXFLAGS)" CPPFLAGS="$(CPPFLAGS)"
 include qblib/.depend
 
 FORCE: ;

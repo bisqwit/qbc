@@ -544,7 +544,7 @@ bool expr_label::IsSameAs(const expr& b) const
     if(auto e = dynamic_cast<const expr_label*>(&b)) return label == e->label;
     return false;
 }
-bool expr_userfun::IsSameAs(const expr& b) const
+bool expr_userfun::IsSameAs(const expr& ) const
 {
     return false; // User functions may have side effects
 }

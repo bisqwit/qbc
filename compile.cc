@@ -29,6 +29,7 @@
 
 static bool DoResumeHandling = false; /* FIXME: Make a commandline option or something */
 static bool DoERLhandling    = true;
+static bool DoEventChecks    = true;
 
 std::vector<std::string> global_data;
 
@@ -321,8 +322,10 @@ static void ProcessScopeVars(
 
         if(!shared_only.is_maybe() && ctx.is_shared != shared_only) continue;
         if(ctx.param_index >= 0) continue;
-
         if(UtypesOnly && ctx.type->Type != TypeType::UserType) continue;
+
+        out << "#line " << std::to_string(ctx.defined_at.line)
+            << " " << CompileStringConst(ctx.defined_at.filename, StrCompileConstOnly) << "\n";
 
         if(ctx.is_static) out << "static ";
 
@@ -359,6 +362,10 @@ static void EmitClearVars(std::ostream& out, const Scope& scope)
 
 static void CompileSubFunc(std::ostream& out, const std::string& name, const SubRoutine& sub, bool decl_only)
 {
+    LexLocation loc = decl_only ? sub.declared_at : sub.defined_at;
+    out << "#line " << std::to_string(loc.line)
+        << " " << CompileStringConst(loc.filename, StrCompileConstOnly) << "\n";
+
     out << "static ";
     if(sub.returntype)
     {
@@ -430,17 +437,22 @@ static std::string CompileCode(const stmt* codep)
 
         result += codep->Compile();
 
+        if(DoEventChecks)
+        {
+            result += " B_CHECK_EVENTS();";
+        }
+
         if(HasErrorHandler && DoResumeHandling)
         {
             if(DoERLhandling)
-                result += "B_ERR_STMT_END("
+                result += " B_ERR_STMT_END("
                        + std::to_string(codep->GetLoc().line) + ","
                        + std::to_string(codep->GetLoc().col)  + ","
                        + CompileStringConst(codep->GetLoc().filename, StrCompileConstOnly) + ","
                        + std::to_string(discriminator++)
                        + ");\n";
             else
-                result += "B_ERR_STMT_END_BRIEF();";
+                result += " B_ERR_STMT_END_BRIEF();";
         }
         else
             result += "\n";
@@ -1214,9 +1226,9 @@ std::string stmt_labelref::Compile() const
             break;
         case ON_PLAY: /* FIXME, not fully considered */
             if(label)
-                out << "ON_PLAY_GOTO(" << lname << ");";
+                out << "ON_PLAY_GOSUB(" << CompileExpr(&*param) << "," << lname << ");";
             else
-                out << "ON_PLAY_GOTO_NOWHERE();";
+                out << "ON_PLAY_GOSUB_NOWHERE();";
             break;
         case ON_KEY: /* FIXME, not fully considered */
             if(label)

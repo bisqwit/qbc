@@ -42,14 +42,22 @@ struct B_ErrorPacket_Full  { void *repeat, *ignore; const char* filename; unsign
     } }
 
 #ifdef B_NO_ERROR_HANDLING
-# define B_ERR_FRAME_MAIN_BEGIN() B_ErrorHandling_Enabled=false
+# define B_ERR_FRAME_MAIN_BEGIN() \
+        void* EventReturn = nullptr; \
+        B_ErrorHandling_Enabled = false; \
+        if(false) { B_Event_Dispatch: goto *B_GetEvent(EventReturn); goto B_Event_Dispatch; }
 #else
-# define B_ERR_FRAME_MAIN_BEGIN() /*nothing to do */
+# define B_ERR_FRAME_MAIN_BEGIN() \
+        void* EventReturn = nullptr; \
+        if(false) { B_Event_Dispatch: goto *B_GetEvent(EventReturn); goto B_Event_Dispatch; }
 #endif
 
 #define B_ERR_FRAME_MAIN_END()   /*nothing to do */
 
-#define B_ERR_FRAME_SUB_BEGIN() /*nothing to do */
+#define B_ERR_FRAME_SUB_BEGIN() \
+        void* EventReturn = nullptr; \
+        if(false) { B_Event_Dispatch: goto *B_GetEvent(EventReturn); goto B_Event_Dispatch; }
+
 #define B_ERR_FRAME_SUB_END()   /*nothing to do */
 
 extern "C" {
@@ -57,9 +65,9 @@ extern "C" {
 extern bool  B_ErrorHandling_Enabled;
 extern void* B_ErrorHandler;
 extern int   B_ERR_VALUE, B_ERL_VALUE;
-void B_ERROR_Init2(const B_ErrorPacket_Full& err);
-void B_ERROR_Init(const B_ErrorPacket_Brief& err);
-void* B_RESUME_Execute(int mode);
+void B_ERROR_Init2(const B_ErrorPacket_Full& err) __attribute__((regparm(1)));
+void B_ERROR_Init(const B_ErrorPacket_Brief& err) __attribute__((regparm(1)));
+void* B_RESUME_Execute(int mode) __attribute__((regparm(1)));
 
 /* These macros are invoked by the actual program */
 #define B_RESUME()         goto* B_RESUME_Execute(1)

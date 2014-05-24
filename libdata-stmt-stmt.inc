@@ -79,3 +79,14 @@ tokcase(LSET, "V=S");
 tokcase(RSET, "V=S");
 tokcase(FIELD, "F,%N ZA V");
 tokcase(CLOSE, "?%F");
+
+    /* Sound commands */
+tokcase(qb64SNDBAL, "N?,N?,N?,N"); // FIXME: omitted elements should be assumed 0, not -1
+tokcase(qb64SNDRAW, "N?,N?,n");
+tokcase(qb64SNDRAWOPEN, "N");
+tokcase(qb64SNDRAWDONE, "");
+tokcase(qb64SNDCLOSE, "N");
+tokcase(qb64SNDSTOP,  "N");
+tokcase(qb64SNDPAUSE, "N");
+tokcase(qb64SNDPLAY,  "N");
+tokcase(qb64SNDPLAYCOPY, "N?,n");

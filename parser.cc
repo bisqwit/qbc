@@ -154,9 +154,9 @@ namespace
                 throw InvalidateAction("Duplicate definition of " + varname);
             }
             if(type)
-                return ExplicitlyDefine(varname, type, is_static, is_shared).get();
+                return ExplicitlyDefine(varname, type, is_static, is_shared, false, lexloc).get();
 
-            return ImplicitlyDefineScalar(varname, is_static, is_shared).get();
+            return ImplicitlyDefineScalar(varname, is_static, is_shared, nullptr, lexloc).get();
         }
 
         // Array:
@@ -269,7 +269,7 @@ namespace
                 }
             }
 
-            if(!ExplicitlyDefine(varname, type, is_static, is_shared))
+            if(!ExplicitlyDefine(varname, type, is_static, is_shared, true, lexloc))
             {
                 throw InvalidateAction("Duplicate definition of "+varname);
             }
@@ -1933,6 +1933,8 @@ public:
 
                     QBtoken endtoken = tok==SUB ? ENDSUB : ENDFUNCTION;
 
+                    LexLocation identifier_lexlocation = scan.GetLoc();
+
                     if(tok == DEF)
                     {
                         LambdaExpectToken(FNIDENTIFIER, return true);
@@ -2048,6 +2050,11 @@ public:
                     auto sub = DefineSubFunc(is_declare, subname, returntype, params, is_static, is_cdecl, alias);
                     if(!sub)
                         throw InvalidateAction("Duplicate definition of "+subname);
+
+                    if(is_declare)
+                        (const_cast<SubRoutine*>(sub))->declared_at = identifier_lexlocation;
+                    else
+                        (const_cast<SubRoutine*>(sub))->defined_at = identifier_lexlocation;
 
                     if(!is_declare)
                     {
@@ -2468,6 +2475,8 @@ public:
                      const std::function<bool(expr_var&&, exprp&&)>& handle_const,
                      const std::function<bool(expr_var&&, const SubRoutine& s, bool params)>& handle_sub)
     {
+        LexLocation context = scan.GetLoc();
+
         if(!ambiguous_id.parse(scan))
         {
             // fail quietly, because this rule is an alternative
@@ -2558,7 +2567,7 @@ public:
                     throw InvalidateAction("Not defined as a user type (missing DIM?): " + name);
                 if(!var->isarray())
                 {
-                    got_var = ImplicitlyDefineScalar(name, is_static);
+                    got_var = ImplicitlyDefineScalar(name, is_static, false, nullptr, context);
 #ifdef BINDING_DEBUG
                     dprintf(dp_declare, "Tried to implicitly define scalar %s - %s\n",
                         name.c_str(), got_var?"success":"fail");
@@ -2583,7 +2592,7 @@ public:
                     got_var = ImplicitlyDefineArray(name,
                                                     var->numindexes(),
                                                     option_base, 10,
-                                                    is_static);
+                                                    is_static,false,nullptr,context);
 #ifdef BINDING_DEBUG
                     dprintf(dp_declare, "Tried to implicitly define array %s - %s\n",
                         name.c_str(), got_var?"success":"fail");
@@ -2948,7 +2957,12 @@ int main(int argc, char** argv)
     FILE* fp = stdin;
     if(argv[1])
     {
-        fp = fopen(fn = argv[1], "rt");
+        fp = std::fopen(fn = argv[1], "rt");
+        if(!fp)
+        {
+            std::perror(fn);
+            return -1;
+        }
     }
 
     yyStartFile(fp, fn ? fn : "<stdin>");

@@ -8,7 +8,7 @@
 const BAS_STR B_FuncSPACE_S(long n);
 const BAS_STR B_FuncSTRING_S(long n, const BAS_STR& s);
 const BAS_STR B_FuncSTRING_S(long n, int i);
-const BAS_STR B_FuncCHR_S(long n);
+const BAS_STR B_FuncCHR_S(long n) __attribute__((regparm(2)));
 const BAS_STR B_FuncSTR_S(BAS_DBL d);
 const BAS_STR B_FuncSTR_S(BAS_ULONG i);
 const BAS_STR B_FuncSTR_S(BAS_UINT i);

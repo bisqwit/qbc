@@ -55,24 +55,24 @@ public:
         container.clear();
     }
 
-    int Lbound(int which_index) const
+    int Lbound(int which_index) const __attribute__((regparm(2)))
     {
         std::size_t i = which_index - 1; // unsigned result
         if(i >= numdims) B_ERROR(9); // subscript out of range
         return begin[i];
     }
-    int Ubound(int which_index) const
+    int Ubound(int which_index) const __attribute__((regparm(2)))
     {
         std::size_t i = which_index - 1; // unsigned result
         if(i >= numdims) B_ERROR(9); // subscript out of range
         return begin[i] + length[i] - 1;
     }
 
-    T& Index(std::size_t start,unsigned)
+    T& Index(std::size_t start,unsigned) __attribute__((regparm(6)))
     {
         return container[start];
     }
-    const T& Index(std::size_t start,unsigned) const
+    const T& Index(std::size_t start,unsigned) const __attribute__((regparm(6)))
     {
         return container[start];
     }

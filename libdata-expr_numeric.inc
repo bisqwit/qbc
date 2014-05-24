@@ -55,3 +55,11 @@ tokcase(INSTR,        "(N,S,S)"
                       "|"
                       "(S,S)");
 tokcase(qb64KEYDOWN,  "(N)");
+
+    /* Sound functions */
+tokcase(qb64SNDRAWLEN, "");
+tokcase(qb64SNDRATE,   "");
+tokcase(qb64SNDOPEN,   "(S?,s)");
+tokcase(qb64SNDPAUSED, "(N)");
+tokcase(qb64SNDPLAYING, "(N)");
+tokcase(qb64SNDCOPY,   "(N)");

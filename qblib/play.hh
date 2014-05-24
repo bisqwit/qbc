@@ -4,10 +4,21 @@
 #include <qblib/types.hh>
 
 extern void* PlayHandler;
+extern int   PlayThreshold;
 
 extern void B_StmtPLAY(const BAS_STR& pattern);
 extern void B_StmtPLAY(const BAS_STR& pattern, const BAS_STR& p2);
 extern void B_StmtPLAY(const BAS_STR& pattern, const BAS_STR& p2, const BAS_STR& p3);
+
+extern void B_StmtPLAY(int mode);
+
+extern int  B_FuncPLAY();
+
+extern void B_Stmtqb64SNDRAW(double left, double right, long handle);
+static inline void B_Stmtqb64SNDRAW(double left, double right) { B_Stmtqb64SNDRAW(left,right,-1); }
+static inline void B_Stmtqb64SNDRAW(double left)               { B_Stmtqb64SNDRAW(left, left,-1); }
+
+static inline int B_FuncPLAY(int) { return B_FuncPLAY(); }
 
 extern "C" {
 
@@ -21,11 +32,15 @@ extern void B_StmtNOISE(int mode/*0..7*/, int volume/*0..15*/, int duration/*PIT
  *              3,7: pitch = playchannel[2].pitch
  */
 /* BEEP, SOUND and PLAY are mutually exclusive. NOISE can be layered over any. */
-extern void B_StmtBEEP();
+static inline void B_StmtBEEP() { B_StmtSOUND(400, 6); }
 
-}
+#define ON_PLAY_GOSUB(n,label)  do { PlayThreshold = (n); PlayHandler = &&label; } while(0)
+#define ON_PLAY_GOSUB_NOWHERE() PlayHandler = nullptr
 
-#define ON_PLAY_GOTO(label)    PlayHandler = &&label
-#define ON_PLAY_GOTO_NOWHERE() PlayHandler = 0
+extern void      B_Stmtqb64SNDRAWOPEN(BAS_LNG handle);
+extern double    B_Funcqb64SNDRAWLEN(); // in seconds
+extern BAS_ULONG B_Funcqb64SNDRATE();
+
+} // extern "C"
 
 #endif

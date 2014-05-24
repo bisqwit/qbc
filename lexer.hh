@@ -7,8 +7,8 @@
 
 struct LexLocation
 {
-    int line;
-    int col;
+    int line=0;
+    int col =0;
     std::string filename;
 
 public:
