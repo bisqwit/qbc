@@ -224,24 +224,124 @@ expr* expr_binary::optimized() &&
         default: break;
     }
 
+    bool commutable = (token == PLUS || token == ASTERISK);
+    if(commutable)
+    {
+        /* If p1 is SQR and p0 is not, swap them, so SQR comes first.
+         * This helps the ASINH/ACOSH optimization.
+         * Do the same for POW and EXP.
+         */
+        auto p0f = dynamic_cast<expr_builtin_numeric*> (&*p0);
+        if(auto p1f = dynamic_cast<expr_builtin_numeric*> (&*p1))
+            if( (p1f->GetToken() == SQR || p1f->GetToken() == EXP || p1f->GetToken() == CIRCUMFLEX)
+            && (!p0f
+            || !(p0f->GetToken() == SQR || p0f->GetToken() == EXP || p0f->GetToken() == CIRCUMFLEX)))
+            {
+                std::swap(p0, p1);
+                return std::move(*this).optimized();
+            }
+
+        /* If p0 and p1 are identical, change this into
+         * a multiplication / exponentation by 2.
+         * This helps gcc in some cases, as it has very efficient
+         * code generation for integer-powis.
+         */
+        if(p0->IsSameAs(*p1))
+        {
+            token = (token == PLUS ? ASTERISK : CIRCUMFLEX);
+            p1.reset( new expr_number(2, TypeUbyte) );
+            return std::move(*this).optimized();
+        }
+    }
+
     expr_number* n0 = dynamic_cast<expr_number*> (&*p0);
     expr_number* n1 = dynamic_cast<expr_number*> (&*p1);
     switch(token)
     {
-        #define numberop(t,op,p) if(n0&&n1) return (new t((n0->get_f() op n1->get_f()) p)); break
-        case PLUS: numberop(expr_number,+,);
-        case MINUS: numberop(expr_number,-,);
+        #define numberop(t,op,p) if(n0&&n1) return (new t((n0->get_f() op n1->get_f()) p))
+        case PLUS:
+        {
+            numberop(expr_number,+,);
+
+            // Change exp(x) + exp(-x) to cosh(x)*2 if possible
+            auto ep0 = dynamic_cast<expr_builtin_function*>(&*get_p0());
+            auto ep1 = dynamic_cast<expr_builtin_function*>(&*get_p1());
+            if(ep0 && ep1 && ep0->GetToken() == EXP && ep1->GetToken() == EXP)
+            {
+                auto u1 = dynamic_cast<expr_unary*> (&*ep1->GetParam(0));
+                auto u0 = dynamic_cast<expr_unary*> (&*ep0->GetParam(0));
+                if(u1 && u1->GetToken() == MINUS && ep0->GetParam(0)->IsSameAs(*u1->p))
+                {
+                    token = ASTERISK;
+                    ep0->ChangeToken( qbcCOSH );
+                    p1.reset( new expr_number(2, TypeUbyte) );
+                    return std::move(*this).optimized();
+                }
+                if(u0 && u0->GetToken() == MINUS && ep1->GetParam(0)->IsSameAs(*u0->p))
+                {
+                    token = ASTERISK;
+                    ep1->ChangeToken( qbcCOSH );
+                    p0.reset( new expr_number(2, TypeUbyte) );
+                    return std::move(*this).optimized();
+                }
+            }
+        } break;
+
+        case MINUS:
+        {
+            numberop(expr_number,-,);
+
+            // Change exp(x) - exp(-x) to sinh(x)*2 if possible
+            auto ep0 = dynamic_cast<expr_builtin_function*>(&*get_p0());
+            auto ep1 = dynamic_cast<expr_builtin_function*>(&*get_p1());
+            if(ep0 && ep1 && ep0->GetToken() == EXP && ep1->GetToken() == EXP)
+            {
+                auto u = dynamic_cast<expr_unary*> (&*ep1->GetParam(0));
+                if(u && u->GetToken() == MINUS && ep0->GetParam(0)->IsSameAs(*u->p))
+                {
+                    token = ASTERISK;
+                    ep0->ChangeToken( qbcSINH );
+                    p1.reset( new expr_number(2, TypeUbyte) );
+                    return std::move(*this).optimized();
+                }
+            }
+        } break;
+
         case SLASH:
         {
-            // FIXME: Avoid division by zero
+            // Avoid division by zero
+            if(n0&&n1 && n1->get_f() != 0.) return new expr_number((n0->get_f() / n1->get_f()));
 
-            numberop(expr_number,/,);
-        }
+            // Check if we have (exp(x)-1) / (exp(x)+1), which can be converted into tanh(x*0.5)
+            auto bp0 = dynamic_cast<expr_binary*>(&*get_p0());
+            auto bp1 = dynamic_cast<expr_binary*>(&*get_p1());
+            if(bp0 && bp1 && (bp0->GetToken() == MINUS || bp0->GetToken() == PLUS)
+                          && bp1->GetToken() == PLUS)
+            {
+                // We've got (x + y) / (c + d)  or   (x - y) / (c + d)
+                auto bp0p0 = dynamic_cast<expr_builtin_function*>(&*bp0->get_p0());
+                auto bp1p0 = dynamic_cast<expr_builtin_function*>(&*bp1->get_p0());
+                auto bp0p1 = dynamic_cast<expr_number*>(&*bp0->get_p1());
+                auto bp1p1 = dynamic_cast<expr_number*>(&*bp1->get_p1());
+                if(bp0p0 && bp1p0 && bp0p0->GetToken() == EXP && bp0p0->IsSameAs(*bp1p0)
+                && bp0p1 && bp1p1 && bp1p1->get_f() == 1)
+                {
+                    // We've got (EXP(x) + y) / (EXP(x) + 1)  or  (EXP(x) - y) / (EXP(x) + 1)
+                    if((bp0->GetToken() == MINUS && bp0p1->get_f() == 1)
+                    || (bp0->GetToken() == PLUS  && bp0p1->get_f() == -1))
+                    {
+                        exprp subexpr_p0 = std::move(bp0p0->GetParam(0));
+                        exprp subexpr ( new expr_binary(ASTERISK, std::move(subexpr_p0), exprp(new expr_number(0.5, bp0p0->GetType()))) );
+                        OptimizeExprp(subexpr);
+                        exprp result ( new expr_builtin_numeric(LexLocation(), qbcTANH, std::move(subexpr), "N") );
+                        OptimizeExprp(result);
+                        return result.release();
+            }   }   }
+        } break;
 
         case ASTERISK:
         {
             // Change a * (1 SHL b)  into a SHL b
-
             expr_binary* b1 = dynamic_cast<expr_binary*> (&*p1);
             if(b1 && b1->token == qbcSHL)
             {
@@ -253,11 +353,20 @@ expr* expr_binary::optimized() &&
                     token = qbcSHL;
                     // reoptimize
                     return std::move(*this).optimized();
-                }
-            }
+            }   }
 
+            // Change pow(x, n) * x into pow(x, n+1)
+            expr_binary* b0 = dynamic_cast<expr_binary*> (&*p0);
+            if(b0 && b0->GetToken() == CIRCUMFLEX && p1->IsSameAs(*b0->p0))
+            {
+                token = CIRCUMFLEX;
+                std::swap(p0, p1); // p0 is now x, p1 is pow()
+                p1.reset( new expr_binary(PLUS, std::move(b0->p1), exprp(new expr_number(1, TypeUbyte))) );
+                OptimizeExprp(p1);
+                return std::move(*this).optimized();
+            }
             numberop(expr_number,*,);
-        }
+        } break;
 
         case BKSLASH:
         {
@@ -277,8 +386,9 @@ expr* expr_binary::optimized() &&
                 }
             }
 
-            if(n0&&n1) return (new expr_number( (int) (n0->get_i() / n1->get_i()))); // FIXME: How about longs?
-        }
+            // Avoid division by zero
+            if(n0&&n1 && n1->get_i() != 0) return (new expr_number( (int) (n0->get_i() / n1->get_i()))); // FIXME: How about longs?
+        } break;
 
         case CIRCUMFLEX:
         {
@@ -290,26 +400,26 @@ expr* expr_binary::optimized() &&
                 return std::move(*this).expr::optimized();
             }
             if(n0&&n1) return (new expr_number(std::pow(n0->get_f(), n1->get_f()))); break;
-        }
+        } break;
 
-        case LESSTHAN:       numberop(expr_number,<,?-1:0);
-        case GREATERTHAN:    numberop(expr_number,>,?-1:0);
-        case EQUALS:         numberop(expr_number,==,?-1:0);
-        case LESSOREQUAL:    numberop(expr_number,<=,?-1:0);
-        case GREATEROREQUAL: numberop(expr_number,>=,?-1:0);
-        case NOTEQUAL:       numberop(expr_number,!=,?-1:0);
+        case LESSTHAN:       numberop(expr_number,<,?-1:0); break;
+        case GREATERTHAN:    numberop(expr_number,>,?-1:0); break;
+        case EQUALS:         numberop(expr_number,==,?-1:0); break;
+        case LESSOREQUAL:    numberop(expr_number,<=,?-1:0); break;
+        case GREATEROREQUAL: numberop(expr_number,>=,?-1:0); break;
+        case NOTEQUAL:       numberop(expr_number,!=,?-1:0); break;
 
         case MOD: if(n0&&n1)
         {
             // FIXME: Avoid division by zero
             return (new expr_number(n0->get_i() % n1->get_i()));
-        }
+        } break;
 
-        case XOR: if(n0&&n1) return (new expr_number(n0->get_i() ^ n1->get_i()));
-        case OR:  if(n0&&n1) return (new expr_number(n0->get_i() | n1->get_i()));
-        case AND: if(n0&&n1) return (new expr_number(n0->get_i() & n1->get_i()));
-        case qbcSHL: if(n0&&n1) return (new expr_number(n0->get_i() << n1->get_i()));
-        case qbcSHR: if(n0&&n1) return (new expr_number(n0->get_i() >> n1->get_i()));
+        case XOR: if(n0&&n1) return (new expr_number(n0->get_i() ^ n1->get_i())); break;
+        case OR:  if(n0&&n1) return (new expr_number(n0->get_i() | n1->get_i())); break;
+        case AND: if(n0&&n1) return (new expr_number(n0->get_i() & n1->get_i())); break;
+        case qbcSHL: if(n0&&n1) return (new expr_number(n0->get_i() << n1->get_i())); break;
+        case qbcSHR: if(n0&&n1) return (new expr_number(n0->get_i() >> n1->get_i())); break;
 
         #undef numberop
 
@@ -323,22 +433,177 @@ expr* expr_builtin_numeric::optimized() &&
     expr_number* n0 =
         params.size() >= 1
         ? dynamic_cast<expr_number*> (&*params[0])
-        : 0;
+        : nullptr;
 
     switch(token)
     {
-        case ABS: if(n0) return (new expr_number(std::fabs(n0->get_f())));
-        case ATN: if(n0) return (new expr_number(std::atan(n0->get_f())));
-        case CINT: if(n0) return (new expr_number(n0->get_i(), TypeInt));
-        case CLNG: if(n0) return (new expr_number(n0->get_i(), TypeLng));
-        case CSNG: if(n0) return (new expr_number(n0->get_f(), TypeSng));
-        case CDBL: if(n0) return (new expr_number(n0->get_f(), TypeDbl));
-        case COS: if(n0) return (new expr_number(std::cos(n0->get_f())));
-        case EXP: if(n0) return (new expr_number(std::exp(n0->get_f())));
-        case FIX: if(n0) return (new expr_number(std::trunc(n0->get_f())));
+        case ABS: if(n0) return (new expr_number(std::fabs(n0->get_f()))); break;
+        case EXP: if(n0) return (new expr_number(std::exp(n0->get_f()))); break;
         case LOG: if(n0) return (new expr_number(std::log(n0->get_f())));
-        case SQR: if(n0) return (new expr_number(std::sqrt(n0->get_f())));
-        case TAN: if(n0) return (new expr_number(std::tan(n0->get_f())));
+        {
+            // If argument is "sqrt(x^2 + 1)) + x", we can convert this into asinh(x)
+            // If argument is "sqrt(x^2 - 1)) + x", we can convert this into acosh(x)
+            if(auto b = dynamic_cast<expr_binary*>(&*params[0]))
+            {
+                if(b->token == PLUS)
+                {
+                    // We've got x+y
+                    if(auto p0 = dynamic_cast<expr_builtin_numeric*>(&*b->get_p0()))
+                    if(p0->GetToken() == SQR)
+                    {
+                        // We've got x + sqrt(y)
+                        if(auto p0b = dynamic_cast<expr_binary*>(&*p0->GetParam(0)))
+                            if(p0b->GetToken() == PLUS || p0b->GetToken() == MINUS)
+                            {
+                                // We've got x + sqrt(y + z)  or  x + sqrt(y - z)
+                                auto p0bp0 = dynamic_cast<expr_binary*>(&*p0b->get_p0());
+                                auto p0bp1 = dynamic_cast<expr_number*>(&*p0b->get_p1());
+                                if(p0bp0 && p0bp1 && p0bp0->GetToken() == CIRCUMFLEX
+                                                  && p0bp0->get_p0()->IsSameAs(*b->get_p1()))
+                                {
+                                    // We've got x + sqrt(x^y + z)  or   x + sqrt(x^y - z)
+                                    if(auto exp = dynamic_cast<expr_number*>(&*p0bp0->get_p1()))
+                                        if(exp->get_f() == 2)
+                                        {
+                                            // We've got x + sqrt(x^2 + z)  or  x + sqrt(x^2 - z)
+                                            if((p0b->GetToken() == PLUS && p0bp1->get_f() == 1)
+                                            || (p0b->GetToken() ==MINUS && p0bp1->get_f() == -1))
+                                            {
+                                                token = qbcASINH;
+                                                params[0] = std::move(b->get_p1());
+                                                return std::move(*this).optimized();
+                                            }
+                                            else
+                                            if((p0b->GetToken() == PLUS && p0bp1->get_f() == -1)
+                                            || (p0b->GetToken() ==MINUS && p0bp1->get_f() == 1))
+                                            {
+                                                token = qbcACOSH;
+                                                params[0] = std::move(b->get_p1());
+                                                return std::move(*this).optimized();
+                }   }       }   }       }   }
+            // If argument is (1+x) / (1-x), we can convert this into atanh(x) * 2
+                if(b->token == SLASH)
+                {
+                    auto bp0 = dynamic_cast<expr_binary*>(&*b->get_p0());
+                    auto bp1 = dynamic_cast<expr_binary*>(&*b->get_p1());
+                    if(bp0 && bp1 && bp0->GetToken() == PLUS && bp1->GetToken() == MINUS)
+                    {
+                        // We've got (a + b) / (c - d)
+                        auto bp1p0 = dynamic_cast<expr_number*>(&*bp1->get_p0());
+                        if(bp1p0 && bp1p0->get_f() == 1)
+                        {
+                            // We've got (a + b) / (1 - x)
+                            if( (bp0->get_p0()->IsSameAs(*bp1->get_p1()) && bp0->get_p1()->IsSameAs(*bp1->get_p0()))
+                            ||  (bp0->get_p1()->IsSameAs(*bp1->get_p1()) && bp0->get_p0()->IsSameAs(*bp1->get_p0())))
+                            {
+                                exprp atanh(new expr_builtin_numeric(std::move(lexloc), qbcATANH, std::move(bp1->get_p1()), "N"));
+                                OptimizeExprp(atanh);
+
+                                exprp result( new expr_binary(ASTERISK, std::move(atanh), exprp(new expr_number(2, TypeUbyte)) ) );
+                                OptimizeExprp(result);
+
+                                return result.release();
+                }   }   }   }
+            }
+        } break;
+        case SQR: if(n0) return (new expr_number(std::sqrt(n0->get_f()))); break;
+
+        case qbcASIN: if(n0) return (new expr_number(std::asin(n0->get_f()))); break;
+        case qbcACOS: if(n0) return (new expr_number(std::acos(n0->get_f()))); break;
+        case SIN: if(n0) return (new expr_number(std::sin(n0->get_f()))); break;
+        case COS: if(n0) return (new expr_number(std::cos(n0->get_f()))); break;
+        case TAN: if(n0) return (new expr_number(std::tan(n0->get_f()))); break;
+        case ATN: if(n0) return (new expr_number(std::atan(n0->get_f())));
+        {
+            // If argument is "x / sqrt(1 - x^2))", we can convert this into asin(x)
+            if(auto b = dynamic_cast<expr_binary*>(&*params[0]))
+                if(b->token == SLASH)
+                {
+                    // We've got x / y
+                    if(auto p1 = dynamic_cast<expr_builtin_numeric*>(&*b->get_p1()))
+                    if(p1->GetToken() == SQR)
+                    {
+                        // We've got x / sqrt(y)
+                        if(auto p1b = dynamic_cast<expr_binary*>(&*p1->GetParam(0)))
+                            if(p1b->GetToken() == MINUS)
+                            {
+                                // We've got x / sqrt(y - z)
+                                auto p1bp0 = dynamic_cast<expr_number*>(&*p1b->get_p0());
+                                auto p1bp1 = dynamic_cast<expr_binary*>(&*p1b->get_p1());
+                                if(p1bp0 && p1bp1 && p1bp1->GetToken() == CIRCUMFLEX
+                                                  && p1bp1->get_p0()->IsSameAs(*b->get_p0())
+                                                  && p1bp0->get_f() == 1)
+                                {
+                                    // We've got x / sqrt(1 - x^z)
+                                    if(auto exp = dynamic_cast<expr_number*>(&*p1bp1->get_p1()))
+                                        if(exp->get_f() == 2)
+                                        {
+                                            token = qbcASIN;
+                                            params[0] = std::move(b->get_p0());
+                                            return std::move(*this).optimized();
+                                        }
+                }   }       }   }
+        } break;
+        case qbcSINH: if(n0) return (new expr_number(std::sinh(n0->get_f()))); break;
+        case qbcCOSH: if(n0) return (new expr_number(std::cosh(n0->get_f()))); break;
+        case qbcTANH: if(n0) return (new expr_number(std::tanh(n0->get_f()))); break;
+        case qbcASINH: if(n0) return (new expr_number(std::asinh(n0->get_f()))); break;
+        case qbcACOSH: if(n0) return (new expr_number(std::acosh(n0->get_f()))); break;
+        case qbcATANH: if(n0) return (new expr_number(std::atanh(n0->get_f()))); break;
+
+        // INT: Rounds down, no type conversion
+        case INT: if(n0) return (new expr_number(std::floor(n0->get_f()))); break;
+
+        // FIX: Rounds towards zero, no type conversion
+        case FIX: if(n0) return (new expr_number(std::trunc(n0->get_f()))); break;
+
+        // CINT: Round towards nearest, result is TypeInt
+        case CINT: if(n0) return (new expr_number((short)std::round(n0->get_f()), TypeInt)); break;
+
+        // CLNG: Round toward nearest, result is TypeLng
+        case CLNG: if(n0) return (new expr_number((int)std::round(n0->get_f()), TypeLng)); break;
+
+        // CSNG & CDBL: Don't do anything in this context
+        case CSNG: if(n0) return new expr_number(n0->get_f(), TypeSng); break;
+        case CDBL: if(n0) return new expr_number(n0->get_f(), TypeDbl); break;
+
+        /* TODO: Check some formulas used to derive numerical functions:
+         *
+         *   sinh(x) = 0.5 * (exp(x) - exp(-x))
+         *           = 0.5 * exp(x) - 0.5 * exp(-x)
+         *
+         *   sinh(x)*2 = exp(x) - exp(-x)
+         *
+         *   cosh(x) = 0.5 * (exp(x) + exp(-x))
+         *           = 0.5 * exp(x) + 0.5 * exp(-x)
+         *
+         *   cosh(x)*2 = exp(x) + exp(-x)
+         *
+         *   tanh(x*0.5) = (exp(x)-1) / (exp(x)+1)
+         *
+         *   asinh(x) = log(x + sqrt(x*x + 1))
+         *            = log(x + sqrt(x^2 + 1))
+         *
+         *   acosh(x) = log(x + sqrt(x*x - 1))
+         *            = log(x + sqrt(x^2 - 1))
+         *
+         *   atanh(x)*2 = log( (1+x) / (1-x))
+         *              = log( (1+x) / (1-x))
+         *
+         *   atanh(x) = 0.5 * log(x+1) - 0.5 * log(1-x)
+         *
+         *   asin(x) = atan(x / sqrt(1 - x*x))
+         *           = atan(x / sqrt(1 - x^2))
+         *
+         *   acos(x) = pi/2 - asin(x)
+         */
+
+        case qbcATAN2:
+        {
+            expr_number* n1 = dynamic_cast<expr_number*> (&*params[1]);
+            if(n0&&n1) return new expr_number(std::atan2(n0->get_i(), n1->get_i()));
+        } break;
+
         /*case VAL:
         {
             expr_string* s0 =
@@ -362,7 +627,11 @@ TypeP expr_builtin_numeric::GetType() const
         case CDBL: return TypeDbl;
         default: break;
     }
-    return TypeDbl;
+    // Return TypeSng if none of the inputs to the function are TypeDbl.
+    for(const auto& p: params)
+        if(p->GetType()->Type == TypeType::Double)
+            return TypeDbl;
+    return TypeSng;
 }
 
 expr* expr_builtin_string::optimized() &&
@@ -411,6 +680,7 @@ expr* expr_builtin_string::optimized() &&
             s << ' ' << n0->get_f();
             return new expr_string(s.str());
         } break;
+
         case CHR_S: if(n0)
         {
             int i = n0->get_i();

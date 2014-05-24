@@ -199,6 +199,7 @@ static const struct
     { "WINDOW"     ,  WINDOW },
     { "WRITE"      ,  WRITE },
     { "XOR"        ,  XOR },
+    { "_BIN$"      ,  qbcBIN_S },
     { "_BIT"       ,  qb64BIT },
     { "_BYTE"      ,  qb64BYTE },
     { "_DISPLAY"   ,  qb64DISPLAY },
@@ -222,6 +223,15 @@ static const struct
     { "_SNDSTOP"   ,  qb64SNDSTOP },
     { "_SHL"       ,  qbcSHL },
     { "_SHR"       ,  qbcSHR },
+    { "_ASIN"      ,  qbcASIN },
+    { "_ACOS"      ,  qbcACOS },
+    { "_SINH"      ,  qbcSINH },
+    { "_COSH"      ,  qbcCOSH },
+    { "_TANH"      ,  qbcTANH },
+    { "_ASINH"     ,  qbcASINH },
+    { "_ACOSH"     ,  qbcACOSH },
+    { "_ATANH"     ,  qbcATANH },
+    { "_ATAN2"     ,  qbcATAN2 },
     { "_UNSIGNED"  ,  qb64UNSIGNED }
 };
 static const struct

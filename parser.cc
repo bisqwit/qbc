@@ -107,7 +107,7 @@ namespace
     }
     void DoNumericLabelDef(scanner_t& scan)
     {
-        std::string name = std::to_string( (scan.GetInfo().number) );
+        std::string name = std::to_string( (long) (scan.GetInfo().number) );
         if(!AnchorLabelHere(name)) throw InvalidateAction("Duplicate label");
         SetStmt( stmtp(new stmt_label(scan.GetLoc(), name)) );
     }
@@ -2223,8 +2223,15 @@ public:
                 // These 7 functions are handled separately in compile.cc,
                 // and for convenience they are also removed from libdata-expr_numeric.inc .
                 case COS: case SIN: case ATN: case TAN:
-                case ABS: case LOG: case EXP:
+                case ABS: case LOG: case EXP: case SQR:
+                case qbcASIN: case qbcACOS:
+                case qbcASINH: case qbcACOSH: case qbcATANH:
+                case qbcSINH: case qbcCOSH: case qbcTANH:
+                case INT: case FIX:
+                case CINT: case CLNG: case CSNG: case CDBL:
                     Do("(N)"); goto got_expr_builtin_numeric;
+                case qbcATAN2:
+                    Do("(N,N)"); goto got_expr_builtin_numeric;
 
                 #undef Do
                 #define Do(p) { pattern=p; goto got_expr_builtin_string; }

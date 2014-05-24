@@ -149,6 +149,7 @@ public:
     expr_unary(QBtoken tok, exprp&& a) : token(tok), p(std::move(a)) { }
 
     virtual TypeP GetType() const;
+    QBtoken GetToken() const { return token; }
 
     virtual expr* optimized() &&;
 
@@ -183,6 +184,7 @@ public:
 
     exprp& get_p0() { return p0; }
     exprp& get_p1() { return p1; }
+    QBtoken GetToken() const { return token; }
 
     virtual bool IsSameAs(const expr& ) const;
 };
@@ -248,8 +250,8 @@ protected:
 public:
     expr_builtin_function(const LexLocation& l, QBtoken tok, const std::string& p="")
         : lexloc(l), token(tok), params(), lvaluemap(), pattern(p) { }
-    expr_builtin_function(const LexLocation& l, QBtoken tok, exprp&& a)
-        : lexloc(l), token(tok), params(), lvaluemap(), pattern()
+    expr_builtin_function(const LexLocation& l, QBtoken tok, exprp&& a, const std::string& p="")
+        : lexloc(l), token(tok), params(), lvaluemap(), pattern(p)
         { params.emplace_back(std::move(a)); }
 
     void set_params(std::vector<exprp>&& p) { params=std::move(p); }
@@ -260,6 +262,7 @@ public:
     std::size_t GetNumParams() const { return params.size(); }
 
     QBtoken GetToken() const { return token; }
+    void ChangeToken(QBtoken newtoken) { token = newtoken; }
 
     virtual std::string Compile(ExprCompileDefs defs) const;
 

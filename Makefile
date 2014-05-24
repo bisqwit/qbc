@@ -52,8 +52,12 @@ ARCHFILES=\
 	qbc/spaces.cc \
 	qbc/chrs.cc \
 	qbc/hexs.cc \
+	qbc/octs.cc \
+	qbc/bins.cc \
 	qbc/strs.cc \
 	qbc/varptr.cc \
+	qbc/lset.cc \
+	qbc/rset.cc \
 	qbc/qblib.hh qbc/qblib.cc \
 	qbc/data.cc qbc/data.hh \
 	qbc/error.cc qbc/error.hh \
@@ -63,11 +67,10 @@ ARCHFILES=\
 	qbc/gfx.cc qbc/gfx.hh qbc/gfx.tcc \
 	qbc/dynarray.hh \
 	qbc/magicarray.hh \
-	qbc/bstringfun.hh \
 	qbc/rand.cc qbc/rand.hh \
 	qbc/time.cc qbc/time.hh \
 	qbc/play.cc qbc/play.hh \
-	qbc/math.cc qbc/math.hh \
+	qbc/math.hh \
 	qbc/events.cc qbc/events.hh \
 	qbc/types.hh \
 	qbc/string.hh \
@@ -79,8 +82,6 @@ ARCHFILES=\
 	qbc/gfx_term.cc qbc/gfx_term.hh \
 	qbc/gfx_gfx.cc qbc/gfx_gfx.hh \
 	qbc/depfun.mak \
-	\
-	qbc/stringfun.cc qbc/stringfun.hh \
 	\
 	qbc/fmopl.c qbc/fmopl.h \
 	qbc/likely.hh qbc/bittypes.hh \
@@ -145,7 +146,11 @@ LIBOBJS = \
 	qbc/spaces.o \
 	qbc/chrs.o \
 	qbc/hexs.o \
+	qbc/octs.o \
+	qbc/bins.o \
 	qbc/strs.o \
+	qbc/lset.o \
+	qbc/rset.o \
 	qbc/data.o \
 	qbc/error.o \
 	qbc/exec.o \
@@ -156,13 +161,11 @@ LIBOBJS = \
 	qbc/gosub.o \
 	qbc/input.o \
 	qbc/play.o \
-	qbc/math.o \
 	qbc/print.o \
 	qbc/printusing.o \
 	qbc/qblib.o \
 	qbc/rand.o \
 	qbc/stream.o \
-	qbc/stringfun.o \
 	qbc/time.o \
 	qbc/fmopl.o \
 	qbc/Blip_Buffer.o \

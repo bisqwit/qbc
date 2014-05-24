@@ -474,6 +474,7 @@ enum QBtoken
     metaDYNAMIC,
     metaSTATIC,
     qb64BIT,
+    qbcBIN_S,
     qb64BYTE,
     qb64DEFINE,
     qb64DISPLAY,
@@ -501,7 +502,16 @@ enum QBtoken
     qb64SNDRAWOPEN,
     qb64SNDSTOP,
     qbcSHL,
-    qbcSHR
+    qbcSHR,
+    qbcASIN,
+    qbcACOS,
+    qbcSINH,
+    qbcCOSH,
+    qbcTANH,
+    qbcASINH,
+    qbcACOSH,
+    qbcATANH,
+    qbcATAN2
 };
 
 const std::string GetTokenName(QBtoken tok);

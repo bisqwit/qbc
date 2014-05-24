@@ -528,7 +528,7 @@ static std::string CompileExpr(const expr* e, ExprCompileDefs defs=exprdef_nothi
 
             defs = exprdef_nothingparticular;
 
-            return "B_FuncCLNG(" + e->Compile(defs) + ")";
+            return "std::llround(" + e->Compile(defs) + ")";
         }
     }
 NormalExprCompile:
@@ -794,7 +794,9 @@ static void CompileCaseTest(
             case NOTEQUAL:        op = "!="; break;
             case LESSOREQUAL:     op = "<="; break;
             case GREATEROREQUAL:  op = ">="; break;
-            default: assert(!"unexpected caseis token");
+            default:
+                dprintf(dp_errors, "Internal Error: Unknown expr_unary token: %s\n", GetTokenName(e->token).c_str());
+                assert(!"unexpected caseis token");
         }
         if(IsSwitchCase && op == "==") op="";
         if(IsSwitchCase) out << "case " << op;
@@ -821,7 +823,10 @@ static void CompileCaseTest(
             out << ')';
         }
     }
-    else assert(!"unexpected case type");
+    else
+    {
+        assert(!"unexpected case type");
+    }
 }
 
 std::string stmt_select::Compile() const
@@ -837,8 +842,11 @@ std::string stmt_select::Compile() const
 
         if(gosubcase)
         {
-            // Note: This depends on GCC extension.
-            out << "B_GOSUB_Push(&&" << gosub_return_label << "); ";
+            std::string gosubcase_label = "gcl" + std::to_string(gosubcase_counter);
+            std::string gosubcase_done  = "gcr" + std::to_string(gosubcase_counter);
+
+            out << "B_GOSUB(" << gosubcase_label << ", " << gosubcase_done << ");";
+            out << "goto " << gosub_return_label << "; " << gosubcase_label << ":";
             /* GCC already optimizes switch-case-gotos as jump tables.
              * GOSUB is not much different; we just need to push a return
              * address beforehand. We utilize GCC's existing ability, and
@@ -1674,7 +1682,9 @@ std::string expr_unary::Compile(ExprCompileDefs defs) const
         case MINUS:
             prefix = "-";
             break;
-        default: assert(!"unexpected expr_unary token");
+        default:
+            dprintf(dp_errors, "Internal Error: Unknown expr_unary token: %s\n", GetTokenName(token).c_str());
+            assert(!"unexpected expr_unary token");
     }
     return "(" + prefix + CompileExpr(&*p, subdefs) + ")";
 }
@@ -1800,7 +1810,9 @@ std::string expr_binary::Compile(ExprCompileDefs defs) const
         case SLASH:           op = "/"; cast1 = "(BAS_DBL)"; break;
         case CIRCUMFLEX:      funame = "std::pow"; op=","; finish=""; break;
         case MOD:             op = "%"; goto FinishInteger;
-        default: assert(!"unexpected expr_binary token");
+        default:
+            dprintf(dp_errors, "Internal Error: Unknown expr_binary token: %s\n", GetTokenName(token).c_str());
+            assert(!"unexpected expr_binary token");
     }
 
     if(p0->GetType()->is_string()
@@ -1963,13 +1975,29 @@ std::string expr_builtin_function::Compile(ExprCompileDefs defs) const
         case t: funcname = "B_Func"#t; goto DoParams;
     switch(token)
     {
-        case COS: funcname = "std::cos"; break;
-        case SIN: funcname = "std::sin"; break;
-        case ATN: funcname = "std::atan"; break;
-        case TAN: funcname = "std::tan"; break;
-        case ABS: funcname = "std::fabs"; break;
-        case LOG: funcname = "std::log"; break;
-        case EXP: funcname = "std::exp"; break;
+        case SIN: funcname = "std::sin"; goto DoParams;
+        case COS: funcname = "std::cos"; goto DoParams;
+        case TAN: funcname = "std::tan"; goto DoParams;
+        case qbcASIN: funcname = "std::asin"; goto DoParams;
+        case qbcACOS: funcname = "std::acos"; goto DoParams;
+        case ATN: funcname = "std::atan"; goto DoParams;
+        case qbcSINH: funcname = "std::sinh"; goto DoParams;
+        case qbcCOSH: funcname = "std::cosh"; goto DoParams;
+        case qbcTANH: funcname = "std::tanh"; goto DoParams;
+        case qbcASINH: funcname = "std::asinh"; goto DoParams;
+        case qbcACOSH: funcname = "std::acosh"; goto DoParams;
+        case qbcATANH: funcname = "std::atanh"; goto DoParams;
+        case qbcATAN2: funcname = "std::atan2"; goto DoParams;
+        case ABS: funcname = "std::fabs"; goto DoParams;
+        case LOG: funcname = "std::log"; goto DoParams;
+        case EXP: funcname = "std::exp"; goto DoParams;
+        case SQR: funcname = "std::sqrt"; goto DoParams;
+        case INT: funcname = "std::floor"; goto DoParams;
+        case FIX: funcname = "std::trunc"; goto DoParams;
+        case CINT: funcname = "(BAS_INT)std::round"; goto DoParams;
+        case CLNG: funcname = "(BAS_LNG)std::round"; goto DoParams;
+        case CSNG: funcname = "BAS_SNG"; goto DoParams;
+        case CDBL: funcname = "BAS_DBL"; goto DoParams;
 
 #include "libdata-expr_numeric.inc"
 #include "libdata-expr_string.inc"
@@ -2052,8 +2080,8 @@ std::string expr_lubound::Compile(ExprCompileDefs defs) const
 {
     bool kind_u = token==UBOUND;
 
-    const char* fname = kind_u?"UBOUND":"LBOUND";
-    const char* bname = kind_u?"Ubound":"Lbound";
+    const char* fname = kind_u?"UBOUND":"LBOUND"; // Token name used in error messages
+    const char* bname = kind_u?"Ubound":"Lbound"; // Method name used in C++ code
 
     expr_var* v = dynamic_cast<expr_var*>(&*var);
     if(!v) { ae:dprintf(dp_errors, "%s: Error: %s must only be used on arrays\n", lexloc.stringify().c_str(),fname); return ""; }

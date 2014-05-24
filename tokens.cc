@@ -253,6 +253,7 @@ case XOR: return "XOR";
 case metaDYNAMIC: return "$DYNAMIC";
 case metaSTATIC: return "$STATIC";
 case qb64BIT: return "_BIT";
+case qbcBIN_S: return "_BIN$";
 case qb64BYTE: return "_BYTE";
 case qb64DEFINE: return "_DEFINE";
 case qb64DISPLAY: return "_DISPLAY";
@@ -281,6 +282,15 @@ case qb64SNDRAWOPEN: return "_SNDRAWOPEN";
 case qb64SNDSTOP: return "_SNDSTOP";
 case qbcSHL: return "_SHL";
 case qbcSHR: return "_SHR";
+case qbcASIN: return "_ASIN";
+case qbcACOS: return "_ACOS";
+case qbcSINH: return "_SINH";
+case qbcCOSH: return "_COSH";
+case qbcTANH: return "_TANH";
+case qbcASINH: return "_ASINH";
+case qbcACOSH: return "_ACOSH";
+case qbcATANH: return "_ATANH";
+case qbcATAN2: return "_ATAN2";
     }
     goto literal;
 }

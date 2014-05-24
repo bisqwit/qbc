@@ -6,6 +6,7 @@ tokcase(MKI_S,        "(N)");
 tokcase(MKL_S,        "(N)");
 tokcase(MKS_S,        "(N)");
 tokcase(OCT_S,        "(N)");
+tokcase(qbcBIN_S,     "(N)");
 tokcase(SPACE_S,      "(N)");
 tokcase(STR_S,        "(N)");
      // string -> string functions

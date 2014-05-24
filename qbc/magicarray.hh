@@ -47,6 +47,8 @@ class BAS_MAGICARRAY
     public:
         DynWrapper(BAS_DYNARRAY<T,numdims>& d) : data(d) { }
 
+        inline ~DynWrapper() {}
+
         virtual void Erase()
         {
             data.Erase();
@@ -105,6 +107,8 @@ class BAS_MAGICARRAY
         {
             totalsize = InitDimensions(0, dimensions...);
         }
+
+        inline ~StaticWrapper() {}
 
         virtual void Erase()
         {

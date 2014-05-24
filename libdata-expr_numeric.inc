@@ -1,13 +1,6 @@
-tokcase(CDBL,         "(N)");
-tokcase(CINT,         "(N)");
-tokcase(CLNG,         "(N)");
-tokcase(CSNG,         "(N)");
-tokcase(FIX,          "(N)");
 tokcase(INP,          "(N)");
-tokcase(INT,          "(N)");
 tokcase(LPOS,         "(N)");
 tokcase(PEEK,         "(N)");
-tokcase(SQR,          "(N)");
 tokcase(SGN,          "(N)");
 tokcase(LOC,          "(N)");
 tokcase(LOF,          "(N)");

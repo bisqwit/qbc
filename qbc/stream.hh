@@ -35,10 +35,10 @@ public:
     inline PrintStreamBase& operator<< (const BAS_UBYTE v) { return *this << (BAS_INT)v; }
     inline PrintStreamBase& operator<< (const BAS_BYTE v)  { return *this << (BAS_INT)v; }
 
-    PrintStreamBase& operator<< (PrintCRLFtag)    { DoCRLF(); return *this; }
-    PrintStreamBase& operator<< (PrintNextTABtag) { DoNextTAB(); return *this; }
-    PrintStreamBase& operator<< (PrintSPCtag t)   { DoSPC(t.count); return *this; }
-    PrintStreamBase& operator<< (PrintTABtag t)   { DoTAB(t.count); return *this; }
+    inline PrintStreamBase& operator<< (PrintCRLFtag)    { DoCRLF(); return *this; }
+    inline PrintStreamBase& operator<< (PrintNextTABtag) { DoNextTAB(); return *this; }
+    inline PrintStreamBase& operator<< (PrintSPCtag t)   { DoSPC(t.count); return *this; }
+    inline PrintStreamBase& operator<< (PrintTABtag t)   { DoTAB(t.count); return *this; }
 
     virtual void Write(const void* buf, size_t n) = 0;
 
@@ -158,15 +158,15 @@ public:
     PrintStreamBase& DoParam(PrintStreamBase& out, const BAS_LNG v);
     PrintStreamBase& DoParam(PrintStreamBase& out, const BAS_DBL v);
     PrintStreamBase& DoParam(PrintStreamBase& out, const BAS_STR& v);
-    PrintStreamBase& DoParam(PrintStreamBase& out, const BAS_INT v) { return DoParam(out, BAS_LNG(v)); }
-    PrintStreamBase& DoParam(PrintStreamBase& out, const BAS_BYTE v) { return DoParam(out, BAS_LNG(v)); }
-    PrintStreamBase& DoParam(PrintStreamBase& out, const BAS_UBYTE v) { return DoParam(out, BAS_LNG(v)); }
-    PrintStreamBase& DoParam(PrintStreamBase& out, const BAS_UINT v) { return DoParam(out, BAS_LNG(v)); }
+    inline PrintStreamBase& DoParam(PrintStreamBase& out, const BAS_INT v)   { return DoParam(out, BAS_LNG(v)); }
+    inline PrintStreamBase& DoParam(PrintStreamBase& out, const BAS_BYTE v)  { return DoParam(out, BAS_LNG(v)); }
+    inline PrintStreamBase& DoParam(PrintStreamBase& out, const BAS_UBYTE v) { return DoParam(out, BAS_LNG(v)); }
+    inline PrintStreamBase& DoParam(PrintStreamBase& out, const BAS_UINT v)  { return DoParam(out, BAS_LNG(v)); }
     PrintStreamBase& DoParam(PrintStreamBase& out, const BAS_ULONG v);
 
     PrintStreamBase& DoParam(PrintStreamBase& out, const BAS_SGN v);
-    PrintStreamBase& DoParam(PrintStreamBase& out, const char* v) { return DoParam(out, BAS_STR(v)); }
-    PrintStreamBase& DoParam(PrintStreamBase& out, const char v) { return DoParam(out, BAS_STR(1,v)); }
+    inline PrintStreamBase& DoParam(PrintStreamBase& out, const char* v) { return DoParam(out, BAS_STR(v)); }
+    inline PrintStreamBase& DoParam(PrintStreamBase& out, const char v)  { return DoParam(out, BAS_STR(1,v)); }
 
     PrintStreamBase& DoParam(PrintStreamBase& out, const BAS_DBL v, char ExpChar);
 
