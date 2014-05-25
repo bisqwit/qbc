@@ -56,7 +56,8 @@ TypeP ImplicitlyDefineArray(const std::string& name,
                             LexLocation context = {}); // typesuffix optionally allowed
 
 // The DIM statement.
-const VarContextDef* ExplicitlyDefine_C(const std::string& name, TypeP type,
+const VarContextDef* ExplicitlyDefine_C(const LexLocation& context,
+                                        const std::string& name, TypeP type,
                                         bool is_static,
                                         bool is_shared,
                                         bool was_implicit = false,

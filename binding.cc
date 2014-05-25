@@ -287,12 +287,13 @@ TypeP ExplicitlyDefine(const std::string& name, TypeP type,
                        bool was_implicit,
                        LexLocation context)
 {
-    auto res = ExplicitlyDefine_C(name,type,is_static,is_shared, was_implicit);
+    auto res = ExplicitlyDefine_C(context, name,type,is_static,is_shared, was_implicit);
     if(res) (const_cast<VarContextDef*> (res))->defined_at = context;
     return res ? res->type : nullptr;
 }
 
-const VarContextDef* ExplicitlyDefine_C(const std::string& name, TypeP type,
+const VarContextDef* ExplicitlyDefine_C(const LexLocation& lexloc,
+                                        const std::string& name, TypeP type,
                                         bool is_static,
                                         bool is_shared,
                                         bool was_implicit,
@@ -312,7 +313,8 @@ const VarContextDef* ExplicitlyDefine_C(const std::string& name, TypeP type,
 #endif
     if(was_implicit && param_index==-1) // param_index check should be unnecessary here
     {
-        dprintf(dp_declare, "Warning: In %s, implicitly declaring %s%s %s%s\n",
+        dprintf(dp_declare, "%s: Warning: In %s, implicitly declaring %s%s %s%s\n",
+            lexloc.stringify().c_str(),
             CurrentSubBaseName.empty() ? "global scope" : CurrentSubBaseName.c_str(),
             is_static ? "STATIC ":"",
             type ? type->Dump().c_str() : "(null)",
@@ -540,7 +542,7 @@ void EnterSubFuncScope(const std::string& name, bool everything_is_shared)
     {
         const SubRoutine::ParamSpec& p = subdata.params[a];
         // name, type.. ignore passconvention
-        ExplicitlyDefine_C(p.name, p.type, false, false, false, int(a));
+        ExplicitlyDefine_C(LexLocation(), p.name, p.type, false, false, false, int(a));
     }
 }
 

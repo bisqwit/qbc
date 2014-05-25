@@ -437,10 +437,6 @@ static std::string CompileCode(const stmt* codep)
         result += "#line " + std::to_string(codep->GetLoc().line)
                 + " " + CompileStringConst(codep->GetLoc().filename, StrCompileConstOnly) + "\n";
 
-        std::string repeat_label = "erp" + std::to_string(EventLabelCounter);
-        std::string ignore_label = "eri" + std::to_string(EventLabelCounter);
-        ++EventLabelCounter;
-
         bool no_error_frames = false;
         if(dynamic_cast<const stmt_if*>(codep)
         || dynamic_cast<const stmt_select*>(codep)
@@ -453,16 +449,21 @@ static std::string CompileCode(const stmt* codep)
             no_error_frames = true;
         }
 
+        std::string repeat_label = "erp" + std::to_string(EventLabelCounter);
+        std::string ignore_label = "eri" + std::to_string(EventLabelCounter);
+        std::string event_label  = "eve" + std::to_string(EventLabelCounter);
+
+        if((HasErrorHandler && DoResumeHandling && !no_error_frames) || DoEventChecks)
+            ++EventLabelCounter;
+
         if(HasErrorHandler && DoResumeHandling && !no_error_frames)
-        {
             result += "B_ERR_STMT_BEGIN(" + repeat_label + "); ";
-        }
 
         result += codep->Compile();
 
         if(DoEventChecks)
         {
-            result += " B_CHECK_EVENTS(eve" + std::to_string(EventLabelCounter++) + ");";
+            result += " B_CHECK_EVENTS(" + event_label + ");";
         }
 
         if(HasErrorHandler && DoResumeHandling && !no_error_frames)
@@ -475,12 +476,10 @@ static std::string CompileCode(const stmt* codep)
                        + std::to_string(discriminator++)
                        + ");\n";
             else
-                result += " B_ERR_STMT_END_BRIEF(" + repeat_label + "," + ignore_label + ");";
+                result += " B_ERR_STMT_END_BRIEF(" + repeat_label + "," + ignore_label + ");\n";
         }
         else
             result += "\n";
-
-        ++EventLabelCounter;
 
         stack.erase(i);
     }
@@ -2363,7 +2362,7 @@ void Compile(
 
     VerifyProgramOptions(main_codep);
 
-    if(DoResumeHandling.is_false())
+    if(!DoResumeHandling.is_true())
         out << "#define B_NO_ERROR_HANDLING 1\n";
 
     out << "#include <qblib.hh>\n";

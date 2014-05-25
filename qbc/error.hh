@@ -43,14 +43,21 @@ struct B_ErrorPacket_Full  { void *repeat, *ignore; const char* filename; unsign
 # define B_ERR_FRAME_MAIN_BEGIN() \
         void* EventReturn = nullptr; \
         B_ErrorHandling_Enabled = false; \
-        if(false) { B_Event_Dispatch: goto *B_GetEvent(EventReturn); goto B_Event_Dispatch; }
+        if(false) { B_Event_Dispatch: goto *B_GetEvent(EventReturn); goto B_Event_Dispatch; } \
+     try {
+# define B_ERR_FRAME_MAIN_END() \
+     } catch(const B_ErrorEv&) \
+     { \
+        static const B_ErrorPacket_Brief err { &&Main_Error,&&Main_Error }; \
+        B_ERROR_Init(err); \
+        Main_Error:; \
+     }
 #else
 # define B_ERR_FRAME_MAIN_BEGIN() \
         void* EventReturn = nullptr; \
         if(false) { B_Event_Dispatch: goto *B_GetEvent(EventReturn); goto B_Event_Dispatch; }
+# define B_ERR_FRAME_MAIN_END()   /*nothing to do */
 #endif
-
-#define B_ERR_FRAME_MAIN_END()   /*nothing to do */
 
 #define B_ERR_FRAME_SUB_BEGIN() \
         void* EventReturn = nullptr; \
