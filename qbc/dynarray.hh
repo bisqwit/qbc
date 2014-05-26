@@ -25,9 +25,11 @@ public:
     {
         length[which_index] = width;
         begin[which_index]  = min;
-        if(which_index > 0)
-            factor[which_index] = factor[which_index-1] * length[which_index-1];
-        Redim(which_index+1, total_size*width, dimensions...);
+        if(which_index == 1)
+            factor[which_index-1] = length[which_index-1];
+        else if(which_index > 0)
+            factor[which_index-1] = factor[which_index-2] * length[which_index-1];
+        Redim_Sizes(which_index+1, total_size*width, dimensions...);
     }
 
     void Redim(unsigned,std::size_t total_size)
@@ -39,6 +41,7 @@ public:
     void Redim(unsigned which_index,std::size_t total_size, int min, int max, U... dimensions)
     {
         std::size_t width = max-min+1;
+
         length[which_index] = width;
         begin[which_index]  = min;
         if(which_index == 1)
@@ -67,16 +70,18 @@ public:
         if(unlikely(i >= numdims)) B_ERROR(9); // subscript out of range
         return begin[i] + length[i] - 1;
     }
-
+private:
     T& Index(std::size_t start,unsigned) __attribute__((regparm(6)))
     {
+        //if(unlikely(start >= container.size())) B_ERROR(9);
         return container[start];
     }
     const T& Index(std::size_t start,unsigned) const __attribute__((regparm(6)))
     {
+        //if(unlikely(start >= container.size())) B_ERROR(9);
         return container[start];
     }
-
+public:
     template<typename... U>
     inline T& Index(std::size_t start, unsigned which_index, int index, U... rest)
     {

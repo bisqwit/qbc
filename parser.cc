@@ -268,6 +268,8 @@ namespace
                     continue;
                 }
 
+nonconstant_initial_dimensions = true;
+
                 long long int min = begin->get_i(), count = end->get_i() - min + 1;
                 if(count < 0) throw InvalidateAction("Invalid function call");
 
@@ -288,11 +290,11 @@ namespace
         {
             expr_var* e = new expr_var(lexloc, varname);
             e->set_type(type);
+            e->set_basetype(type);
             e->setwholearray();
             SetStmt( stmtp(new stmt_redim(lexloc, exprp(e), std::move(dim_exprs))) );
             //fprintf(stderr, "redim stmt created\n");
         }
-
         return true;
     }
 };
@@ -1055,6 +1057,7 @@ public:
 
                             expr_var* v = new expr_var(lexloc, arrayname);
                             v->set_type(c.info->type);
+                            v->set_basetype(c.info->type);
                             v->setwholearray();
                             SetStmt( stmtp(new stmt_erase(lexloc, exprp(v))) );
                           }
@@ -1557,75 +1560,6 @@ public:
             LambdaExpectNumExpr(expr, return false);
             return true;
         }, "file number");
-
-    rule_t ambiguous_id = LambdaParser([this] (scanner_t& scan) -> bool
-    {
-        iterator_t it = scan.pos();
-
-        /* This merely parses stuff, without context or type info */
-        std::unique_ptr<expr_var> root(nullptr);
-        expr_var* pivot = nullptr;
-
-        bool is_fn = false;
-
-        do {
-            LexLocation lexloc = scan.GetLoc();
-
-            if(tk(FNIDENTIFIER).parse(scan))
-            {
-                if(root)
-                    throw InvalidateAction("TYPEs cannot contain FN members");
-                is_fn = true;
-            }
-            else
-            {
-                if(!tk(IDENTIFIER).parse(scan)) goto Fail;
-                if(is_fn)
-                    throw InvalidateAction("FNs cannot contain TYPE elements");
-            }
-
-            std::string identifier = scan.GetInfo().str;
-
-            if(root)
-            {
-                if(HasTypeSuffix(identifier))
-                    throw InvalidateAction("TYPE member cannot have a type suffix");
-            }
-
-            std::unique_ptr<expr_var> v(new expr_var(lexloc, identifier));
-
-            if(tk(OPENPARENS).parse(scan))
-            {
-                /* indexes */
-                do {
-                    LambdaExpectAnyExpr((func_param), goto Fail);
-                    v->addindex( std::move(ctx.exp_result) );
-                } while(tk(COMMA).parse(scan));
-
-                LambdaExpectToken(CLOSEPARENS, goto Fail);
-            }
-
-            if(!pivot)
-            {
-                root.reset(pivot = v.release());
-            }
-            else
-            {
-                /* It's a member. Therefore this whole construct
-                 * is a user type. User types cannot contain type suffixes.
-                 */
-                auto p = v.release();
-                pivot->addmember(p);
-                pivot = p;
-            }
-        } while(tk(PERIOD).parse(scan));
-
-        SetExpr( std::move(root) );
-        return true;
-    Fail:
-        scan.revert(it);
-        return false;
-    });
 
     rule_t expr = LambdaParser([this] (scanner_t& scan) -> bool
         {
@@ -2523,11 +2457,80 @@ public:
     {
         LexLocation context = scan.GetLoc();
 
-        if(!ambiguous_id.parse(scan))
+        if(true) // scope for ambiguous id parsing
         {
-            // fail quietly, because this rule is an alternative
-            return false;
+            /* Parse a potential variable reference */
+            iterator_t it = scan.pos();
+
+            if(false)
+            {
+            Fail:
+                // Fail quietly, because this rule is an alternative
+                scan.revert(it);
+                return false;
+            }
+
+            /* This merely parses stuff, without context or type info */
+            std::unique_ptr<expr_var> root(nullptr);
+            expr_var* pivot = nullptr;
+
+            bool is_fn = false;
+
+            do {
+                LexLocation lexloc = scan.GetLoc();
+
+                if(tk(FNIDENTIFIER).parse(scan))
+                {
+                    if(root)
+                        throw InvalidateAction("TYPEs cannot contain FN members");
+                    is_fn = true;
+                }
+                else
+                {
+                    if(!tk(IDENTIFIER).parse(scan)) goto Fail;
+                    if(is_fn)
+                        throw InvalidateAction("FNs cannot contain TYPE elements");
+                }
+
+                std::string identifier = scan.GetInfo().str;
+
+                if(root)
+                {
+                    if(HasTypeSuffix(identifier))
+                        throw InvalidateAction("TYPE member cannot have a type suffix");
+                }
+
+                std::unique_ptr<expr_var> v(new expr_var(lexloc, identifier));
+
+                if(tk(OPENPARENS).parse(scan))
+                {
+                    /* indexes */
+                    do {
+                        LambdaExpectAnyExpr((func_param), goto Fail);
+                        v->addindex( std::move(ctx.exp_result) );
+                    } while(tk(COMMA).parse(scan));
+
+                    LambdaExpectToken(CLOSEPARENS, goto Fail);
+                }
+
+                if(!pivot)
+                {
+                    root.reset(pivot = v.release());
+                }
+                else
+                {
+                    /* It's a member. Therefore this whole construct
+                     * is a user type. User types cannot contain type suffixes.
+                     */
+                    auto p = v.release();
+                    pivot->addmember(p);
+                    pivot = p;
+                }
+            } while(tk(PERIOD).parse(scan));
+
+            SetExpr( std::move(root) );
         }
+        // ctx.exp_result now contains the expr_var.
 
         /* If it has indexes, it can be ARRAY/FUNCTION/DEF name.
          * If it has no indexes, it can be CONST/SCALAR/FUNCTIONNAME.
@@ -2560,15 +2563,13 @@ public:
             can_be_const  = false;
             can_be_scalar = false;
             for(std::size_t b = var->numindexes(), a=0; a<b; ++a)
-            {
-                if(expr_var* v = dynamic_cast<expr_var*> (&* var->getindex(a)))
+                if(auto v = dynamic_cast<expr_var*> (&* var->getindex(a)))
                     if(v->iswholearray())
                     {
                         // "a()" is only valid in a function call.
                         // It cannot be an array index.
                         can_be_array = false;
                     }
-            }
         }
         else
         {
@@ -2651,6 +2652,8 @@ public:
             throw InvalidateAction("Duplicate definition?");
         }
 
+        var->set_basetype(got_var);
+
         TypeP pivot_found   = std::make_shared<TypeInfo>(*got_var);
         expr_var* pivot_var = var;
 
@@ -2717,7 +2720,6 @@ public:
         expr_meat.setname("expr_meat");
         var_target.setname("var_target");
         autofilenum.setname("autofilenum");
-        ambiguous_id.setname("ambiguous_id");
         func_param.setname("func_param");
     }
 

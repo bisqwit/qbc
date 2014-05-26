@@ -5,16 +5,6 @@
 #include "error.hh"
 #include "likely.hh"
 
-template<typename T> struct B_IsBAS_STR : public std::false_type
-{
-    static inline void Assign(T&,const char*) { }
-};
-template<> struct B_IsBAS_STR<BAS_STR>: public std::true_type
-{
-    static inline void Assign(BAS_STR& res,const char*input) { res=input; }
-};
-
-
 template<typename T, bool FloatType, bool UnsignedType, unsigned long long minvalue, unsigned long long maxvalue>
 void B_ReadGeneric(T& target, const char* input)
 {
@@ -23,8 +13,6 @@ void B_ReadGeneric(T& target, const char* input)
     bool negative           = false;
     bool definitely_integer = false;
     unsigned integer_base   = 10;
-
-    if(B_IsBAS_STR<T>::value) { B_IsBAS_STR<T>::Assign(target,input); return; }
 
     while(std::isspace(*input)) ++input;
 
@@ -102,15 +90,32 @@ void B_ReadGeneric(T& target, const char* input)
 
 std::size_t DATA_PTR = 0;
 
+template<typename T>
+struct B_DoRead
+{
+    B_DoRead(T& target, const char* input)
+    {
+        B_ReadGeneric<T, B_IsFloatType<T>::value,
+                         B_IsUnsignedType<T>::value,
+                         B_MinValue<T>::value,
+                         B_MaxValue<T>::value>(target, input);
+    }
+};
+template<>
+struct B_DoRead<BAS_STR>
+{
+    B_DoRead(BAS_STR& target, const char* input)
+    {
+        target = input;
+    }
+};
+
 
 template<typename T>
 void B_READ(T& target, const char* const* table, std::size_t table_size)
 {
     if(unlikely(DATA_PTR >= table_size)) { B_ERROR(4); } /*OUT OF DATA*/
-    B_ReadGeneric<T, B_IsFloatType<T>::value,
-                     B_IsUnsignedType<T>::value,
-                     B_MinValue<T>::value,
-                     B_MaxValue<T>::value>( target, table[DATA_PTR++] );
+    B_DoRead<T>(target, table[DATA_PTR++]);
 }
 
 void B_RESTORE(std::size_t n)
@@ -130,6 +135,7 @@ InstantiateReadsFor(BAS_INT);
 InstantiateReadsFor(BAS_UINT);
 InstantiateReadsFor(BAS_LNG);
 InstantiateReadsFor(BAS_ULONG);
+InstantiateReadsFor(BAS_STR);
 
-template void B_ReadGeneric<long double,false,false,0l,0l>
+template void B_ReadGeneric<long double,true,false,0ull,0ull>
     (long double& target, const char* input); // used by VAL

@@ -5,6 +5,8 @@
 #include "expr.hh"
 #include "stmt.hh"
 #include "typenameof.hh"
+#include "compile.hh"
+#include "dprintf.hh"
 #include "util.hh"
 
 expr::expr()
@@ -968,5 +970,35 @@ bool expr_lubound::MayErr() const
           v->GetType()->arraytype == TypeInfo::DynamicArray
        || v->GetType()->arraytype == TypeInfo::ParamArray
          )) return true;
+    return false;
+}
+
+bool expr_var::MayErr() const
+{
+    /* Note: type->arraytype won't work. It only gives the type of
+     *       the individual element from the array.
+     *       But, as for the array itself?
+     */
+    if(basetype)
+        switch(basetype->arraytype)
+        {
+            case TypeInfo::DynamicArray:
+            case TypeInfo::ParamArray:
+                return true;
+            case TypeInfo::StaticArray:
+                if(CheckStaticSubscripts)
+                    return true;
+                break;
+            case TypeInfo::NotArray:
+                break;
+        }
+    else
+        dprintf(dp_errors, "Internal error: MayErr called on a typeless element\n");
+
+    for(const auto& i: indexes)
+        if(i->MayErr()) return true;
+
+    if(member && member->MayErr()) return true;
+
     return false;
 }

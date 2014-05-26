@@ -242,7 +242,13 @@ public:
 
     virtual bool IsSameAs(const expr& ) const;
 
-    virtual bool MayErr() const { return true; }
+    // Calling the function does not produce errors. The function itself
+    // may produce errors, but they are not the responsibility of the caller.
+    virtual bool MayErr() const
+    {
+        for(const auto& p: params) if(p->MayErr()) return true;
+        return false;
+    }
 };
 
 class expr_builtin_function: public expr
@@ -380,7 +386,8 @@ class expr_var: public expr
     std::vector<exprp> indexes;
     bool array_as_whole = false;
     std::unique_ptr<expr_var> member;            // NULL if none
-    TypeP type;
+    TypeP type;     // Type of referred element (variable, array element, usertype element)
+    TypeP basetype; // Type of root element (variable, array itself, usertype itself)
 public:
     expr_var(const LexLocation& l, const std::string& n) : lexloc(l), name(n) {}
 
@@ -391,18 +398,21 @@ public:
     void addmember(expr_var* m) { member.reset(m); }
 
     bool hasmember() const { return member.get(); }
-    bool hasindexes() const { return !indexes.empty(); }
-    std::size_t numindexes() const { return indexes.size(); }
+    expr_var& getmember() const { return *member.get(); }
+
     bool iswholearray() const { return array_as_whole; }
     void setwholearray(bool b=true) { array_as_whole = b; }
 
     bool isarray() const { return iswholearray() || hasindexes(); }
 
     const std::string& getname() const { return name; }
-    expr_var& getmember() const { return *member.get(); }
+
+    bool hasindexes() const { return !indexes.empty(); }
+    std::size_t numindexes() const { return indexes.size(); }
     const exprp& getindex(unsigned n) const { return indexes[n]; }
 
-    void set_type(TypeP t) { type=t; }
+    void set_type(TypeP t)     { type=t; }
+    void set_basetype(TypeP t) { basetype=t; }
 
     expr_userfun* convert_to_functioncall(TypeP type) &&;
 
@@ -410,23 +420,11 @@ public:
 
     /* expr_var may generate errors if:
      *   - Type is a Dynamic array or Param Array  (index() may B_ERROR)
+     *   - Type is static array and CheckStaticSubscripts is enabled
      *   - Any of the array indexes may error
      *   - Member can error
      */
-    virtual bool MayErr() const
-    {
-        if(type && (
-          type->arraytype == TypeInfo::DynamicArray
-       || type->arraytype == TypeInfo::ParamArray
-         )) return true;
-
-        for(const auto& i: indexes)
-            if(i->MayErr()) return true;
-
-        if(member && member->MayErr()) return true;
-
-        return false;
-    }
+    virtual bool MayErr() const;
 
     virtual void ForEachSubExpr(const expr_visitor& func) const;
 

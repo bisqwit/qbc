@@ -643,6 +643,7 @@ std::string stmt_doloop::Compile() const
         if(auto l = dynamic_cast<const stmt_labelref*>(s))
             if(l->token == EXITDO)
                 { needs_do_exit_label = true; }
+        if(dynamic_cast<const stmt_doloop*>(s)) return; // stop looking inside nested DOs
         s->ForEachSubStmt(scan_stmt);
     };
     scan_stmt(&*bodyp);
@@ -740,6 +741,7 @@ std::string stmt_for::Compile() const
         if(auto l = dynamic_cast<const stmt_labelref*>(s))
             if(l->token == EXITFOR)
                 { needs_for_exit_label = true; }
+        if(dynamic_cast<const stmt_for*>(s)) return; // stop looking inside nested FORs
         s->ForEachSubStmt(scan_stmt);
     };
     scan_stmt(&*bodyp);
@@ -1626,7 +1628,7 @@ std::string stmt_erase::Compile() const
             std::ostringstream out;
             if(type->dimensions.size() != 1)
             {
-                out << "{ " << base.first << "* E_0p = &";
+                out << "{ " << base.first << "* ep = &";
                 out << CPP_ARRAY_NAME(base.second);
                 size_t size = 1;
                 for(std::size_t a=0; a<type->dimensions.size(); ++a)
@@ -1634,21 +1636,14 @@ std::string stmt_erase::Compile() const
                     size *= type->dimensions[a].second;
                     out << "[0]";
                 }
-                out << "; for(std::size_t E_0=0; E_0 < " << size << "; ++E_0)"
-                       " E_0p[E_0] = " << base.first << "{}; }";
+                out << "; ";
+                out << "std::fill(ep, ep + " << size << ", " << base.first << "{}); }";
             }
             else
             {
-                for(std::size_t a=0; a<type->dimensions.size(); ++a)
-                    out << "for(std::size_t E_" << a << "=0; E_" << a
-                        << "<"
-                        << type->dimensions[a].second
-                        << "; ++E_" << a
-                        << ") ";
-                out << CPP_ARRAY_NAME(base.second);
-                for(std::size_t a=0; a<type->dimensions.size(); ++a)
-                    out << "[E_" << a << ']';
-                out << " = " << base.first << "{};";
+                out << "std::fill(" << CPP_ARRAY_NAME(base.second) << ", "
+                                    << CPP_ARRAY_NAME(base.second) << " + " << type->dimensions[0].second
+                                    << ", " << base.first << "{})";
             }
             return out.str();
         }
@@ -2493,12 +2488,9 @@ std::string expr_var::Compile(ExprCompileDefs defs) const
             out << CPP_ARRAY_NAME(base.second);
             if(!array_as_whole)
             {
-                out << ".Index(0";
+                out << ".Index(0,0";
                 for(std::size_t a=0; a<indexes.size(); ++a)
-                {
-                    out << ',' << a << ',';
-                    out << CompileExpr(&*indexes[a], exprdef_cast_to_int);
-                }
+                    out << ',' << CompileExpr(&*indexes[a], exprdef_cast_to_int);
                 out << ')';
             }
             break;
