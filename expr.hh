@@ -53,7 +53,7 @@ public:
     virtual TypeP GetType() const = 0;
     virtual bool is_const() const { return false; }
 
-    virtual bool MayErr() const { return true; }
+    virtual bool MayErr() const = 0;
     virtual bool IsComparison() const { return false; }
 
     virtual expr* optimized() &&
@@ -154,7 +154,9 @@ public:
     virtual expr* optimized() &&;
 
     virtual std::string Compile(ExprCompileDefs defs) const;
-    virtual bool MayErr() const { return false; }
+
+    /* Possible expr_unaries are: NOT and MINUS. Neither of them can produce errors if p cannot. */
+    virtual bool MayErr() const { return p->MayErr(); }
 
     virtual bool IsComparison() const { return token==NOT && p->IsComparison(); }
 
@@ -186,6 +188,8 @@ public:
     exprp& get_p1() { return p1; }
     QBtoken GetToken() const { return token; }
 
+    virtual bool MayErr() const;
+
     virtual bool IsSameAs(const expr& ) const;
 };
 
@@ -211,7 +215,7 @@ public:
 
 class expr_userfun: public expr
 {
-    LexLocation lexloc; // FIXME: uninitialized
+    LexLocation lexloc;
     std::string name;
     TypeP type;
     std::vector<exprp> params;
@@ -237,6 +241,8 @@ public:
     exprp& get_param(std::size_t a) { return params[a]; }
 
     virtual bool IsSameAs(const expr& ) const;
+
+    virtual bool MayErr() const { return true; }
 };
 
 class expr_builtin_function: public expr
@@ -269,6 +275,8 @@ public:
     virtual void ForEachSubExpr(const expr_visitor& func) const;
 
     virtual bool IsSameAs(const expr& ) const;
+
+    virtual bool MayErr() const;
 };
 
 class expr_builtin_numeric: public expr_builtin_function
@@ -307,6 +315,8 @@ public:
 
     virtual std::string Compile(ExprCompileDefs defs) const;
 
+    virtual bool MayErr() const { return false; }
+
     virtual void ForEachSubExpr(const expr_visitor& func) const;
 };
 class expr_caseis: public expr
@@ -324,6 +334,8 @@ public:
     virtual std::string Compile(ExprCompileDefs defs) const;
 
     virtual void ForEachSubExpr(const expr_visitor& func) const;
+
+    virtual bool MayErr() const { return ref->MayErr(); }
 };
 class expr_caserange: public expr
 {
@@ -339,6 +351,8 @@ public:
     virtual std::string Compile(ExprCompileDefs defs) const;
 
     virtual void ForEachSubExpr(const expr_visitor& func) const;
+
+    virtual bool MayErr() const { return min->MayErr() || max->MayErr(); }
 };
 class expr_caseor: public expr
 {
@@ -354,6 +368,8 @@ public:
     virtual std::string Compile(ExprCompileDefs defs) const;
 
     virtual void ForEachSubExpr(const expr_visitor& func) const;
+
+    virtual bool MayErr() const { return a->MayErr() || b->MayErr(); }
 };
 
 
@@ -391,6 +407,12 @@ public:
     expr_userfun* convert_to_functioncall(TypeP type) &&;
 
     virtual std::string Compile(ExprCompileDefs defs) const;
+
+    /* expr_var may generate errors if:
+     *   - Type is a Dynamic array or Param Array  (index() may B_ERROR)
+     *   - Any of the array indexes may error
+     *   - Member can error
+     */
     virtual bool MayErr() const
     {
         if(type && (
@@ -398,8 +420,11 @@ public:
        || type->arraytype == TypeInfo::ParamArray
          )) return true;
 
-        for(unsigned a=0; a<indexes.size(); ++a)
-            if(indexes[a]->MayErr()) return true;
+        for(const auto& i: indexes)
+            if(i->MayErr()) return true;
+
+        if(member && member->MayErr()) return true;
+
         return false;
     }
 
@@ -435,8 +460,13 @@ public:
     {
         if(!num_index->is_const()) return false;
         // Return true if "name" is a $STATIC array, false otherwise.
+        if(auto v = dynamic_cast<const expr_var*> (&*var))
+            if(v->GetType() && v->GetType()->arraytype == TypeInfo::StaticArray)
+                return true; // is const
         return false;
     }
+
+    virtual bool MayErr() const;
 
     virtual std::string Compile(ExprCompileDefs defs) const;
 

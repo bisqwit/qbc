@@ -19,7 +19,7 @@ struct B_ErrorPacket_Full  { void *repeat, *ignore; const char* filename; unsign
     Repeat_Label: \
     try {
 
-#define B_ERR_STMT_END(Repeat_Label,Ignore_Label, line, col, filename, discriminator) \
+#define B_ERR_STMT_END(Repeat_Label,Ignore_Label, line, col, filename) \
     } \
     catch(const B_ErrorEv&) \
     { \

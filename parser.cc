@@ -570,7 +570,12 @@ public:
             LambdaExpectToken(THEN, return true);
 
             stmtp prev = std::move(ctx.stm_result); // Save the end of statements chain
-            bool got_else = false, got_stmt = false;
+            bool got_else = false;
+            bool got_stmt = false;
+
+            std::list<std::pair<exprp, stmtp>> elseifp;
+            stmtp thenp, elsep;
+
             for(;;)
             {
                 // Previous token is a "THEN" or a "ELSE".
@@ -599,15 +604,17 @@ public:
                 }
 
                 if(got_else)
-                    if_stmt->elsep = std::move(ctx.stm_result);
+                    elsep = std::move(ctx.stm_result);
                 else
-                    if_stmt->thenp = std::move(ctx.stm_result);
+                    thenp = std::move(ctx.stm_result);
 
                 if(got_else) break;
                 if(!tk(ELSE).parse(scan)) break;
                 got_else = true;
             }
             if(!got_stmt && !got_else) return false;
+
+            if_stmt->AddBody( std::move(thenp), std::move(elseifp), std::move(elsep) );
 
             SetStmt( std::move(if_stmt), std::move(prev) );
             return true;
@@ -1879,9 +1886,12 @@ public:
 
                     stmtp prev = std::move(ctx.stm_result); // Save the end of statements chain
 
+                    std::list<std::pair<exprp, stmtp>> elseifp;
+                    stmtp thenp, elsep;
+
                     SetStmt(nullptr); // begin a new chain of statements
                     while(!scan.eof() && longstatement.parse(scan)) {}
-                    if_stmt->thenp = std::move(ctx.stm_result);
+                    thenp = std::move(ctx.stm_result);
 
                     while(tk(ELSEIF).parse(scan))
                     {
@@ -1894,14 +1904,17 @@ public:
                         while(!scan.eof() && longstatement.parse(scan)) {}
 
                         if(ex)
-                            if_stmt->elseifp.emplace_back( std::move(ex), std::move(ctx.stm_result) );
+                            elseifp.emplace_back( std::move(ex), std::move(ctx.stm_result) );
                     }
                     if(tk(ELSE).parse(scan))
                     {
                         SetStmt(nullptr); // begin a new chain of statements
                         while(!scan.eof() && longstatement.parse(scan)) {}
-                        if_stmt->elsep = std::move(ctx.stm_result);
+                        elsep = std::move(ctx.stm_result);
                     }
+
+                    if_stmt->AddBody( std::move(thenp), std::move(elseifp), std::move(elsep) );
+
                     SetStmt( std::move(if_stmt), std::move(prev) );
                     return tq(ENDIF).parse(scan);
                 }
@@ -2346,6 +2359,8 @@ public:
             LambdaExpectNumExpr((expr),  return true );
             for_stmt->step = std::move(ctx.exp_result);
         }
+        else
+            for_stmt->step.reset( new expr_number(1, TypeByte) );
 
         stmtp prev = std::move(ctx.stm_result); // Save the end of statements chain
 

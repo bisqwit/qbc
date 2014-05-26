@@ -1,6 +1,19 @@
 #include <cctype>
 
 #include "data.hh"
+#include "types.hh"
+#include "error.hh"
+#include "likely.hh"
+
+template<typename T> struct B_IsBAS_STR : public std::false_type
+{
+    static inline void Assign(T&,const char*) { }
+};
+template<> struct B_IsBAS_STR<BAS_STR>: public std::true_type
+{
+    static inline void Assign(BAS_STR& res,const char*input) { res=input; }
+};
+
 
 template<typename T, bool FloatType, bool UnsignedType, unsigned long long minvalue, unsigned long long maxvalue>
 void B_ReadGeneric(T& target, const char* input)
@@ -10,6 +23,8 @@ void B_ReadGeneric(T& target, const char* input)
     bool negative           = false;
     bool definitely_integer = false;
     unsigned integer_base   = 10;
+
+    if(B_IsBAS_STR<T>::value) { B_IsBAS_STR<T>::Assign(target,input); return; }
 
     while(std::isspace(*input)) ++input;
 
@@ -27,7 +42,7 @@ void B_ReadGeneric(T& target, const char* input)
     else if(*input == '0' && (input[1] == 'B' || input[1] == 'b'))
         { integer_base =  2; definitely_integer = true; input += 2; }
 
-    if(!*input) { err: B_ERROR(2); } // SYNTAX ERROR
+    if(unlikely(!*input)) { err: B_ERROR(2); } // SYNTAX ERROR
 
     char*end = 0;
     longlong_result = std::strtol(input, &end, integer_base);
@@ -67,61 +82,54 @@ void B_ReadGeneric(T& target, const char* input)
     {
         case 0: // not negative, not integer
             target = longdouble_result;
-            if(!FloatType && longdouble_result > maxvalue) B_ERROR(6); // overflow
+            if(unlikely(!FloatType && longdouble_result > maxvalue)) B_ERROR(6); // overflow
             break;
         case 1: // not negative, integer
             target = longlong_result;
-            if(!FloatType && longlong_result > maxvalue) B_ERROR(6); // overflow
+            if(unlikely(!FloatType && longlong_result > maxvalue)) B_ERROR(6); // overflow
             break;
         case 2: // negative, not integer
             target = -longdouble_result;
-            if(!FloatType && longdouble_result > -minvalue) B_ERROR(6); // overflow
+            if(unlikely(!FloatType && longdouble_result > -minvalue)) B_ERROR(6); // overflow
             break;
         case 3: // negative, integer
             target = -(long long)longlong_result;
-            if(!FloatType && longlong_result > -minvalue) B_ERROR(6); // overflow
+            if(unlikely(!FloatType && longlong_result > -minvalue)) B_ERROR(6); // overflow
             break;
     }
 }
 
-void B_READ_DO(BAS_DBL& target, const char* input)
+
+std::size_t DATA_PTR = 0;
+
+
+template<typename T>
+void B_READ(T& target, const char* const* table, std::size_t table_size)
 {
-    B_ReadGeneric<BAS_DBL, true, false, 0,0> (target, input);
+    if(unlikely(DATA_PTR >= table_size)) { B_ERROR(4); } /*OUT OF DATA*/
+    B_ReadGeneric<T, B_IsFloatType<T>::value,
+                     B_IsUnsignedType<T>::value,
+                     B_MinValue<T>::value,
+                     B_MaxValue<T>::value>( target, table[DATA_PTR++] );
 }
 
-void B_READ_DO(BAS_SGN& target, const char* input)
+void B_RESTORE(std::size_t n)
 {
-    B_ReadGeneric<BAS_SGN, true, false, 0,0> (target, input);
+    DATA_PTR = n;
 }
 
-void B_READ_DO(BAS_INT& target, const char* input)
-{
-    B_ReadGeneric<BAS_INT, false, false, (BAS_UINT(~BAS_UINT(0)) / 2ul)+1ul, BAS_UINT(~BAS_UINT(0)) / 2ul  > (target, input);
-}
 
-void B_READ_DO(BAS_LNG& target, const char* input)
-{
-    B_ReadGeneric<BAS_LNG, false, false, (BAS_ULONG(~BAS_ULONG(0)) / 2ul)+1ul, BAS_ULONG(~BAS_ULONG(0)) / 2ul > (target, input);
-}
 
-void B_READ_DO(BAS_BYTE& target, const char* input)
-{
-    B_ReadGeneric<BAS_BYTE, false, false, (BAS_UBYTE(~BAS_UBYTE(0)) / 2ul)+1ul, BAS_UBYTE(~BAS_UBYTE(0)) / 2ul > (target, input);
-}
+#define InstantiateReadsFor(T) template void B_READ<T> (T&, const char*const*, std::size_t)
 
-void B_READ_DO(BAS_UINT& target, const char* input)
-{
-    B_ReadGeneric<BAS_UINT, false, true, 0, BAS_UINT(~BAS_UINT(0))> (target, input);
-}
+InstantiateReadsFor(BAS_SGN);
+InstantiateReadsFor(BAS_DBL);
+InstantiateReadsFor(BAS_BYTE);
+InstantiateReadsFor(BAS_UBYTE);
+InstantiateReadsFor(BAS_INT);
+InstantiateReadsFor(BAS_UINT);
+InstantiateReadsFor(BAS_LNG);
+InstantiateReadsFor(BAS_ULONG);
 
-void B_READ_DO(BAS_ULONG& target, const char* input)
-{
-    B_ReadGeneric<BAS_ULONG, false, true, 0, BAS_ULONG(~BAS_ULONG(0)) > (target, input);
-}
-
-void B_READ_DO(BAS_UBYTE& target, const char* input)
-{
-    B_ReadGeneric<BAS_UBYTE, false, true, 0, BAS_UBYTE(~BAS_UBYTE(0)) > (target, input);
-}
-
-template void B_ReadGeneric<long double, true, false, 0,0>(long double&, const char*);
+template void B_ReadGeneric<long double,false,false,0l,0l>
+    (long double& target, const char* input); // used by VAL

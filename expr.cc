@@ -621,10 +621,16 @@ TypeP expr_builtin_numeric::GetType() const
 {
     switch(token)
     {
-        case CINT: return TypeInt;
-        case CLNG: return TypeLng;
-        case CSNG: return TypeSng;
-        case CDBL: return TypeDbl;
+        case CINT: case CVI: return TypeInt;
+        case CLNG: case CVL: return TypeLng;
+        case CSNG: case CVS: return TypeSng;
+        case CDBL: case CVD: return TypeDbl;
+        case SGN: return TypeByte;
+        case POS: case CSRLIN: return TypeUint;
+        case ASC: case INP: case PEEK: return TypeUbyte;
+        case LOC: case LOF: case LEN: return TypeLng;
+        case VAL: return TypeDbl;
+        case INSTR: return TypeUlong;
         default: break;
     }
     // Return TypeSng if none of the inputs to the function are TypeDbl.
@@ -877,5 +883,90 @@ bool expr_var::IsSameAs(const expr& b) const
 bool expr_lubound::IsSameAs(const expr& b) const
 {
     if(auto e = dynamic_cast<const expr_lubound*>(&b)) return token==e->token && var->IsSameAs(*e->var) && num_index->IsSameAs(*e->num_index);
+    return false;
+}
+
+/* Possible expr_binaries are: AND OR XOR  comparisons *+-/ MOD BKSLASH CIRCUMFLEX */
+bool expr_binary::MayErr() const
+{
+    if(p0->MayErr() || p1->MayErr()) return true;
+    switch(token)
+    {
+        // MOD, SLASH and BKSLASH can produce errors if p1can be zero.
+        case MOD: case SLASH: case BKSLASH:
+            if(auto n = dynamic_cast<const expr_number*> (&*p1))
+                return n->get_f() == 0.0;
+            return true;
+
+        // CIRCUMFLEX can produce errors if p1 is not integer and p0 is negative.
+        case CIRCUMFLEX:
+            if(p0->GetType()->is_unsigned()) return false;
+            if(p1->GetType()->is_integer()) return false;
+            return true;
+
+        default: break;
+    }
+    return false;
+}
+
+bool expr_builtin_function::MayErr() const
+{
+    for(const auto& p: params)
+        if(p->MayErr()) return true;
+
+    switch(token)
+    {
+        // TODO: qbcASIN and other functions might theoretically error,
+        //       but it is currently unimplemented.
+
+        case CHR_S:
+            // CHR$() can error if the operand type is anything other than TypeUbyte
+            if(params[0]->GetType()->Type == TypeType::UnsignedByte) return false;
+            return true;
+
+        case STRING_S:
+        case LEFT_S:
+        case RIGHT_S:
+        case MID_S:
+        case INSTR:
+        case SPACE_S:
+            // These functions may error only if numeric parameters can be negative
+            for(const auto& p: params)
+                if(p->GetType()->is_num() && !p->GetType()->is_unsigned())
+                    return true;
+            return false;
+        case ASC:
+            // ASC can error if the string is empty
+            return true;
+        case INPUT_S:
+        case LPOS:
+        case LOC:
+        case LOF:
+        case FILEATTR:
+            // File I/O can always error
+            return true;
+        case VAL:
+            return true;
+        case POINT:
+        case PMAP:
+        case qb64NEWIMAGE:
+        case qb64SNDOPEN:
+            // Graphics can error
+            return true;
+
+        default: break;
+    }
+    return false;
+}
+
+bool expr_lubound::MayErr() const
+{
+    if(num_index && num_index->MayErr()) return true;
+
+    if(auto v = dynamic_cast<const expr_var*> (&*var))
+        if(v->GetType() && (
+          v->GetType()->arraytype == TypeInfo::DynamicArray
+       || v->GetType()->arraytype == TypeInfo::ParamArray
+         )) return true;
     return false;
 }

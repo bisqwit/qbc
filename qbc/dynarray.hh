@@ -58,13 +58,13 @@ public:
     int Lbound(int which_index) const __attribute__((regparm(2)))
     {
         std::size_t i = which_index - 1; // unsigned result
-        if(i >= numdims) B_ERROR(9); // subscript out of range
+        if(unlikely(i >= numdims)) B_ERROR(9); // subscript out of range
         return begin[i];
     }
     int Ubound(int which_index) const __attribute__((regparm(2)))
     {
         std::size_t i = which_index - 1; // unsigned result
-        if(i >= numdims) B_ERROR(9); // subscript out of range
+        if(unlikely(i >= numdims)) B_ERROR(9); // subscript out of range
         return begin[i] + length[i] - 1;
     }
 
@@ -81,7 +81,7 @@ public:
     inline T& Index(std::size_t start, unsigned which_index, int index, U... rest)
     {
         std::size_t offs = index - begin[which_index]; // unsigned result
-        if(offs >= length[which_index]) B_ERROR(9);
+        if(unlikely(offs >= length[which_index])) B_ERROR(9);
         if(which_index != 0) offs *= factor[which_index-1];
         return Index(start + offs, which_index+1, rest...);
     }
@@ -90,7 +90,7 @@ public:
     const inline T& Index(std::size_t start, unsigned which_index, int index, U... rest) const
     {
         std::size_t offs = index - begin[which_index]; // unsigned result
-        if(offs >= length[which_index]) B_ERROR(9);
+        if(unlikely(offs >= length[which_index])) B_ERROR(9);
         if(which_index != 0) offs *= factor[which_index-1];
         return Index(start + offs, which_index+1, rest...);
     }
@@ -110,8 +110,15 @@ template<typename IntType>
 static inline IntType B_StaticBoundFunction(int which_index, const std::initializer_list<IntType>& bounds)
 {
     std::size_t i = which_index-1; // unsigned result
-    if(i >= bounds.size()) B_ERROR(9); // subscript out of range
+    if(unlikely(i >= bounds.size())) B_ERROR(9); // subscript out of range
     return bounds.begin()[i];
+}
+
+template<long begin, std::size_t size, typename T>
+static inline T B_StaticBoundCheck(T value)
+{
+    if(unlikely(std::size_t(value-begin) >= size)) B_ERROR(9); // subscript out of range
+    return value;
 }
 
 #endif

@@ -67,7 +67,7 @@ class BAS_MAGICARRAY
         {
             std::size_t start       = 0;
             unsigned    which_index = 0;
-            if(indexes.end() - indexes.begin() != numdims) B_ERROR(9); // subscript out of range
+            if(unlikely(indexes.end() - indexes.begin() != numdims)) B_ERROR(9); // subscript out of range
             for(int index: indexes)
             {
                 std::size_t offs = index - data.begin[which_index]; // unsigned result
@@ -75,7 +75,7 @@ class BAS_MAGICARRAY
                 start += offs;
                 ++which_index;
             }
-            if(start >= data.container.size()) B_ERROR(9); // subscript out of range
+            if(unlikely(start >= data.container.size())) B_ERROR(9); // subscript out of range
             return data.container[start];
         }
 
@@ -83,7 +83,7 @@ class BAS_MAGICARRAY
         {
             std::size_t start       = 0;
             unsigned    which_index = 0;
-            if(indexes.end() - indexes.begin() != numdims) B_ERROR(9); // subscript out of range
+            if(unlikely(indexes.end() - indexes.begin() != numdims)) B_ERROR(9); // subscript out of range
             for(int index: indexes)
             {
                 std::size_t offs = index - data.begin[which_index]; // unsigned result
@@ -91,7 +91,7 @@ class BAS_MAGICARRAY
                 start += offs;
                 ++which_index;
             }
-            if(start >= data.container.size()) B_ERROR(9); // subscript out of range
+            if(unlikely(start >= data.container.size())) B_ERROR(9); // subscript out of range
             return data.container[start];
         }
     private:
@@ -118,13 +118,13 @@ class BAS_MAGICARRAY
         virtual int Lbound(int which_index) const
         {
             std::size_t i = which_index - 1; // unsigned result
-            if(i >= numdims) B_ERROR(9); // subscript out of range
+            if(unlikely(i >= numdims)) B_ERROR(9); // subscript out of range
             return begin[i];
         }
         virtual int Ubound(int which_index) const
         {
             std::size_t i = which_index - 1; // unsigned result
-            if(i >= numdims) B_ERROR(9); // subscript out of range
+            if(unlikely(i >= numdims)) B_ERROR(9); // subscript out of range
             //fprintf(stderr, "STATIC Begin[%u]=%X, length[%u]=%X, Ubound=%X\n", int(i),int(begin[i]),int(i),int(length[i]),int(begin[i]+length[i]-1));
             return begin[i] + length[i] - 1;
         }
@@ -140,7 +140,7 @@ class BAS_MAGICARRAY
                 start += offs;
                 ++which_index;
             }
-            if(which_index != numdims || start >= totalsize) B_ERROR(9); // subscript out of range
+            if(unlikely(which_index != numdims || start >= totalsize)) B_ERROR(9); // subscript out of range
             return data[start];
         }
 
@@ -155,7 +155,7 @@ class BAS_MAGICARRAY
                 start += offs;
                 ++which_index;
             }
-            if(which_index != numdims || start >= totalsize) B_ERROR(9); // subscript out of range
+            if(unlikely(which_index != numdims || start >= totalsize)) B_ERROR(9); // subscript out of range
             return data[start];
         }
 

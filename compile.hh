@@ -18,6 +18,8 @@ extern tristate DoERLhandling;
 /* DoEventChecks:    Support for ON PLAY and other ON.. events */
 extern tristate DoEventChecks;
 
+extern bool CheckStaticSubscripts;
+
 extern std::vector<std::string> global_data;
 
 extern void Compile(

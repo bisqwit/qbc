@@ -57,7 +57,7 @@ ARCHFILES=\
 	qbc/strs.cc \
 	qbc/varptr.cc \
 	qbc/lset.cc \
-	qbc/rset.cc \
+	qbc/rset.cc \
 	qbc/qblib.hh qbc/qblib.cc \
 	qbc/data.cc qbc/data.hh \
 	qbc/error.cc qbc/error.hh \

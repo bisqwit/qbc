@@ -37,25 +37,14 @@ class stmt_if: public stmt
 {
 public:
     exprp condition;
-    stmtp thenp;
-    std::list<
-        std::pair<exprp, stmtp>
-             > elseifp;
-    stmtp elsep;
+    stmtp thenp, elsep;
 public:
     stmt_if(const LexLocation& ll, exprp&& c): stmt(ll), condition(std::move(c)) { }
 
+    void AddBody(stmtp&& thp, std::list<std::pair<exprp, stmtp>>&& elseifp, stmtp&& elsp);
+
     virtual std::string Compile() const;
-    virtual bool MayErr() const
-    {
-        /* FIXME: Error may happen in elseifs too */
-        if(condition->MayErr()) return true;
-        for(const auto& e: elseifp)
-        {
-            if(e.first->MayErr()) return true;
-        }
-        return false;
-    }
+    virtual bool MayErr() const { return false; } // Structural statement: Errors are handled separately 
 
     virtual void ForEachSubStmt(const std::function<void(const stmt*)>& func) const;
     virtual void ForEachSubExpr(const expr_visitor& func) const;
@@ -71,7 +60,7 @@ public:
     stmt_select(const LexLocation& ll, exprp&& r): stmt(ll), ref(std::move(r)) { }
 
     virtual std::string Compile() const;
-    virtual bool MayErr() const { return ref->MayErr(); }
+    virtual bool MayErr() const { return false; } // Structural statement: Errors are handled separately 
 
     bool IsEntirelyIntegerCase() const;
     bool IsEntirelyGotoCase() const;
@@ -91,8 +80,7 @@ public:
     stmt_doloop(const LexLocation& ll): stmt(ll), is_while(false) { }
 
     virtual std::string Compile() const;
-    virtual bool MayErr() const { return (precondition&&precondition->MayErr())
-                                     || (postcondition&&postcondition->MayErr()); }
+    virtual bool MayErr() const { return false; } // Structural statement: Errors are handled separately 
 
     virtual void ForEachSubStmt(const std::function<void(const stmt*)>& func) const;
     virtual void ForEachSubExpr(const expr_visitor& func) const;
@@ -110,10 +98,7 @@ public:
                                     exprp&& e): stmt(ll), var(std::move(v)), begin(std::move(b)), end(std::move(e)) { }
 
     virtual std::string Compile() const;
-    virtual bool MayErr() const { return var->MayErr()
-                                     || (begin&&begin->MayErr())
-                                     || (end&&end->MayErr())
-                                     || (step&&step->MayErr()); }
+    virtual bool MayErr() const { return false; } // Structural statement: Errors are handled separately 
 
     virtual void ForEachSubStmt(const std::function<void(const stmt*)>& func) const;
     virtual void ForEachSubExpr(const expr_visitor& func) const;

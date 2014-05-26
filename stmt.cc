@@ -27,13 +27,26 @@ void stmt::set_prev(stmtp&& p)
         auto let1 = dynamic_cast<stmt_let*> (this);
         if(let0 && let1 && let0->get_target()->IsSameAs(*let1->get_target()))
         {
+            const expr* let = &*let1->get_target();
             auto eb = dynamic_cast<expr_binary*> (&*let1->get_value());
-            if(eb && eb->p0->IsSameAs(*let1->get_target()))
+            if(eb && eb->p0->IsSameAs(*let))
             {
-                //fprintf(stderr, "Still same target... (%s)\n", (dynamic_cast<expr_var*>(&*let1->get_target()))->getname().c_str());
-                eb->p0 = std::move(let0->get_value());
-                OptimizeExprp(let1->get_value());
-                return set_prev( std::move(let0->prev) );
+                // However, we cannot do this if eb->p1 contains references to eb->p0.
+                bool contains_ref = false;
+                std::function<void(const class expr*,tristate,const std::string&,unsigned)> AnalyzeExpr
+                    = [&](const class expr* expr, tristate, const std::string& , unsigned)
+                    {
+                        if(!expr || contains_ref) return;
+                        if(let->IsSameAs(*expr)) { contains_ref=true; return; }
+                        expr->ForEachSubExpr(AnalyzeExpr);
+                    };
+                AnalyzeExpr(&*eb->p1,false,{},0);
+                if(!contains_ref)
+                {
+                    eb->p0 = std::move(let0->get_value());
+                    OptimizeExprp(let1->get_value());
+                    return set_prev( std::move(let0->prev) );
+                }
             }
         }
     }
@@ -131,19 +144,47 @@ bool stmt_select::IsEntirelyIntegerCase() const
     return true;
 }
 
+void stmt_if::AddBody(stmtp&& thp, std::list<std::pair<exprp, stmtp>>&& elip, stmtp&& elsp)
+{
+    if(elip.empty() && !thp && elsp)
+    {
+        // Convert if(x) {} else {stmt}
+        //    into if(!x) {stmt}
+        std::swap(thp, elsp);
+        condition.reset( new expr_unary(NOT, std::move(condition)) );
+        OptimizeExprp(condition);
+    }
+
+    thenp = std::move(thp);
+    if(elip.empty())
+    {
+        elsep = std::move(elsp);
+    }
+    else
+    {
+        // convert if(x) AA elseif(y) BB elseif(z) CC else DD
+        //    into if(x) AA else { if(y) BB elseif(z) CC else DD }
+        exprp slave_condition = std::move(elip.begin()->first);
+        stmtp slave_thenp     = std::move(elip.begin()->second);
+        elip.pop_front();
+
+        // FIXME: Proper lex-location
+        stmtp slave_if ( new stmt_if(GetLoc(), std::move(slave_condition)) );
+        ((stmt_if&)*slave_if).AddBody( std::move(slave_thenp), std::move(elip), std::move(elsep) );
+
+        elsep = std::move(slave_if);
+    }
+}
+
 void stmt_if::ForEachSubStmt(const std::function<void(const stmt*)>& func) const
 {
     func(&*thenp);
-    for(const auto& e: elseifp)
-        func(&*e.second);
     func(&*elsep);
     stmt::ForEachSubStmt(func);
 }
 void stmt_if::ForEachSubExpr(const expr_visitor& func) const
 {
     func(&*condition);
-    for(const auto& e: elseifp)
-        func(&*e.first);
     stmt::ForEachSubExpr(func);
 }
 

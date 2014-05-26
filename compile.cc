@@ -29,15 +29,20 @@
 #define CPP_BIT_NAME(x)   (std::string(x)+"_b")
 
 tristate DoResumeHandling = maybe;
-tristate DoERLhandling    = maybe;
+tristate DoERLhandling    = true;
 tristate DoEventChecks    = maybe;
+bool CheckStaticSubscripts = false;
 
 std::vector<std::string> global_data;
 
 static std::string FunctionReturnVarName;
 static std::string Current_EXITDO_label;
 static std::string Current_EXITFOR_label;
-static unsigned EXITlabelCounter=0, GOSUBlabelCounter=0, EventLabelCounter=0;
+static unsigned EXITlabelCounter=0, GOSUBlabelCounter=0;
+static unsigned EventLabelCounter=0, IFlabelCounter=0;
+static unsigned ForStepTempCounter=0, ForEndTempCounter=0, SelectTempCounter=0;
+
+static std::vector<std::pair<std::string, std::string>> ScopeTemporaries;
 
 static const std::pair<std::string, std::string>
     GetTypeBaseNames(const TypeInfo& type, const std::string& name)
@@ -307,6 +312,58 @@ static void CompileTypeDefs(std::ostream& out, const Scope& scope)
     }
 }
 
+class ErrorHandlerCode
+{
+    std::string repeat_label, ignore_label, event_label;
+    LexLocation loc;
+public:
+    std::string GetBegin(const LexLocation& context, bool enabled)
+    {
+        loc = context;
+
+        if(enabled && DoResumeHandling)
+        {
+            repeat_label = "erp" + std::to_string(EventLabelCounter);
+            ignore_label = "eri" + std::to_string(EventLabelCounter);
+        }
+
+        if(enabled && DoEventChecks)
+            event_label  = "eve" + std::to_string(EventLabelCounter);
+
+        if(!repeat_label.empty() || !event_label.empty())
+            ++EventLabelCounter;
+
+        std::string result;
+
+        if(!repeat_label.empty())
+            result += "B_ERR_STMT_BEGIN(" + repeat_label + "); ";
+
+        return result;
+    }
+    std::string GetEnd()
+    {
+        std::string result;
+
+        if(!event_label.empty())
+        {
+            result += " B_CHECK_EVENTS(" + event_label + ");";
+        }
+
+        if(!repeat_label.empty())
+        {
+            if(DoERLhandling)
+                result += " B_ERR_STMT_END(" + repeat_label + "," + ignore_label + ","
+                       + std::to_string(loc.line) + ","
+                       + std::to_string(loc.col)  + ","
+                       + CompileStringConst(loc.filename, StrCompileConstOnly)
+                       + ");";
+            else
+                result += " B_ERR_STMT_END_BRIEF(" + repeat_label + "," + ignore_label + ");";
+        }
+        return result;
+    }
+};
+
 static void ProcessScopeVars(
     std::ostream& out,
     const ScopeVarListType& vars,
@@ -360,6 +417,14 @@ static void ProcessScopeVars(std::ostream& out, const Scope& scope, tristate sha
 static void CompileVars(std::ostream& out, const Scope& scope, tristate shared_only)
 {
     ProcessScopeVars(out, scope, shared_only, Init_Var);
+    if(shared_only.is_false())
+    {
+        for(const auto& temp: ScopeTemporaries)
+        {
+            out << temp.first << " " << temp.second << " { }; // automatically added temporary\n";
+        }
+        ScopeTemporaries.clear();
+    }
 }
 
 static void EmitClearVars(std::ostream& out, const Scope& scope)
@@ -424,62 +489,20 @@ static std::string CompileCode(const stmt* codep)
     std::list<const stmt*> stack;
     while(codep) { stack.push_front(codep); codep = &*codep->get_prev(); }
 
-    unsigned discriminator = 0;
-
     std::string result;
     for(std::list<const stmt*>::iterator j, i = stack.begin(); i != stack.end(); i=j)
     {
         j=i; ++j;
         codep = *i;
 
-        bool HasErrorHandler = codep->MayErr();
-
         result += "#line " + std::to_string(codep->GetLoc().line)
                 + " " + CompileStringConst(codep->GetLoc().filename, StrCompileConstOnly) + "\n";
 
-        bool no_error_frames = false;
-        if(dynamic_cast<const stmt_if*>(codep)
-        || dynamic_cast<const stmt_select*>(codep)
-        || dynamic_cast<const stmt_doloop*>(codep)
-        || dynamic_cast<const stmt_for*>(codep))
-        {
-            // FIXME: Disables error frames for IF/SELECT/DO/FOR, because
-            //        there may be GOTO from outside to inside and GCC would
-            //        complain about entering a try-block through GOTO.
-            no_error_frames = true;
-        }
-
-        std::string repeat_label = "erp" + std::to_string(EventLabelCounter);
-        std::string ignore_label = "eri" + std::to_string(EventLabelCounter);
-        std::string event_label  = "eve" + std::to_string(EventLabelCounter);
-
-        if((HasErrorHandler && DoResumeHandling && !no_error_frames) || DoEventChecks)
-            ++EventLabelCounter;
-
-        if(HasErrorHandler && DoResumeHandling && !no_error_frames)
-            result += "B_ERR_STMT_BEGIN(" + repeat_label + "); ";
-
+        ErrorHandlerCode errorframe;
+        result += errorframe.GetBegin(codep->GetLoc(), codep->MayErr());
         result += codep->Compile();
-
-        if(DoEventChecks)
-        {
-            result += " B_CHECK_EVENTS(" + event_label + ");";
-        }
-
-        if(HasErrorHandler && DoResumeHandling && !no_error_frames)
-        {
-            if(DoERLhandling)
-                result += " B_ERR_STMT_END(" + repeat_label + "," + ignore_label + ","
-                       + std::to_string(codep->GetLoc().line) + ","
-                       + std::to_string(codep->GetLoc().col)  + ","
-                       + CompileStringConst(codep->GetLoc().filename, StrCompileConstOnly) + ","
-                       + std::to_string(discriminator++)
-                       + ");\n";
-            else
-                result += " B_ERR_STMT_END_BRIEF(" + repeat_label + "," + ignore_label + ");\n";
-        }
-        else
-            result += "\n";
+        result += errorframe.GetEnd();
+        result += "\n";
 
         stack.erase(i);
     }
@@ -536,30 +559,81 @@ NormalExprCompile:
 
 std::string stmt_if::Compile() const
 {
-    if(!thenp && elsep && elseifp.empty())
+    /* We always have a condition, maybe a thenp and maybe an elsep.
+     * We never have an elsep without thenp, but we don't necessarily have a thenp.
+     */
+    if(!thenp)
     {
-        return "if(!(" + CompileExpr(&*condition, exprdef_pure_condition) + ")) {\n"
-              + CompileCode(&*elsep)
-              + " }";
+        /* If we don't have a thenp, we just evaluate a condition. */
+        assert(!elsep);
+
+        ErrorHandlerCode error_handler;
+        std::string result = error_handler.GetBegin(GetLoc(), condition->MayErr());
+        result += CompileExpr(&*condition, exprdef_pure_condition);
+        result += ';';
+        result += error_handler.GetEnd();
+        return result;
     }
-    else
+
+    /* So, we have a thenp. And maybe an elsep. */
+
+    /* If our condition does not generate errors, things are simple.
+     *
+     *    if(condition) { thenp; } else { elsep; }
+     *
+     */
+
+    bool condition_may_err = condition->MayErr() && (DoResumeHandling || DoEventChecks);
+
+    if(!condition_may_err)
     {
         std::string result = "if(" + CompileExpr(&*condition, exprdef_pure_condition) + ") {\n";
         if(thenp) result += CompileCode(&*thenp);
-        result += " }";
-
-        for(const auto& e: elseifp)
-        {
-            result += " else if(" + CompileExpr(&*e.first, exprdef_pure_condition) + ") {\n";
-            if(e.second) result += CompileCode(&*e.second);
-            result += " }";
-        }
-        if(elsep)
-        {
-            result += " else {\n" + CompileCode(&*elsep) + " }";
-        }
+        result += "}";
+        if(elsep) result += " else {\n" + CompileCode(&*elsep) + "}";
         return result;
     }
+
+    /* Otherwise we need special code. With both thenp and elsep:
+     *
+     *    EB if(!(condition)) goto nobranch; EE
+     *    yesbranch:   thenp; goto skipbranch;
+     *    nobranch:    elsep;
+     *    skipbranch:;
+     *
+     * With just thenp:
+     *
+     *    EB if(!(condition)) goto nobranch; EE
+     *    yesbranch:   thenp;
+     *    nobranch:;
+     *
+     * Why this complication? Because we cannot nest error-handling blocks.
+     * We must ensure that the code that is between EB and EE will not involve
+     * another pair of EB and EE. This is accomplished by using "goto nobranch;"
+     * instead of "thenp".
+     **/
+    //std::string yeslabel = "ify" + std::to_string(IFlabelCounter);
+    std::string  nolabel = "ifn" + std::to_string(IFlabelCounter);
+    std::string endlabel = "ife" + std::to_string(IFlabelCounter);
+    ++IFlabelCounter;
+
+    ErrorHandlerCode error_handler;
+    std::string result = error_handler.GetBegin(GetLoc(), condition->MayErr());
+    result += "if(!(" + CompileExpr(&*condition, exprdef_pure_condition) + ")) goto " + nolabel + ";";
+    result += error_handler.GetEnd();
+    //result += " " + yeslabel + ":\n";
+    if(thenp) result += "\n" + CompileCode(&*thenp);
+    if(elsep)
+    {
+        result += "goto " + endlabel + "; " + nolabel + ":\n";
+        result += CompileCode(&*elsep);
+        result += endlabel + ":;";
+    }
+    else
+    {
+        result += nolabel + ":;";
+    }
+    return result;
 }
 std::string stmt_doloop::Compile() const
 {
@@ -579,33 +653,78 @@ std::string stmt_doloop::Compile() const
     if(!is_while && needs_do_exit_label)
         Current_EXITDO_label = "do_exit" + std::to_string(EXITlabelCounter++);
 
-    if(precondition)
-    {
-        out << "while(" << CompileExpr(&*precondition, exprdef_pure_condition) << ") {\n";
-    }
-    else if(!postcondition)
-        out << "for(;;) {\n";
-    else
+    /* Different types of loops:
+     *
+     * Errorhandler, if used, is supposed to trap errors
+     * happen in the evaluation of the loop condition.
+     * The statements inside the loop have their own error traps;
+     * we mustn't generate one to encompass them all, or we will get
+     * compilation errors if there is a goto from outside to the inside.
+     *
+     *    precondition postcondition
+     *    no           no                 for(;;) { stmt; }
+     *    no           mayerr             for(;;) { stmt; EB if(!(condition2)) break; EE; }
+     *    no           yes                do { stmt; } while(condition2);
+     *
+     *    mayerr       no                 for(;;) { EB if(!(condition)) break; EE; stmt; }
+     *    mayerr       mayerr             for(;;) { EB if(!(condition)) break; EE; stmt; EB if(!condition2)) break; EE }
+     *    mayerr       yes                do  { EB if(!(condition)) break; EE; stmt; } while(condition2);
+     *
+     *    yes          no                 while(condition) { stmt; }
+     *    yes          mayerr             while(condition) { stmt; EB if(condition2) break; EE }
+     *    yes          yes                while(condition) { stmt; if(condition2) break; }
+     *
+     */
+
+    bool             precondition_may_error = precondition && precondition->MayErr() && (DoResumeHandling || DoEventChecks);
+    ErrorHandlerCode precondition_error_handler;
+    bool             postcondition_may_error = postcondition && postcondition->MayErr() && (DoResumeHandling || DoEventChecks);
+    ErrorHandlerCode postcondition_error_handler;
+
+    bool whileloop = precondition && !precondition_may_error;
+    bool do_while  = postcondition && !postcondition_may_error && !whileloop;
+
+    if(do_while)
         out << "do {\n";
+    else if(whileloop)
+        out << "while(" << CompileExpr(&*precondition, exprdef_pure_condition) << ") {\n";
+    else
+    {
+        out << "for(;;) {";
+        if(precondition)
+        {
+            out << precondition_error_handler.GetBegin(GetLoc(), precondition->MayErr());
+            out << "if(!(" << CompileExpr(&*precondition, exprdef_pure_condition) << ")) break; ";
+            out << precondition_error_handler.GetEnd();
+        }
+        out << "\n";
+    }
 
     out << CompileCode(&*bodyp);
 
-    if(postcondition)
+    if(do_while)
     {
-        // TODO: Get a #line statement for the post-condition line
-        if(precondition)
-        {
-            //out << "#line " << std::to_string(GetLoc().line)
-            //    <<  " " << CompileStringConst(GetLoc().filename, StrCompileConstOnly) << "\n";
-            out << "if(" << CompileExpr(&*postcondition, exprdef_pure_condition) << ") break; }";
-        }
-        else
-        {
-            out << "} while(" << CompileExpr(&*postcondition, exprdef_pure_condition) << ");";
-        }
+        // TODO: Get a #line statement for the post-condition line separately
+        out << "#line " << std::to_string(GetLoc().line)
+            << " " << CompileStringConst(GetLoc().filename, StrCompileConstOnly) << "\n";
+
+        out << "} while(" << CompileExpr(&*postcondition, exprdef_pure_condition) << ");";
     }
     else
+    {
+        if(postcondition)
+        {
+            // TODO: Get a #line statement for the post-condition line separately
+            out << "#line " << std::to_string(GetLoc().line)
+                << " " << CompileStringConst(GetLoc().filename, StrCompileConstOnly) << "\n";
+
+            out << postcondition_error_handler.GetBegin(GetLoc(), postcondition->MayErr());
+            out << "if(!(" << CompileExpr(&*postcondition, exprdef_pure_condition) << ")) break; ";
+            out << postcondition_error_handler.GetEnd();
+            out << "\n";
+        }
         out << "}";
+    }
 
     if(!is_while && needs_do_exit_label)
         out << ' ' << Current_EXITDO_label << ":;";
@@ -613,39 +732,10 @@ std::string stmt_doloop::Compile() const
     Current_EXITDO_label = previous_EXITDO_label;
     return out.str();
 }
+
 std::string stmt_for::Compile() const
 {
     std::string previous_EXITFOR_label = Current_EXITFOR_label;
-
-    std::ostringstream out;
-    bool dummyloop = !bodyp;
-    /* Dummy loop? It's probably for delay purposes.
-     * Let's make a delay then!
-     */
-
-    static unsigned ForCounter=0;
-    std::string ForTempName = "F_" + std::to_string(ForCounter++);
-
-    bool nonconst_step = true;
-    QBtoken step_operator = LESSOREQUAL;
-
-    if(!step)
-        nonconst_step = false;
-    else
-    {
-        if(const expr_number* num = dynamic_cast<const expr_number*> (&*step))
-        {
-            nonconst_step = false;
-            if(num->get_i() < 0) step_operator = GREATEROREQUAL;
-        }
-    }
-
-    std::pair<std::string, std::string> ForTemp;
-    if(nonconst_step)
-    {
-        ForTemp = GetTypeBaseNames(*step->GetType(), ForTempName);
-    }
-
     bool needs_for_exit_label = false;
     std::function<void(const stmt*)> scan_stmt = [&](const stmt* s) {
         if(!s) return;
@@ -656,75 +746,151 @@ std::string stmt_for::Compile() const
     };
     scan_stmt(&*bodyp);
 
-    if(!dummyloop)
+    /* FOR loop has BEGIN, END and STEP.
+     *
+     * All of these are evaluated exactly ONCE during the loop.
+     * In other words, the FOR-loop precalculates the number of iterations needed.
+     *
+     * However, it still uses the iteration variable and step, rather than
+     * iterating an integer and assigning the iteration variable.
+     * This means that e.g. FOR a! = 1 TO 100 STEP 0.2: NEXT accumulates floating point
+     * inaccuracies, which wouldn't happen if it transformed the loop into:
+     *    FOR internal% = 0 TO 999: a! = 1 + internal% * 0.2: NEXT
+     * In addition, after the loop, the variable will contain a value of one step added.
+     */
+    bool end_is_constant   = end->is_const();
+    bool step_is_constant  = step->is_const();
+    bool begin_is_constant = begin->is_const();
+
+    if(begin_is_constant && end_is_constant && step_is_constant)
     {
-        if(needs_for_exit_label)
-            Current_EXITFOR_label = "for_exit" + std::to_string(EXITlabelCounter++);
-    }
-    else
-    {
-        out << "{ unsigned long loop_iterations = 0; ";
+        // We know the number of iterations at compile time.
     }
 
-    if(nonconst_step)
+    std::ostringstream out;
+    if(!bodyp)
     {
-        out << "const " << ForTemp.first << " " << ForTempName << " = ";
-        out << CompileExpr(&*step);
-        out << "; ";
+        // If the loop does not contain a body, just create a delay call.
+        ErrorHandlerCode error_handler;
+        out << error_handler.GetBegin(GetLoc(), var->MayErr() || begin->MayErr() || end->MayErr() || step->MayErr());
+        out << "{ auto dl_end = " << CompileExpr(&*end) << "; auto d_step = " << CompileExpr(&*step) << "; ";
+        out << "B_DummyLoop((dl_end-" << CompileExpr(&*begin) << ") / dl_step); ";
+        // Still do an assignment to the iteration variable though.
+        out << CompileExpr(&*var) << " = dl_end + dl_step; }";
+        out << error_handler.GetEnd();
+        return out.str();
     }
+
+    if(needs_for_exit_label)
+        Current_EXITFOR_label = "for_exit" + std::to_string(EXITlabelCounter++);
+
+    /* Note: In QuickBasic, the FOR-variable cannot be an array reference, and thus can never generate errors.
+     *       In our compiler, it can however be an array reference.
+     *
+     *     EB                            -- If VAR, BEGIN, STEP or END can generate errors.
+     *        var = begin;               -- If VAR or BEGIN can generate errors.
+     *        GLOBAL_STEP = step;        -- if STEP is non-constant.
+     *        GLOBAL_END = end;          -- if END is non-constant.
+     *     EE                            -- see above.
+     *     for(
+     *          var = begin;             -- If neither VAR nor BEGIN can generate errors.
+     *         ;
+     *          var op end;              -- If VAR cannot generate errors, and END is constant.
+     *          var op GLOBAL_END;       -- If VAR cannot generate errors, and END is non-constant.
+     *         ;
+     *          var = var + step;        -- if VAR cannot generate errors, and STEP is constant.
+     *          var = var + GLOBAL_STEP  -- if VAR cannot generate errors, and STEP is non-constant.
+     *        )
+     *     {
+     *          stmt;
+     *
+     *          EB                            -- If VAR can generate errors.
+     *          var = var + step;             -- if VAR can generate errors, and STEP is constant.
+     *          var = var + GLOBAL_STEP;      -- if VAR can generate errors, and STEP is non-constant.
+     *          if(var op end) break;         -- if VAR can generate errors, and END is constant.
+     *          if(var op GLOBAL_END) break;  -- if VAR can generate errors, and END is non-constant.
+     *          EE                            -- see above.
+     *     }
+     *
+     *     op is generated like:
+     *         (step > 0) ? (var <= end) : (var >= end)
+     */
+
+    bool var_may_err   = var->MayErr()   && (DoResumeHandling || DoEventChecks);
+    bool end_may_err   = end->MayErr()   && (DoResumeHandling || DoEventChecks);
+    bool step_may_err  = step->MayErr()  && (DoResumeHandling || DoEventChecks);
+    bool begin_may_err = begin->MayErr() && (DoResumeHandling || DoEventChecks);
+
+    std::string stepvar_name;
+    std::string endvar_name;
+
+    if(!step_is_constant)
+    {
+        auto s = GetTypeBaseNames(*step->GetType(), "fstp" + std::to_string(ForStepTempCounter++));
+        ScopeTemporaries.push_back(s);
+        stepvar_name = s.second;
+    }
+    if(!end_is_constant)
+    {
+        auto s = GetTypeBaseNames(*end->GetType(), "fend" + std::to_string(ForEndTempCounter++));
+        ScopeTemporaries.push_back(s);
+        endvar_name = s.second;
+    }
+
+    ErrorHandlerCode loop_begin_errors;
+
+    out << loop_begin_errors.GetBegin(GetLoc(), var_may_err || begin_may_err || end_may_err || step_may_err);
+    if(var_may_err || begin_may_err)
+        out << CompileExpr(&*var) << " = " << CompileExpr(&*begin) << "; ";
+    if(!step_is_constant)
+        out << stepvar_name << " = " << CompileExpr(&*step) << "; ";
+    if(!end_is_constant)
+        out << endvar_name << " = " << CompileExpr(&*end) << "; ";
+    out << loop_begin_errors.GetEnd();
+
     out << "for(";
-        if(1) // scope for temporary sharing of unique_ptr
-        {
-          stmt_let tmp(LexLocation(), exprp(var.get()), exprp(begin.get()));
-          out << tmp.Compile(); // it appends a semicolon, too.
-          tmp.get_target().release();
-          tmp.get_value().release();
-        }
-        if(nonconst_step)
-        {
-            out << "(" << ForTempName << " < 0 ? (";
-            //negative step?
-                out << CompileExpr(&*var) << " >= " << CompileExpr(&*end);
-            out << ") : (";
-            //positive step?
-                out << CompileExpr(&*var) << " <= " << CompileExpr(&*end);
-            out << "))";
-        }
-        else
-        { // scope for temporary sharing of unique_ptr
-            expr_binary tmp(step_operator, exprp(var.get()), exprp(end.get()));
-            out << tmp.Compile(exprdef_pure_condition);
-            tmp.get_p0().release();
-            tmp.get_p1().release();
-        }
+    if(!var_may_err && !begin_may_err)
+        out << CompileExpr(&*var) << " = " << CompileExpr(&*begin);
+    out << ';';
 
-        out << "; ";
-
-        out << CompileExpr(&*var);
-        if(!step)
-            { out << " += 1 "; }
-        else if(nonconst_step)
-            { out << " += " << ForTempName; }
-        else
-            { out << " += " << CompileExpr(&*step); }
+    if(!var_may_err)
+    {
+        out << "(" << (step_is_constant ? CompileExpr(&*step) : stepvar_name) << " > 0) ? (";
+        out << CompileExpr(&*var) << " <= " << (end_is_constant ? CompileExpr(&*end) : endvar_name);
+        out << ") : (";
+        out << CompileExpr(&*var) << " >= " << (end_is_constant ? CompileExpr(&*end) : endvar_name);
+        out << ")";
+    }
+    out << ';';
+    if(!var_may_err) out << CompileExpr(&*var) << " += " << (step_is_constant ? CompileExpr(&*step) : stepvar_name);
     out << ") {\n";
 
     out << CompileCode(bodyp.get());
 
-    if(dummyloop) out << "++loop_iterations;";
-    out << "}";
+    if(var_may_err)
+    {
+        out << "#line " << std::to_string(GetLoc().line)
+            << " " << CompileStringConst(GetLoc().filename, StrCompileConstOnly) << "\n";
 
-    if(!dummyloop)
-    {
-        if(needs_for_exit_label)
-        {
-            out << ' ' << Current_EXITFOR_label << ":;";
-        }
+        ErrorHandlerCode loop_end_errors;
+        out << loop_end_errors.GetBegin(GetLoc(), var_may_err);
+
+        out << CompileExpr(&*var) << " += " << (step_is_constant ? CompileExpr(&*step) : stepvar_name);
+        out << "; if((" << (step_is_constant ? CompileExpr(&*step) : stepvar_name) << " > 0) ? (";
+        out << CompileExpr(&*var) << " > " << (end_is_constant ? CompileExpr(&*end) : endvar_name);
+        out << ") : (";
+        out << CompileExpr(&*var) << " < " << (end_is_constant ? CompileExpr(&*end) : endvar_name);
+        out << ")) break;";
+
+        out << loop_end_errors.GetEnd();
     }
-    else
+
+    out << "}";
+    if(needs_for_exit_label)
     {
-        out << " B_DummyLoop(loop_iterations); }";
+        out << ' ' << Current_EXITFOR_label << ":;";
     }
+
     Current_EXITFOR_label = previous_EXITFOR_label;
     return out.str();
 }
@@ -831,6 +997,26 @@ static void CompileCaseTest(
 std::string stmt_select::Compile() const
 {
     std::ostringstream out;
+
+    bool var_may_err = ref->MayErr() && (DoResumeHandling || DoEventChecks);
+    std::string testvar_name;
+
+    if(var_may_err || !IsEntirelyIntegerCase())
+    {
+        auto s = GetTypeBaseNames( IsEntirelyIntegerCase() && !ref->GetType()->is_integer() ? *TypeLng : *ref->GetType(),
+                                   "selv" + std::to_string(SelectTempCounter++));
+        ScopeTemporaries.push_back(s);
+        testvar_name = s.second;
+
+        ErrorHandlerCode select_errors;
+        out << select_errors.GetBegin(GetLoc(), var_may_err);
+        if(IsEntirelyIntegerCase())
+            out << testvar_name << " = " << CompileExpr(&*ref, exprdef_cast_to_int) << "; ";
+        else
+            out << testvar_name << " = " << CompileExpr(&*ref) << "; ";
+        out << select_errors.GetEnd();
+    }
+
     if(IsEntirelyIntegerCase())
     {
         bool gosubcase = IsEntirelyGosubCase();
@@ -854,7 +1040,10 @@ std::string stmt_select::Compile() const
         }
 
         out << "switch(";
-        out << CompileExpr(&*ref, exprdef_cast_to_int);
+        if(!testvar_name.empty())
+            out << testvar_name;
+        else
+            out << CompileExpr(&*ref, exprdef_cast_to_int);
         out << ") {\n";
 
         for(const auto& c: cases)
@@ -891,17 +1080,9 @@ std::string stmt_select::Compile() const
     }
     else
     {
-        static unsigned SwitchCounter=0;
-        std::string SwitchTempName = "S_" + std::to_string(SwitchCounter++);
-
-        std::pair<std::string, std::string> SwitchTemp;
-        SwitchTemp = GetTypeBaseNames(*ref->GetType(), SwitchTempName);
+        std::string endlabel;
 
         bool first = true;
-        out << "{ const " << SwitchTemp.first << " " << SwitchTemp.second
-            << " = " << CompileExpr(&*ref);
-        out << ";\n";
-
         for(const auto& c: cases)
         {
             if(!first) out << "else ";
@@ -912,15 +1093,32 @@ std::string stmt_select::Compile() const
                 out << "} ";
                 break;
             }
-            out << "if(";
-            CompileCaseTest(out, c.first.get(), SwitchTemp.second, false);
-            out << ") {\n";
-            out << CompileCode(c.second.get());
-            out << "} ";
+
+            if(c.first->MayErr() && (DoResumeHandling || DoEventChecks))
+            {
+                if(endlabel.empty()) endlabel = "ife" + std::to_string(IFlabelCounter);
+                std::string elselabel = "ifn" + std::to_string(IFlabelCounter++);
+
+                ErrorHandlerCode select_errors;
+                out << select_errors.GetBegin(GetLoc(), c.first->MayErr());
+                out << "if(!(";
+                CompileCaseTest(out, c.first.get(), testvar_name, false);
+                out << ")) goto " + elselabel << ";";
+                out << select_errors.GetEnd();
+                out << "\n" << CompileCode(c.second.get());
+                out << " goto " << endlabel << "; " << elselabel << ": if(0) {} ";
+            }
+            else
+            {
+                out << "if(";
+                CompileCaseTest(out, c.first.get(), testvar_name, false);
+                out << ") {\n";
+                out << CompileCode(c.second.get());
+                out << "} ";
+            }
             first=false;
         }
-
-        out << "}";
+        if(!endlabel.empty()) out << endlabel << ":;";
     }
     return out.str();
 }
@@ -1292,7 +1490,7 @@ std::string stmt_subcall::Compile() const
 }
 std::string stmt_read::Compile() const
 {
-    return "B_READ(" + CompileExpr(&*target) + ");";
+    return "B_READ<DATA_COUNT,DATA_TABLE," + GetTypeBaseNames(*target->GetType(), "").first + ">(" + CompileExpr(&*target) + ");\n";
 }
 
 std::string stmt_redim::Compile() const
@@ -2201,11 +2399,19 @@ std::string expr_var::Compile(ExprCompileDefs defs) const
             {
                 out << '[';
                 if(basetype->dimensions[a].first != 0) out << '(';
+                if(CheckStaticSubscripts)
+                {
+                    out << "B_StaticBoundCheck<" << basetype->dimensions[a].first
+                        << ", " << basetype->dimensions[a].second
+                        << ">(";
+                }
                 out << CompileExpr(indexes[a].get(), exprdef_cast_to_int);
                 if(basetype->dimensions[a].first != 0)
                 {
-                    out << ")-" << basetype->dimensions[a].first;
+                    out << ")-(" << basetype->dimensions[a].first << ')';
                 }
+                if(CheckStaticSubscripts)
+                    out << ')';
                 out << ']';
             }
             break;
@@ -2367,11 +2573,10 @@ void Compile(
 
     out << "#include <qblib.hh>\n";
 
-    out << "constexpr std::size_t DATA_COUNT = " << global_data.size() << ";\n";
     if(!global_data.empty())
     {
-        out << "static std::size_t DATA_PTR = 0;\n";
-        out << "static const char* const DATA_TABLE[DATA_COUNT] = {\n";
+        out << "static constexpr std::size_t DATA_COUNT = " << global_data.size() << ";\n";
+        out << "extern const char* const DATA_TABLE[DATA_COUNT] = { // Note: Using \"extern\" here to work around bug in GCC-4.9\n";
         unsigned line_length = 0;
         for(std::size_t a=0; a<global_data.size(); ++a)
         {
@@ -2399,22 +2604,26 @@ void Compile(
     out << "static void B_StmtCLEAR(int=-1, int=-1, int=-1);\n";
     CompileSubDeclarations(out, scope);
 
-    out << "namespace {\n";
+  {
+    std::ostringstream main_code;
+    main_code << "int main(int argc, char**argv)\n";
+    main_code << "{\n";
+    main_code << "B_LibInit(argc, argv);\n";
+    main_code << "B_ERR_FRAME_MAIN_BEGIN();\n";
+    main_code << CompileCode(main_codep);
 
+    main_code << "return 0;\n";
+
+    main_code << "B_ERR_FRAME_MAIN_END();\n";
+    main_code << "}\n";
+
+    out << "namespace {\n";
     out << "/* These are local to main() */\n";
     CompileVars(out, scope, false); // local only
     out << "}\n";
 
-    out << "int main(int argc, char**argv)\n";
-    out << "{\n";
-    out << "B_LibInit(argc, argv);\n";
-    out << "B_ERR_FRAME_MAIN_BEGIN();\n";
-    out << CompileCode(main_codep);
-
-    out << "return 0;\n";
-
-    out << "B_ERR_FRAME_MAIN_END();\n";
-    out << "}\n";
+    out << main_code.str();
+  }
 
     /* Compile subs */
     for(const auto& s: scope.subroutines)
@@ -2440,16 +2649,6 @@ void Compile(
         CompileSubFunc(out, s.first, sub, false);
         out << "{\n";
 
-        out << "B_ERR_FRAME_SUB_BEGIN();\n";
-
-        if(sub.returntype)
-        {
-            FunctionReturnVarName = CompileVarDeclaration(out, "FunctionReturn", sub.returntype);
-            out << ";\n";
-        }
-
-        CompileVars(out, subscope, false/*, sub->is_static*/); // local only
-
         bool needs_sub_exit_label = false;
         std::function<void(const stmt*)> scan_stmt = [&](const stmt* s) {
             if(!s) return;
@@ -2462,7 +2661,19 @@ void Compile(
         };
         scan_stmt(&*sub.code);
 
-        out << CompileCode(sub.code.get());
+        out << "B_ERR_FRAME_SUB_BEGIN();\n";
+
+        if(sub.returntype)
+        {
+            FunctionReturnVarName = CompileVarDeclaration(out, "FunctionReturn", sub.returntype);
+            out << ";\n";
+        }
+
+        std::string sub_code = CompileCode(sub.code.get());
+
+        CompileVars(out, subscope, false); // local only
+
+        out << sub_code;
 
         if(needs_sub_exit_label)
             out << ' ' << "subfunc_exit:; \n";
