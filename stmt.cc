@@ -170,7 +170,7 @@ void stmt_if::AddBody(stmtp&& thp, std::list<std::pair<exprp, stmtp>>&& elip, st
 
         // FIXME: Proper lex-location
         stmtp slave_if ( new stmt_if(GetLoc(), std::move(slave_condition)) );
-        ((stmt_if&)*slave_if).AddBody( std::move(slave_thenp), std::move(elip), std::move(elsep) );
+        ((stmt_if&)*slave_if).AddBody( std::move(slave_thenp), std::move(elip), std::move(elsp) );
 
         elsep = std::move(slave_if);
     }

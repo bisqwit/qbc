@@ -853,13 +853,25 @@ std::string stmt_for::Compile() const
         out << CompileExpr(&*var) << " = " << CompileExpr(&*begin);
     out << ';';
 
+    bool step_maybe_negative = !step->GetType()->is_unsigned();
+    bool step_maybe_positive = true;
+    if(auto n = dynamic_cast<const expr_number*>(&*step))
+    {
+        if(n->get_f() < 0) step_maybe_positive = false;
+        else               step_maybe_negative = false;
+    }
     if(!var_may_err)
     {
-        out << "(" << (step_is_constant ? CompileExpr(&*step) : stepvar_name) << " > 0) ? (";
-        out << CompileExpr(&*var) << " <= " << (end_is_constant ? CompileExpr(&*end) : endvar_name);
-        out << ") : (";
-        out << CompileExpr(&*var) << " >= " << (end_is_constant ? CompileExpr(&*end) : endvar_name);
-        out << ")";
+        if(step_maybe_negative && step_maybe_positive)
+            out << "(" << (step_is_constant ? CompileExpr(&*step) : stepvar_name) << " > 0) ? (";
+        if(step_maybe_positive)
+            out << CompileExpr(&*var) << " <= " << (end_is_constant ? CompileExpr(&*end) : endvar_name);
+        if(step_maybe_negative && step_maybe_positive)
+            out << ") : (";
+        if(step_maybe_negative)
+            out << CompileExpr(&*var) << " >= " << (end_is_constant ? CompileExpr(&*end) : endvar_name);
+        if(step_maybe_negative && step_maybe_positive)
+            out << ")";
     }
     out << ';';
     if(!var_may_err) out << CompileExpr(&*var) << " += " << (step_is_constant ? CompileExpr(&*step) : stepvar_name);
@@ -876,11 +888,18 @@ std::string stmt_for::Compile() const
         out << loop_end_errors.GetBegin(GetLoc(), var_may_err);
 
         out << CompileExpr(&*var) << " += " << (step_is_constant ? CompileExpr(&*step) : stepvar_name);
-        out << "; if((" << (step_is_constant ? CompileExpr(&*step) : stepvar_name) << " > 0) ? (";
-        out << CompileExpr(&*var) << " > " << (end_is_constant ? CompileExpr(&*end) : endvar_name);
-        out << ") : (";
+        out << "; if(";
+        if(step_maybe_negative && step_maybe_positive)
+            out << "(" << (step_is_constant ? CompileExpr(&*step) : stepvar_name) << " > 0) ? (";
+        if(step_maybe_positive)
+            out << CompileExpr(&*var) << " > " << (end_is_constant ? CompileExpr(&*end) : endvar_name);
+        if(step_maybe_negative && step_maybe_positive)
+            out << ") : (";
+        if(step_maybe_negative)
         out << CompileExpr(&*var) << " < " << (end_is_constant ? CompileExpr(&*end) : endvar_name);
-        out << ")) break;";
+        if(step_maybe_negative && step_maybe_positive)
+            out << ")";
+        out << ") break;";
 
         out << loop_end_errors.GetEnd();
     }
