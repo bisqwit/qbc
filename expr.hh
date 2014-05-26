@@ -124,7 +124,7 @@ private:
         else if(i >= 0x10000u) type = TypeLng;
         else if(i >= 0x8000u)  type = TypeUint;
         else if(i >= 0x100u)   type = TypeInt;
-        else if(i >= 0x80u)    type = TypeUbyte;
+        else if(i >= 0u)       type = TypeUbyte;
         else if(i >= -0x80)    type = TypeByte;
         else if(i >= -0x8000)  type = TypeInt;
         else type = TypeLng;

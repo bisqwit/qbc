@@ -42,7 +42,7 @@ static unsigned EXITlabelCounter=0, GOSUBlabelCounter=0;
 static unsigned EventLabelCounter=0, IFlabelCounter=0;
 static unsigned ForStepTempCounter=0, ForEndTempCounter=0, SelectTempCounter=0;
 
-static std::vector<std::pair<std::string, std::string>> ScopeTemporaries;
+static std::vector<std::string> ScopeTemporaries;
 
 static const std::pair<std::string, std::string>
     GetTypeBaseNames(const TypeInfo& type, const std::string& name)
@@ -417,12 +417,10 @@ static void ProcessScopeVars(std::ostream& out, const Scope& scope, tristate sha
 static void CompileVars(std::ostream& out, const Scope& scope, tristate shared_only)
 {
     ProcessScopeVars(out, scope, shared_only, Init_Var);
-    if(shared_only.is_false())
+    if(shared_only.is_false() && !ScopeTemporaries.empty())
     {
-        for(const auto& temp: ScopeTemporaries)
-        {
-            out << temp.first << " " << temp.second << " { }; // automatically added temporary\n";
-        }
+        out << "// Automatically added temporaries:\n";
+        for(const auto& s: ScopeTemporaries) out << s << "\n";
         ScopeTemporaries.clear();
     }
 }
@@ -827,13 +825,13 @@ std::string stmt_for::Compile() const
     if(!step_is_constant)
     {
         auto s = GetTypeBaseNames(*step->GetType(), "fstp" + std::to_string(ForStepTempCounter++));
-        ScopeTemporaries.push_back(s);
+        ScopeTemporaries.push_back(s.first + " " + s.second + " { };");
         stepvar_name = s.second;
     }
     if(!end_is_constant)
     {
         auto s = GetTypeBaseNames(*end->GetType(), "fend" + std::to_string(ForEndTempCounter++));
-        ScopeTemporaries.push_back(s);
+        ScopeTemporaries.push_back(s.first + " " + s.second + " { };");
         endvar_name = s.second;
     }
 
@@ -862,14 +860,16 @@ std::string stmt_for::Compile() const
     }
     if(!var_may_err)
     {
+        const char *incr = " <= ", *decr = " >= ";
+        if(begin0step1loop) { incr = " < "; decr = nullptr; }
         if(step_maybe_negative && step_maybe_positive)
             out << "(" << (step_is_constant ? CompileExpr(&*step) : stepvar_name) << " > 0) ? (";
         if(step_maybe_positive)
-            out << CompileExpr(&*var) << " <= " << (end_is_constant ? CompileExpr(&*end) : endvar_name);
+            out << CompileExpr(&*var) << incr << (end_is_constant ? CompileExpr(&*end) : endvar_name);
         if(step_maybe_negative && step_maybe_positive)
             out << ") : (";
         if(step_maybe_negative)
-            out << CompileExpr(&*var) << " >= " << (end_is_constant ? CompileExpr(&*end) : endvar_name);
+            out << CompileExpr(&*var) << decr << (end_is_constant ? CompileExpr(&*end) : endvar_name);
         if(step_maybe_negative && step_maybe_positive)
             out << ")";
     }
@@ -887,16 +887,19 @@ std::string stmt_for::Compile() const
         ErrorHandlerCode loop_end_errors;
         out << loop_end_errors.GetBegin(GetLoc(), var_may_err);
 
+        const char *incr = " > ", *decr = " < ";
+        if(begin0step1loop) { incr = " >= "; decr = nullptr; }
+
         out << CompileExpr(&*var) << " += " << (step_is_constant ? CompileExpr(&*step) : stepvar_name);
         out << "; if(";
         if(step_maybe_negative && step_maybe_positive)
             out << "(" << (step_is_constant ? CompileExpr(&*step) : stepvar_name) << " > 0) ? (";
         if(step_maybe_positive)
-            out << CompileExpr(&*var) << " > " << (end_is_constant ? CompileExpr(&*end) : endvar_name);
+            out << CompileExpr(&*var) << incr << (end_is_constant ? CompileExpr(&*end) : endvar_name);
         if(step_maybe_negative && step_maybe_positive)
             out << ") : (";
         if(step_maybe_negative)
-        out << CompileExpr(&*var) << " < " << (end_is_constant ? CompileExpr(&*end) : endvar_name);
+            out << CompileExpr(&*var) << decr << (end_is_constant ? CompileExpr(&*end) : endvar_name);
         if(step_maybe_negative && step_maybe_positive)
             out << ")";
         out << ") break;";
@@ -955,17 +958,29 @@ std::string stmt_let::Compile() const
     return result + " = " + CompileExpr(&*value) + ";";
 }
 
+static std::string CompileCaseExpr(
+    const expr* expr, bool IsSwitchCase,
+    const std::unordered_map<std::string, unsigned>& string_keys)
+{
+    ExprCompileDefs defs = IsSwitchCase ? exprdef_cast_to_int : exprdef_nothingparticular;
+
+    if(auto s = dynamic_cast<const expr_string*>(expr))
+        if(!string_keys.empty())
+            return std::to_string(string_keys.find(s->get())->second);
+    return CompileExpr(expr, defs);
+}
+
 static void CompileCaseTest(
     std::ostream& out,
     const expr* expr, const std::string& varname,
-    bool IsSwitchCase)
+    bool IsSwitchCase,
+    const std::unordered_map<std::string, unsigned>& string_keys)
 {
-    ExprCompileDefs defs = IsSwitchCase ? exprdef_cast_to_int : exprdef_nothingparticular;
     if(const expr_caseor* e = dynamic_cast<const expr_caseor*>(&*expr))
     {
-        CompileCaseTest(out, e->a.get(), varname, defs);
+        CompileCaseTest(out, e->a.get(), varname, IsSwitchCase, string_keys);
         if(!IsSwitchCase) out << " || ";
-        CompileCaseTest(out, e->b.get(), varname, defs);
+        CompileCaseTest(out, e->b.get(), varname, IsSwitchCase, string_keys);
     }
     else if(const expr_caseis* e = dynamic_cast<const expr_caseis*>(&*expr))
     {
@@ -985,25 +1000,21 @@ static void CompileCaseTest(
         if(IsSwitchCase && op == "==") op="";
         if(IsSwitchCase) out << "case " << op;
         else out << varname << ' ' << op << ' ';
-        out << CompileExpr(&*e->ref, defs);
+        out << CompileCaseExpr(&*e->ref, IsSwitchCase, string_keys);
         if(IsSwitchCase) out << ":\n";
     }
     else if(const expr_caserange* e = dynamic_cast<const expr_caserange*>(&*expr))
     {
         if(IsSwitchCase)
         {
-            out << "case ";
-            out << CompileExpr(&*e->min, defs);
-            out << " ... ";
-            out << CompileExpr(&*e->max, defs);
+            out << "case " << CompileCaseExpr(&*e->min, IsSwitchCase, string_keys);
+            out << " ... " << CompileCaseExpr(&*e->max, IsSwitchCase, string_keys);
             out << ":\n";
         }
         else
         {
-            out << "(" << varname << " >= ";
-            out << CompileExpr(&*e->min, defs);
-            out << " && " << varname << " <= ";
-            out << CompileExpr(&*e->max, defs);
+            out << '('    << varname << " >= " << CompileCaseExpr(&*e->min, IsSwitchCase, string_keys);
+            out << " && " << varname << " <= " << CompileCaseExpr(&*e->max, IsSwitchCase, string_keys);
             out << ')';
         }
     }
@@ -1020,11 +1031,11 @@ std::string stmt_select::Compile() const
     bool var_may_err = ref->MayErr() && (DoResumeHandling || DoEventChecks);
     std::string testvar_name;
 
-    if(var_may_err || !IsEntirelyIntegerCase())
+    if(var_may_err || (!IsEntirelyIntegerCase() && !IsEntirelyStringCase()))
     {
         auto s = GetTypeBaseNames( IsEntirelyIntegerCase() && !ref->GetType()->is_integer() ? *TypeLng : *ref->GetType(),
                                    "selv" + std::to_string(SelectTempCounter++));
-        ScopeTemporaries.push_back(s);
+        ScopeTemporaries.push_back(s.first + " " + s.second + " { };");
         testvar_name = s.second;
 
         ErrorHandlerCode select_errors;
@@ -1036,7 +1047,40 @@ std::string stmt_select::Compile() const
         out << select_errors.GetEnd();
     }
 
-    if(IsEntirelyIntegerCase())
+    std::unordered_map<std::string, unsigned> string_keys;
+    std::string hashkeytype;
+    std::string hashmapname = "selm" + std::to_string(SelectTempCounter);
+    //std::string hashitname  = "seli" + std::to_string(SelectTempCounter);
+    unsigned num_string_keys = 0;
+
+    if(IsEntirelyStringCase())
+    {
+        std::string hashmap_contents = "";
+        std::function<void(const class expr*,tristate,const std::string&,unsigned)>
+            AnalyzeExpr = [&](const class expr* expr, tristate, const std::string&, unsigned)
+        {
+            if(!expr) return;
+            if(auto s = dynamic_cast<const expr_string*> (expr))
+            {
+                if(!hashmap_contents.empty()) hashmap_contents += ", ";
+                hashmap_contents += "{ " + CompileStringConst(s->get()) + ", " + std::to_string(num_string_keys) + "}";
+                string_keys.insert( { s->get(), num_string_keys } );
+                ++num_string_keys;
+            }
+            expr->ForEachSubExpr(AnalyzeExpr);
+        };
+        for(const auto& c: cases) AnalyzeExpr(&*c.first,false,{},0);
+        hashkeytype = GetTypeBaseNames(*expr_number((long)num_string_keys).GetType(), "").first;
+
+        std::string hashmap = "static const std::unordered_map<std::string," + hashkeytype + "> " + hashmapname
+                            + " { " + hashmap_contents + " };";
+        ScopeTemporaries.push_back(hashmap);
+        //ScopeTemporaries.push_back("std::unordered_map<std::string," + hashkeytype + ">::const_iterator " + hashitname + ";");
+        ++SelectTempCounter;
+        //
+    }
+
+    if(IsEntirelyIntegerCase() || IsEntirelyStringCase())
     {
         bool gosubcase = IsEntirelyGosubCase();
         bool had_caseelse = false;
@@ -1059,10 +1103,20 @@ std::string stmt_select::Compile() const
         }
 
         out << "switch(";
-        if(!testvar_name.empty())
-            out << testvar_name;
+        if(IsEntirelyStringCase())
+        {
+            /* [&](){auto i = map.find(expr); return i == map.end() ? type(n) : i->second;}() */
+            out << "[&]()->" << hashkeytype
+                << "{auto i = " << hashmapname << ".find(";
+            out << (!testvar_name.empty() ? testvar_name : CompileExpr(&*ref, exprdef_nothingparticular));
+            out << "); "
+                << " return i == " << hashmapname << ".end() ? " << num_string_keys
+                << " : i->second;}()";
+            //out << "likely(" << hashitname << " != " << hashmapname << ".end()) ? " << hashitname << "->second"
+            //       " : " << hashkeytype << "(" << num_string_keys << ")";
+        }
         else
-            out << CompileExpr(&*ref, exprdef_cast_to_int);
+            out << (!testvar_name.empty() ? testvar_name : CompileExpr(&*ref, exprdef_cast_to_int));
         out << ") {\n";
 
         for(const auto& c: cases)
@@ -1081,7 +1135,7 @@ std::string stmt_select::Compile() const
                 had_caseelse = true;
                 break;
             }
-            CompileCaseTest(out, c.first.get(), "?", true); // varname="?"
+            CompileCaseTest(out, c.first.get(), "?", true, string_keys); // varname="?"
             out << CompileCode(c.second.get());
             out << "break;\n";
         }
@@ -1121,7 +1175,7 @@ std::string stmt_select::Compile() const
                 ErrorHandlerCode select_errors;
                 out << select_errors.GetBegin(GetLoc(), c.first->MayErr());
                 out << "if(!(";
-                CompileCaseTest(out, c.first.get(), testvar_name, false);
+                CompileCaseTest(out, c.first.get(), testvar_name, false, string_keys);
                 out << ")) goto " + elselabel << ";";
                 out << select_errors.GetEnd();
                 out << "\n" << CompileCode(c.second.get());
@@ -1130,7 +1184,7 @@ std::string stmt_select::Compile() const
             else
             {
                 out << "if(";
-                CompileCaseTest(out, c.first.get(), testvar_name, false);
+                CompileCaseTest(out, c.first.get(), testvar_name, false, string_keys);
                 out << ") {\n";
                 out << CompileCode(c.second.get());
                 out << "} ";
@@ -2590,7 +2644,8 @@ void Compile(
     if(!DoResumeHandling.is_true())
         out << "#define B_NO_ERROR_HANDLING 1\n";
 
-    out << "#include <qblib.hh>\n";
+    out << "#include <qblib.hh>\n"
+           "#include <unordered_map>\n";
 
     if(!global_data.empty())
     {

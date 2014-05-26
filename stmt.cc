@@ -71,7 +71,7 @@ static bool IsEntirelyIntegerCase(expr* exp)
     }
     if(expr_caseis* e = dynamic_cast<expr_caseis*>(exp))
     {
-        if(e->token != (QBtoken)'=') return false;
+        if(e->token != EQUALS) return false;
         return IsEntirelyIntegerCase(e->ref.get());
     }
     if(expr_caserange* e = dynamic_cast<expr_caserange*>(exp))
@@ -86,6 +86,33 @@ static bool IsEntirelyIntegerCase(expr* exp)
 
     TypeP type = exp->GetType();
     return type && type->is_integer();
+}
+static bool IsEntirelyStringCase(expr* exp)
+{
+    if(!exp) return false;
+
+    if(dynamic_cast<expr_caseelse*>(exp))
+    {
+        return true;
+    }
+    if(auto e = dynamic_cast<expr_caseor*>(exp))
+    {
+        return IsEntirelyStringCase(e->a.get()) && IsEntirelyStringCase(e->b.get());
+    }
+    if(auto e = dynamic_cast<expr_caseis*>(exp))
+    {
+        if(e->token != EQUALS) return false;
+        return IsEntirelyStringCase(e->ref.get());
+    }
+    if(/***/ dynamic_cast<expr_caserange*>(exp))
+    {
+        return false;
+    }
+
+    if(/***/ dynamic_cast<expr_string*>(exp))
+        return true;
+
+    return false;
 }
 
 bool stmt_select::IsEntirelyGotoCase() const
@@ -140,6 +167,15 @@ bool stmt_select::IsEntirelyIntegerCase() const
     for(const auto& c: cases)
     {
         if(!::IsEntirelyIntegerCase(c.first.get())) return false;
+    }
+    return true;
+}
+
+bool stmt_select::IsEntirelyStringCase() const
+{
+    for(const auto& c: cases)
+    {
+        if(!::IsEntirelyStringCase(c.first.get())) return false;
     }
     return true;
 }

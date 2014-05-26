@@ -2388,6 +2388,7 @@ public:
                     ("NEXT without FOR (expected "+loopvar+", got "+gotvar+")");
         }
 
+        for_stmt->Optimize();
         SetStmt( std::move(for_stmt), std::move(prev) );
 
         return true;

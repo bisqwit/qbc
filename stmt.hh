@@ -65,6 +65,7 @@ public:
     bool IsEntirelyIntegerCase() const;
     bool IsEntirelyGotoCase() const;
     bool IsEntirelyGosubCase() const;
+    bool IsEntirelyStringCase() const;
 
     virtual void ForEachSubStmt(const std::function<void(const stmt*)>& func) const;
     virtual void ForEachSubExpr(const expr_visitor& func) const;
@@ -92,10 +93,31 @@ public:
     exprp var;
     exprp begin, end, step;
     stmtp bodyp;
+    bool begin0step1loop;
 public:
     stmt_for(const LexLocation& ll, exprp&& v,
                                     exprp&& b,
-                                    exprp&& e): stmt(ll), var(std::move(v)), begin(std::move(b)), end(std::move(e)) { }
+                                    exprp&& e)
+        : stmt(ll), var(std::move(v)), begin(std::move(b)), end(std::move(e)),
+          begin0step1loop(false)
+    {
+    }
+
+    void Optimize()
+    {
+        // Optimize a common use-case: When the loop runs from 0 to n,
+        // there is a likelihood that n is an expression of type: limit-1
+        // we probably want to do 0 < limit rather than 0 <= limit-1
+        // as the for-condition.
+        if(auto bv = dynamic_cast<expr_number*> (&*begin))
+            if(auto sv = dynamic_cast<expr_number*> (&*step))
+                if(bv->get_f() == 0 && sv->get_f() == 1)
+                {
+                    end.reset( new expr_binary(PLUS, std::move(end), exprp(new expr_number(1, TypeUbyte))) );
+                    OptimizeExprp(end);
+                    begin0step1loop = true;
+                }
+    }
 
     virtual std::string Compile() const;
     virtual bool MayErr() const { return false; } // Structural statement: Errors are handled separately 
