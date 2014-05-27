@@ -154,29 +154,36 @@ public:
     explicit UsingFormatter(const BAS_STR& f);
     ~UsingFormatter();
 
-    /* Note: DoParam() can execute B_ERROR(13) (Type mismatch) */
-    PrintStreamBase& DoParam(PrintStreamBase& out, const BAS_LNG v);
-    PrintStreamBase& DoParam(PrintStreamBase& out, const BAS_DBL v);
-    PrintStreamBase& DoParam(PrintStreamBase& out, const BAS_STR& v);
-    inline PrintStreamBase& DoParam(PrintStreamBase& out, const BAS_INT v)   { return DoParam(out, BAS_LNG(v)); }
-    inline PrintStreamBase& DoParam(PrintStreamBase& out, const BAS_BYTE v)  { return DoParam(out, BAS_LNG(v)); }
-    inline PrintStreamBase& DoParam(PrintStreamBase& out, const BAS_UBYTE v) { return DoParam(out, BAS_LNG(v)); }
-    inline PrintStreamBase& DoParam(PrintStreamBase& out, const BAS_UINT v)  { return DoParam(out, BAS_LNG(v)); }
-    PrintStreamBase& DoParam(PrintStreamBase& out, const BAS_ULONG v);
-
-    PrintStreamBase& DoParam(PrintStreamBase& out, const BAS_SGN v);
-    inline PrintStreamBase& DoParam(PrintStreamBase& out, const char* v) { return DoParam(out, BAS_STR(v)); }
-    inline PrintStreamBase& DoParam(PrintStreamBase& out, const char v)  { return DoParam(out, BAS_STR(1,v)); }
-
-    PrintStreamBase& DoParam(PrintStreamBase& out, const BAS_DBL v, char ExpChar);
-
+public:
     template<typename T, typename... Rest>
-    inline PrintStreamBase& DoParam(PrintStreamBase& out, const T& value, Rest... rest)
+    inline PrintStreamBase& DoParam(PrintStreamBase& out, const T& value, Rest&&... rest)
     {
-        return DoParam(DoParam(out, value), rest...);
+        return DoParam(Do1param(out, value), std::forward<Rest>(rest)...);
+    }
+
+    inline PrintStreamBase& DoParam(PrintStreamBase& out)
+    {
+        return out;
     }
 
 private:
+    /* Note: Do1param() can execute B_ERROR(13) (Type mismatch) */
+    PrintStreamBase& Do1param(PrintStreamBase& out, BAS_SGN v);
+    PrintStreamBase& Do1param(PrintStreamBase& out, BAS_DBL v);
+    PrintStreamBase& Do1param(PrintStreamBase& out, const std::string& v);
+    PrintStreamBase& Do1param(PrintStreamBase& out, BAS_LNG v);
+    PrintStreamBase& Do1param(PrintStreamBase& out, BAS_ULONG v);
+    inline PrintStreamBase& Do1param(PrintStreamBase& out, BAS_INT v)   { return Do1param(out, BAS_LNG(v)); }
+    inline PrintStreamBase& Do1param(PrintStreamBase& out, BAS_BYTE v)  { return Do1param(out, BAS_LNG(v)); }
+    inline PrintStreamBase& Do1param(PrintStreamBase& out, BAS_UBYTE v) { return Do1param(out, BAS_LNG(v)); }
+    inline PrintStreamBase& Do1param(PrintStreamBase& out, BAS_UINT v)  { return Do1param(out, BAS_LNG(v)); }
+
+    inline PrintStreamBase& Do1param(PrintStreamBase& out, const BAS_STR& v)  { return Do1param(out, static_cast<const std::string&>(v)); }
+    inline PrintStreamBase& Do1param(PrintStreamBase& out, const char* v) { return Do1param(out, std::string(v)); }
+    inline PrintStreamBase& Do1param(PrintStreamBase& out, const char v)  { return Do1param(out, std::string(1,v)); }
+
+    PrintStreamBase& Do1param(PrintStreamBase& out, const BAS_DBL v, char ExpChar);
+
     const FormatItem& GetFormat();
     void FlushLiterals(PrintStreamBase& out, bool allow_wrap);
 

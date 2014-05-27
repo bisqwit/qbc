@@ -82,25 +82,25 @@ UsingFormatter::~UsingFormatter()
 {
 }
 
-PrintStreamBase& UsingFormatter::DoParam(PrintStreamBase& out, const BAS_LNG v)
+PrintStreamBase& UsingFormatter::Do1param(PrintStreamBase& out, const BAS_LNG v)
 {
     // 64-bit IEEE double has enough range to cover a 32-bit signed integer,
     // so to save effort and code, we handle it as a double.
     return DoParam(out, (BAS_DBL)v, 'E');
 }
 
-PrintStreamBase& UsingFormatter::DoParam(PrintStreamBase& out, const BAS_ULONG v)
+PrintStreamBase& UsingFormatter::Do1param(PrintStreamBase& out, const BAS_ULONG v)
 {
     // FIXME: Is this safe?
     return DoParam(out, (BAS_DBL)v, 'E');
 }
 
-PrintStreamBase& UsingFormatter::DoParam(PrintStreamBase& out, const BAS_DBL v)
+PrintStreamBase& UsingFormatter::Do1param(PrintStreamBase& out, const BAS_DBL v)
 {
     return DoParam(out, v, 'D');
 }
 
-PrintStreamBase& UsingFormatter::DoParam(PrintStreamBase& out, const BAS_SGN v)
+PrintStreamBase& UsingFormatter::Do1param(PrintStreamBase& out, const BAS_SGN v)
 {
     return DoParam(out, (BAS_DBL)v, 'E');
 }
@@ -181,7 +181,7 @@ void UsingFormatter::OutputNonscientific(
     out << num_basis;
 }
 
-PrintStreamBase& UsingFormatter::DoParam(PrintStreamBase& out, const BAS_DBL v, char ExpChar)
+PrintStreamBase& UsingFormatter::Do1param(PrintStreamBase& out, const BAS_DBL v, char ExpChar)
 {
     FlushLiterals(out, true);
 
@@ -241,7 +241,7 @@ PrintStreamBase& UsingFormatter::DoParam(PrintStreamBase& out, const BAS_DBL v, 
     return out;
 }
 
-PrintStreamBase& UsingFormatter::DoParam(PrintStreamBase& out, const BAS_STR& v)
+PrintStreamBase& UsingFormatter::Do1param(PrintStreamBase& out, const std::string& v)
 {
     FlushLiterals(out, true);
 

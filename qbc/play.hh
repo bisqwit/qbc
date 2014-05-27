@@ -41,6 +41,10 @@ extern void      B_Stmtqb64SNDRAWOPEN(BAS_LNG handle);
 extern double    B_Funcqb64SNDRAWLEN(); // in seconds
 extern BAS_ULONG B_Funcqb64SNDRATE();
 
+/* Used by ioemu.cc: */
+extern void B_AdlibOut(unsigned portindex/*0..3*/, unsigned value);
+extern unsigned char B_AdlibIn(unsigned portindex);
+
 } // extern "C"
 
 #endif

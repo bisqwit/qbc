@@ -14,8 +14,6 @@ void B_StmtDEFSEG(int seg = -1);
 int B_FuncPEEK(int addr) __attribute__((regparm(1)));
 void B_StmtPOKE(int addr, int value) __attribute__((regparm(2)));
 
-void IOemu_tick(const struct timeval& tv);
-
 }
 
 #endif

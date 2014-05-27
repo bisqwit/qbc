@@ -773,7 +773,7 @@ std::string stmt_for::Compile() const
         // If the loop does not contain a body, just create a delay call.
         ErrorHandlerCode error_handler;
         out << error_handler.GetBegin(GetLoc(), var->MayErr() || begin->MayErr() || end->MayErr() || step->MayErr());
-        out << "{ auto dl_end = " << CompileExpr(&*end) << "; auto d_step = " << CompileExpr(&*step) << "; ";
+        out << "{ auto dl_end = " << CompileExpr(&*end) << "; auto dl_step = " << CompileExpr(&*step) << "; ";
         out << "B_DummyLoop((dl_end-" << CompileExpr(&*begin) << ") / dl_step); ";
         // Still do an assignment to the iteration variable though.
         out << CompileExpr(&*var) << " = dl_end + dl_step; }";
@@ -1093,10 +1093,9 @@ std::string stmt_select::Compile() const
         if(gosubcase)
         {
             std::string gosubcase_label = "gcl" + std::to_string(gosubcase_counter);
-            std::string gosubcase_done  = "gcr" + std::to_string(gosubcase_counter);
 
-            out << "B_GOSUB(" << gosubcase_label << ", " << gosubcase_done << ");";
-            out << "goto " << gosub_return_label << "; " << gosubcase_label << ":";
+            out << "B_GOSUB(" << gosubcase_label << ", " << gosub_return_label
+                << "); " << gosubcase_label << ": ";
             /* GCC already optimizes switch-case-gotos as jump tables.
              * GOSUB is not much different; we just need to push a return
              * address beforehand. We utilize GCC's existing ability, and
@@ -1210,7 +1209,7 @@ std::string stmt_print::Compile() const
     {
         out << "UsingFormatter "/* << UsingTempName*/ << '(';
         out << CompileExpr(&*using_string);
-        out << ")\n  .DoParam(";
+        out << ").DoParam(";
     }
     if(target)
     {
@@ -1436,7 +1435,8 @@ std::string stmt_labelref::Compile() const
             out << "goto " << lname << ";";
             break;
         case GOSUB:
-            out << "B_GOSUB(" << lname << ", gex" << GOSUBlabelCounter++ << ");";
+            out << "B_GOSUB(" << lname << ", gex" << GOSUBlabelCounter << "); gex" << GOSUBlabelCounter << ":;";
+            ++GOSUBlabelCounter;
             break;
 
         case ON_ERROR:
@@ -2424,11 +2424,11 @@ std::string expr_lubound::Compile(ExprCompileDefs defs) const
 }
 
 // SPECIALS
-std::string expr_label::Compile(ExprCompileDefs defs)    const { assert(!"not reached"); }
-std::string expr_caseelse::Compile(ExprCompileDefs defs) const { assert(!"not reached"); }
-std::string expr_caseis::Compile(ExprCompileDefs defs)   const { assert(!"not reached"); }
-std::string expr_caserange::Compile(ExprCompileDefs defs)const { assert(!"not reached"); }
-std::string expr_caseor::Compile(ExprCompileDefs defs)   const { assert(!"not reached"); }
+std::string expr_label::Compile(ExprCompileDefs)    const { assert(!"not reached"); }
+std::string expr_caseelse::Compile(ExprCompileDefs) const { assert(!"not reached"); }
+std::string expr_caseis::Compile(ExprCompileDefs)   const { assert(!"not reached"); }
+std::string expr_caserange::Compile(ExprCompileDefs)const { assert(!"not reached"); }
+std::string expr_caseor::Compile(ExprCompileDefs)   const { assert(!"not reached"); }
 
 // LVALUES
 std::string expr_var::Compile(ExprCompileDefs defs) const

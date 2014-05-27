@@ -14,8 +14,6 @@ BAS_SGN B_FuncTIMER()
     struct timeval tv;
     gettimeofday(&tv, 0);
 
-    IOemu_tick(tv);
-
     time_t midnight = tv.tv_sec;
     struct tm tm;
     localtime_r(&midnight, &tm);

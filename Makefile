@@ -83,7 +83,7 @@ ARCHFILES=\
 	qbc/gfx_gfx.cc qbc/gfx_gfx.hh \
 	qbc/depfun.mak \
 	\
-	qbc/fmopl.c qbc/fmopl.h \
+	qbc/dbopl.cpp qbc/dbopl.h \
 	qbc/likely.hh qbc/bittypes.hh \
 	\
 	doc/Statements.txt \
@@ -167,7 +167,7 @@ LIBOBJS = \
 	qbc/rand.o \
 	qbc/stream.o \
 	qbc/time.o \
-	qbc/fmopl.o \
+	qbc/dbopl.o \
 	qbc/Blip_Buffer.o \
 	qbc/events.o \
 	qbc/varptr.o

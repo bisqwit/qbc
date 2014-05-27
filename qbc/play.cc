@@ -11,6 +11,7 @@
 #include <SDL_audio.h>
 
 #include <mutex>
+#include <memory>
 
 #include "likely.hh"
 #include "play.hh"
@@ -27,6 +28,9 @@ enum { TrappingActive=1, TrappingForgotten=-1, TrappingQueued=0 } PlayMode;
 int   PlayEventTriggered = 0; // 1-n = lowest-number "remaining notes" trigger that has not been handled yet
 
 static std::map<BAS_LNG, std::size_t> RawHandles;
+
+#include "dbopl.h"
+
 
 namespace
 {
@@ -46,6 +50,8 @@ namespace
 
     class Mixer
     {
+    public:
+        typedef void(*PollFunction)(std::size_t num_samples);
     private:
         bool initialized = false;
         int     output_rate;
@@ -59,15 +65,21 @@ namespace
             std::deque<Uint8> data; // Same format as output.
             std::map<int/*num_notes*/, std::size_t/*where*/> on_play_triggers;
 
+            PollFunction poll = nullptr;
+
             SDL_AudioCVT convert_input;
             bool mono;
+            std::unique_ptr<std::mutex> data_guard;
         public:
-            Channel(Mixer& m, int num_channels) : mix(m), mono(num_channels==1)
+            Channel(Mixer& m, int num_channels)
+                : mix(m), mono(num_channels==1), data_guard(new std::mutex)
             {
                 SDL_BuildAudioCVT(&convert_input,
                     AUDIO_S16SYS,      mono ? 1 : 2,        mix.output_rate,
                     mix.output_format, mix.output_channels, mix.output_rate);
             }
+            Channel(const Channel&) = delete;
+            Channel(Channel&& b) = default;
 
             void Feed(const short* ptr, std::size_t num_samples)
             {
@@ -84,24 +96,34 @@ namespace
                 convert_input.len = num_bytes_input;
                 SDL_ConvertAudio(&convert_input);
 
+                std::lock_guard<std::mutex> channel_lock(*data_guard);
                 data.insert(data.end(), output_buffer.begin(), output_buffer.begin() + num_bytes_output);
-
                 SDL_PauseAudio(0);
             }
 
             void FeedBlank(std::size_t num_bytes_output)
             {
                 //fprintf(stderr, "Feeding to channel %p: %u bytes of blank\n", this, (unsigned)num_bytes_output);
+                std::lock_guard<std::mutex> channel_lock(*data_guard);
                 data.insert(data.end(), num_bytes_output, Uint8(0));
             }
 
             void OnPlayTriggerHere(int num_notes_remaining)
             {
+                std::lock_guard<std::mutex> channel_lock(*data_guard);
                 on_play_triggers[num_notes_remaining] = data.size();
             }
 
             void MixInto(Uint8* stream, std::size_t length, double volume_factor)
             {
+                if(data.empty() && poll)
+                {
+                    // Use a poll function if possible
+                    std::size_t num_samples = length / ( mix.output_channels * ((mix.output_format & 0xFF) / 8) );
+                    poll(num_samples);
+                }
+
+                std::lock_guard<std::mutex> channel_lock(*data_guard);
                 std::size_t eat = std::min(length, data.size());
 
                 //fprintf(stderr, "Mixing from %p: %u->%u bytes\n", this, (unsigned)data.size(), (unsigned)eat);
@@ -124,9 +146,14 @@ namespace
                         i = on_play_triggers.erase(i);
                     }
             }
+
+            void SetPollFunction(PollFunction p)
+            {
+                poll = p;
+            }
         };
         std::map<std::size_t, Channel> channels;
-        std::mutex channel_guard;
+        std::mutex add_remove_channels_guard;
 
     public:
         Mixer()
@@ -152,8 +179,6 @@ namespace
 
         void AddSamples(std::size_t channel, const short* data, std::size_t num_samples)
         {
-            std::lock_guard<std::mutex> channel_lock(channel_guard);
-
             auto i = channels.find(channel);
             if(unlikely(i == channels.end()))
                 B_ERROR(51); // Internal error
@@ -163,8 +188,6 @@ namespace
 
         void OnPlayTriggerHere(std::size_t channel, int num_notes_remaining)
         {
-            std::lock_guard<std::mutex> channel_lock(channel_guard);
-
             // Attaches an "ON PLAY()" trigger to the current playing position.
             auto i = channels.find(channel);
             if(unlikely(i == channels.end())) B_ERROR(51); // Internal error
@@ -173,8 +196,7 @@ namespace
 
         void Fill(Uint8* stream, int length) // SDL audio callback
         {
-            std::lock_guard<std::mutex> channel_lock(channel_guard);
-
+            std::lock_guard<std::mutex> channel_lock(add_remove_channels_guard);
             /*fprintf(stderr, "Attempting to fill %d bytes\n", length);*/
             for(auto& c: channels)
                 c.second.MixInto(stream, length, 1 / double(channels.size()));
@@ -182,8 +204,7 @@ namespace
 
         std::size_t GetMaxQueueBytes() /*const*/
         {
-            std::lock_guard<std::mutex> channel_lock(channel_guard);
-
+            std::lock_guard<std::mutex> channel_lock(add_remove_channels_guard);
             std::size_t result = 0;
             for(const auto& c: channels)
                 result = std::max(result, c.second.data.size());
@@ -196,17 +217,26 @@ namespace
             return GetMaxQueueBytes() / double(bytes_per_sec);
         }
 
+        void SetPollFunction(std::size_t channel, PollFunction poll)
+        {
+            auto i = channels.find(channel);
+            if(unlikely(i == channels.end())) B_ERROR(51); // Internal error
+            i->second.SetPollFunction(poll);
+        }
+
     private:
         std::size_t GetNewChannel(int num_channels)
         {
-            std::lock_guard<std::mutex> channel_lock(channel_guard);
-
             Initialize();
+
+            std::lock_guard<std::mutex> channel_lock(add_remove_channels_guard);
 
             std::size_t next_num = 0;
             auto i = channels.rbegin();
             if(i != channels.rend()) next_num = i->first + 1;
-            auto ip = channels.insert( std::pair<int,Channel>{ next_num, Channel(*this, num_channels) } );
+
+            std::pair<std::size_t,Channel> e(next_num, Channel(*this,num_channels));
+            auto ip = channels.emplace( std::move(e) );
 
             std::size_t max_queue_bytes = 0;
             for(const auto& c: channels)
@@ -220,6 +250,9 @@ namespace
         void Initialize()
         {
             if(likely(initialized)) return;
+
+            //std::lock_guard<std::mutex> channel_lock(channel_guard);
+            if(initialized) return;
 
             initialized = true;
 
@@ -275,7 +308,7 @@ namespace
     };
     Mixer mixer;
 
-    void AudioCallback(void* udata, Uint8* stream, int len)
+    void AudioCallback(void*, Uint8* stream, int len)
     {
         mixer.Fill(stream, len);
     }
@@ -503,7 +536,7 @@ namespace
             for(int i=0; i<4; ++i)
             {
                 if(Volume[i] == 0)
-                    if (Count[i] <= (int)length*STEP) Count[i] += length*STEP;
+                    if (Count[i] <= (int)length*(int)STEP) Count[i] += length*STEP;
             }
             for(unsigned count=length; count--; )
             {
@@ -894,8 +927,10 @@ namespace
     void WaitSound()
     {
         // TODO: Wait until mixer is done playing the samples
-        while(mixer.GetMaxQueueBytes() > mixer.GetRate())
-            SDL_Delay(50);
+        //while(mixer.GetMaxQueueBytes() > mixer.GetRate())
+        //    SDL_Delay(50);
+
+        // FIXME: Conflicts with polls
     }
 
     void IteratePlay()
@@ -910,6 +945,8 @@ namespace
             // TODO: Add notification when mixer has processed enough samples
             while(mixer.GetMaxQueueBytes() >= mixer.GetRate() * 2)
                 SDL_Delay(50);
+
+            // FIXME: Conflicts with polls
         }
         else
             WaitSound();
@@ -917,6 +954,80 @@ namespace
 
     SquareWavePlayer sound_player(PITrate);
 
+    void AdlibPoll(std::size_t);
+    void AdlibMonoAudio(Bitu,Bit32s*);
+    void AdlibStereoAudio(Bitu,Bit32s*);
+    class AdlibEmulator
+    {
+    private:
+        DBOPL::Handler opl;
+        std::size_t sound_channel = std::size_t(-1);
+        Bit32u oplregno=0;
+        unsigned char oplretval=0;
+
+    private:
+        void Initialize()
+        {
+            if(unlikely(sound_channel == std::size_t(-1)))
+            {
+                sound_channel = mixer.GetStereoChannel();
+                opl.Init(mixer.GetRate());
+                mixer.SetPollFunction(sound_channel, AdlibPoll);
+                SDL_PauseAudio(0);
+            }
+        }
+    public:
+        std::size_t GetChannel()  const
+        {
+            return sound_channel;
+        }
+
+        unsigned char Input(unsigned char)
+        {
+            return oplretval;
+        }
+
+        void Output(unsigned char index, unsigned char value)
+        {
+            Initialize();
+            //fprintf(stderr, "OPL(%02X,%02X)\n",index,value);
+            if(!(index & 1))
+            {
+                oplregno = opl.WriteAddr(index, value);
+            }
+            else
+            {
+                opl.WriteReg( oplregno, value);
+                if(oplregno == 4) { if(value == 0x80) oplretval = 0x02;
+                               else if(value == 0x21) oplretval = 0xC0; }
+            }
+        }
+
+        void Poll(std::size_t num_samples)
+        {
+            while(num_samples > 0)
+            {
+                std::size_t n_generated = num_samples;
+                if(n_generated > 512) n_generated = 512; // dbopl limit
+                //fprintf(stderr, "Generates %u adlib samples\n", (unsigned)n_generated);
+                opl.Generate(AdlibMonoAudio, AdlibStereoAudio, n_generated);
+                num_samples -= n_generated;
+            }
+        }
+    } AdlibEmulator;
+    void AdlibPoll(std::size_t n) { AdlibEmulator.Poll(n); }
+    void AdlibMonoAudio(Bitu n, Bit32s* src)
+    {
+        std::vector<short> buffer(n*2);
+        for(unsigned a=0; a<n; ++a) buffer[a*2+0] = buffer[a*2+1] = src[a] / 65536;
+        mixer.AddSamples(AdlibEmulator.GetChannel(), &buffer[0], n);
+    }
+    void AdlibStereoAudio(Bitu n, Bit32s* src)
+    {
+        std::vector<short> buffer(n*2);
+        for(unsigned a=0; a<n*2; ++a) buffer[a] = src[a] / 65536;
+        mixer.AddSamples(AdlibEmulator.GetChannel(), &buffer[0], n);
+    }
 }
 
 void B_StmtPLAY(const BAS_STR& pattern)
@@ -963,7 +1074,7 @@ int B_FuncPLAY()
 
 void B_StmtSOUND(int freq, int duration/*PIT ticks*/)
 {
-    if(freq < 1 || freq > (PITrate/2)) B_ERROR(5); // illegal function call
+    if(freq < 1 || freq > long(PITrate/2)) B_ERROR(5); // illegal function call
     // Note: For QBASIC, the lower limit is 37 and upper limit is 32767.
     // We are a bit more relaxed.
 
@@ -1000,4 +1111,19 @@ double    B_Funcqb64SNDRAWLEN() // Return value in seconds
 BAS_ULONG B_Funcqb64SNDRATE()
 {
     return mixer.GetRate();
+}
+
+
+
+
+
+/* Used by ioemu.cc: */
+void B_AdlibOut(unsigned portindex/*0..3*/, unsigned value)
+{
+    AdlibEmulator.Output(portindex, value);
+}
+
+unsigned char B_AdlibIn(unsigned portindex/*0..3*/)
+{
+    return AdlibEmulator.Input(portindex);
 }

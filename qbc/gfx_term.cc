@@ -61,6 +61,18 @@ void Term_Init()
     //signal(SIGTSTP, SigStopHandler);
     signal(SIGCONT, SigContHandler);
     SLtty_set_suspend_state(1);
+
+    static const char *const colours[16] =
+    {
+        "black","blue","green","cyan","red","magenta","brown","lightgray",
+        "gray","brightblue","brightgreen","brightcyan",
+        "brightred","brightmagenta","yellow","white"
+    };
+    for(unsigned b=0; b<16; ++b)
+        for(unsigned f=0; f<16; ++f)
+            SLtt_set_color(b*16+f, NULL,
+                const_cast<char *>(colours[f]),
+                const_cast<char *>(colours[b]));
 }
 
 void Term_Done()
@@ -72,22 +84,21 @@ void Term_Done()
 TerminalScreen::TerminalScreen()
     : Screen(),
       pages(8),
-      apage(0), vpage(0),
-      fgc(7), bgc(0)
+      apage(0), vpage(0)
 {
+    fgc=7; bgc=0;
     SLsmg_init_smg ();
     SLsig_unblock_signals();
     term = this;
     signal(SIGWINCH, SlangUpdate);
-
-    for(unsigned b=0; b<16; ++b)
+    /*for(unsigned b=0; b<16; ++b)
         for(unsigned f=0; f<16; ++f)
         {
             unsigned bswapped = (b & 0xA) + 4*(b&1) + (b&4)/4;
             unsigned fswapped = (f & 0xA) + 4*(f&1) + (f&4)/4;
 
             SLtt_set_color_fgbg(b*16+f, fswapped, bswapped);
-        }
+        }*/
 
     SLsmg_Newline_Behavior = SLSMG_NEWLINE_MOVES;
 
@@ -243,14 +254,6 @@ void TerminalScreen::OutS(const char* buffer, size_t nbytes)
             goto WrapCheck;
         }
     }
-}
-
-void TerminalScreen::SetColor(int fg, int bg, int border)
-{
-    //if(fg > 15 || bg > 15) B_ERROR(5); // illegal function call
-    if(fg >= 0) fgc = fg;
-    if(bg >= 0) bgc = bg;
-    SLsmg_set_color(fgc + (bgc*16));
 }
 
 void TerminalScreen::ValidateColor(int color)

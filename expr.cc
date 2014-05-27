@@ -645,18 +645,23 @@ TypeP expr_builtin_numeric::GetType() const
 expr* expr_builtin_string::optimized() &&
 {
     expr_number* n0 =
-        params.size() >= 1
+        params.size() > 0
         ? dynamic_cast<expr_number*> (&*params[0])
         : 0;
 
     expr_number* n1 =
-        params.size() >= 2
+        params.size() > 1
         ? dynamic_cast<expr_number*> (&*params[1])
         : 0;
 
     expr_string* s0 =
-        params.size() >= 1
+        params.size() > 0
         ? dynamic_cast<expr_string*> (&*params[0])
+        : 0;
+
+    expr_string* s1 =
+        params.size() > 1
+        ? dynamic_cast<expr_string*> (&*params[1])
         : 0;
 
 #if 0
@@ -664,14 +669,10 @@ expr* expr_builtin_string::optimized() &&
          * can be calculated at compile-time. */
         return (token == INSTR
              || token == MID_S
-             || token == STRING_S
-             || token == HEX_S
              || token == MKD_S
              || token == MKI_S
              || token == MKL_S
              || token == MKS_S
-             || token == OCT_S
-             || token == SPACE_S
                );
 #endif
     switch(token)
@@ -680,6 +681,35 @@ expr* expr_builtin_string::optimized() &&
         case RTRIM_S: if(s0) return (new expr_string(RTrim(s0->get()))); break;
         case LCASE_S: if(s0) return (new expr_string(LCase(s0->get()))); break;
         case UCASE_S: if(s0) return (new expr_string(UCase(s0->get()))); break;
+
+        case SPACE_S: if(n0 && n0->is_int())
+        {
+            if(n0->get_i() <= 64)
+                return new expr_string(std::string( n0->get_i(), ' '));
+        } break;
+
+        case STRING_S: if(n0 && n0->is_int())
+        {
+            if(n0->get_i() <= 64)
+            {
+                if(n1 && n1->get_i() >= 0 && n1->get_i() <= 255)
+                    return new expr_string(std::string( n0->get_i(), char(n1->get_i())));
+                if(s1 && s1->get().size() >= 1)
+                    return new expr_string(std::string( n0->get_i(), s1->get()[0]));
+            }
+        } break;
+
+        case HEX_S: if(n0 && n0->is_int() && n0->get_i() >= 0)
+        {
+            std::ostringstream s;  s << std::uppercase << std::hex << n0->get_i();
+            return new expr_string(s.str());
+        } break;
+
+        case OCT_S: if(n0 && n0->is_int() && n0->get_i() >= 0)
+        {
+            std::ostringstream s;  s << std::oct << n0->get_i();
+            return new expr_string(s.str());
+        } break;
 
         case STR_S: if(n0)
         {

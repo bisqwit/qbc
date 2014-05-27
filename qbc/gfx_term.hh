@@ -11,7 +11,7 @@ class TerminalScreen: public Screen
         std::pair<int,int> cursorpos;
     };
     std::vector<Page> pages;
-    int apage, vpage, fgc, bgc;
+    int apage, vpage;
 public:
     TerminalScreen();
     virtual ~TerminalScreen();
@@ -41,7 +41,6 @@ public:
 
     virtual void SetWinSize(const std::pair<int,int>& newsize, bool approximate);
     virtual void OutS(const char* buffer, size_t nbytes);
-    virtual void SetColor(int fg, int bg, int border);
 
     virtual void ScreenPOKE(int x,int y, int colorflag, int value);
 
