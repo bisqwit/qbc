@@ -440,10 +440,6 @@ public:
         return true;
     });
 
-    rule_t separator = switch_p [ case_p<COLONCHAR> (eps_p),
-                                  case_p<CRLF> (eps_p)
-                                ];
-
     rule_t type = LambdaTokParser([] (QBtoken tok, scanner_t& scan) -> bool
         {
             switch(tok)
@@ -534,6 +530,62 @@ public:
             return plain_coordinate.parse(scan);
         }, "step coordinate");
 
+    // Parse a sequence that begins with a separator and ends with a separator,
+    // but has zero or more statements in the middle.
+    // If the separator encountered is a colon, only short-statements are accepted
+    // until the next CRLF.
+    rule_t separator_statements_and_separator = LambdaParser([this] (scanner_t& scan) -> bool
+        {
+            SetStmt(nullptr); // begin a new chain of statements
+            enum { nothing,colon,crlf } got=nothing;
+
+            if(tk(COLONCHAR).parse(scan)) got = colon;
+            else if(tk(CRLF).parse(scan)) got = crlf;
+            else { (tk(COLONCHAR)|tk(CRLF)).expected().parse(scan); return false; }
+
+            bool first = true;
+
+            iterator_t it = scan.pos();
+            while(!scan.eof())
+            {
+                if(tk(COLONCHAR).parse(scan))
+                {
+                    it = scan.pos();
+                    got = colon;
+                    continue;
+                }
+                if(tk(CRLF).parse(scan))
+                {
+                    it = scan.pos();
+                    got = crlf;
+                    continue;
+                }
+                auto loc = scan.GetLoc();
+
+                if(got == nothing) break;
+                if(got == colon && shortstatement.parse(scan)) got = nothing;
+                else if(got == crlf && longstatement.parse(scan)) got = crlf; // longstatement always ends in a crlf
+                else if(got == colon && first && longblockstatement.parse(scan))
+                {
+                    // as mercy, we allow long IF in these contexts
+                    dprintf(dp_warnings, "%s: Warning: QuickBASIC wouldn't allow long block statements after a ':' character.\n",
+                        loc.stringify().c_str());
+                    // not terminated
+                    got = nothing;
+                }
+                else if(shortif.parse(scan)) got = nothing;
+                else break;
+
+                it = scan.pos();
+                first = false;
+            }
+            if(got != nothing) return true;
+            scan.revert(it);
+            return false;
+        }, "statements");
+
+    // Parses a sequence that mandatorily begins with a colonchar and also mandatorily ends with a colonchar,
+    // but has zero or more short-statements in the middle.
     rule_t colonchars_shortstatements_and_colonchar = LambdaParser([this] (scanner_t& scan) -> bool
         {
             SetStmt(nullptr); // begin a new chain of statements
@@ -566,6 +618,8 @@ public:
             LambdaExpectNumExpr(expr, return false);
 
             std::unique_ptr<stmt_if> if_stmt(new stmt_if(scan.GetLoc(), std::move(ctx.exp_result)));
+
+            // FIXME: IF x=5 GOTO label is a valid shortif!
 
             LambdaExpectToken(THEN, return true);
 
@@ -612,6 +666,7 @@ public:
                 if(!tk(ELSE).parse(scan)) break;
                 got_else = true;
             }
+            // There must be something after THEN and before CRLF, for it to be a valid shortif.
             if(!got_stmt && !got_else) return false;
 
             if_stmt->AddBody( std::move(thenp), std::move(elseifp), std::move(elsep) );
@@ -1687,8 +1742,8 @@ public:
             if(!scan.eof()) /* check binary */
             {
                 iterator_t opr_it = scan.pos();
-                QBtoken opr = scan.get();
-                switch( (int) opr)
+                auto opr = scan.get();
+                switch(opr)
                 {
                     case IMP: BINARY_OP(1, opr); goto Continues;
                     case EQV: BINARY_OP(2, opr); goto Continues;
@@ -1701,9 +1756,8 @@ public:
                               BINARY_OP(7, opr); goto Continues;
                     case PLUS: case MINUS:
                               BINARY_OP(8, opr); goto Continues;
-                    case MOD: BINARY_OP(9, opr); goto Continues;
-                    case qbcSHL: BINARY_OP(9, opr); goto Continues;
-                    case qbcSHR: BINARY_OP(9, opr); goto Continues;
+                    case MOD: case qbcSHL: case qbcSHR:
+                              BINARY_OP(9, opr); goto Continues;
                     case BKSLASH: BINARY_OP(10, opr); goto Continues;
                     case ASTERISK: case SLASH:
                               BINARY_OP(11, opr); goto Continues;
@@ -1761,36 +1815,7 @@ public:
             return (expr).parse(scan);
         }, "SUB/FUNCTION parameter");
 
-    rule_t longstatement =
-        /* A label (that does not end in a newline/terminator) */
-        LambdaTokParser(
-        [this] (QBtoken tok, scanner_t& scan) -> bool
-        {
-            switch(tok)
-            {
-                /* a label statement */
-                /* must be checked before simplestatement */
-                case NUMBER:
-                    DoNumericLabelDef(scan); return true;
-                case IDENTIFIER:
-                    // Labels should only be recognized in the beginning of line
-                    // This conflicts with parameterless SUB calls
-                    if(!tk(COLONCHAR).parse(scan)) break;
-                    DoIdLabelDef(scan); return true;
-
-                // filler
-                case COLONCHAR: return true;
-                case CRLF: return true;
-
-                case metaDYNAMIC: SetMetaDynamic(); return true;
-                case metaSTATIC:  SetMetaStatic(); return true;
-                default:break;
-            }
-            return false;
-        })
-        /* Or, a statement (that must end in a newline/terminator) */
-    | ( LambdaTokParser(
-        [this] (QBtoken tok, scanner_t& scan) -> bool
+    rule_t longblockstatement = LambdaTokParser([this] (QBtoken tok, scanner_t& scan) -> bool
         {
             switch(tok)
             {
@@ -2092,7 +2117,37 @@ public:
                 default: break;
             }
             return false;
+        });
+
+    rule_t longstatement =
+        /* A label (that does not end in a newline/terminator) */
+        LambdaTokParser(
+        [this] (QBtoken tok, scanner_t& scan) -> bool
+        {
+            switch(tok)
+            {
+                /* a label statement */
+                /* must be checked before simplestatement */
+                case NUMBER:
+                    DoNumericLabelDef(scan); return true;
+                case IDENTIFIER:
+                    // Labels are only be recognized in the beginning of line (long statements).
+                    // This still conflicts with parameterless SUB calls though.
+                    if(!tk(COLONCHAR).parse(scan)) break;
+                    DoIdLabelDef(scan); return true;
+
+                // filler
+                case COLONCHAR: return true;
+                case CRLF: return true;
+
+                case metaDYNAMIC: SetMetaDynamic(); return true;
+                case metaSTATIC:  SetMetaStatic(); return true;
+                default:break;
+            }
+            return false;
         })
+        /* Or, a statement (that must end in a newline/terminator) */
+    | ( longblockstatement
       | simplestatement
       | shortif
      ) >> LambdaParser([this] (scanner_t& scan) -> bool
@@ -2102,7 +2157,26 @@ public:
                   yyerror("File must end in a newline");
                   return true;
               }
-              LambdaExpectSubRule((separator), return true);
+              if(tk(COLONCHAR).parse(scan))
+              {
+                  // If the statement ends in a ':', only short-statements are accepted until a linefeed.
+                  bool stmt_ok = true;
+                  while(!scan.eof())
+                  {
+                      if(tk(COLONCHAR).parse(scan))  { stmt_ok = true; continue; }
+                      if(!stmt_ok) break;
+                      if(shortstatement.parse(scan)) { stmt_ok = false; continue; }
+                      if(shortif.parse(scan))        { break; }
+                      break;
+                  }
+                  // To make short-form NEXTs work, we allow the omission of CRLF if a NEXT is coming instead.
+                  // Actually, this goes also for LOOP and WEND. None of these need to be in the beginning
+                  // of the line even if the block inside was a set of longstatements.
+                  auto p = scan.pos();
+                  if((tk(NEXT) | tk(LOOP) | tk(WEND)).parse(scan)) { scan.revert(p); return true; }
+              }
+              // longstatements must always be terminated with a CRLF.
+              LambdaExpectToken(CRLF, return true);
               return true;
           });
 
@@ -2295,10 +2369,7 @@ public:
         }
         else
         {
-            LambdaExpectSubRule((separator), return false);
-
-            SetStmt(nullptr); // begin a new chain of statements
-            while(!scan.eof() && longstatement.parse(scan)) {}
+            LambdaExpectSubRule((separator_statements_and_separator), return false);
         }
 
         for_stmt->bodyp = std::move(ctx.stm_result);
@@ -2331,10 +2402,11 @@ public:
 
         stmtp prev = std::move(ctx.stm_result); // Save the end of statements chain
 
-        LambdaExpectSubRule((separator), return true);
+        if(!(tk(CRLF) | tk(COLONCHAR)).expected().parse(scan)) return true;
+
         for(;;)
         {
-            while(separator.parse(scan)) {}
+            while(tk(CRLF).parse(scan)) {}
             if(!tk(CASE).parse(scan)) break;
 
             LambdaExpectSubRule((casematch), break);
@@ -2346,9 +2418,7 @@ public:
             }
             else
             {
-                LambdaExpectSubRule((separator), break);
-                SetStmt(nullptr); // begin a new chain of statements
-                while(!scan.eof() && longstatement.parse(scan)) {}
+                LambdaExpectSubRule((separator_statements_and_separator), return false);
             }
 
             select_stmt->cases.emplace_back( std::move(cond), std::move(ctx.stm_result) );
@@ -2395,9 +2465,7 @@ public:
         }
         else
         {
-            LambdaExpectSubRule((separator), );
-            SetStmt(nullptr); // begin a new chain of statements
-            while(!scan.eof() && longstatement.parse(scan)) {}
+            LambdaExpectSubRule((separator_statements_and_separator), return false);
         }
 
         doloop_stmt->bodyp = std::move(ctx.stm_result);
@@ -2701,10 +2769,15 @@ public:
 public:
     QB_parser()
     {
+    #ifdef PARSER_DEBUG
         program.setname("program");
-        separator.setname("separator");
         type.setname("type");
+        expr.setname("expr");
+        anylabeltarget.setname("anylabeltarget");
+        step_coordinate.setname("step_coordinate");
+        plain_coordinate.setname("plain_coordinate");
         longstatement.setname("longstatement");
+        longblockstatement.setname("longblockstatement");
         shortstatement.setname("shortstatement");
         shortif.setname("shortif");
         casematch.setname("casematch");
@@ -2713,6 +2786,9 @@ public:
         var_target.setname("var_target");
         autofilenum.setname("autofilenum");
         func_param.setname("func_param");
+        colonchars_shortstatements_and_colonchar.setname("colonchars_shortstatements_and_colonchar");
+        separator_statements_and_separator.setname("separator_statements_and_separator");
+    #endif
     }
 
     bool parse(scanner_t& scanner) const

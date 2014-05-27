@@ -168,8 +168,17 @@ public:
     bool parse(ScannerT& scan) const
     {
         if(opt.parse(scan)) return true;
-        if(scan.eof()) yyerror("Expected: "+opt.what());
-        else yyerror("Expected: "+opt.what(), scan.GetLoc());
+        if(scan.eof())
+        {
+            yyerror("Expected: "+opt.what()+"; got end-of-file");
+        }
+        else
+        {
+            auto l = scan.pos();
+            auto t = scan.get();
+            scan.revert(l);
+            yyerror("Expected: "+opt.what()+"; got "+GetTokenName(t), scan.GetLoc());
+        }
         return false;
     }
 

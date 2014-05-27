@@ -1,3 +1,10 @@
+#ifndef bqtDprintfHH
+#define bqtDprintfHH
+
+#include "tristate"
+
+extern tristate AllowColors;
+
 enum dprintf_type
 {
     dp_rulecomego,
@@ -14,3 +21,6 @@ enum dprintf_type
 extern "C" {
 void dprintf(dprintf_type, const char*fmt,...) __attribute__((format(printf,2,3)));
 }
+
+
+#endif

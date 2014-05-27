@@ -5,6 +5,8 @@
 
 #include "dprintf.hh"
 
+tristate AllowColors = maybe;
+
 static const unsigned colors[] =
 {
     0115, // dp_rulecomego
@@ -69,7 +71,17 @@ void dprintf(dprintf_type type,const char*fmt,...)
 {
     static const bool terminal = isatty(2);
 
-    if(terminal)
+    /*
+        terminal AllowColors     colors actually allowed
+        false    false            no
+        false    maybe            no
+        false    true             yes
+        true     false            no
+        true     maybe            yes
+        true     true             yes
+    */
+
+    if(AllowColors.is_maybe() ? terminal : (bool)AllowColors)
     {
         unsigned color = colors[type];
 
@@ -88,6 +100,6 @@ void dprintf(dprintf_type type,const char*fmt,...)
     vfprintf(stderr, fmt, ap);
     va_end(ap);
 
-    if(terminal)
+    if(AllowColors.is_maybe() ? terminal : (bool)AllowColors)
         fprintf(stderr, "\33[0m");
 }

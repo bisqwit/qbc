@@ -11,6 +11,8 @@
 
 #include <iostream> // std::cout
 
+#include "dprintf.hh"
+
 static std::string argv0;
 
 static std::string FindQBC_RunningPath()
@@ -129,7 +131,8 @@ int main(int argc, char** argv)
                 "  -fevents, -fno-events       Enables/disables support for event checking\n"
                 "                              Default: enabled only if ON KEY/ON TIMER/ON PLAY\n"
                 "                                       are used\n"
-                "  -fcheck-subscripts          Check static array subscripts.\n"
+                "  -fdiagnostics-color=[never|always|auto] Colorize diagnostics\n"
+                "  -fcheck-subscripts          Check static array subscripts\n"
                 "  -flines, -fno-lines         Enable/disable #line lines in generated C++ code\n"
                 "  -fshared-qblib, -fno-static-qblib\n"
                 "                              Link qblib shared/dynamically rather than statically\n"
@@ -172,6 +175,9 @@ int main(int argc, char** argv)
         if(s == "-fstatic-qblib" || s == "-fno-shared-qblib") { shared_qblib = false; continue; }
         if(s == "-fcheck-subscripts")    { CheckStaticSubscripts = true; continue;  }
         if(s == "-fno-check-subscripts") { CheckStaticSubscripts = false; continue; }
+        if(s == "-fno-diagnostics-color" || s == "-fdiagnostics-color=never") AllowColors=false;
+        if(s == "-fdiagnostics-color"    || s == "-fdiagnostics-color=always") AllowColors=true;
+        if(s == "-fdiagnostics-color=auto") AllowColors=maybe;
 
         if(s=="-o" || s=="-I" || s=="-L" || s=="-x"
         || s=="-B" || s=="-F" || s=="-l"
