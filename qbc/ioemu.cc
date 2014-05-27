@@ -25,6 +25,8 @@ static bool DO_VGA_MODE13_EMULATION = true;
 static bool DO_ADLIB_EMULATION = true;
 static bool DO_BIOSMEM_EMULATION = true;
 
+int B_DefSeg = 0;
+
 class IOEmulator
 {
 public:
@@ -234,16 +236,9 @@ void B_StmtWAIT(int port, int andvalue, int xorvalue=0)
     }
 }
 
-static int DefSeg = 0;
-
-void B_StmtDEFSEG(int seg)
-{
-    DefSeg = seg;
-}
-
 int B_FuncPEEK(int addr)
 {
-    addr += DefSeg * 16;
+    addr += B_DefSeg * 16;
 
     { int res=0;
       if(VGA_Textmode_Emulator.DoPEEK(addr,res)) return res;
@@ -255,7 +250,7 @@ int B_FuncPEEK(int addr)
 
 void B_StmtPOKE(int addr, int value)
 {
-    addr += DefSeg * 16;
+    addr += B_DefSeg * 16;
 
     { if(VGA_Textmode_Emulator.DoPOKE(addr,value)) return;
       if(VGA_Mode13_Emulator.DoPOKE(addr,value)) return;

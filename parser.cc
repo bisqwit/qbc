@@ -268,8 +268,6 @@ namespace
                     continue;
                 }
 
-nonconstant_initial_dimensions = true;
-
                 long long int min = begin->get_i(), count = end->get_i() - min + 1;
                 if(count < 0) throw InvalidateAction("Invalid function call");
 
@@ -713,11 +711,11 @@ public:
                     got_stmt_labelref:
                         return (ParseLibCommand<stmt_labelref>)(*this, scan, tok, pattern);
 
-                    #define tokcase(s,p) case s: { pattern=p; goto got_stmt_libstmt; }
+                    #define tokcase(s,p,code) case s: { pattern=p; goto got_stmt_libstmt; }
 #include "libdata-stmt-stmt.inc"
                     #undef tokcase
 
-                    #define tokcase(s,p) case s: { pattern=p; goto got_stmt_labelref; }
+                    #define tokcase(s,p,code) case s: { pattern=p; goto got_stmt_labelref; }
 #include "libdata-stmt-label.inc"
                     #undef tokcase
 
@@ -928,14 +926,6 @@ public:
                         );
 
                     /* data commands */
-                    case READ:
-                        do {
-                            LambdaExpectSubRule((var_target), goto read_failure);
-                            SetStmt( stmtp(new stmt_read(lexloc, std::move(ctx.exp_result))) );
-                        read_failure:;
-                        } while(tk(COMMA).parse(scan));
-                        return true;
-
                     case DIM:
                     case REDIM:
                     case STATIC:
@@ -1761,6 +1751,7 @@ public:
                         throw InvalidateAction("Array not defined");
                     expr_var* v = new expr_var(lexloc, arrayname);
                     v->set_type(c.info->type);
+                    v->set_basetype(c.info->type);
                     v->setwholearray();
                     SetExpr( exprp(v) );
                     return true;
@@ -2161,7 +2152,7 @@ public:
                 got_expr_builtin_string:
                     return (ParseLibFunction<expr_builtin_string>)((*this), scan, tok, pattern);
 
-                #define tokcase(s,p) case s: Do(p)
+                #define tokcase(s,p,code) case s: Do(p)
                 #define Do(p) { pattern=p; goto got_expr_builtin_numeric; }
 
                      // numeric -> numeric functions
@@ -2694,6 +2685,7 @@ public:
             TypeP memtype = pivot_found->members->GetMember(mem_name);
             if(!memtype) throw InvalidateAction("No such member variable");
             mem.set_type(memtype);
+            mem.set_basetype(memtype);
 
             pivot_found = memtype;
             pivot_var   = &mem;

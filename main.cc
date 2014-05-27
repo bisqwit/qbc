@@ -96,6 +96,7 @@ int main(int argc, char** argv)
     for(const auto& s: FindIncludePaths()) gcc_options.push_back("-I" + s);
     for(const auto& s: FindLibraryPaths()) gcc_options.push_back("-L" + s);
     gcc_options.push_back("-Wno-missing-field-initializers");
+    gcc_options.push_back("-Wno-unused-function");
 
     for(const auto& s: args)
     {
@@ -129,6 +130,7 @@ int main(int argc, char** argv)
                 "                              Default: enabled only if ON KEY/ON TIMER/ON PLAY\n"
                 "                                       are used\n"
                 "  -fcheck-subscripts          Check static array subscripts.\n"
+                "  -flines, -fno-lines         Enable/disable #line lines in generated C++ code\n"
                 "  -fshared-qblib, -fno-static-qblib\n"
                 "                              Link qblib shared/dynamically rather than statically\n"
                 "  -fstatic-qblib, -fno-shared-qblib\n"
@@ -164,6 +166,8 @@ int main(int argc, char** argv)
         if(s == "-fno-erl")    { DoERLhandling = false; continue; }
         if(s == "-fevents")    { DoEventChecks = true; continue;  }
         if(s == "-fno-events") { DoEventChecks = false; continue; }
+        if(s == "-flines")     { MakeLineLines = true; continue;  }
+        if(s == "-fno-lines")  { MakeLineLines = false; continue; }
         if(s == "-fshared-qblib" || s == "-fno-static-qblib") { shared_qblib = true;  continue; }
         if(s == "-fstatic-qblib" || s == "-fno-shared-qblib") { shared_qblib = false; continue; }
         if(s == "-fcheck-subscripts")    { CheckStaticSubscripts = true; continue;  }

@@ -20,7 +20,7 @@ ARCHFILES=\
 	 parser_nonterminal.hh \
 	binding.cc binding.hh \
 	symtables.cc symtables.hh \
-	lexer.cc lexer.hh \
+	lexer.cc lexer.hh lexer.cc.re \
 	tokens.cc tokens.hh \
 	types.cc types.hh \
 	util.cc util.hh \
@@ -29,6 +29,7 @@ ARCHFILES=\
 	libdata-expr_string.inc \
 	libdata-stmt-label.inc \
 	libdata-stmt-stmt.inc \
+	libdata-common.inc \
 	\
 	expr.cc expr.hh \
 	compile.cc compile.hh \
@@ -37,54 +38,22 @@ ARCHFILES=\
 	dprintf.cc dprintf.hh \
 	tristate blocksetting \
 	\
-	qbc/mids.cc \
-	qbc/rights.cc \
-	qbc/lefts.cc \
-	qbc/ltrims.cc \
-	qbc/rtrims.cc \
-	qbc/lcases.cc \
-	qbc/ucases.cc \
-	qbc/asc_stmt.cc \
-	qbc/ascmid.cc \
-	qbc/instr.cc \
-	qbc/asc.cc \
-	qbc/strings.cc \
-	qbc/spaces.cc \
-	qbc/chrs.cc \
-	qbc/hexs.cc \
-	qbc/octs.cc \
-	qbc/bins.cc \
-	qbc/strs.cc \
-	qbc/varptr.cc \
-	qbc/lset.cc \
-	qbc/rset.cc \
-	qbc/qblib.hh qbc/qblib.cc \
-	qbc/read.cc qbc/read.hh \
+	qbc/qblib.hh \
 	qbc/error.cc qbc/error.hh \
 	qbc/exec.cc qbc/exec.hh \
 	qbc/ioemu.cc qbc/ioemu.hh \
 	qbc/gosub.cc qbc/gosub.hh \
 	qbc/gfx.cc qbc/gfx.hh qbc/gfx.tcc \
-	qbc/dynarray.hh \
-	qbc/magicarray.hh \
-	qbc/rand.cc qbc/rand.hh \
-	qbc/time.cc qbc/time.hh \
 	qbc/play.cc qbc/play.hh \
-	qbc/math.hh \
 	qbc/events.cc qbc/events.hh \
 	qbc/types.hh \
-	qbc/string.hh \
-	qbc/stream.cc qbc/stream.hh \
-	qbc/print.cc \
-	qbc/printusing.cc \
-	qbc/input.cc qbc/input.hh \
 	qbc/gfx_api.hh \
 	qbc/gfx_term.cc qbc/gfx_term.hh \
 	qbc/gfx_gfx.cc qbc/gfx_gfx.hh \
-	qbc/depfun.mak \
-	\
 	qbc/dbopl.cpp qbc/dbopl.h \
 	qbc/likely.hh qbc/bittypes.hh \
+	qbc/Blip_Buffer.cpp qbc/Blip_Buffer.h \
+	qbc/depfun.mak \
 	\
 	doc/Statements.txt \
 	doc/ToFigureOut.txt \
@@ -131,27 +100,6 @@ OBJS = \
 	dprintf.o types.o main.o util.o
 
 LIBOBJS = \
-	qbc/mids.o \
-	qbc/rights.o \
-	qbc/lefts.o \
-	qbc/ltrims.o \
-	qbc/rtrims.o \
-	qbc/lcases.o \
-	qbc/ucases.o \
-	qbc/asc_stmt.o \
-	qbc/ascmid.o \
-	qbc/instr.o \
-	qbc/asc.o \
-	qbc/strings.o \
-	qbc/spaces.o \
-	qbc/chrs.o \
-	qbc/hexs.o \
-	qbc/octs.o \
-	qbc/bins.o \
-	qbc/strs.o \
-	qbc/lset.o \
-	qbc/rset.o \
-	qbc/read.o \
 	qbc/error.o \
 	qbc/exec.o \
 	qbc/ioemu.o \
@@ -159,18 +107,10 @@ LIBOBJS = \
 	qbc/gfx_term.o \
 	qbc/gfx_gfx.o \
 	qbc/gosub.o \
-	qbc/input.o \
 	qbc/play.o \
-	qbc/print.o \
-	qbc/printusing.o \
-	qbc/qblib.o \
-	qbc/rand.o \
-	qbc/stream.o \
-	qbc/time.o \
 	qbc/dbopl.o \
 	qbc/Blip_Buffer.o \
-	qbc/events.o \
-	qbc/varptr.o
+	qbc/events.o
 
 qb: $(OBJS)
 	$(CXX) $(CPPDEBUG) -o $@ $^                   $(LDFLAGS) $(LDLIBS)

@@ -275,17 +275,6 @@ void stmt_labelref::ForEachSubExpr(const expr_visitor& func) const
     stmt::ForEachSubExpr(func);
 }
 
-void stmt_read::ForEachSubStmt(const std::function<void(const stmt*)>& func) const
-{
-    stmt::ForEachSubStmt(func);
-}
-void stmt_read::ForEachSubExpr(const expr_visitor& func) const
-{
-    func(&*target, true);
-    stmt::ForEachSubExpr(func);
-}
-
-
 void stmt_let::ForEachSubStmt(const std::function<void(const stmt*)>& func) const
 {
     stmt::ForEachSubStmt(func);

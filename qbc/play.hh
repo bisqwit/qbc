@@ -32,7 +32,6 @@ extern void B_StmtNOISE(int mode/*0..7*/, int volume/*0..15*/, int duration/*PIT
  *              3,7: pitch = playchannel[2].pitch
  */
 /* BEEP, SOUND and PLAY are mutually exclusive. NOISE can be layered over any. */
-static inline void B_StmtBEEP() { B_StmtSOUND(400, 6); }
 
 #define ON_PLAY_GOSUB(n,label)  do { PlayThreshold = (n); PlayHandler = &&label; } while(0)
 #define ON_PLAY_GOSUB_NOWHERE() PlayHandler = nullptr

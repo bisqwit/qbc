@@ -172,17 +172,6 @@ public:
     virtual void ForEachSubStmt(const std::function<void(const stmt*)>& func) const;
     virtual void ForEachSubExpr(const expr_visitor& func) const;
 };
-class stmt_read: public stmt
-{
-    exprp target;
-public:
-    stmt_read(const LexLocation& ll, exprp&& t) : stmt(ll), target(std::move(t)) { }
-public:
-    virtual std::string Compile() const;
-
-    virtual void ForEachSubStmt(const std::function<void(const stmt*)>& func) const;
-    virtual void ForEachSubExpr(const expr_visitor& func) const;
-};
 class stmt_let: public stmt
 {
     exprp target;

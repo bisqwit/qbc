@@ -86,6 +86,7 @@ static const char* const ErrorMessages[] =
 
     "Too many open files", // 78 (QBC)
     "Stack overflow", // 79 (QBC)
+    "STOP" // 80 (QBC)
 };
 
 void* B_ErrorHandler = nullptr;
@@ -110,8 +111,10 @@ void B_ERROR_Init2(const B_ErrorPacket_Full& err)
         fprintf(stderr, "%s (error %d) at %s:%d:%d\n",
             ErrorMessages[code-1], (int)B_ERR_VALUE,
             err.filename ? err.filename : "(unknown)", (int)B_ERL_VALUE, err.column);
+
         //B_StmtSYSTEM(code);
-        B_StmtSTOP();
+        B_LibDone();
+        std::abort();
     }
     B_ResumeRepeat = err.repeat;
     B_ResumeIgnore = err.ignore;
@@ -128,8 +131,10 @@ void B_ERROR_Init(const B_ErrorPacket_Brief& err)
         || !ErrorMessages[code-1]) code = 21; // Unprintable error
 
         fprintf(stderr, "%s (error %d)\n", ErrorMessages[code-1], (int)B_ERR_VALUE);
+
         //B_StmtSYSTEM(code);
-        B_StmtSTOP();
+        B_LibDone();
+        std::abort();
     }
     B_ResumeRepeat = err.repeat;
     B_ResumeIgnore = err.ignore;
@@ -196,4 +201,6 @@ void B_ERROR(int code)
 
     B_ErrorPacket_Brief err = {nullptr,nullptr};
     B_ERROR_Init(err);
+    // should not reach here!
+    std::abort();
 }

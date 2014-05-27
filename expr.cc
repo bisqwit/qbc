@@ -630,9 +630,21 @@ TypeP expr_builtin_numeric::GetType() const
         case SGN: return TypeByte;
         case POS: case CSRLIN: return TypeUint;
         case ASC: case INP: case PEEK: return TypeUbyte;
-        case LOC: case LOF: case LEN: return TypeLng;
+        case LOC: case LOF: return TypeLng;
         case VAL: return TypeDbl;
-        case INSTR: return TypeUlong;
+        case INSTR: case LEN: return TypeUlong;
+        case ABS:
+        {
+            // Same byte as input, except turned unsigned if possible
+            switch(params[0]->GetType()->Type)
+            {
+                case TypeType::Byte:    case TypeType::UnsignedByte:    return TypeUbyte;
+                case TypeType::Integer: case TypeType::UnsignedInteger: return TypeUint;
+                case TypeType::Long:    case TypeType::UnsignedLong:    return TypeUlong;
+                default: break;
+            }
+            break;
+        }
         default: break;
     }
     // Return TypeSng if none of the inputs to the function are TypeDbl.
@@ -1023,7 +1035,10 @@ bool expr_var::MayErr() const
                 break;
         }
     else
-        dprintf(dp_errors, "Internal error: MayErr called on a typeless element\n");
+    {
+        dprintf(dp_errors, "Internal error: MayErr called on a variable without base type, '%s' (type=%s)\n", name.c_str(),
+            type ? type->Dump().c_str() : "(null)");
+    }
 
     for(const auto& i: indexes)
         if(i->MayErr()) return true;

@@ -1,5 +1,6 @@
 #include <ostream>
 #include <sstream>
+#include <unordered_set>
 
 #include "assert.h"
 
@@ -32,6 +33,7 @@ tristate DoResumeHandling = maybe;
 tristate DoERLhandling    = true;
 tristate DoEventChecks    = maybe;
 bool CheckStaticSubscripts = false;
+bool MakeLineLines = true;
 
 std::vector<std::string> global_data;
 
@@ -43,6 +45,22 @@ static unsigned EventLabelCounter=0, IFlabelCounter=0;
 static unsigned ForStepTempCounter=0, ForEndTempCounter=0, SelectTempCounter=0;
 
 static std::vector<std::string> ScopeTemporaries;
+
+static std::vector<std::string> SystemCode;
+static std::unordered_set<std::string> SystemCodeSet;
+
+#include "libdata-common.inc"
+
+static void AddSystemCode(const std::string& s)
+{
+    if(SystemCodeSet.insert(s).second)
+        SystemCode.push_back(s);
+}
+static void AddSystemCode(const std::initializer_list<std::string>& codes)
+{
+    for(const auto& s: codes)
+        AddSystemCode(s);
+}
 
 static const std::pair<std::string, std::string>
     GetTypeBaseNames(const TypeInfo& type, const std::string& name)
@@ -149,6 +167,13 @@ static const std::string CompileStringConst
     return result;
 }
 
+const std::string LexLocation::make_cpp_line() const
+{
+    if(!MakeLineLines) return "";
+    return "#line " + std::to_string(line) + " " + CompileStringConst(filename, StrCompileConstOnly) + "\n";
+}
+
+
 enum VarDeclType { Init_Var, Param_Ref, Param_Copy, Param_Const, Type_Member, Clear_Var };
 
 static std::string CompileVarDeclaration
@@ -248,6 +273,8 @@ static std::string CompileVarDeclaration
         }
         case TypeInfo::DynamicArray:
         {
+            AddSystemCode(DYNARRAY_Common);
+
             if(decl_type == Clear_Var)
             {
                 // Could also use stmt_erase here, but this is simpler.
@@ -280,6 +307,9 @@ static std::string CompileVarDeclaration
         }
         case TypeInfo::ParamArray:
         {
+            AddSystemCode(DYNARRAY_Common);
+            AddSystemCode(MAGICARRAY_Common);
+
             if(decl_type == Param_Const) out << "const ";
             out << "BAS_MAGICARRAY<" << base.first << ">";
             if(decl_type == Param_Ref
@@ -388,8 +418,7 @@ static void ProcessScopeVars(
         if(ctx.param_index >= 0) continue;
         if(UtypesOnly && ctx.type->Type != TypeType::UserType) continue;
 
-        out << "#line " << std::to_string(ctx.defined_at.line)
-            << " " << CompileStringConst(ctx.defined_at.filename, StrCompileConstOnly) << "\n";
+        out << ctx.defined_at.make_cpp_line();
 
         if(ctx.is_static) out << "static ";
 
@@ -433,8 +462,7 @@ static void EmitClearVars(std::ostream& out, const Scope& scope)
 static void CompileSubFunc(std::ostream& out, const std::string& name, const SubRoutine& sub, bool decl_only)
 {
     LexLocation loc = decl_only ? sub.declared_at : sub.defined_at;
-    out << "#line " << std::to_string(loc.line)
-        << " " << CompileStringConst(loc.filename, StrCompileConstOnly) << "\n";
+    out << loc.make_cpp_line();
 
     out << "static ";
     if(sub.returntype)
@@ -493,8 +521,7 @@ static std::string CompileCode(const stmt* codep)
         j=i; ++j;
         codep = *i;
 
-        result += "#line " + std::to_string(codep->GetLoc().line)
-                + " " + CompileStringConst(codep->GetLoc().filename, StrCompileConstOnly) + "\n";
+        result += codep->GetLoc().make_cpp_line();
 
         ErrorHandlerCode errorframe;
         result += errorframe.GetBegin(codep->GetLoc(), codep->MayErr());
@@ -704,8 +731,7 @@ std::string stmt_doloop::Compile() const
     if(do_while)
     {
         // TODO: Get a #line statement for the post-condition line separately
-        out << "#line " << std::to_string(GetLoc().line)
-            << " " << CompileStringConst(GetLoc().filename, StrCompileConstOnly) << "\n";
+        out << GetLoc().make_cpp_line();
 
         out << "} while(" << CompileExpr(&*postcondition, exprdef_pure_condition) << ");";
     }
@@ -714,8 +740,7 @@ std::string stmt_doloop::Compile() const
         if(postcondition)
         {
             // TODO: Get a #line statement for the post-condition line separately
-            out << "#line " << std::to_string(GetLoc().line)
-                << " " << CompileStringConst(GetLoc().filename, StrCompileConstOnly) << "\n";
+            out << GetLoc().make_cpp_line();
 
             out << postcondition_error_handler.GetBegin(GetLoc(), postcondition->MayErr());
             out << "if(!(" << CompileExpr(&*postcondition, exprdef_pure_condition) << ")) break; ";
@@ -774,7 +799,7 @@ std::string stmt_for::Compile() const
         ErrorHandlerCode error_handler;
         out << error_handler.GetBegin(GetLoc(), var->MayErr() || begin->MayErr() || end->MayErr() || step->MayErr());
         out << "{ auto dl_end = " << CompileExpr(&*end) << "; auto dl_step = " << CompileExpr(&*step) << "; ";
-        out << "B_DummyLoop((dl_end-" << CompileExpr(&*begin) << ") / dl_step); ";
+        out << "SDL_Delay((dl_end-" << CompileExpr(&*begin) << ") / dl_step); ";
         // Still do an assignment to the iteration variable though.
         out << CompileExpr(&*var) << " = dl_end + dl_step; }";
         out << error_handler.GetEnd();
@@ -883,8 +908,7 @@ std::string stmt_for::Compile() const
 
     if(var_may_err)
     {
-        out << "#line " << std::to_string(GetLoc().line)
-            << " " << CompileStringConst(GetLoc().filename, StrCompileConstOnly) << "\n";
+        out << GetLoc().make_cpp_line();
 
         ErrorHandlerCode loop_end_errors;
         out << loop_end_errors.GetBegin(GetLoc(), var_may_err);
@@ -1207,10 +1231,14 @@ std::string stmt_print::Compile() const
 
     if(using_string)
     {
+        AddSystemCode(Func_USING_Common);
         out << "UsingFormatter "/* << UsingTempName*/ << '(';
         out << CompileExpr(&*using_string);
         out << ").DoParam(";
     }
+
+    AddSystemCode(Stream_Common);
+
     if(target)
     {
         out << "GET_STREAM_OUTPUT(" << CompileExpr(&*target) << ')';
@@ -1221,6 +1249,7 @@ std::string stmt_print::Compile() const
     }
     else
     {
+        AddSystemCode(Console_Common);
         out << "GET_STDOUT()";
     }
 
@@ -1296,6 +1325,8 @@ std::string stmt_input::Compile() const
     std::string InTempName   = "I_" + std::to_string(UsingCounter++);
     std::ostringstream out;
 
+    AddSystemCode(Stream_Common);
+
     out << "{ InputStreamBase& " << InTempName << " = ";
     if(source)
     {
@@ -1304,6 +1335,7 @@ std::string stmt_input::Compile() const
     }
     else
     {
+        AddSystemCode(Console_Common);
         out << "GET_STDIN()";
     }
     out << ";\n";
@@ -1377,6 +1409,16 @@ std::string stmt_input::Compile() const
 std::string stmt_labelref::Compile() const
 {
     std::ostringstream out;
+
+    #define tokcase(t, p, code) case t: AddSystemCode(code); break;
+    switch(token)
+    {
+#include "libdata-stmt-label.inc"
+        default:
+            dprintf(dp_errors, "Internal Error: Unknown stmt_labelref token: %s\n", GetTokenName(token).c_str());
+            assert(!"unknown stmt_labelref token");
+    }
+    #undef tokcase
 
     expr_label* e = 0;
     std::string lab;
@@ -1488,6 +1530,80 @@ std::string stmt_label::Compile() const
 
 std::string stmt_fileopen::Compile() const
 {
+    AddSystemCode(Stream_Common);
+    AddSystemCode(R"(
+}
+#include <unistd.h>   // open,close
+#include <fcntl.h>    // O_RDONLY
+#include <sys/file.h> // flock
+namespace
+{
+    void B_OPEN(const char* filename, BAS_INT filenumber,  unsigned mode_bitmask, BAS_LNG reclen=0)
+    {
+        if(fdmap.find(filenumber) != fdmap.end()) B_ERROR(55); // file already open
+        if(reclen < 0) B_ERROR(63); // bad record length
+
+        unsigned mode    = mode_bitmask >> 4;
+
+        if(mode < 1 || mode > 4 || (mode_bitmask&3) == 0) B_ERROR(54); // bad file mode
+
+        bool access_read  = mode_bitmask&1;
+        bool access_write = mode_bitmask&2;
+        bool lock_read    = mode_bitmask&4;
+        bool lock_write   = mode_bitmask&8;
+
+        // modes:   
+        //   1=RANDOM
+        //   2=INPUT and OUTPUT
+        //   3=BINARY
+        //   4=APPEND
+
+        bool create   = access_write;
+        bool truncate = access_write && !access_read && mode!=4;
+        bool append   = access_write && mode==4;
+
+        unsigned open_flags = access_read ? access_write ? O_RDWR : O_RDONLY : O_WRONLY;
+        if(create)    open_flags |= O_CREAT;
+        if(truncate)  open_flags |= O_TRUNC;
+        if(append)    open_flags |= O_APPEND;
+
+        if(reclen == 0) reclen = mode==2 ? 512 : 128;
+        if(mode == 3) reclen = 1; // For BINARY files, ignore the record length
+
+        int fd = open(filename, open_flags, 0644);
+        if(fd < 0) B_ERROR_Errno();
+
+        int lock_status = flock(fd, (lock_write || lock_read) ? LOCK_EX : LOCK_SH);
+        if((lock_read || lock_write) && lock_status < 0)
+        {
+            close(fd);
+            B_ERROR_Errno();
+        }
+        if(fd >= 0)
+        {
+            fdmap.emplace(filenumber, std::make_shared<FileDescriptor>(fd,reclen, access_read,access_write));
+        }
+    }
+
+    void B_OPEN(const std::string& filename,BAS_INT filenumber,  unsigned mode_bitmask, BAS_LNG reclen=0)
+    {
+        B_OPEN(filename.c_str(), filenumber, mode_bitmask, reclen);
+    }
+
+    void B_OPEN(const std::string& filename,BAS_INT filenumber, const std::string& mode, unsigned bitmask, BAS_LNG reclen=0)
+    {
+        if(mode.size() == 1)
+            switch(mode[0])
+            {
+                case 'O': B_OPEN(filename,filenumber, (2 << 4) + (bitmask|2), reclen); return;
+                case 'I': B_OPEN(filename,filenumber, (2 << 4) + (bitmask|1), reclen); return;
+                case 'R': B_OPEN(filename,filenumber, (1 << 4) + (bitmask|3), reclen); return;
+                case 'B': B_OPEN(filename,filenumber, (3 << 4) + (bitmask|3), reclen); return;
+                case 'A': B_OPEN(filename,filenumber, (4 << 4) + (bitmask|2), reclen); return;
+            }
+        B_ERROR(54); // bad file mode
+    }
+)");
     // B_OPEN(filename,filenumber, mode,     bitmask)
     // B_OPEN(filename,filenumber, mode,     bitmask, reclen)
     // B_OPEN(filename,filenumber, mode_str, bitmask)
@@ -1562,10 +1678,6 @@ std::string stmt_subcall::Compile() const
 
     result += ';';
     return result;
-}
-std::string stmt_read::Compile() const
-{
-    return "B_READ<DATA_COUNT,DATA_TABLE," + GetTypeBaseNames(*target->GetType(), "").first + ">(" + CompileExpr(&*target) + ");\n";
 }
 
 std::string stmt_redim::Compile() const
@@ -1872,8 +1984,8 @@ static std::vector<SubRoutine::ParamSpec>
 std::string stmt_lib_stmt::Compile() const
 {
     const char* funcname = 0;
-    #define tokcase(t, p) \
-        case t: funcname = "B_Stmt"#t; goto DoParams;
+    #define tokcase(t, p, code) \
+        case t: funcname = "B_Stmt"#t; AddSystemCode(code); goto DoParams;
     switch(token)
     {
 /* #include "libdata-stmt-label.inc" - handled separately */
@@ -2229,15 +2341,14 @@ std::string expr_userfun::Compile(ExprCompileDefs defs, bool is_statement) const
 std::string expr_builtin_function::Compile(ExprCompileDefs defs) const
 {
     std::string result;
-    if(lexloc.line)
+    if(lexloc.line && MakeLineLines)
     {
-        result += "\n#line " + std::to_string(lexloc.line)
-                + " " + CompileStringConst(lexloc.filename, StrCompileConstOnly) + "\n";
+        result += "\n" + lexloc.make_cpp_line();
     }
 
     const char* funcname = 0;
-    #define tokcase(t, p) \
-        case t: funcname = "B_Func"#t; goto DoParams;
+    #define tokcase(t, p, code) \
+        case t: funcname = "B_Func"#t; AddSystemCode(code); goto DoParams;
     switch(token)
     {
         case SIN: funcname = "std::sin"; goto DoParams;
@@ -2253,7 +2364,11 @@ std::string expr_builtin_function::Compile(ExprCompileDefs defs) const
         case qbcACOSH: funcname = "std::acosh"; goto DoParams;
         case qbcATANH: funcname = "std::atanh"; goto DoParams;
         case qbcATAN2: funcname = "std::atan2"; goto DoParams;
-        case ABS: funcname = "std::fabs"; goto DoParams;
+        case ABS:
+            if(params[0]->GetType()->is_integer())
+                return GetTypeBaseNames(GetType()->Type,"").first + "(std::labs(" + CompileExpr(&*params[0]) + "))";
+                funcname = "std::fabs";
+            goto DoParams;
         case LOG: funcname = "std::log"; goto DoParams;
         case EXP: funcname = "std::exp"; goto DoParams;
         case SQR: funcname = "std::sqrt"; goto DoParams;
@@ -2281,6 +2396,11 @@ DoParams:
 
     switch(token)
     {
+        case LEN:
+            if(params[0]->GetType()->is_string())
+                return "BAS_ULONG((" + CompileExpr(&*params[0]) + ").size())";
+            return "BAS_ULONG(sizeof(" + CompileExpr(&*params[0]) + "))";
+
         case SPACE_S:
             if(p0n && p0n->get_i() >= 1)
                 { return "std::string(" + std::to_string(p0n->get_i()) + ", ' ')"; }
@@ -2300,6 +2420,14 @@ DoParams:
                 const expr_number* p3n = dynamic_cast<const expr_number*>(GetParam(2).get());
                 if(p3n && p3n->get_i() == 1)
                 {
+                    AddSystemCode(R"(
+BAS_INT B_ASC_MID(const std::string& s, int offset)
+{
+    std::size_t p = offset-1; // produces unsigned
+    if(unlikely(p >= s.size())) B_ERROR(5); // illegal function call
+    return (unsigned char) s [ p ];
+}
+)");
                     // Change this function into an ASCMID.
                     std::vector<exprp> plist;
                     // temporary sharing of unique_ptr
@@ -2394,6 +2522,15 @@ std::string expr_lubound::Compile(ExprCompileDefs defs) const
                 else if(min>=0 && max<=65535) typestr="BAS_UINT";
                 else typestr = (min<0) ? "BAS_LNG" : "BAS_ULONG";
 
+                AddSystemCode(R"(
+    template<typename IntType>
+    static inline IntType B_StaticBoundFunction(int which_index, const std::initializer_list<IntType>& bounds)
+    {
+        std::size_t i = which_index-1; // unsigned result
+        if(unlikely(i >= bounds.size())) B_ERROR(9); // subscript out of range
+        return bounds.begin()[i];
+    }
+)");
                 out << "B_StaticBoundFunction<" << typestr
                     << ">(" << CompileExpr(&*num_index, exprdef_cast_to_int)
                     << ", {";
@@ -2469,6 +2606,14 @@ std::string expr_var::Compile(ExprCompileDefs defs) const
                 if(basetype->dimensions[a].first != 0) out << '(';
                 if(CheckStaticSubscripts)
                 {
+                    AddSystemCode(R"(
+    template<long begin, std::size_t size, typename T>
+    static inline T B_StaticBoundCheck(T value)
+    {
+        if(unlikely(std::size_t(value-begin) >= size)) B_ERROR(9); // subscript out of range
+        return value;
+    }
+)");
                     out << "B_StaticBoundCheck<" << basetype->dimensions[a].first
                         << ", " << basetype->dimensions[a].second
                         << ">(";
@@ -2633,16 +2778,133 @@ void Compile(
 
     VerifyProgramOptions(main_codep);
 
+    std::ostringstream mout;
+
+    CompileTypeDefs(mout, scope);
+
+    mout << "/* These are global */\n";
+    CompileVars(mout, scope, true); // shared only
+
+    mout << "/* These are local to this module */\n";
+    mout << "template<bool insub>\n";
+    mout << "static void B_StmtCLEAR(int=-1, int=-1, int=-1);\n";
+    CompileSubDeclarations(mout, scope);
+
+  {
+    std::ostringstream main_code;
+    main_code << "int main(int argc, char**argv)\n";
+    main_code << "{\n";
+    main_code << "for(int a=1; a<argc; ++a) { if(a>1) B_CmdLine += ' '; B_CmdLine += argv[a]; }\n";
+    main_code << "B_LibInit();\n";
+    main_code << "B_ERR_FRAME_MAIN_BEGIN();\n";
+    main_code << CompileCode(main_codep);
+
+    main_code << "return 0;\n";
+
+    main_code << "B_ERR_FRAME_MAIN_END();\n";
+    main_code << "}\n";
+
+    mout << "namespace {\n";
+    mout << "/* These are local to main() */\n";
+    CompileVars(mout, scope, false); // local only
+    mout << "}\n";
+
+    mout << main_code.str();
+  }
+
+    /* Compile subs */
+    for(const auto& s: scope.subroutines)
+    {
+        mout << "\n\n";
+
+        mout << "/* BODY OF SUB " << s.first << " */\n" << std::flush;
+
+        const SubRoutine& sub = s.second;
+
+        if(!sub.sub_scope)
+        {
+            dprintf(dp_warnings, "Warning: SUB %s was declared, but never defined\n", s.first.c_str());
+            continue;
+        }
+
+        Scope& subscope = *sub.sub_scope;
+
+        SetCurrentScope(&subscope);
+
+        VerifyLabels(subscope);
+
+        CompileSubFunc(mout, s.first, sub, false);
+        mout << "{\n";
+
+        bool needs_sub_exit_label = false;
+        std::function<void(const stmt*)> scan_stmt = [&](const stmt* s) {
+            if(!s) return;
+            if(auto l = dynamic_cast<const stmt_labelref*>(s))
+                if(l->token == EXITSUB
+                || l->token == EXITFUNCTION
+                || l->token == EXITDEF)
+                    { needs_sub_exit_label = true; }
+            s->ForEachSubStmt(scan_stmt);
+        };
+        scan_stmt(&*sub.code);
+
+        mout << "B_ERR_FRAME_SUB_BEGIN();\n";
+
+        if(sub.returntype)
+        {
+            FunctionReturnVarName = CompileVarDeclaration(mout, "FunctionReturn", sub.returntype);
+            mout << ";\n";
+        }
+
+        std::string sub_code = CompileCode(sub.code.get());
+
+        CompileVars(mout, subscope, false); // local only
+
+        mout << sub_code;
+
+        if(needs_sub_exit_label)
+            mout << ' ' << "subfunc_exit:; \n";
+
+        if(sub.returntype)
+            mout << "    return " << FunctionReturnVarName << ";\n";
+        else
+            mout << "    return;\n";
+
+        mout << "B_ERR_FRAME_SUB_END();\n";
+
+        mout << "}\n";
+    }
+
+    mout << "\n\n";
+
+
+    /* FILE HEADER */
     if(!DoResumeHandling.is_true())
         out << "#define B_NO_ERROR_HANDLING 1\n";
 
-    out << "#include <qblib.hh>\n"
-           "#include <unordered_map>\n";
+    out << R"(
+#include <qblib.hh>
+#include <unordered_map>
+#include <ctime>
+#include <cmath>
+
+namespace
+{
+    std::string B_CmdLine;
+    std::size_t   B_DataPtr = 0;
+)";
+
+    for(const auto& s: SystemCode)
+        if(s.find("B_RandomSeed") != s.npos)
+        {
+            out << "    unsigned long B_RandomSeed = 0x00050000;\n";
+            break;
+        }
 
     if(!global_data.empty())
     {
         out << "static constexpr std::size_t DATA_COUNT = " << global_data.size() << ";\n";
-        out << "extern const char* const DATA_TABLE[DATA_COUNT] = { // Note: Using \"extern\" here to work around bug in GCC-4.9\n";
+        out << "const char* const DATA_TABLE[DATA_COUNT] = {\n";
         unsigned line_length = 0;
         for(std::size_t a=0; a<global_data.size(); ++a)
         {
@@ -2660,107 +2922,21 @@ void Compile(
         out << "};\n";
     }
 
-    CompileTypeDefs(out, scope);
-
-    out << "/* These are global */\n";
-    CompileVars(out, scope, true); // shared only
-
-    out << "/* These are local to this module */\n";
-    out << "template<bool insub>\n";
-    out << "static void B_StmtCLEAR(int=-1, int=-1, int=-1);\n";
-    CompileSubDeclarations(out, scope);
-
-  {
-    std::ostringstream main_code;
-    main_code << "int main(int argc, char**argv)\n";
-    main_code << "{\n";
-    main_code << "B_LibInit(argc, argv);\n";
-    main_code << "B_ERR_FRAME_MAIN_BEGIN();\n";
-    main_code << CompileCode(main_codep);
-
-    main_code << "return 0;\n";
-
-    main_code << "B_ERR_FRAME_MAIN_END();\n";
-    main_code << "}\n";
-
-    out << "namespace {\n";
-    out << "/* These are local to main() */\n";
-    CompileVars(out, scope, false); // local only
+    for(const auto& s: SystemCode) out << s << std::endl;
     out << "}\n";
 
-    out << main_code.str();
-  }
+    out << mout.str();
 
-    /* Compile subs */
-    for(const auto& s: scope.subroutines)
-    {
-        out << "\n\n";
-
-        out << "/* BODY OF SUB " << s.first << " */\n" << std::flush;
-
-        const SubRoutine& sub = s.second;
-
-        if(!sub.sub_scope)
+    /* Create a B_StmtCLEAR function, if needed */
+    for(const auto& s: SystemCode)
+        if(s.find("void B_CLEAR") != s.npos)
         {
-            dprintf(dp_warnings, "Warning: SUB %s was declared, but never defined\n", s.first.c_str());
-            continue;
+            SetCurrentScope(GetRootScope());
+            out << "template<bool insub>\n";
+            out << "static void B_StmtCLEAR(int ds, int x, int ss)\n{\n";
+            EmitClearVars(out, scope);
+            out << "B_CLEAR(ds,x,ss, insub);\n";
+            out << "}\n";
+            break;
         }
-
-        Scope& subscope = *sub.sub_scope;
-
-        SetCurrentScope(&subscope);
-
-        VerifyLabels(subscope);
-
-        CompileSubFunc(out, s.first, sub, false);
-        out << "{\n";
-
-        bool needs_sub_exit_label = false;
-        std::function<void(const stmt*)> scan_stmt = [&](const stmt* s) {
-            if(!s) return;
-            if(auto l = dynamic_cast<const stmt_labelref*>(s))
-                if(l->token == EXITSUB
-                || l->token == EXITFUNCTION
-                || l->token == EXITDEF)
-                    { needs_sub_exit_label = true; }
-            s->ForEachSubStmt(scan_stmt);
-        };
-        scan_stmt(&*sub.code);
-
-        out << "B_ERR_FRAME_SUB_BEGIN();\n";
-
-        if(sub.returntype)
-        {
-            FunctionReturnVarName = CompileVarDeclaration(out, "FunctionReturn", sub.returntype);
-            out << ";\n";
-        }
-
-        std::string sub_code = CompileCode(sub.code.get());
-
-        CompileVars(out, subscope, false); // local only
-
-        out << sub_code;
-
-        if(needs_sub_exit_label)
-            out << ' ' << "subfunc_exit:; \n";
-
-        if(sub.returntype)
-            out << "    return " << FunctionReturnVarName << ";\n";
-        else
-            out << "    return;\n";
-
-        out << "B_ERR_FRAME_SUB_END();\n";
-
-        out << "}\n";
-    }
-
-    out << "\n\n";
-
-    /* Create a B_StmtCLEAR function */
-    SetCurrentScope(GetRootScope());
-    out << "template<bool insub>\n";
-    out << "static void B_StmtCLEAR(int ds, int x, int ss)\n{\n";
-    EmitClearVars(out, scope);
-    out << "B_CLEAR(ds,x,ss, insub);\n";
-    out << "}\n";
 }

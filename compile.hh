@@ -19,6 +19,7 @@ extern tristate DoERLhandling;
 extern tristate DoEventChecks;
 
 extern bool CheckStaticSubscripts;
+extern bool MakeLineLines;
 
 extern std::vector<std::string> global_data;
 

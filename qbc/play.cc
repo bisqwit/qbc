@@ -19,7 +19,6 @@
 #include "play.hh"
 #include "error.hh"
 #include "exec.hh"
-#include "stream.hh"
 #include "events.hh"
 
 #include "Blip_Buffer.h"
@@ -37,7 +36,7 @@ static std::map<BAS_LNG, std::size_t> RawHandles;
 namespace
 {
     static const unsigned PreferredFrequency = 44100;
-    static const unsigned PreferredChunkSize = 512;
+    static const unsigned PreferredChunkSize = 2048;
 
     static void AudioCallback(void* udata, Uint8* stream, int len);
 

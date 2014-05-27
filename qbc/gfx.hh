@@ -3,8 +3,6 @@
 
 #include <cstddef> // for size_t
 
-#include "string.hh"
-
 /* Text */
 
 void B_StmtVIEWPRINT(int from=-1, int to=-1);

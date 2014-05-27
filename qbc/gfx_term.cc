@@ -8,9 +8,7 @@
 
 #include "gfx.hh"
 #include "gfx_term.hh"
-#include "bstringfun.hh"
 #include "error.hh"
-#include "time.hh"
 
 static TerminalScreen* term = 0;
 
@@ -440,8 +438,8 @@ void TerminalScreen::ScreenPOKE(int x,int y, int colorflag, int value)
 
 const std::string B_FuncINKEY_S(bool wait)
 {
-    static double last_timer = 0;
-    double time = B_FuncTIMER();
+    //static double last_timer = 0;
+    B_RerenderTextScreen();
     int wait_length = 0; // deciseconds
     /*if(time == last_timer)
         wait_length = 1;
@@ -488,7 +486,7 @@ const std::string B_FuncINKEY_S(bool wait)
         */
         default: if(key >= 256) key = '?';
     }
-    return B_FuncCHR_S(key);
+    return std::string(1, char(key));
 }
 
 void B_StmtSLEEP(double duration)

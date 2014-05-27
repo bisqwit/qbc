@@ -13,6 +13,7 @@ struct LexLocation
 
 public:
     const std::string stringify() const;
+    const std::string make_cpp_line() const; // in compile.cc
 };
 
 void yyStartFile(FILE *fp, const char *name);
