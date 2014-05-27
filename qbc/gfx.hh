@@ -32,7 +32,7 @@ void GFX_Done();
 
 /* Misc */
 
-const BAS_STR B_FuncINKEY_S(bool wait = false); // in gfx_term.cc
+const std::string B_FuncINKEY_S(bool wait = false); // in gfx_term.cc
 void B_StmtSLEEP(double duration = -1.0); // in gfx_term.cc
 void B_StmtSCREEN(int mode,int color=-1,int apage=-1,int vpage=-1);
 
@@ -57,7 +57,7 @@ int B_FuncPOINT(double x,double y);
 int B_FuncPOINT(int whattoreport);
 
 void B_StmtPAINT(bool step, double x,double y, int paint=-1,         int border=-1);
-void B_StmtPAINT(bool step, double x,double y, const BAS_STR& paint, int border=-1, const BAS_STR& background = "");
+void B_StmtPAINT(bool step, double x,double y, const std::string& paint, int border=-1, const std::string& background = "");
 
 template<typename Data>
 void B_StmtPALETTE_USING(Data& data);
@@ -69,7 +69,7 @@ template<typename Data>
 void B_StmtGET(bool step1, double x1,double y1,
                bool step2, double x2,double y2, Data& data);
 
-void B_StmtDRAW(const BAS_STR& commands);
+void B_StmtDRAW(const std::string& commands);
 
 void B_StmtWINDOW(bool screen, double x1,double y1, double x2,double y2);
 void B_StmtWINDOW();

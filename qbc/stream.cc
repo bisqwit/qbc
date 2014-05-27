@@ -66,7 +66,7 @@ public:
         else if(reclen) { buffer.resize(reclen); std::setvbuf(fp, &buffer[0], _IOFBF, reclen); }
     }
 
-    virtual void ReadLine(BAS_STR& target)
+    virtual void ReadLine(std::string& target)
     {
         target = "";
         for(;;)
@@ -94,9 +94,9 @@ public:
         return !FinishInput();
     }
 
-    virtual BAS_STR Input_N(size_t n)
+    virtual std::string Input_N(size_t n)
     {
-        BAS_STR buf(n, '\0');
+        std::string buf(n, '\0');
         size_t res = fread(&buf[0], 1, n, fp);
         if(res == 0)
         {
@@ -125,7 +125,7 @@ public:
 /* Console I/O */
 class QbConsoleStream: public PrintStreamBase, public InputImplement
 {
-    BAS_STR InputLineBuffer;
+    std::string InputLineBuffer;
     unsigned InputLineBufferPos;
 public:
     QbConsoleStream() : PrintStreamBase(), InputImplement() { }
@@ -147,7 +147,7 @@ public:
         GFX_OutS( (const char*) buf, n);
     }
 
-    virtual void ReadLine(BAS_STR& target)
+    virtual void ReadLine(std::string& target)
     {
         target = "";
         std::size_t strpos = 0;
@@ -155,7 +155,7 @@ public:
         bool insertmode = true;
         for(;;)
         {
-            BAS_STR inkey = B_FuncINKEY_S(true);
+            std::string inkey = B_FuncINKEY_S(true);
             if(inkey == "\n" || inkey == "\r") break;
             if(inkey[0] == '\0')
                 switch(inkey[1])
@@ -233,11 +233,11 @@ public:
         return !FinishInput();
     }
 
-    virtual BAS_STR Input_N(size_t n)
+    virtual std::string Input_N(size_t n)
     {
         // No echoing
         // FIXME: Don't take control chars.
-        BAS_STR res;
+        std::string res;
         for(; n > 0; --n) res += B_FuncINKEY_S(true);
         return res;
     }
@@ -368,7 +368,7 @@ void B_StmtCLOSE(BAS_INT filenumber)
     fdmap.erase(i);
 }
 
-void B_OPEN(const BAS_STR& filename,BAS_INT filenumber,  unsigned mode_bitmask, BAS_LNG reclen)
+void B_OPEN(const std::string& filename,BAS_INT filenumber,  unsigned mode_bitmask, BAS_LNG reclen)
 {
     B_OPEN(filename.c_str(), filenumber, mode_bitmask, reclen);
 }
@@ -420,7 +420,7 @@ void B_OPEN(const char* filename, BAS_INT filenumber,  unsigned mode_bitmask, BA
     }
 }
 
-void B_OPEN(const BAS_STR& filename,BAS_INT filenumber, const BAS_STR& mode, unsigned bitmask, BAS_LNG reclen)
+void B_OPEN(const std::string& filename,BAS_INT filenumber, const std::string& mode, unsigned bitmask, BAS_LNG reclen)
 {
     if(mode.size() == 1)
         switch(mode[0])

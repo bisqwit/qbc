@@ -74,7 +74,7 @@ NOTES:
 
 */
 
-UsingFormatter::UsingFormatter(const BAS_STR& f): format(), pos(0)
+UsingFormatter::UsingFormatter(const std::string& f): format(), pos(0)
 {
     CreateFormat(f);
 }
@@ -270,7 +270,7 @@ PrintStreamBase& UsingFormatter::Do1param(PrintStreamBase& out, const std::strin
     return out;
 }
 
-void UsingFormatter::CreateFormat(const BAS_STR& f)
+void UsingFormatter::CreateFormat(const std::string& f)
 {
     if(false)
     {

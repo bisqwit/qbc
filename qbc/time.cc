@@ -32,7 +32,7 @@ BAS_SGN B_FuncTIMER()
     return floor(result / precision) * precision;
 }
 
-BAS_STR B_FuncDATE_S()
+std::string B_FuncDATE_S()
 {
     // mm-dd-yyyy
     time_t t = time(0);
@@ -42,7 +42,7 @@ BAS_STR B_FuncDATE_S()
     return Buf;
 }
 
-BAS_STR B_FuncTIME_S()
+std::string B_FuncTIME_S()
 {
     // hh:mm:ss
     time_t t = time(0);
@@ -87,13 +87,13 @@ static void TrySetTime(const std::string& str)
     if(e == -1) B_ERROR_Errno();
 }
 
-void B_StmtTIME_S(const BAS_STR& t)
+void B_StmtTIME_S(const std::string& t)
 {
     // accepted formats: hh, hh:mm, hh:mm:ss
     TrySetTime(B_FuncDATE_S() + " " + t);
 }
 
-void B_StmtDATE_S(const BAS_STR& d)
+void B_StmtDATE_S(const std::string& d)
 {
     // accepted formats:  mm-dd-yy, mm-dd-yyyy, mm/dd/yy, mm/dd/yyyy
     TrySetTime(d + " " + B_FuncTIME_S());

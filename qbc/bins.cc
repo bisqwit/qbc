@@ -1,13 +1,13 @@
 #include "types.hh"
 #include "error.hh"
 
-const BAS_STR B_FuncqbcBIN_S(BAS_LNG  i)
+const std::string B_FuncqbcBIN_S(BAS_LNG  i)
 {
     if(i < 0) return "-" + B_FuncqbcBIN_S( BAS_ULONG(-i) );
     return B_FuncqbcBIN_S( BAS_ULONG(i) );
 }
 
-const BAS_STR B_FuncqbcBIN_S(BAS_ULONG i)
+const std::string B_FuncqbcBIN_S(BAS_ULONG i)
 {
     std::string result;
     do {

@@ -6,9 +6,9 @@
 extern void* PlayHandler;
 extern int   PlayThreshold;
 
-extern void B_StmtPLAY(const BAS_STR& pattern);
-extern void B_StmtPLAY(const BAS_STR& pattern, const BAS_STR& p2);
-extern void B_StmtPLAY(const BAS_STR& pattern, const BAS_STR& p2, const BAS_STR& p3);
+extern void B_StmtPLAY(const std::string& pattern);
+extern void B_StmtPLAY(const std::string& pattern, const std::string& p2);
+extern void B_StmtPLAY(const std::string& pattern, const std::string& p2, const std::string& p3);
 
 extern void B_StmtPLAY(int mode);
 

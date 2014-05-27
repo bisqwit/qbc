@@ -10,7 +10,7 @@ public:
     virtual void InputTo(BAS_SGN& target);
     virtual void InputTo(BAS_DBL& target);
     virtual void InputTo(BAS_LNG& target);
-    virtual void InputTo(BAS_STR& target);
+    virtual void InputTo(std::string& target);
 
 protected:
     virtual int InputChar() = 0;

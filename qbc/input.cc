@@ -25,7 +25,7 @@ void InputImplement::InputTo(BAS_LNG& target)
     || l > 2147483647.0) GotOverflow();
 }
 
-void InputImplement::InputTo(BAS_STR& target)
+void InputImplement::InputTo(std::string& target)
 {
     // anything until comma or eol or eof
     // ignore spaces at beginning and end

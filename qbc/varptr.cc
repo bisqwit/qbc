@@ -3,9 +3,9 @@
 #include "likely.hh"
 #include "exec.hh"
 
-const BAS_STR B_FuncVARPTR_S(int typetag, unsigned long offs)
+const std::string B_FuncVARPTR_S(int typetag, unsigned long offs)
 {
-    BAS_STR result(1, (char)typetag);
+    std::string result(1, (char)typetag);
     for(unsigned n=0; n<sizeof(offs); ++n)
     {
         result += (char)( (offs >> (n*8)) & 0xFF );
@@ -38,7 +38,7 @@ long double VARPTR_ReadNum(const char* s)
     return 0;
 }
 
-const BAS_STR& VARPTR_ReadStr(const char* s)
+const std::string& VARPTR_ReadStr(const char* s)
 {
     unsigned long offs = 0;
     for(unsigned n=0; n<sizeof(offs); ++n)
@@ -50,5 +50,5 @@ const BAS_STR& VARPTR_ReadStr(const char* s)
         case VARPTR_TAG_STR: break;
         default: B_ERROR(5);
     }
-    return *reinterpret_cast<const BAS_STR*>(offs);
+    return *reinterpret_cast<const std::string*>(offs);
 }

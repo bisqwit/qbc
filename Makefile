@@ -59,7 +59,7 @@ ARCHFILES=\
 	qbc/lset.cc \
 	qbc/rset.cc \
 	qbc/qblib.hh qbc/qblib.cc \
-	qbc/data.cc qbc/data.hh \
+	qbc/read.cc qbc/read.hh \
 	qbc/error.cc qbc/error.hh \
 	qbc/exec.cc qbc/exec.hh \
 	qbc/ioemu.cc qbc/ioemu.hh \
@@ -151,7 +151,7 @@ LIBOBJS = \
 	qbc/strs.o \
 	qbc/lset.o \
 	qbc/rset.o \
-	qbc/data.o \
+	qbc/read.o \
 	qbc/error.o \
 	qbc/exec.o \
 	qbc/ioemu.o \

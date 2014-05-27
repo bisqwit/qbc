@@ -1,5 +1,13 @@
      // numeric -> string functions
-tokcase(CHR_S,        "(N)");
+tokcase(CHR_S,        "(N)")
+/*
+				"const std::string B_FuncCHR_S(long n) __attribute__((regparm(2)))",
+				"const std::string B_FuncCHR_S(long n)\n"
+				"{\n"
+				"    if(unlikely(n < 0 || n > 255)) B_ERROR(5); // illegal function call"
+				"    return std::string( std::size_t(1), char(n) );\n"
+				"}\n")
+*/
 tokcase(HEX_S,        "(N)");
 tokcase(MKD_S,        "(N)");
 tokcase(MKI_S,        "(N)");

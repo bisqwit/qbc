@@ -58,11 +58,11 @@ static const std::pair<std::string, std::string>
             if(type.fixlength)
             {
                 // FIXME: Unsupported for now
-                return std::make_pair("BAS_STR", CPP_STRING_NAME(name));
+                return std::make_pair("std::string", CPP_STRING_NAME(name));
             }
             else
             {
-                return std::make_pair("BAS_STR", CPP_STRING_NAME(name));
+                return std::make_pair("std::string", CPP_STRING_NAME(name));
             }
         }
         case TypeType::UserType:
@@ -2096,7 +2096,7 @@ std::string expr_binary::Compile(ExprCompileDefs defs) const
         }
         if(eq != -1)
         {
-            /* Compile into BAS_STR::compare() */
+            /* Compile into std::string::compare() */
 
             out << fucast << funame << "(";
 

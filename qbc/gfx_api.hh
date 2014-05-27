@@ -308,7 +308,7 @@ public:
              P a,b = paint at current spot, filling with a, stopping when b.
 
           Substring
-             X offs = where offs is VARPTR$(BAS_STR object),
+             X offs = where offs is VARPTR$(std::string object),
                       executes another string.
                       Note: This may cause recursion. QBasic
                       issues an "Out of stack space" error
@@ -455,7 +455,7 @@ public:
                 case 'X':
                 {
                     if(a + VARPTR_LENGTH > commands.size()) B_ERROR(5);
-                    const BAS_STR& subcommand = VARPTR_ReadStr(commands.c_str()+a);
+                    const std::string& subcommand = VARPTR_ReadStr(commands.c_str()+a);
                     a += VARPTR_LENGTH;
                     DoDraw(info, subcommand);
                     break;
@@ -675,7 +675,7 @@ public:
         FloodFill_Recurse(x,y, color,edge);
     }
 
-    void Paint(const BAS_STR& tile, int edge, int back1=-1, int back2=-1)
+    void Paint(const std::string& tile, int edge, int back1=-1, int back2=-1)
     {
         // Paints by the given pattern starting at GFXcursor.
         // For 1bpp modes, tile is 8 pixels wide. (Max: 8 pixels tall)

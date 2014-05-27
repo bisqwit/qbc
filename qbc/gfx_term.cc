@@ -131,7 +131,7 @@ void TerminalScreen::SetPages(int npages)
     const unsigned short clear_with = 0x20 | ((bgc*16 + fgc) << 8);
     pages.resize(npages);
 
-    for(size_t n=0; n<npages; ++n)
+    for(int n=0; n<npages; ++n)
         pages[n].contents.resize(siz.first * siz.second, clear_with);
 
     if(apage >= npages) SetAPage(0);
@@ -438,7 +438,7 @@ void TerminalScreen::ScreenPOKE(int x,int y, int colorflag, int value)
     */
 }
 
-const BAS_STR B_FuncINKEY_S(bool wait)
+const std::string B_FuncINKEY_S(bool wait)
 {
     static double last_timer = 0;
     double time = B_FuncTIMER();

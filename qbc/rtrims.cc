@@ -1,7 +1,7 @@
 #include "types.hh"
 #include "error.hh"
 
-const BAS_STR B_FuncRTRIM_S(const BAS_STR& s)
+const std::string B_FuncRTRIM_S(const std::string& s)
 {
     std::size_t q = 0; /* Number of chars to eat */
     while(q < s.size() && (s[s.size()-q-1] == ' '

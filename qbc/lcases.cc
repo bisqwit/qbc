@@ -3,9 +3,9 @@
 
 #include <cctype>
 
-const BAS_STR B_FuncLCASE_S(const BAS_STR& s)
+const std::string B_FuncLCASE_S(const std::string& s)
 {
-    BAS_STR result = s;
+    std::string result = s;
     for(std::size_t a=0; a<result.size(); ++a)
         result[a] = std::tolower(result[a]);
     return result;

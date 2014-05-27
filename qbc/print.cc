@@ -22,7 +22,7 @@ PrintStreamBase& PrintStreamBase::operator<< (const BAS_DBL v)
 {
     WriteWithFitCheck( std::to_string(v) ); return *this;
 }
-PrintStreamBase& PrintStreamBase::operator<< (const BAS_STR& v)
+PrintStreamBase& PrintStreamBase::operator<< (const std::string& v)
 {
     WriteWithFitCheck(v); return *this;
 }

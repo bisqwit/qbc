@@ -7,7 +7,7 @@
 #include "types.hh"
 #include "dynarray.hh"
 #include "magicarray.hh"
-#include "data.hh"
+#include "read.hh"
 #include "error.hh"
 #include "gosub.hh"
 #include "stream.hh"

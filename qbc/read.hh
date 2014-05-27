@@ -15,9 +15,7 @@ void B_READ(T& target)
 }
 
 
-template<typename T, bool FloatType, bool UnsignedType, unsigned long long minvalue, unsigned long long maxvalue>
+template<typename T, bool TrapErrors>
 void B_ReadGeneric(T& target, const char* input);
-
-
 
 #endif

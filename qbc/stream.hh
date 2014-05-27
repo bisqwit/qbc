@@ -26,7 +26,7 @@ public:
     PrintStreamBase& operator<< (const BAS_LNG v);
     PrintStreamBase& operator<< (const BAS_SGN v);
     PrintStreamBase& operator<< (const BAS_DBL v);
-    PrintStreamBase& operator<< (const BAS_STR& v);
+    PrintStreamBase& operator<< (const std::string& v);
     PrintStreamBase& operator<< (const long long int v);
     PrintStreamBase& operator<< (const char* v);
     PrintStreamBase& operator<< (const char v);
@@ -74,17 +74,17 @@ public:
     virtual ~InputStreamBase() {}
 
     // LINE INPUT (console and file)
-    virtual void ReadLine(BAS_STR& target) = 0;
+    virtual void ReadLine(std::string& target) = 0;
 
     // INPUT$  (console and file)
-    virtual BAS_STR Input_N(size_t n) = 0;
+    virtual std::string Input_N(size_t n) = 0;
 
     virtual void BeginInput() = 0;
     virtual void InputTo(BAS_INT& target) = 0;
     virtual void InputTo(BAS_LNG& target) = 0;
     virtual void InputTo(BAS_SGN& target) = 0;
     virtual void InputTo(BAS_DBL& target) = 0;
-    virtual void InputTo(BAS_STR& target) = 0;
+    virtual void InputTo(std::string& target) = 0;
     virtual bool EndInputOkp() = 0; // end input, were all fields input?
     /* In console input:
          At call of EndInputOkp, false is returned
@@ -151,7 +151,7 @@ private:
     std::vector<FormatItem> format;
     size_t pos;
 public:
-    explicit UsingFormatter(const BAS_STR& f);
+    explicit UsingFormatter(const std::string& f);
     ~UsingFormatter();
 
 public:
@@ -178,7 +178,6 @@ private:
     inline PrintStreamBase& Do1param(PrintStreamBase& out, BAS_UBYTE v) { return Do1param(out, BAS_LNG(v)); }
     inline PrintStreamBase& Do1param(PrintStreamBase& out, BAS_UINT v)  { return Do1param(out, BAS_LNG(v)); }
 
-    inline PrintStreamBase& Do1param(PrintStreamBase& out, const BAS_STR& v)  { return Do1param(out, static_cast<const std::string&>(v)); }
     inline PrintStreamBase& Do1param(PrintStreamBase& out, const char* v) { return Do1param(out, std::string(v)); }
     inline PrintStreamBase& Do1param(PrintStreamBase& out, const char v)  { return Do1param(out, std::string(1,v)); }
 
@@ -187,7 +186,7 @@ private:
     const FormatItem& GetFormat();
     void FlushLiterals(PrintStreamBase& out, bool allow_wrap);
 
-    void CreateFormat(const BAS_STR& f);
+    void CreateFormat(const std::string& f);
     static void OutputNonscientific(
         PrintStreamBase& out,
         const BAS_DBL v,
@@ -199,8 +198,8 @@ private:
 };
 
 
-static inline const BAS_STR B_FuncINPUT_S(int n)                 { return GET_STDIN().Input_N(n); }
-static inline const BAS_STR B_FuncINPUT_S(int n, int filenumber) { return GET_STREAM_INPUT(filenumber).Input_N(n); }
+static inline const std::string B_FuncINPUT_S(int n)                 { return GET_STDIN().Input_N(n); }
+static inline const std::string B_FuncINPUT_S(int n, int filenumber) { return GET_STREAM_INPUT(filenumber).Input_N(n); }
 
 extern BAS_INT B_FuncFREEFILE();
 typedef std::pair<struct FileDescriptor&,std::size_t> B_FIELD_Temp;
@@ -226,14 +225,14 @@ extern void B_StmtCLOSE();
 extern void B_StmtCLOSE(BAS_INT filenumber);
 
 // See stmt_fileopen::Compile()
-extern void B_OPEN(const BAS_STR& filename,BAS_INT filenumber, unsigned mode_bitmask, BAS_LNG reclen=0);
-extern void B_OPEN(const BAS_STR& filename,BAS_INT filenumber, const BAS_STR& mode, unsigned bitmask, BAS_LNG reclen=0);
+extern void B_OPEN(const std::string& filename,BAS_INT filenumber, unsigned mode_bitmask, BAS_LNG reclen=0);
+extern void B_OPEN(const std::string& filename,BAS_INT filenumber, const std::string& mode, unsigned bitmask, BAS_LNG reclen=0);
 extern void B_OPEN(const char* filename,BAS_INT filenumber, unsigned mode_bitmask, BAS_LNG reclen=0);
 
 extern void B_StmtGET(BAS_INT filenumber, BAS_LNG recnumber=-1);
 extern void B_StmtGET(BAS_INT filenumber, BAS_LNG recnumber, void* target, std::size_t bytes);
 
-static inline void B_StmtGET(BAS_INT filenumber, BAS_LNG recnumber, BAS_STR& target)
+static inline void B_StmtGET(BAS_INT filenumber, BAS_LNG recnumber, std::string& target)
     { B_StmtGET(filenumber,recnumber, target.empty() ? nullptr : (void*)&target[0], target.size()); }
 
 template<typename T>
@@ -243,7 +242,7 @@ static inline void B_StmtGET(BAS_INT filenumber, BAS_LNG recnumber, T& target)
 extern void B_StmtPUT(BAS_INT filenumber, BAS_LNG recnumber=-1);
 extern void B_StmtPUT(BAS_INT filenumber, BAS_LNG recnumber, const void* source, std::size_t bytes);
 
-static inline void B_StmtPUT(BAS_INT filenumber, BAS_LNG recnumber, const BAS_STR& input)
+static inline void B_StmtPUT(BAS_INT filenumber, BAS_LNG recnumber, const std::string& input)
     { B_StmtPUT(filenumber,recnumber, input.empty() ? nullptr : (const void*)&input[0], input.size()); }
 
 template<typename T>

@@ -18,10 +18,10 @@ void B_LibDone();
 
 void B_DummyLoop(unsigned long n_iterations);
 
-const BAS_STR B_FuncVARPTR_S(int typetag, unsigned long offs);
+const std::string B_FuncVARPTR_S(int typetag, unsigned long offs);
 
 long double VARPTR_ReadNum(const char* s);
-const BAS_STR& VARPTR_ReadStr(const char* s);
+const std::string& VARPTR_ReadStr(const char* s);
 
 }
 
@@ -37,35 +37,35 @@ static inline unsigned long B_FuncVARPTR(const T& t)
 
 #define VARPTR_TAG_BYTE 1
 #define VARPTR_TAG_UBYTE 129
-static inline const BAS_STR B_FuncVARPTR_S(const BAS_BYTE& s)
+static inline const std::string B_FuncVARPTR_S(const BAS_BYTE& s)
   { return B_FuncVARPTR_S(VARPTR_TAG_BYTE, B_FuncVARPTR(s)); }
-static inline const BAS_STR B_FuncVARPTR_S(const BAS_UBYTE& s)
+static inline const std::string B_FuncVARPTR_S(const BAS_UBYTE& s)
   { return B_FuncVARPTR_S(VARPTR_TAG_UBYTE, B_FuncVARPTR(s)); }
 
 #define VARPTR_TAG_INT 2
 #define VARPTR_TAG_UINT 130
-static inline const BAS_STR B_FuncVARPTR_S(const BAS_INT& s)
+static inline const std::string B_FuncVARPTR_S(const BAS_INT& s)
   { return B_FuncVARPTR_S(VARPTR_TAG_INT, B_FuncVARPTR(s)); }
-static inline const BAS_STR B_FuncVARPTR_S(const BAS_UINT& s)
+static inline const std::string B_FuncVARPTR_S(const BAS_UINT& s)
   { return B_FuncVARPTR_S(VARPTR_TAG_UINT, B_FuncVARPTR(s)); }
 
 #define VARPTR_TAG_SGN 4
-static inline const BAS_STR B_FuncVARPTR_S(const BAS_SGN& s)
+static inline const std::string B_FuncVARPTR_S(const BAS_SGN& s)
   { return B_FuncVARPTR_S(VARPTR_TAG_SGN, B_FuncVARPTR(s)); }
 
 #define VARPTR_TAG_DBL 8
-static inline const BAS_STR B_FuncVARPTR_S(const BAS_DBL& s)
+static inline const std::string B_FuncVARPTR_S(const BAS_DBL& s)
   { return B_FuncVARPTR_S(VARPTR_TAG_DBL, B_FuncVARPTR(s)); }
 
 #define VARPTR_TAG_LNG 20
 #define VARPTR_TAG_ULONG 148
-static inline const BAS_STR B_FuncVARPTR_S(const BAS_LNG& s)
+static inline const std::string B_FuncVARPTR_S(const BAS_LNG& s)
   { return B_FuncVARPTR_S(VARPTR_TAG_LNG, B_FuncVARPTR(s)); }
-static inline const BAS_STR B_FuncVARPTR_S(const BAS_ULONG& s)
+static inline const std::string B_FuncVARPTR_S(const BAS_ULONG& s)
   { return B_FuncVARPTR_S(VARPTR_TAG_ULONG, B_FuncVARPTR(s)); }
 
 #define VARPTR_TAG_STR 3
-static inline const BAS_STR B_FuncVARPTR_S(const BAS_STR& s)
+static inline const std::string B_FuncVARPTR_S(const std::string& s)
   { return B_FuncVARPTR_S(VARPTR_TAG_STR, B_FuncVARPTR(s)); }
 
 /* QB64 uses INT64=5, FLOAT=6, BIT=64+n , but for now we don't support them */
