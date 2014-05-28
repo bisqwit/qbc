@@ -32,10 +32,19 @@ enum QBtoken
 
 
 
+    HASHSYM = 35,
 
 
 
 
+    OPENPARENS = 40,
+    CLOSEPARENS = 41,
+    ASTERISK = 42,
+    PLUS = 43,
+    COMMA = 44,
+    MINUS = 45,
+    PERIOD = 46,
+    SLASH = 47,
 
 
 
@@ -47,6 +56,10 @@ enum QBtoken
 
 
 
+    SEMICOLON = 59,
+    LESSTHAN = 60,
+    EQUALS = 61,
+    GREATERTHAN = 62,
 
 
 
@@ -76,7 +89,9 @@ enum QBtoken
 
 
 
+    BKSLASH = 92,
 
+    CIRCUMFLEX = 94,
 
 
 
@@ -239,23 +254,7 @@ enum QBtoken
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-    UNKNOWN_CHARACTER = 257,
-    ABS,
+    ABS = 256,
     ACCESS,
     ALIAS,
     AND,
@@ -264,6 +263,7 @@ enum QBtoken
     AS,
     ASC,
     ATN,
+    BASE,
     BEEP,
     BINARY,
     BYVAL,
@@ -294,15 +294,12 @@ enum QBtoken
     CVS,
     DATA,
     DATE_S,
-    DECLAREFUNCTION,
-    DECLARESUB,
+    DECLARE,
     DEF,
     DEFSEG,
     DIM,
     DO,
     DOUBLE,
-    DOUNTIL,
-    DOWHILE,
     DRAW,
     ELSE,
     ELSEIF,
@@ -315,10 +312,11 @@ enum QBtoken
     ENDTYPE,
     ENVIRON_S,
     EQV,
+    ERASE,
     ERL,
     ERR,
-    ERASE,
     ERROR,
+    EXIT,
     EXITDEF,
     EXITDO,
     EXITFOR,
@@ -327,7 +325,6 @@ enum QBtoken
     EXP,
     FIELD,
     FILEATTR,
-    FILENUM,
     FILES,
     FIX,
     FNIDENTIFIER,
@@ -346,7 +343,6 @@ enum QBtoken
     INKEY_S,
     INP,
     INPUT,
-    INPUT_F,
     INPUT_S,
     INSTR,
     INT,
@@ -361,8 +357,7 @@ enum QBtoken
     LESSOREQUAL,
     LET,
     LINE,
-    LINEINPUT,
-    LINEINPUT_F,
+    LINE_INPUT,
     LIST,
     LOC,
     LOCATE,
@@ -371,8 +366,6 @@ enum QBtoken
     LOG,
     LONG,
     LOOP,
-    LOOPUNTIL,
-    LOOPWHILE,
     LPOS,
     LPRINT,
     LSET,
@@ -392,12 +385,12 @@ enum QBtoken
     OCT_S,
     OFF,
     ON,
+    ON_ERROR,
     ON_KEY,
     ON_PLAY,
-    ON_ERROR,
     ON_TIMER,
     OPEN,
-    OPTION_BASE,
+    OPTION,
     OR,
     OUT,
     OUTPUT,
@@ -412,7 +405,6 @@ enum QBtoken
     POS,
     PRESET,
     PRINT,
-    PRINT_F,
     PSET,
     PUT,
     RANDOM,
@@ -422,7 +414,7 @@ enum QBtoken
     REM,
     RESTORE,
     RESUME,
-    RESUMENEXT,
+    RESUME_NEXT,
     RETURN,
     RIGHT_S,
     RMDIR,
@@ -433,6 +425,7 @@ enum QBtoken
     SEEK,
     SEG,
     SELECT,
+    SGN,
     SHARED,
     SHELL,
     SIN,
@@ -450,6 +443,7 @@ enum QBtoken
     STRING_S,
     STR_S,
     SUB,
+    SWAP,
     SYSTEM,
     TAB,
     TAN,
@@ -460,29 +454,64 @@ enum QBtoken
     TYPE,
     UBOUND,
     UCASE_S,
+    UNTIL,
     USING,
     VAL,
     VARPTR,
     VARPTR_S,
     VARSEG,
     VIEW,
-    VIEWPRINT,
+    VIEW_PRINT,
     WAIT,
+    WEND,
+    WHILE,
     WIDTH,
     WIDTH_F,
     WIDTH_LPRINT,
     WINDOW,
     WRITE,
     XOR,
+    metaDYNAMIC,
+    metaSTATIC,
+    qb64BIT,
+    qbcBIN_S,
     qb64BYTE,
+    qb64DEFINE,
+    qb64DISPLAY,
     qb64DONTBLEND,
     qb64KEYDOWN,
     qb64NEWIMAGE,
+    qb64UNSIGNED,
+    qb64UNSIGNEDBIT,
     qb64UNSIGNEDBYTE,
     qb64UNSIGNEDINTEGER,
     qb64UNSIGNEDLONG,
+    qb64SNDBAL,
+    qb64SNDCLOSE,
+    qb64SNDCOPY,
+    qb64SNDOPEN,
+    qb64SNDPAUSE,
+    qb64SNDPAUSED,
+    qb64SNDPLAY,
+    qb64SNDPLAYCOPY,
+    qb64SNDPLAYING,
+    qb64SNDRATE,
+    qb64SNDRAW,
+    qb64SNDRAWDONE,
+    qb64SNDRAWLEN,
+    qb64SNDRAWOPEN,
+    qb64SNDSTOP,
     qbcSHL,
-    qbcSHR
+    qbcSHR,
+    qbcASIN,
+    qbcACOS,
+    qbcSINH,
+    qbcCOSH,
+    qbcTANH,
+    qbcASINH,
+    qbcACOSH,
+    qbcATANH,
+    qbcATAN2
 };
 
 const std::string GetTokenName(QBtoken tok);

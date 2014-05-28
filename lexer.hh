@@ -1,22 +1,22 @@
 #ifndef qbLexerHH
 #define qbLexerHH
 
-#define YY_LEXFUNAME lex_get_token
-#define YY_DECL int YY_LEXFUNAME()
-extern YY_DECL;
+//#define LEXER_DEBUG
+
+#include <string>
 
 struct LexLocation
 {
-    int line;
-    int col;
+    int line=0;
+    int col =0;
     std::string filename;
 
 public:
     const std::string stringify() const;
+    const std::string make_cpp_line() const; // in compile.cc
 };
 
 void yyStartFile(FILE *fp, const char *name);
-void yyEndFile(void);
 void yyerror(const std::string& msg, const LexLocation& loc);
 void yyerror(const std::string& msg);
 const LexLocation& yyGetLocation();
@@ -26,8 +26,11 @@ extern struct LexerResult
     std::string str;
     long double number;
     bool had_sign;
-    char numtype;
+    std::string numtype;
 } yylval;
 
 #include "tokens.hh"
+
+extern QBtoken LexerGetToken();
+
 #endif

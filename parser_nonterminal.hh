@@ -1,11 +1,10 @@
 #include "typenameof.hh"
 
-#include "autoptr"
-//#include <boost/shared_ptr.hpp>
+#include <memory>
 
 template<typename ScannerT>
 /* abstract parser */
-struct rule_a : public ptrable
+struct rule_a
 {
     rule_a() {}
     virtual ~rule_a() {}
@@ -67,10 +66,8 @@ class rule: public parser<rule<ScannerT,EnterContext,ExitContext> >
     /* pointer 2, so that virtual may do its work
     */
 
-    typedef ptrable_autoptr<abs_t> ptr2_t;
-    typedef autoptr<ptr2_t> ptr1_t;
-    //typedef boost::shared_ptr<abs_t> ptr2_t;
-    //typedef boost::shared_ptr<ptr2_t> ptr1_t;
+    typedef std::shared_ptr<abs_t> ptr2_t;
+    typedef std::shared_ptr<ptr2_t> ptr1_t;
 
     ptr1_t pars;
 
@@ -101,8 +98,8 @@ public:
     {
         EnterContext() ();
 #ifdef PARSER_DEBUG
-        if(pars == 0) fprintf(stderr, "1ST LEVEL NULL??\n");
-        if(*pars == 0) fprintf(stderr, "2ND LEVEL NULL??\n");
+        if(pars == 0) dprintf(dp_errors, "1ST LEVEL NULL??\n");
+        if(*pars == 0) dprintf(dp_errors, "2ND LEVEL NULL??\n");
         const std::string& name = (*pars)->name;
         dprintf(dp_rulecomego, "Entering rule: %s (%s); stack now:\n", name.c_str(),
             typenameof(**pars).c_str());

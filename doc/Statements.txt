@@ -35,7 +35,7 @@ compiler uses them to figure out how to compile each routine.
 
 
 Because expressions and statements in BASIC do not follow a
-consistent pattern, the statement and expression definitions
+regular syntax, the statement and expression definitions
 in those inc files also declare how their parameters should
 be parsed.
 Here is how the string is to be interpreted:

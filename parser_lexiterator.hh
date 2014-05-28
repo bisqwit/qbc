@@ -74,7 +74,6 @@ public:
     iterator end()   { return iterator(); }
 
     Lex()
-        : elements(), referrer_list(), minimum(0), supplementable(true)
     {
     }
 
@@ -154,7 +153,7 @@ private:
                         while(supplementable)
                         {
                             Gt();
-                            if(tok != (T)',') break;
+                            if(tok != COMMA) break;
 
                             Gt();
                             if(tok != IDENTIFIER) break;
@@ -179,16 +178,28 @@ private:
         }
     }
 
+    /* GetToken() : Gets an actual token from qb.lex.l
+     *
+     * Sets supplementable=true if the file is EOF and further calls to GetToken() are futile.
+     *
+     * Does not change any iterators or stuff.
+     */
     LexResultRec GetToken()
     {
         LexLocation loc = yyGetLocation();
-        T tok = (T)YY_LEXFUNAME();
+
+        T tok = LexerGetToken();
 #ifdef LEXER_DEBUG
         dprintf(dp_lexer, "Token[%ld]: %s\n",
             (long)(elements.size()+minimum),
             GetTokenName(tok).c_str());
 #endif
-        if(!tok) { supplementable = false; throw EOF; }
+        if(!tok)
+        {
+            supplementable = false;
+            throw EOF;
+        }
+
         return LexResultRec(loc, tok, yylval);
     }
 
@@ -200,6 +211,6 @@ private:
 private:
     std::deque< LexResultRec > elements;
     std::set<iterator*> referrer_list;
-    long minimum;
-    bool supplementable;
+    long minimum        = 0l;
+    bool supplementable = true;
 };

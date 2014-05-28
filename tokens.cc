@@ -8,18 +8,31 @@ const std::string GetTokenName(QBtoken tok)
         if(ch < 32 || ch >= 127)
         {
         literal:
-            char Buf[32]; sprintf(Buf, "(char)%u", ch);
-            return Buf;
+            return "(char)" + std::to_string(ch);
         }
         if(ch == (unsigned)'\'') return "\"'\"";
-        char Buf[32];
-        sprintf(Buf, "'%c'", ch);
-        return Buf;
+        return "'" + std::string( std::size_t(1), char(ch) ) + "'";
     }
     switch(tok)
     {
     /* Note: GCC will warn if you fail to define some of the tokens here */
-case UNKNOWN_CHARACTER: return "UNKNOWN_CHARACTER";
+case OPENPARENS:
+case CLOSEPARENS:
+case ASTERISK:
+case PLUS:
+case COMMA:
+case MINUS:
+case PERIOD:
+case SLASH:
+case SEMICOLON:
+case LESSTHAN:
+case EQUALS:
+case GREATERTHAN:
+case BKSLASH:
+case CIRCUMFLEX:
+case HASHSYM:
+    goto literal;
+
 case ABS: return "ABS";
 case ACCESS: return "ACCESS";
 case ALIAS: return "ALIAS";
@@ -29,6 +42,7 @@ case APPEND: return "APPEND";
 case AS: return "AS";
 case ASC: return "ASC";
 case ATN: return "ATN";
+case BASE: return "BASE";
 case BEEP: return "BEEP";
 case BINARY: return "BINARY";
 case BYVAL: return "BYVAL";
@@ -59,15 +73,12 @@ case CVL: return "CVL";
 case CVS: return "CVS";
 case DATA: return "DATA";
 case DATE_S: return "DATE$";
-case DECLAREFUNCTION: return "DECLARE FUNCTION";
-case DECLARESUB: return "DECLARE SUB";
+case DECLARE: return "DECLARE";
 case DEF: return "DEF";
 case DEFSEG: return "DEF SEG";
 case DIM: return "DIM";
 case DO: return "DO";
 case DOUBLE: return "DOUBLE";
-case DOUNTIL: return "DO UNTIL";
-case DOWHILE: return "DO WHILE";
 case DRAW: return "DRAW";
 case ELSE: return "ELSE";
 case ELSEIF: return "ELSEIF";
@@ -80,10 +91,11 @@ case ENDSUB: return "END SUB";
 case ENDTYPE: return "END TYPE";
 case ENVIRON_S: return "ENVIRON$";
 case EQV: return "EQV";
+case ERASE: return "ERASE";
 case ERL: return "ERL";
 case ERR: return "ERR";
-case ERASE: return "ERASE";
 case ERROR: return "ERROR";
+case EXIT: return "EXIT";
 case EXITDEF: return "EXITDEF";
 case EXITDO: return "EXITDO";
 case EXITFOR: return "EXITFOR";
@@ -92,7 +104,6 @@ case EXITSUB: return "EXITSUB";
 case EXP: return "EXP";
 case FIELD: return "FIELD";
 case FILEATTR: return "FILEATTR";
-case FILENUM: return "#n";
 case FILES: return "FILES";
 case FIX: return "FIX";
 case FNIDENTIFIER: return "identifier that begins with FN";
@@ -111,7 +122,6 @@ case IMP: return "IMP";
 case INKEY_S: return "INKEY$";
 case INP: return "INP";
 case INPUT: return "INPUT";
-case INPUT_F: return "INPUT #";
 case INPUT_S: return "INPUT$";
 case INSTR: return "INSTR";
 case INT: return "INT";
@@ -126,8 +136,7 @@ case LEN: return "LEN";
 case LESSOREQUAL: return "<=";
 case LET: return "LET";
 case LINE: return "LINE";
-case LINEINPUT: return "LINE INPUT";
-case LINEINPUT_F: return "LINE INPUT #";
+case LINE_INPUT: return "LINE INPUT";
 case LIST: return "LIST";
 case LOC: return "LOC";
 case LOCATE: return "LOCATE";
@@ -136,8 +145,6 @@ case LOF: return "LOF";
 case LOG: return "LOG";
 case LONG: return "LONG";
 case LOOP: return "LOOP";
-case LOOPUNTIL: return "LOOP UNTIL";
-case LOOPWHILE: return "LOOP WHILE";
 case LPOS: return "LPOS";
 case LPRINT: return "LPRINT";
 case LSET: return "LSET";
@@ -157,12 +164,12 @@ case NUMBER: return "number";
 case OCT_S: return "OCT$";
 case OFF: return "OFF";
 case ON: return "ON";
+case ON_ERROR: return "ON ERROR";
 case ON_KEY: return "ON KEY";
 case ON_PLAY: return "ON PLAY";
-case ON_ERROR: return "ON ERROR";
 case ON_TIMER: return "ON TIMER";
 case OPEN: return "OPEN";
-case OPTION_BASE: return "OPTION BASE";
+case OPTION: return "OPTION";
 case OR: return "OR";
 case OUT: return "OUT";
 case OUTPUT: return "OUTPUT";
@@ -177,7 +184,6 @@ case POKE: return "POKE";
 case POS: return "POS";
 case PRESET: return "PRESET";
 case PRINT: return "PRINT";
-case PRINT_F: return "PRINT_F";
 case PSET: return "PSET";
 case PUT: return "PUT";
 case RANDOM: return "RANDOM";
@@ -187,7 +193,7 @@ case REDIM: return "REDIM";
 case REM: return "REM";
 case RESTORE: return "RESTORE";
 case RESUME: return "RESUME";
-case RESUMENEXT: return "RESUME NEXT";
+case RESUME_NEXT: return "RESUME NEXT";
 case RETURN: return "RETURN";
 case RIGHT_S: return "RIGHT$";
 case RMDIR: return "RMDIR";
@@ -198,6 +204,7 @@ case SCREEN: return "SCREEN";
 case SEEK: return "SEEK";
 case SEG: return "SEG";
 case SELECT: return "SELECT";
+case SGN: return "SGN";
 case SHARED: return "SHARED";
 case SHELL: return "SHELL";
 case SIN: return "SIN";
@@ -215,6 +222,7 @@ case STRINGCONST: return "string const";
 case STRING_S: return "STRING$";
 case STR_S: return "STR$";
 case SUB: return "SUB";
+case SWAP: return "SWAP";
 case SYSTEM: return "SYSTEM";
 case TAB: return "TAB";
 case TAN: return "TAN";
@@ -225,29 +233,64 @@ case TO: return "TO";
 case TYPE: return "TYPE";
 case UBOUND: return "UBOUND";
 case UCASE_S: return "UCASE$";
+case UNTIL: return "UNTIL";
 case USING: return "USING";
 case VAL: return "VAL";
 case VARPTR: return "VARPTR";
 case VARPTR_S: return "VARPTR$";
 case VARSEG: return "VARSEG";
 case VIEW: return "VIEW";
-case VIEWPRINT: return "VIEW PRINT";
+case VIEW_PRINT: return "VIEW PRINT";
 case WAIT: return "WAIT";
+case WEND: return "WEND";
+case WHILE: return "WHILE";
 case WIDTH: return "WIDTH";
 case WIDTH_F: return "WIDTH_F";
 case WIDTH_LPRINT: return "WIDTH LPRINT";
 case WINDOW: return "WINDOW";
 case WRITE: return "WRITE";
 case XOR: return "XOR";
+case metaDYNAMIC: return "$DYNAMIC";
+case metaSTATIC: return "$STATIC";
+case qb64BIT: return "_BIT";
+case qbcBIN_S: return "_BIN$";
 case qb64BYTE: return "_BYTE";
+case qb64DEFINE: return "_DEFINE";
+case qb64DISPLAY: return "_DISPLAY";
 case qb64DONTBLEND: return "_DONTBLEND";
 case qb64KEYDOWN: return "_KEYDOWN";
 case qb64NEWIMAGE: return "_NEWIMAGE";
+case qb64UNSIGNED: return "_UNSIGNED";
+case qb64UNSIGNEDBIT: return "_UNSIGNED _BIT";
 case qb64UNSIGNEDBYTE: return "_UNSIGNED _BYTE";
 case qb64UNSIGNEDINTEGER: return "_UNSIGNED INTEGER";
 case qb64UNSIGNEDLONG: return "_UNSIGNED LONG";
+case qb64SNDBAL: return "_SNDBAL";
+case qb64SNDCLOSE: return "_SNDCLOSE";
+case qb64SNDCOPY: return "_SNDCOPY";
+case qb64SNDOPEN: return "_SNDOPEN";
+case qb64SNDPAUSE: return "_SNDPAUSE";
+case qb64SNDPAUSED: return "_SNDPAUSED";
+case qb64SNDPLAY: return "_SNDPLAY";
+case qb64SNDPLAYCOPY: return "_SNDPLAYCOPY";
+case qb64SNDPLAYING: return "_SNDPLAYING";
+case qb64SNDRATE: return "_SNDRATE";
+case qb64SNDRAW: return "_SNDRAW";
+case qb64SNDRAWDONE: return "_SNDRAWDONE";
+case qb64SNDRAWLEN: return "_SNDRAWLEN";
+case qb64SNDRAWOPEN: return "_SNDRAWOPEN";
+case qb64SNDSTOP: return "_SNDSTOP";
 case qbcSHL: return "_SHL";
 case qbcSHR: return "_SHR";
+case qbcASIN: return "_ASIN";
+case qbcACOS: return "_ACOS";
+case qbcSINH: return "_SINH";
+case qbcCOSH: return "_COSH";
+case qbcTANH: return "_TANH";
+case qbcASINH: return "_ASINH";
+case qbcACOSH: return "_ACOSH";
+case qbcATANH: return "_ATANH";
+case qbcATAN2: return "_ATAN2";
     }
     goto literal;
 }

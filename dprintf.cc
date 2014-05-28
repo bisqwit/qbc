@@ -1,17 +1,22 @@
 #include <stdio.h>
 #include <stdarg.h>
 #include <cmath>
+#include <unistd.h> // isatty
 
 #include "dprintf.hh"
 
+tristate AllowColors = maybe;
+
 static const unsigned colors[] =
 {
-    0115,
-    0305,
-    0010,
-    0151,
-    0522,
-    0330
+    0115, // dp_rulecomego
+    0305, // dp_rulematch
+    0010, // dp_lexer
+    0151, // dp_lexer_important
+    0222, // dp_declare
+    0330, // dp_param_tracking
+    0544, // dp_warnings
+    0522, // dp_errors
 };
 
 static double RgbDiff(unsigned rgb1, unsigned rgb2)
@@ -64,20 +69,37 @@ static unsigned CreateXtermColor(unsigned rgb)
 
 void dprintf(dprintf_type type,const char*fmt,...)
 {
-    unsigned color = colors[type];
+    static const bool terminal = isatty(2);
 
-    unsigned xc = CreateXtermColor(
-        (((color&0700)*255/0500)<<16) +
-        (((color&0070)*255/0050)<<8) +
-        (((color&0007)*255/0005)));
-    if(xc < 8)
-        fprintf(stderr, "\33[%um", 30+xc);
-    else
-        fprintf(stderr, "\33[38;5;%um", xc);
+    /*
+        terminal AllowColors     colors actually allowed
+        false    false            no
+        false    maybe            no
+        false    true             yes
+        true     false            no
+        true     maybe            yes
+        true     true             yes
+    */
+
+    if(AllowColors.is_maybe() ? terminal : (bool)AllowColors)
+    {
+        unsigned color = colors[type];
+
+        unsigned xc = CreateXtermColor(
+            (((color&0700)*255/0500)<<16) +
+            (((color&0070)*255/0050)<<8) +
+            (((color&0007)*255/0005)));
+        if(xc < 8)
+            fprintf(stderr, "\33[%um", 30+xc);
+        else
+            fprintf(stderr, "\33[38;5;%um", xc);
+    }
 
     va_list ap;
     va_start(ap,fmt);
     vfprintf(stderr, fmt, ap);
     va_end(ap);
-    fprintf(stderr, "\33[0m");
+
+    if(AllowColors.is_maybe() ? terminal : (bool)AllowColors)
+        fprintf(stderr, "\33[0m");
 }
