@@ -23,7 +23,8 @@ static bool DO_VGA_PALETTE_EMULATION = true;
 static bool DO_VGA_TEXTMODE_EMULATION = true;
 static bool DO_VGA_MODE13_EMULATION = true;
 static bool DO_ADLIB_EMULATION = true;
-static bool DO_BIOSMEM_EMULATION = true;
+static bool DO_BIOSMEM_EMULATION = true; // FIXME: unimplemented (should at least do &H46C)
+static bool DO_KEYBOARD_EMULATION = true;
 
 int B_DefSeg = 0;
 
@@ -45,6 +46,7 @@ private:
 public:
     virtual bool DoINP(int port, int& result)
     {
+        if(!DO_VGA_PALETTE_EMULATION) return false;
         switch(port)
         {
             case 0x3C9:
@@ -55,6 +57,7 @@ public:
     }
     virtual bool DoOUT(int port, int value)
     {
+        if(!DO_VGA_PALETTE_EMULATION) return false;
         switch(port)
         {
             case 0x3C8:
@@ -168,7 +171,6 @@ public:
     }
 } BIOSMEM_Emulator;
 
-/* TODO: Integrate this with play.cc */
 static class Adlib_Emulator: public IOEmulator
 {
 public:
@@ -186,6 +188,21 @@ public:
         return true;
     }
 } Adlib_Emulator;
+
+static class KeyboardEmulator: public IOEmulator
+{
+public:
+    virtual bool DoINP(int port, int& result)
+    {
+        if(port == 0x60 && DO_KEYBOARD_EMULATION)
+        {
+            result = B_ScancodeInput();
+            return true;
+        }
+        return false;
+    }
+} Keyboard_Emulator;
+
 
 /************/
 
@@ -209,7 +226,7 @@ int B_FuncINP(int port)
     { int res;
       if(VGA_Palette_Emulator.DoINP(port,res)) return res;
       if(Adlib_Emulator.DoINP(port,res)) return res;
-      // TODO: Keyboard I/O
+      if(Keyboard_Emulator.DoINP(port,res)) return res;
     }
 
     GetPerm(port);

@@ -436,7 +436,7 @@ void TerminalScreen::ScreenPOKE(int x,int y, int colorflag, int value)
     */
 }
 
-const std::string B_FuncINKEY_S(bool wait)
+std::string TerminalScreen::Inkeys(bool wait)
 {
     //static double last_timer = 0;
     B_RerenderTextScreen();
@@ -487,6 +487,12 @@ const std::string B_FuncINKEY_S(bool wait)
         default: if(key >= 256) key = '?';
     }
     return std::string(1, char(key));
+}
+
+int TerminalScreen::RawInput()
+{
+    // TODO
+    return 0;
 }
 
 void B_StmtSLEEP(double duration)

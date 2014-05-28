@@ -350,3 +350,13 @@ int B_FuncPOINT(double x,double y)
     std::pair<int,int> coord = CurScreen->TranslateCoord(false,x,y);
     return CurScreen->GetPixel(coord.first,coord.second);
 }
+
+const std::string B_FuncINKEY_S(bool wait)
+{
+    return CurScreen->Inkeys(wait);
+}
+
+int B_ScancodeInput()
+{
+    return CurScreen->RawInput();
+}

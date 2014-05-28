@@ -55,6 +55,9 @@ public:
     int GetBGC() const { return bgc; }
     int GetFGC() const { return fgc; }
 
+    virtual std::string Inkeys(bool wait) = 0; // INKEY$
+    virtual int RawInput() = 0;                // INP(&H60)
+
     /* View print */
 private:
     std::pair<int,int> ViewPrint;
@@ -555,9 +558,7 @@ public:
         /* Now we don't have to worry about clipping */
 
         /* Fill the whole int with the style (originally 16-bit) */
-        if(sizeof(style) > 2) { style |= (style << 16);
-        if(sizeof(style) > 4) { style |= (style << 32);
-        if(sizeof(style) > 8) { style |= (style << 64); } } }
+        style *= (~0u / 65535u); // 0x000100010001...
 
         int deltax = abs(x2-x1), deltay = abs(y2-y1);
         bool steep = deltay > deltax;

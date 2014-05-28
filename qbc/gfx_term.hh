@@ -62,6 +62,9 @@ public:
     virtual void Vline(int,int,int,unsigned) { B_ERROR(5); }
     virtual unsigned GetPixel(int,int) { B_ERROR(5); }
     virtual void SetPixel(int,int,unsigned) { B_ERROR(5); }
+
+    virtual std::string Inkeys(bool wait); // INKEY$
+    virtual int RawInput();                // INP(&H60)
 };
 
 void Term_Init();

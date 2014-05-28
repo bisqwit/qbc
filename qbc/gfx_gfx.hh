@@ -72,4 +72,7 @@ public:
 
     virtual int GetModeNumber() { return modenumber; }
     virtual void SetModeNumber(int m) { modenumber = m; }
+
+    virtual std::string Inkeys(bool wait); // INKEY$
+    virtual int RawInput();                // INP(&H60)
 };

@@ -30,7 +30,9 @@ void GFX_Done();
 
 /* Misc */
 
-const std::string B_FuncINKEY_S(bool wait = false); // in gfx_term.cc
+const std::string B_FuncINKEY_S(bool wait = false);
+int B_ScancodeInput();
+
 void B_StmtSLEEP(double duration = -1.0); // in gfx_term.cc
 void B_StmtSCREEN(int mode,int color=-1,int apage=-1,int vpage=-1);
 
