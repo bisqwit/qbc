@@ -3,6 +3,7 @@
 
 $title = 'QuickBasic compiler clone';
 $progname = 'qbc';
+$git = 'git://bisqwit.iki.fi/qbc.git';
 
 function usagetext($prog)
 {

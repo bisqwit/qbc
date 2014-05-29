@@ -302,11 +302,11 @@ private:
     /* Note: Do1param() can execute B_ERROR(13) (Type mismatch) */
     PrintStreamBase& Do1param(PrintStreamBase& out, BAS_SGN v)
     {
-        return DoParam(out, (BAS_DBL)v, 'E');
+        return Do1param(out, (BAS_DBL)v, 'E');
     }
     PrintStreamBase& Do1param(PrintStreamBase& out, BAS_DBL v)
     {
-        return DoParam(out, v, 'D');
+        return Do1param(out, v, 'D');
     }
     PrintStreamBase& Do1param(PrintStreamBase& out, const std::string& v)
     {
@@ -341,12 +341,12 @@ private:
     {
         // 64-bit IEEE double has enough range to cover a 32-bit signed integer,
         // so to save effort and code, we handle it as a double.
-        return DoParam(out, (BAS_DBL)v, 'E');
+        return Do1param(out, (BAS_DBL)v, 'E');
     }
     PrintStreamBase& Do1param(PrintStreamBase& out, BAS_ULONG v)
     {
         // FIXME: Is this safe?
-        return DoParam(out, (BAS_DBL)v, 'E');
+        return Do1param(out, (BAS_DBL)v, 'E');
     }
 
     inline PrintStreamBase& Do1param(PrintStreamBase& out, BAS_INT v)   { return Do1param(out, BAS_LNG(v)); }
@@ -565,6 +565,7 @@ private:
                 }
                 for(;;)
                 {
+                    // FIXME: Only interpret ',' and '.' etc. if a decimal number is actually to be matched
                     if(c == ',' && !options_maybenumeric.decimal_point)
                     {
                         options_maybenumeric.comma_every_third_digit = true;
@@ -1362,7 +1363,7 @@ static const std::string DYNARRAY_Common = R"(
         template<typename... U>
         BAS_DYNARRAY(U... dimensions)
         {
-            Redim_Sizes(0,0, dimensions...);
+            Redim_Sizes(0,1, dimensions...);
         }
 
         void Redim_Sizes(unsigned,std::size_t total_size)
@@ -1408,13 +1409,13 @@ static const std::string DYNARRAY_Common = R"(
             container.clear();
         }
 
-        int Lbound(int which_index) const __attribute__((regparm(2)))
+        int Lbound(int which_index=1) const __attribute__((regparm(2)))
         {
             std::size_t i = which_index - 1; // unsigned result
             if(unlikely(i >= numdims)) B_ERROR(9); // subscript out of range
             return begin[i];
         }
-        int Ubound(int which_index) const __attribute__((regparm(2)))
+        int Ubound(int which_index=1) const __attribute__((regparm(2)))
         {
             std::size_t i = which_index - 1; // unsigned result
             if(unlikely(i >= numdims)) B_ERROR(9); // subscript out of range

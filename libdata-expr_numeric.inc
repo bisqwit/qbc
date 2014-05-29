@@ -80,12 +80,12 @@ tokcase(FRE,          "(X)", "");
      // var_ref -> numeric
 tokcase(VARPTR,       "(V)",   R"(
     template<typename T>
-    static inline unsigned long B_FuncVARPTR(const T& t)
-        { return reinterpret_cast<unsigned long>(&t); } 
+    static inline std::size_t B_FuncVARPTR(const T& t)
+        { return reinterpret_cast<std::size_t>(&t); } 
 )");
 tokcase(VARSEG,       "(V)",   R"(
     template<typename T>
-    static inline int B_FuncVARSEG(const T& t)
+    static inline int B_FuncVARSEG(const T& )
         { return 0; }
 )");
      // other

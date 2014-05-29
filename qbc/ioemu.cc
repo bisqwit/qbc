@@ -253,7 +253,7 @@ void B_StmtWAIT(int port, int andvalue, int xorvalue=0)
     }
 }
 
-int B_FuncPEEK(int addr)
+int B_FuncPEEK(std::size_t addr)
 {
     addr += B_DefSeg * 16;
 
@@ -262,10 +262,10 @@ int B_FuncPEEK(int addr)
       if(VGA_Mode13_Emulator.DoPEEK(addr,res)) return res;
       if(BIOSMEM_Emulator.DoPEEK(addr,res)) return res;
     }
-    B_ERROR(70); // Permission denied
+    return *reinterpret_cast<const unsigned char*>(addr);
 }
 
-void B_StmtPOKE(int addr, int value)
+void B_StmtPOKE(std::size_t addr, int value)
 {
     addr += B_DefSeg * 16;
 
@@ -274,7 +274,7 @@ void B_StmtPOKE(int addr, int value)
       if(BIOSMEM_Emulator.DoPOKE(addr,value)) return;
     }
 
-    B_ERROR(70); // Permission denied
+    *reinterpret_cast<unsigned char*>(addr) = value;
 }
 
 }

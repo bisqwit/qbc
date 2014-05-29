@@ -316,7 +316,11 @@ struct saved_yy_context
             if(c == '_')
             {
                 do { c = std::fgetc(fp); } while(c == '\r' || c == '\32');
-                if(c == '\n') c = std::fgetc(fp);
+                if(c == '\n')
+                {
+                    c = std::fgetc(fp);
+                    ++loc.line; loc.col=1;
+                }
                 else { ungetc(c, fp); c = '_'; }
             }
             if(c == EOF) { std::fclose(fp); fp = nullptr; break; }
@@ -454,7 +458,8 @@ re2c:define:YYDEBUG  = "ctx.Debug";
     static std::pair<LexerResult,QBtoken> pending;
     static bool token_pending = false;
 
-    #define Return(val) do { prev_return = (QBtoken)(val); goto CheckReturn; } while(0)
+    #define Return(val)            do { prev_return = QBtoken(val); goto CheckReturn; } while(0)
+    #define ReturnAfterBlanks(val) do { prev_return = QBtoken(val); goto EatBlanksAndReturn; } while(0)
 
     if(token_pending)
     {
@@ -478,7 +483,7 @@ re2c:define:YYDEBUG  = "ctx.Debug";
 <INITIAL>'_DEFINE' => DEFCMD   { yylval.numtype.clear(); ctx.Catchup(); yylval.str.clear(); goto yyc_DEFCMD; }
 
     /* Exception: DATA */
-<INITIAL>'DATA' blank? => DATA  { Return(DATA); }
+<INITIAL>'DATA'  => DATA  { Return(DATA); }
 
     /* Exception: Comments */
 <INITIAL>'REM'     => COMMENT  {
@@ -543,7 +548,7 @@ re2c:define:YYDEBUG  = "ctx.Debug";
     yylval.number  = (strtoll(yytext+2,&endp,16));
     yylval.numtype = *endp ? endp : "%";
     //fprintf(stderr, "-> %Lg\n", yylval.number);
-    Return(NUMBER);
+    ReturnAfterBlanks(NUMBER);
   }
 
 <INITIAL>"+"? '&O' octdigit+ integertypesuffix? {
@@ -555,7 +560,7 @@ re2c:define:YYDEBUG  = "ctx.Debug";
     yylval.number  = (strtoll(yytext+2,&endp,8));
     yylval.numtype = *endp ? endp : "%";
     //fprintf(stderr, "-> %Lg\n", yylval.number);
-    Return(NUMBER);
+    ReturnAfterBlanks(NUMBER);
   }
 
 <INITIAL>"+"? '&B' bindigit+ integertypesuffix? {
@@ -567,7 +572,7 @@ re2c:define:YYDEBUG  = "ctx.Debug";
     yylval.number  = (strtoll(yytext+2,&endp,2));
     yylval.numtype = *endp ? endp : "%";
     //fprintf(stderr, "-> %Lg\n", yylval.number);
-    Return(NUMBER);
+    ReturnAfterBlanks(NUMBER);
   }
 
 <INITIAL> sign? digit+ ("." digit*)? ('e' sign? digit+)? floattypesuffix?   |
@@ -589,18 +594,19 @@ re2c:define:YYDEBUG  = "ctx.Debug";
   }
 
     /* GO TO is recognized, but GO must not be a token. */
-<INITIAL>'GO' blank 'TO'  { Return(GOTO); }
-<INITIAL>"?"              { Return(PRINT); }
+<INITIAL>'GO' blank 'TO'  { ReturnAfterBlanks(GOTO); }
+/* FIXME: Don't parse GO TOAD   as GOTO AD */
+<INITIAL>"?"              { ReturnAfterBlanks(PRINT); }
 
 <INITIAL> colons          { Return(COLONCHAR); }
 <INITIAL> newlines        { Return(CRLF); }
 
-<INITIAL> "#"   blank? { Return (HASHSYM); }
-<INITIAL> "<="  blank? { Return (LESSOREQUAL); }
-<INITIAL> ">="  blank? { Return (GREATEROREQUAL); }
-<INITIAL> "<>"  blank? |
-          "><"  blank? |
-          "!="  blank? { Return (NOTEQUAL); }
+<INITIAL> "#"    { Return (HASHSYM); }
+<INITIAL> "<="   { Return (LESSOREQUAL); }
+<INITIAL> ">="   { Return (GREATEROREQUAL); }
+<INITIAL> "<>"   |
+          "><"   |
+          "!="   { Return (NOTEQUAL); }
 
 <INITIAL>'"' [^"\n]* ["\n]  {
     yylval.str = ctx.Get(1,1); // Skip '#' and remove '"'
@@ -609,20 +615,20 @@ re2c:define:YYDEBUG  = "ctx.Debug";
     Return (STRINGCONST);
   }
 
-<INITIAL>"-"  blank? { Return (MINUS); }
-<INITIAL>"<"  blank? { Return (LESSTHAN); }
-<INITIAL>">"  blank? { Return (GREATERTHAN); }
-<INITIAL>"="  blank? { Return (EQUALS); }
-<INITIAL>"+"  blank? { Return (PLUS); }
-<INITIAL>"*"  blank? { Return (ASTERISK); }
-<INITIAL>"/"  blank? { Return (SLASH); }
-<INITIAL>"\\" blank? { Return (BKSLASH); }
-<INITIAL>","  blank? { Return (COMMA); }
-<INITIAL>";"  blank? { Return (SEMICOLON); }
-<INITIAL>"("  blank? { Return (OPENPARENS); }
-<INITIAL>")"  blank? { Return (CLOSEPARENS); }
-<INITIAL>"."  blank? { Return (PERIOD); }
-<INITIAL>"^"  blank? { Return (CIRCUMFLEX); }
+<INITIAL>"-"   { Return (MINUS); }
+<INITIAL>"<"   { Return (LESSTHAN); }
+<INITIAL>">"   { Return (GREATERTHAN); }
+<INITIAL>"="   { Return (EQUALS); }
+<INITIAL>"+"   { Return (PLUS); }
+<INITIAL>"*"   { Return (ASTERISK); }
+<INITIAL>"/"   { Return (SLASH); }
+<INITIAL>"\\"  { Return (BKSLASH); }
+<INITIAL>","   { Return (COMMA); }
+<INITIAL>";"   { Return (SEMICOLON); }
+<INITIAL>"("   { Return (OPENPARENS); }
+<INITIAL>")"   { Return (CLOSEPARENS); }
+<INITIAL>"."   { Return (PERIOD); }
+<INITIAL>"^"   { Return (CIRCUMFLEX); }
 
 <INITIAL>blank  { /* blank   */ ctx.Catchup(); goto yyc_INITIAL; }
 
@@ -653,7 +659,7 @@ re2c:define:YYDEBUG  = "ctx.Debug";
     /* ltrim and rtrim the string - qb does that too. */
     Return (STRINGCONST);
   }
-<DATA>  "," blank?            { Return (COMMA); }
+<DATA>  ","                 { ReturnAfterBlanks (COMMA); }
 <DATA>  .          => INITIAL { YYCURSOR = ctx.buffer_begin; goto yyc_INITIAL; /* end of data */ }
 
     /* Note that in QuickBASIC, $DYNAMICabcdef is interpreted as $DYNAMIC.
@@ -700,6 +706,10 @@ re2c:define:YYDEBUG  = "ctx.Debug";
 }
 <*> .      => INITIAL { dprintf(dp_errors, "Unknown character: '%c'\n", YYCURSOR[-1]); goto yyc_INITIAL; }
 */
+
+EatBlanksAndReturn:
+    //while(*YYCURSOR==' ' || *YYCURSOR=='\t') ++YYCURSOR;
+    goto CheckReturn;
 
 CheckReturn:
     auto i = ComboTokens.find(prev_return);

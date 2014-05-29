@@ -220,9 +220,22 @@ namespace
              * generate a REDIM runtime call. */
             if(type)
             {
-                if(*type != *previous_def.info->type)
-                    throw InvalidateAction("Type mismatch");
+                if(type->Type != previous_def.info->type->Type
+                || type->members != previous_def.info->type->members)
+                {
+                    dprintf(dp_errors, "%s: Warning: Type mismatch (expected %s, got %s)\n",
+                        lexloc.stringify().c_str(),
+                        previous_def.info->type->Dump().c_str(),
+                        type->Dump().c_str()
+                    );
+                }
             }
+            else
+            {
+                dprintf(dp_warnings, "%s: Warning: QuickBASIC 4.5 commandline compiler would require explicit type in REDIM if the first REDIM had one. Accepted here.\n",
+                    lexloc.stringify().c_str());
+            }
+
             type = previous_def.info->type;
 
             if(type->arraytype == TypeInfo::ParamArray)
@@ -1928,56 +1941,70 @@ public:
                     if((tok == SUB) && HasTypeSuffix(subname))
                         throw InvalidateAction("Invalid SUB name");
 
-                    if(  (is_declare ? tq(OPENPARENS).parse(scan)
-                                      : tk(OPENPARENS).parse(scan) )
-                    && !tk(CLOSEPARENS).parse(scan)) /* optional, but mandatory for DECLAREs */
+                    LexLocation lexloc = scan.GetLoc();
+                    if(is_declare ? tq(OPENPARENS).parse(scan)
+                                  : tk(OPENPARENS).parse(scan)) /* optional, but mandatory for DECLAREs */
                     {
-                        do {
-                            SubRoutine::ParamSpec param;
+                        if(tk(CLOSEPARENS).parse(scan))
+                        {
+                            if(!is_declare)
+                                dprintf(dp_warnings, "%s: Warning: () in non-DECLARE SUB/FUNCTION would be rejected by QuickBASIC 4.5 commandline compiler. Accepted here.\n",
+                                    lexloc.stringify().c_str());
+                        }
+                        else
+                        {
+                            do {
+                                SubRoutine::ParamSpec param;
 
-                            if(tk(BYVAL).parse(scan)) { param.SetByval(); }
-                            else if(tk(SEG).parse(scan)) { param.SetSeg(); }
+                                if(tk(BYVAL).parse(scan)) { param.SetByval(); }
+                                else if(tk(SEG).parse(scan)) { param.SetSeg(); }
 
-                            LambdaExpectToken(IDENTIFIER, goto sub_param_identifier_missing);
-
-                            param.name     = scan.GetInfo().str;
-                        sub_param_identifier_missing:;
-                            param.is_array = false;
-                            param.was_modified = true; // assume worst
-                            if(tk(OPENPARENS).parse(scan))
-                            {
-                                LambdaExpectToken(CLOSEPARENS, );
-                                param.is_array = true;
-                            }
-
-                            LexLocation lexloc = scan.GetLoc();
-                            param.type = CreateTypeTemplate(param.name);
-                            if(tk(AS).parse(scan))
-                            {
-                                if(HasTypeSuffix(param.name))
-                                    yyerror("Invalid AS together with type suffix");
-                                if(tk(ANY).parse(scan))
+                                if(param.passconvention != SubRoutine::ParamSpec::ByRef && !is_declare)
                                 {
-                                    if(!is_declare || !param.is_array)
-                                        dprintf(dp_warnings, "%s: Warning: AS ANY is only valid with arrays in DECLARE\n",
-                                                lexloc.stringify().c_str());
-                                    param.type = nullptr;
+                                    dprintf(dp_warnings, "%s: Warning: QuickBASIC or QB64 would not allow BYVAL/SEG here.\n", lexloc.stringify().c_str());
                                 }
-                                else
+
+                                LambdaExpectToken(IDENTIFIER, goto sub_param_identifier_missing);
+
+                                param.name     = scan.GetInfo().str;
+                            sub_param_identifier_missing:;
+                                param.is_array = false;
+                                param.was_modified = true; // assume worst
+                                if(tk(OPENPARENS).parse(scan))
                                 {
-                                    ctx.typ_result = ( nullptr );
-                                    LambdaExpectSubRule((type), );
-                                    param.type = ctx.typ_result;
+                                    LambdaExpectToken(CLOSEPARENS, );
+                                    param.is_array = true;
                                 }
-                            }
-                            if(param.type && param.is_array)
-                            {
-                                param.type->arraytype = TypeInfo::ParamArray;
-                            }
-                            if(!param.name.empty())
-                                params.emplace_back( std::move(param) );
-                        } while(tk(COMMA).parse(scan));
-                        LambdaExpectToken(CLOSEPARENS, );
+
+                                lexloc = scan.GetLoc();
+                                param.type = CreateTypeTemplate(param.name);
+                                if(tk(AS).parse(scan))
+                                {
+                                    if(HasTypeSuffix(param.name))
+                                        yyerror("Invalid AS together with type suffix");
+                                    if(tk(ANY).parse(scan))
+                                    {
+                                        if(!is_declare || !param.is_array)
+                                            dprintf(dp_warnings, "%s: Warning: AS ANY is only valid with arrays in DECLARE\n",
+                                                    lexloc.stringify().c_str());
+                                        param.type = nullptr;
+                                    }
+                                    else
+                                    {
+                                        ctx.typ_result = ( nullptr );
+                                        LambdaExpectSubRule((type), );
+                                        param.type = ctx.typ_result;
+                                    }
+                                }
+                                if(param.type && param.is_array)
+                                {
+                                    param.type->arraytype = TypeInfo::ParamArray;
+                                }
+                                if(!param.name.empty())
+                                    params.emplace_back( std::move(param) );
+                            } while(tk(COMMA).parse(scan));
+                            LambdaExpectToken(CLOSEPARENS, );
+                        }
                     }
 
                     if(!is_declare && tk(STATIC).parse(scan)) // optional
@@ -2257,7 +2284,7 @@ public:
                 case UBOUND:
                 {
                     LexLocation lexloc = scan.GetLoc();
-                    LambdaExpectToken('(',        return true);
+                    LambdaExpectToken(OPENPARENS, return true);
                     LambdaExpectToken(IDENTIFIER, return true);
                     const std::string arrayname = scan.GetInfo().str;
                     VarContext c = FindVariableFromScope(arrayname, true);

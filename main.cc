@@ -99,7 +99,6 @@ int main(int argc, char** argv)
     for(const auto& s: FindLibraryPaths()) gcc_options.push_back("-L" + s);
     gcc_options.push_back("-Wno-missing-field-initializers");
     gcc_options.push_back("-Wno-unused-function");
-
     for(const auto& s: args)
     {
         if(expects_option && (s[0] != '-' || s=="-"))
@@ -189,6 +188,7 @@ int main(int argc, char** argv)
         gcc_options.push_back(s);
     }
 
+
     if(filenames.size() != 1)
     {
         std::fprintf(stderr, "Error: Expected exactly one filename. Got %u", (unsigned)filenames.size());
@@ -224,6 +224,9 @@ int main(int argc, char** argv)
     {
         return -1;
     }
+
+    if(shared_qblib)
+        for(const auto& s: FindLibraryPaths()) { gcc_options.push_back("-Wl,-rpath"); gcc_options.push_back(s); }
 
     std::vector<const char*> gcc_args;
     gcc_args.push_back(cxx);

@@ -1442,6 +1442,8 @@ std::string stmt_labelref::Compile() const
         dprintf(dp_errors, "%s: Error: 0 is a permitted label only in ON ERROR GOTO and similar constructs.\n", GetLoc().stringify().c_str());
     }
 
+    /* TODO: If token is EXITFUNCTION and current context is SUB,  warn about incompatibility with QuickBASIC's BC */
+
     switch(token)
     {
         case EXITDO:
@@ -2414,38 +2416,39 @@ DoParams:
                 { return "std::string(" + std::to_string(p0n->get_i()) + ", char(" + std::to_string((int)p1s->get()[0]) + "))"; }
             break;
         case ASC:
-            if(GetToken() == MID_S)
-            {
-                // Check if the third parameter of MID_S is a constant 1
-                const expr_number* p3n = dynamic_cast<const expr_number*>(GetParam(2).get());
-                if(p3n && p3n->get_i() == 1)
+            if(auto r = dynamic_cast<const expr_builtin_function*>(&*params[0]))
+                if(r->GetToken() == MID_S)
                 {
-                    AddSystemCode(R"(
-BAS_INT B_ASC_MID(const std::string& s, int offset)
-{
-    std::size_t p = offset-1; // produces unsigned
-    if(unlikely(p >= s.size())) B_ERROR(5); // illegal function call
-    return (unsigned char) s [ p ];
-}
+                    // Check if the third parameter of MID_S is a constant 1
+                    const expr_number* p3n = dynamic_cast<const expr_number*>(r->GetParam(2).get());
+                    if(p3n && p3n->get_i() == 1)
+                    {
+                        AddSystemCode(R"(
+    BAS_INT B_ASC_MID(const std::string& s, int offset)
+    {
+        std::size_t p = offset-1; // produces unsigned
+        if(unlikely(p >= s.size())) B_ERROR(5); // illegal function call
+        return (unsigned char) s [ p ];
+    }
 )");
-                    // Change this function into an ASCMID.
-                    std::vector<exprp> plist;
-                    // temporary sharing of unique_ptr
-                    plist.emplace_back(GetParam(0).get());
-                    plist.emplace_back(GetParam(1).get());
-                    std::vector<SubRoutine::ParamSpec> paramdefs = CreateParamDefsFromPattern("SN", plist);
-                    std::string result = CompileFunctionCall(
-                        lexloc,
-                        "B_ASC_MID",
-                        plist,
-                        paramdefs,
-                        false
-                    );
-                    plist[0].release();
-                    plist[1].release();
-                    return result;
+                        // Change this function into an ASCMID.
+                        std::vector<exprp> plist;
+                        // temporary sharing of unique_ptr
+                        plist.emplace_back(r->GetParam(0).get());
+                        plist.emplace_back(r->GetParam(1).get());
+                        std::vector<SubRoutine::ParamSpec> paramdefs = CreateParamDefsFromPattern("SN", plist);
+                        std::string result = CompileFunctionCall(
+                            lexloc,
+                            "B_ASC_MID",
+                            plist,
+                            paramdefs,
+                            false
+                        );
+                        plist[0].release();
+                        plist[1].release();
+                        return result;
+                    }
                 }
-            }
         default: ;
     }
 
