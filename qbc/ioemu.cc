@@ -26,7 +26,7 @@ static bool DO_ADLIB_EMULATION = true;
 static bool DO_BIOSMEM_EMULATION = true; // FIXME: unimplemented (should at least do &H46C)
 static bool DO_KEYBOARD_EMULATION = true;
 
-int B_DefSeg = 0;
+BAS_ULONG B_DefSeg = 0;
 
 class IOEmulator
 {
@@ -34,15 +34,19 @@ public:
     virtual ~IOEmulator() { }
     virtual bool DoINP(int /*port*/, int& /*result*/) { return false; }
     virtual bool DoOUT(int /*port*/, int /*value*/)   { return false; }
-    virtual bool DoPEEK(int /*addr*/, int& /*result*/) { return false; }
-    virtual bool DoPOKE(int /*addr*/, int /*value*/)  { return false; }
+    virtual bool DoPEEK(BAS_ULONG /*addr*/, int& /*result*/) { return false; }
+    virtual bool DoPOKE(BAS_ULONG /*addr*/, int /*value*/)  { return false; }
 };
+
+static unsigned tweak_planes = ~0u;
 
 static class VGA_Palette_Emulator: public IOEmulator
 {
 private:
     unsigned palette_color_index=0, subindex=0;
     unsigned palette_value=0;
+    unsigned index_3C4=0, index_3D4=0;
+    unsigned tweak_width=320, tweak_height=200;
 public:
     virtual bool DoINP(int port, int& result)
     {
@@ -66,7 +70,7 @@ public:
                 palette_value=0;
                 return true;
             case 0x3C9:
-                palette_value = ((palette_value << 8) | ((value&63)*255/63)) & 0xFF;
+                palette_value |= ( (value&63) << (subindex*8) );
                 if(++subindex >= 3)
                 {
                     subindex=0;
@@ -74,6 +78,28 @@ public:
                     palette_value=0;
                 }
                 return true;
+
+            case 0x3C2: case 0x3C3:
+                // Possible tweak-mode hacks!
+                // Permit them.
+                return true;
+            case 0x3D4: index_3D4=value; return true;
+            case 0x3D5: fprintf(stderr, "3D5 write %02X, %02X\n", index_3D4,value);
+                        if(index_3D4 == 0x13)
+                        {
+                            fprintf(stderr, "Changing to %dx%d mode\n", value*8, tweak_height); fflush(stderr);
+                            B_StmtSCREEN(B_Funcqb64NEWIMAGE( tweak_width=value*8, tweak_height, 13));
+                            return true;
+                        }
+                        if(index_3D4 == 0x12)
+                        {
+                            fprintf(stderr, "Changing to %dx%d mode\n", tweak_width, ((value+256)+1)/2); fflush(stderr);
+                            B_StmtSCREEN(B_Funcqb64NEWIMAGE( tweak_width, tweak_height=((value+256)+1)/2, 13));
+                            return true;
+                        }
+                        return true;
+            case 0x3C4: index_3C4=value; return true;
+            case 0x3C5: if(index_3C4==2) tweak_planes=value; return true;
         }
         return false;
     }
@@ -82,7 +108,7 @@ public:
 static class VGA_Textmode_Emulator: public IOEmulator
 {
 public:
-    virtual bool DoPEEK(int addr, int& result)
+    virtual bool DoPEEK(BAS_ULONG addr, int& result)
     {
         if(addr >= 0xB8000 && addr <= 0xBAFFF && DO_VGA_TEXTMODE_EMULATION)
         {
@@ -107,7 +133,7 @@ public:
         }
         return false;
     }
-    virtual bool DoPOKE(int addr, int value)
+    virtual bool DoPOKE(BAS_ULONG addr, int value)
     {
         if(addr >= 0xB8000 && addr <= 0xBAFFF && DO_VGA_TEXTMODE_EMULATION)
         {
@@ -132,20 +158,33 @@ public:
 static class VGA_Mode13_Emulator: public IOEmulator
 {
 public:
-    virtual bool DoPOKE(int addr, int value)
+    virtual bool DoPOKE(BAS_ULONG addr, int value)
     {
-        if(addr >= 0xA0000 && addr <= 0xAFA00 && DO_VGA_MODE13_EMULATION)
+        if(addr >= 0xA0000 && addr <= 0xAFFFF && DO_VGA_MODE13_EMULATION)
         {
-            int offs = addr - 0xA0000;
-            int x = offs % 320, y = offs / 320;
-            B_ScreenPOKE(x, y, false, value);
+            if(tweak_planes == ~0u)
+            {
+                int offs = addr - 0xA0000;
+                int x = offs % 320, y = offs / 320;
+                B_ScreenPOKE(x, y, false, value);
+            }
+            else
+            {
+                // Assume unchained mode!
+                int offs = addr - 0xA0000;
+                int x = (offs % 80)*4, y = offs / 80;
+                if(tweak_planes & 1) B_ScreenPOKE(x+0, y, false, value);
+                if(tweak_planes & 2) B_ScreenPOKE(x+1, y, false, value);
+                if(tweak_planes & 4) B_ScreenPOKE(x+2, y, false, value);
+                if(tweak_planes & 8) B_ScreenPOKE(x+3, y, false, value);
+            }
             return true;
         }
         return false;
     }
-    virtual bool DoPEEK(int addr, int& result)
+    virtual bool DoPEEK(BAS_ULONG addr, int& result)
     {
-        if(addr >= 0xA0000 && addr <= 0xAFA00 && DO_VGA_MODE13_EMULATION)
+        if(addr >= 0xA0000 && addr <= 0xAFFFF && DO_VGA_MODE13_EMULATION)
         {
             int offs = addr - 0xA0000;
             int x = offs % 320, y = offs / 320;
@@ -159,12 +198,12 @@ public:
 static class BIOSMEM_Emulator: public IOEmulator
 {
 public:
-    virtual bool DoPEEK(int addr, int& result)
+    virtual bool DoPEEK(BAS_ULONG addr, int& result)
     {
         if(addr >= 0x400 && addr <= 0x4FF) { result = 0; return true; }
         return false;
     }
-    virtual bool DoPOKE(int addr, int value)
+    virtual bool DoPOKE(BAS_ULONG addr, int value)
     {
         if(addr >= 0x400 && addr <= 0x4FF) return true;
         return false;
@@ -253,28 +292,40 @@ void B_StmtWAIT(int port, int andvalue, int xorvalue=0)
     }
 }
 
-int B_FuncPEEK(std::size_t addr)
+int B_FuncPEEK(BAS_ULONG addr)
 {
-    addr += B_DefSeg * 16;
+    BAS_LNG temp = B_DefSeg;
+    if(temp >= -0x8000 && temp < 0x10000)
+    {
+        BAS_ULONG LegacyAddr = addr + BAS_UINT(B_DefSeg) * 16;
 
-    { int res=0;
-      if(VGA_Textmode_Emulator.DoPEEK(addr,res)) return res;
-      if(VGA_Mode13_Emulator.DoPEEK(addr,res)) return res;
-      if(BIOSMEM_Emulator.DoPEEK(addr,res)) return res;
+        int res=0;
+        if(VGA_Textmode_Emulator.DoPEEK(LegacyAddr, res)) return res;
+        if(VGA_Mode13_Emulator.DoPEEK(LegacyAddr, res)) return res;
+        if(BIOSMEM_Emulator.DoPEEK(LegacyAddr, res)) return res;
     }
-    return *reinterpret_cast<const unsigned char*>(addr);
+    std::size_t real_address = B_DefSeg;
+    real_address <<= 32;
+    real_address += addr;
+    return *reinterpret_cast<const unsigned char*>(real_address);
 }
 
-void B_StmtPOKE(std::size_t addr, int value)
+void B_StmtPOKE(BAS_ULONG addr,  int value)
 {
-    addr += B_DefSeg * 16;
+    BAS_LNG temp = B_DefSeg;
+    if(temp >= -0x8000 && temp < 0x10000)
+    {
+        BAS_ULONG LegacyAddr = addr + BAS_UINT(B_DefSeg) * 16;
 
-    { if(VGA_Textmode_Emulator.DoPOKE(addr,value)) return;
-      if(VGA_Mode13_Emulator.DoPOKE(addr,value)) return;
-      if(BIOSMEM_Emulator.DoPOKE(addr,value)) return;
+        if(VGA_Textmode_Emulator.DoPOKE(LegacyAddr, value)) return;
+        if(VGA_Mode13_Emulator.DoPOKE(LegacyAddr, value)) return;
+        if(BIOSMEM_Emulator.DoPOKE(LegacyAddr, value)) return;
     }
 
-    *reinterpret_cast<unsigned char*>(addr) = value;
+    std::size_t real_address = B_DefSeg;
+    real_address <<= 32;
+    real_address += addr;
+    *reinterpret_cast<unsigned char*>(real_address) = value;
 }
 
 }

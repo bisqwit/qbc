@@ -13,8 +13,10 @@ void B_LibDone();
 
 }
 
-enum { VARPTR_TAG_BYTE=1, VARPTR_TAG_INT=2, VARPTR_TAG_STR=3, VARPTR_TAG_SGN=4, VARPTR_TAG_DBL=8, VARPTR_TAG_LNG=20,
-       VARPTR_TAG_UBYTE=129, VARPTR_TAG_UINT=130, VARPTR_TAG_ULONG=148,
+enum { VARPTR_TAG_BYTE=1, VARPTR_TAG_INT=2, VARPTR_TAG_STR=3,
+       VARPTR_TAG_SGN=4, VARPTR_TAG_FLT=6, VARPTR_TAG_DBL=8, VARPTR_TAG_LNG=20,
+       VARPTR_TAG_OFFS=5,
+       VARPTR_TAG_UBYTE=129, VARPTR_TAG_UINT=130, VARPTR_TAG_ULONG=148, VARPTR_TAG_UOFFS=133,
        VARPTR_LENGTH = (1 + (sizeof(unsigned long))) };
 /* QB64 uses INT64=5, FLOAT=6, BIT=64+n , but for now we don't support them */
 
@@ -31,14 +33,17 @@ long double VARPTR_ReadNum(CharP s)
     {
         case VARPTR_TAG_SGN: return *reinterpret_cast<const BAS_SGN*>(offs);
         case VARPTR_TAG_DBL: return *reinterpret_cast<const BAS_DBL*>(offs);
+        case VARPTR_TAG_FLT: return *reinterpret_cast<const BAS_FLT*>(offs);
 
         case VARPTR_TAG_BYTE: return *reinterpret_cast<const BAS_BYTE*>(offs);
         case VARPTR_TAG_INT: return *reinterpret_cast<const BAS_INT*>(offs);
         case VARPTR_TAG_LNG: return *reinterpret_cast<const BAS_LNG*>(offs);
+        case VARPTR_TAG_OFFS: return *reinterpret_cast<const BAS_OFFS*>(offs);
 
         case VARPTR_TAG_UBYTE: return *reinterpret_cast<const BAS_UBYTE*>(offs);
         case VARPTR_TAG_UINT: return *reinterpret_cast<const BAS_UINT*>(offs);
         case VARPTR_TAG_ULONG: return *reinterpret_cast<const BAS_ULONG*>(offs);
+        case VARPTR_TAG_UOFFS: return *reinterpret_cast<const BAS_UOFFS*>(offs);
 
         default: B_ERROR(5);
     }

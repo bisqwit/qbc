@@ -6,6 +6,7 @@ all: qb qbc/libqblib.so qbc/libqblib.a
 
 ARCHFILES=\
 	main.cc \
+	printf.cc printf.hh \
 	parser.cc parser.hh \
 	parser_lexiterator.hh \
 	 parser_framework.hh \
@@ -97,7 +98,7 @@ AR = ar
 OBJS = \
 	lexer.o parser.o expr.o binding.o \
 	tokens.o stmt.o symtables.o compile.o \
-	dprintf.o types.o main.o util.o
+	dprintf.o types.o main.o util.o printf.o
 
 LIBOBJS = \
 	qbc/error.o \

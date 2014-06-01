@@ -359,7 +359,7 @@ void stmt_subcall::ForEachSubExpr(const expr_visitor& func) const
 {
     for(std::size_t a=0; a<params.size(); ++a)
     {
-        func(&*params[a], maybe, name, a);
+        func(&*params[a].second, maybe, name, a);
     }
     stmt::ForEachSubExpr(func);
 }

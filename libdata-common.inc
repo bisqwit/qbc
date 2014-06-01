@@ -49,8 +49,9 @@ static const std::string READ_VAL_Common =  R"(
         if(unlikely(!*input)) { err: if(TrapErrors) B_ERROR(2); return; } // SYNTAX ERROR
 
         char*end = 0;
-        longlong_result = std::strtol(input, &end, integer_base);
+        longlong_result = std::strtoll(input, &end, integer_base);
 
+        /* FIXME: Should support 'd' / 'D' here */
         if(!definitely_integer && (*end == '.' || *end == 'e' || *end == 'E'))
         {
             longdouble_result = std::strtold(input, &end);
@@ -63,9 +64,14 @@ static const std::string READ_VAL_Common =  R"(
             switch(*end)
             {
                 case '%':
+                    ++end;
+                    definitely_integer = true;
+                    longlong_result = (signed short) longlong_result;
+                    break;
                 case '&':
                     ++end;
                     definitely_integer = true;
+                    longlong_result = (signed long) longlong_result;
                     break;
                 case '!':
                 case '#':
@@ -75,12 +81,24 @@ static const std::string READ_VAL_Common =  R"(
                     definitely_integer = false;
                     break;
                 default:
-                    definitely_integer = true;
+                    if(!definitely_integer)
+                        longdouble_result = longlong_result;
+                    if(definitely_integer && !negative && longlong_result <= 0xFFFFl)
+                    {
+                        signed short v = longlong_result;
+                        if(v < 0) { negative=true; longlong_result = -(long long)v; } else longlong_result = v;
+                    }
+                    else if(definitely_integer && !negative && longlong_result <= 0xFFFFFFFFl)
+                    {
+                        signed long v = longlong_result;
+                        if(v < 0) { negative=true; longlong_result = -(long long)v; } else longlong_result = v;
+                    }
             }
         }
 
         SkipSpace(end);
         if(*end && TrapErrors) goto err;
+        //fprintf(stderr, "VAL(%s) = %llu / %lf\n", input, longlong_result, longdouble_result);
 
         switch(negative*2 + definitely_integer)
         {
@@ -97,7 +115,7 @@ static const std::string READ_VAL_Common =  R"(
                 if(TrapErrors && unlikely(!FloatType && longdouble_result > -minvalue)) B_ERROR(6); // overflow
                 break;
             case 3: // negative, integer
-                target = -(long long)longlong_result;
+                target = (-(long long)longlong_result);
                 if(TrapErrors && unlikely(!FloatType && longlong_result > -minvalue)) B_ERROR(6); // overflow
                 break;
         }
@@ -308,6 +326,10 @@ private:
     {
         return Do1param(out, v, 'D');
     }
+    PrintStreamBase& Do1param(PrintStreamBase& out, BAS_FLT v)
+    {
+        return Do1param(out, v, 'E');
+    }
     PrintStreamBase& Do1param(PrintStreamBase& out, const std::string& v)
     {
         FlushLiterals(out, true);
@@ -341,12 +363,22 @@ private:
     {
         // 64-bit IEEE double has enough range to cover a 32-bit signed integer,
         // so to save effort and code, we handle it as a double.
-        return Do1param(out, (BAS_DBL)v, 'E');
+        return Do1param(out, (BAS_FLT)v, 'E');
     }
     PrintStreamBase& Do1param(PrintStreamBase& out, BAS_ULONG v)
     {
         // FIXME: Is this safe?
-        return Do1param(out, (BAS_DBL)v, 'E');
+        return Do1param(out, (BAS_FLT)v, 'E');
+    }
+
+    PrintStreamBase& Do1param(PrintStreamBase& out, BAS_OFFS v)
+    {
+        return Do1param(out, (BAS_FLT)v, 'E');
+    }
+    PrintStreamBase& Do1param(PrintStreamBase& out, BAS_UOFFS v)
+    {
+        // FIXME: Is this safe?
+        return Do1param(out, (BAS_FLT)v, 'E');
     }
 
     inline PrintStreamBase& Do1param(PrintStreamBase& out, BAS_INT v)   { return Do1param(out, BAS_LNG(v)); }
@@ -357,7 +389,7 @@ private:
     inline PrintStreamBase& Do1param(PrintStreamBase& out, const char* v) { return Do1param(out, std::string(v)); }
     inline PrintStreamBase& Do1param(PrintStreamBase& out, const char v)  { return Do1param(out, std::string(1,v)); }
 
-    PrintStreamBase& Do1param(PrintStreamBase& out, const BAS_DBL v, char ExpChar)
+    PrintStreamBase& Do1param(PrintStreamBase& out, const BAS_FLT v, char ExpChar)
     {
         FlushLiterals(out, true);
 
@@ -382,11 +414,11 @@ private:
 
             // L = 10's exponent to divide v with,
             // so that result is 0.0 <= v < 1.0
-            int L = (int) ((1 + 1e-8) + log10( v==0.0 ? 1.0 : std::fabs(v) ));
+            int L = (int) ((1 + 1e-8l) + std::log10( v==0.0l ? 1.0l : std::fabs(v) ));
 
             L -= leading_decimals;
 
-            double value = v / pow(10.0, L);
+            long double value = v / std::pow(10.0l, L);
 
             FormatItem tmpformat = format;
             tmpformat.scientific = false;
@@ -782,10 +814,17 @@ namespace
         virtual std::string Input_N(size_t n) = 0;
 
         virtual void BeginInput() = 0;
+        virtual void InputTo(BAS_BYTE& target) = 0;
+        virtual void InputTo(BAS_UBYTE& target) = 0;
         virtual void InputTo(BAS_INT& target) = 0;
+        virtual void InputTo(BAS_UINT& target) = 0;
         virtual void InputTo(BAS_LNG& target) = 0;
+        virtual void InputTo(BAS_ULONG& target) = 0;
+        virtual void InputTo(BAS_OFFS& target) = 0;
+        virtual void InputTo(BAS_UOFFS& target) = 0;
         virtual void InputTo(BAS_SGN& target) = 0;
         virtual void InputTo(BAS_DBL& target) = 0;
+        virtual void InputTo(BAS_FLT& target) = 0;
         virtual void InputTo(std::string& target) = 0;
         virtual bool EndInputOkp() = 0; // end input, were all fields input?
         /* In console input:
@@ -816,6 +855,21 @@ namespace
             long l = InputLong(); target = l;
             if(l < -32768 || l > 32767) GotOverflow();
         }
+        virtual void InputTo(BAS_BYTE& target)
+        {
+            long l = InputLong(); target = l;
+            if(l < -128 || l > 127) GotOverflow();
+        }
+        virtual void InputTo(BAS_UINT& target)
+        {
+            long l = InputLong(); target = l;
+            if(l < 0 || l > 65535) GotOverflow();
+        }
+        virtual void InputTo(BAS_UBYTE& target)
+        {
+            long l = InputLong(); target = l;
+            if(l < 0 || l > 255) GotOverflow();
+        }
         virtual void InputTo(BAS_SGN& target)
         {
             target = InputLong();
@@ -824,11 +878,29 @@ namespace
         {
             target = InputLong();
         }
+        virtual void InputTo(BAS_FLT& target)
+        {
+            target = InputLong();
+        }
         virtual void InputTo(BAS_LNG& target)
         {
             long double l = InputLong(); target = l;
             if(l < -2147483648.0
             || l > 2147483647.0) GotOverflow();
+        }
+        virtual void InputTo(BAS_ULONG& target)
+        {
+            long double l = InputLong(); target = l;
+            if(l < 0 || l > ~0u) GotOverflow();
+        }
+        virtual void InputTo(BAS_OFFS& target)
+        {
+            target = InputLong();
+        }
+        virtual void InputTo(BAS_UOFFS& target)
+        {
+            auto l = InputLong(); target = l;
+            if(l < 0) GotOverflow();
         }
         virtual void InputTo(std::string& target)
         {
@@ -1018,6 +1090,22 @@ namespace
         {
             WriteWithFitCheck( std::to_string(v) ); return *this;
         }
+        PrintStreamBase& operator<< (BAS_UOFFS v)
+        {
+            WriteWithFitCheck( std::to_string(v) ); return *this;
+        }
+        PrintStreamBase& operator<< (BAS_OFFS v)
+        {
+            WriteWithFitCheck( std::to_string(v) ); return *this;
+        }
+        PrintStreamBase& operator<< (long long v)
+        {
+            WriteWithFitCheck( std::to_string(v) ); return *this;
+        }
+        PrintStreamBase& operator<< (unsigned long long v)
+        {
+            WriteWithFitCheck( std::to_string(v) ); return *this;
+        }
         PrintStreamBase& operator<< (BAS_SGN v)
         {
             std::ostringstream s; s << ' ' << v; WriteWithFitCheck( s.str() ); return *this;
@@ -1026,14 +1114,18 @@ namespace
         {
             std::ostringstream s; s << ' ' << v; WriteWithFitCheck( s.str() ); return *this;
         }
+        PrintStreamBase& operator<< (BAS_FLT v)
+        {
+            std::ostringstream s; s << ' ' << v; WriteWithFitCheck( s.str() ); return *this;
+        }
         PrintStreamBase& operator<< (const std::string& v)
         {
             WriteWithFitCheck(v); return *this;
         }
-        PrintStreamBase& operator<< (long long int v)
+        /*PrintStreamBase& operator<< (long long int v)
         {
             WriteWithFitCheck( std::to_string(v) ); return *this;
-        }
+        }*/
         PrintStreamBase& operator<< (const char* v)
         {
             WriteWithFitCheck(v); return *this;
@@ -1042,6 +1134,10 @@ namespace
         {
             WriteWithFitCheck(&v, 1); return *this;
         }
+        /*PrintStreamBase& operator<< (std::size_t v)
+        {
+            WriteWithFitCheck( std::to_string(v) ); return *this;
+        }*/
 
         inline PrintStreamBase& operator<< (PrintCRLFtag)    { DoCRLF();       return *this; }
         inline PrintStreamBase& operator<< (PrintNextTABtag) { DoNextTAB();    return *this; }
@@ -1369,6 +1465,7 @@ static const std::string DYNARRAY_Common = R"(
         void Redim_Sizes(unsigned,std::size_t total_size)
         {
             container.resize(total_size);
+            //fprintf(stderr, "DYNARRAY at %p: Initial size=%u, data=%p\n", this,unsigned(total_size),&container[0]);
         }
 
         template<typename... U>
@@ -1386,6 +1483,7 @@ static const std::string DYNARRAY_Common = R"(
         void Redim(unsigned,std::size_t total_size)
         {
             container.resize(total_size);
+            //fprintf(stderr, "DYNARRAY at %p: Redim to size=%u, data=%p\n", this,unsigned(total_size),&container[0]);
         }
 
         template<typename... U>

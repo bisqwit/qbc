@@ -307,18 +307,18 @@ public:
 class stmt_subcall: public stmt
 {
     std::string name;
-    std::vector<exprp> params;
+    std::vector<std::pair<bool/*potential lvalue*/, exprp>> params;
 public:
     stmt_subcall(const LexLocation& ll, const std::string& n) : stmt(ll), name(n) { }
     stmt_subcall(const LexLocation& ll, const std::string& n,
-                 std::vector<exprp>&& p) : stmt(ll), name(n), params(std::move(p)) { }
+                 std::vector<std::pair<bool,exprp>>&& p) : stmt(ll), name(n), params(std::move(p)) { }
 public:
     const std::string& getname() const { return name; }
 
     virtual bool MayErr() const
     {
         for(size_t a=0, b=params.size(); a<b; ++a)
-            if(params[a]->MayErr()) return true;
+            if(params[a].second->MayErr()) return true;
         return false;
     }
 

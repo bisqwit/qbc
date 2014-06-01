@@ -13,6 +13,8 @@ namespace
 {
     std::string B_FuncHEX_S(BAS_LNG  i)  { std::ostringstream s;  s << std::uppercase << std::hex << (long)i; return s.str(); }
     std::string B_FuncHEX_S(BAS_ULONG i) { std::ostringstream s;  s << std::uppercase << std::hex << (unsigned long)i; return s.str(); }
+    std::string B_FuncHEX_S(BAS_OFFS  i) { std::ostringstream s;  s << std::uppercase << std::hex << i; return s.str(); }
+    std::string B_FuncHEX_S(BAS_UOFFS i) { std::ostringstream s;  s << std::uppercase << std::hex << i; return s.str(); }
     std::string B_FuncHEX_S(BAS_SGN i)   { return B_FuncHEX_S(BAS_LNG(std::round(i))); }
     std::string B_FuncHEX_S(BAS_DBL i)   { return B_FuncHEX_S(BAS_LNG(std::round(i))); }
     std::string B_FuncHEX_S(BAS_UINT i)  { return B_FuncHEX_S(BAS_ULONG(i)); }
@@ -27,6 +29,8 @@ namespace
 {
     std::string B_FuncOCT_S(BAS_LNG  i)  { std::ostringstream s;  s << std::oct << (long)i; return s.str(); }
     std::string B_FuncOCT_S(BAS_ULONG i) { std::ostringstream s;  s << std::oct << (unsigned long)i; return s.str(); }
+    std::string B_FuncOCT_S(BAS_OFFS  i) { std::ostringstream s;  s << std::oct << i; return s.str(); }
+    std::string B_FuncOCT_S(BAS_UOFFS i) { std::ostringstream s;  s << std::oct << i; return s.str(); }
     std::string B_FuncOCT_S(BAS_SGN i)   { return B_FuncOCT_S(BAS_LNG(std::round(i))); }
     std::string B_FuncOCT_S(BAS_DBL i)   { return B_FuncOCT_S(BAS_LNG(std::round(i))); }
     std::string B_FuncOCT_S(BAS_UINT i)  { return B_FuncOCT_S(BAS_ULONG(i)); }
@@ -35,12 +39,7 @@ namespace
     std::string B_FuncOCT_S(BAS_BYTE i)  { return B_FuncOCT_S(BAS_LNG(i)); }
 )");
 tokcase(qbcBIN_S,     "(N)",    R"(
-    const std::string B_FuncqbcBIN_S(BAS_LNG  i)
-    {
-        if(i < 0) return "-" + B_FuncqbcBIN_S( BAS_ULONG(-i) );
-        return B_FuncqbcBIN_S( BAS_ULONG(i) );
-    }
-    const std::string B_FuncqbcBIN_S(BAS_ULONG i)
+    const std::string B_FuncqbcBIN_S(BAS_UOFFS i)
     {
         std::string result;
         do {
@@ -49,12 +48,19 @@ tokcase(qbcBIN_S,     "(N)",    R"(
         } while(i);
         return result;
     }
-    std::string B_FuncqbcBIN_S(BAS_SGN i)   { return B_FuncqbcBIN_S(BAS_LNG(std::round(i))); }
-    std::string B_FuncqbcBIN_S(BAS_DBL i)   { return B_FuncqbcBIN_S(BAS_LNG(std::round(i))); }
-    std::string B_FuncqbcBIN_S(BAS_UINT i)  { return B_FuncqbcBIN_S(BAS_ULONG(i)); }
-    std::string B_FuncqbcBIN_S(BAS_UBYTE i) { return B_FuncqbcBIN_S(BAS_ULONG(i)); }
-    std::string B_FuncqbcBIN_S(BAS_INT i)   { return B_FuncqbcBIN_S(BAS_LNG(i)); }
-    std::string B_FuncqbcBIN_S(BAS_BYTE i)  { return B_FuncqbcBIN_S(BAS_LNG(i)); }
+    const std::string B_FuncqbcBIN_S(BAS_OFFS  i)
+    {
+        if(i < 0) return "-" + B_FuncqbcBIN_S( BAS_UOFFS(-i) );
+        return B_FuncqbcBIN_S( BAS_ULONG(i) );
+    }
+    std::string B_FuncqbcBIN_S(BAS_SGN i)   { return B_FuncqbcBIN_S(BAS_OFFS(std::round(i))); }
+    std::string B_FuncqbcBIN_S(BAS_DBL i)   { return B_FuncqbcBIN_S(BAS_OFFS(std::round(i))); }
+    std::string B_FuncqbcBIN_S(BAS_UINT i)  { return B_FuncqbcBIN_S(BAS_UOFFS(i)); }
+    std::string B_FuncqbcBIN_S(BAS_UBYTE i) { return B_FuncqbcBIN_S(BAS_UOFFS(i)); }
+    std::string B_FuncqbcBIN_S(BAS_ULONG i) { return B_FuncqbcBIN_S(BAS_UOFFS(i)); }
+    std::string B_FuncqbcBIN_S(BAS_INT i)   { return B_FuncqbcBIN_S(BAS_OFFS(i)); }
+    std::string B_FuncqbcBIN_S(BAS_BYTE i)  { return B_FuncqbcBIN_S(BAS_OFFS(i)); }
+    std::string B_FuncqbcBIN_S(BAS_LNG i)   { return B_FuncqbcBIN_S(BAS_OFFS(i)); }
 )");
 tokcase(MKD_S,        "(N)", "");
 tokcase(MKI_S,        "(N)", "");
@@ -72,10 +78,13 @@ tokcase(STR_S,        "(N)",    R"(
 #include <sstream>
 namespace
 {
+    std::string B_FuncSTR_S(BAS_SGN d)   { std::ostringstream s; s << ' ' << d; return s.str(); }
     std::string B_FuncSTR_S(BAS_DBL d)   { std::ostringstream s; s << ' ' << d; return s.str(); }
+    std::string B_FuncSTR_S(BAS_FLT d)   { std::ostringstream s; s << ' ' << d; return s.str(); }
     std::string B_FuncSTR_S(BAS_LNG  i)  { return " " + std::to_string(i); }
     std::string B_FuncSTR_S(BAS_ULONG i) { return " " + std::to_string(i); }
-    std::string B_FuncSTR_S(BAS_SGN i)   { return B_FuncSTR_S(BAS_DBL(i)); }
+    std::string B_FuncSTR_S(BAS_OFFS  i) { return " " + std::to_string(i); }
+    std::string B_FuncSTR_S(BAS_UOFFS i) { return " " + std::to_string(i); }
     std::string B_FuncSTR_S(BAS_BYTE i)  { return B_FuncSTR_S(BAS_LNG(i)); }
     std::string B_FuncSTR_S(BAS_INT  i)  { return B_FuncSTR_S(BAS_LNG(i)); }
     std::string B_FuncSTR_S(BAS_UBYTE i) { return B_FuncSTR_S(BAS_ULONG(i)); }
@@ -204,7 +213,9 @@ tokcase(VARPTR_S,     "(V)",   R"(
     std::string B_FuncVARPTR_S(const BAS_SGN& s) { return B_FuncVARPTR_S(VARPTR_TAG_SGN, B_FuncVARPTR(s)); }
     std::string B_FuncVARPTR_S(const BAS_DBL& s) { return B_FuncVARPTR_S(VARPTR_TAG_DBL, B_FuncVARPTR(s)); }
     std::string B_FuncVARPTR_S(const BAS_LNG& s) { return B_FuncVARPTR_S(VARPTR_TAG_LNG, B_FuncVARPTR(s)); }
+    std::string B_FuncVARPTR_S(const BAS_OFFS& s) { return B_FuncVARPTR_S(VARPTR_TAG_OFFS, B_FuncVARPTR(s)); }
     std::string B_FuncVARPTR_S(const BAS_ULONG& s) { return B_FuncVARPTR_S(VARPTR_TAG_ULONG, B_FuncVARPTR(s)); }
+    std::string B_FuncVARPTR_S(const BAS_UOFFS& s) { return B_FuncVARPTR_S(VARPTR_TAG_UOFFS, B_FuncVARPTR(s)); }
     std::string B_FuncVARPTR_S(const std::string& s) { return B_FuncVARPTR_S(VARPTR_TAG_STR, B_FuncVARPTR(s)); }
 )");
 

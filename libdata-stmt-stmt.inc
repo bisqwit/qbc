@@ -65,7 +65,7 @@ tokcase(POKE,     "N,N", "");
 tokcase(OUT,      "N,N", "");
 tokcase(WAIT,     "N,N,n", "");
 tokcase(DEFSEG,   "?=N",   R"(
-    void B_StmtDEFSEG(int seg=-1)
+    void B_StmtDEFSEG(BAS_ULONG seg = ~BAS_ULONG(0))
     {
         B_DefSeg = seg;
     }

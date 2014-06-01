@@ -20,6 +20,7 @@ void GFX_Init()
 void GFX_Done()
 {
     OtherScreens.clear();
+    CurScreen = nullptr;
     Term_Done();
 }
 

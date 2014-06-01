@@ -5,9 +5,11 @@ tokcase(SGN,          "(N)",   R"(
     static inline int B_FuncSGN(BAS_UBYTE n) { return n>0; }
     static inline int B_FuncSGN(BAS_UINT n) { return n>0; }
     static inline int B_FuncSGN(BAS_ULONG n) { return n>0; }
+    static inline int B_FuncSGN(BAS_UOFFS n) { return n>0; }
     static inline int B_FuncSGN(BAS_BYTE n) { return n<0 ? -1 : n>0 ? 1 : 0; }
     static inline int B_FuncSGN(BAS_INT n) { return n<0 ? -1 : n>0 ? 1 : 0; }
     static inline int B_FuncSGN(BAS_LNG n) { return n<0 ? -1 : n>0 ? 1 : 0; }
+    static inline int B_FuncSGN(BAS_OFFS n) { return n<0 ? -1 : n>0 ? 1 : 0; }
     template<typename T>
     static inline int B_FuncSGN(const T& n) { return n<0 ? -1 : n>0 ? 1 : 0; }
 )");
@@ -80,13 +82,13 @@ tokcase(FRE,          "(X)", "");
      // var_ref -> numeric
 tokcase(VARPTR,       "(V)",   R"(
     template<typename T>
-    static inline std::size_t B_FuncVARPTR(const T& t)
-        { return reinterpret_cast<std::size_t>(&t); } 
+    static inline BAS_ULONG B_FuncVARPTR(const T& t)
+        { return reinterpret_cast<std::size_t>(&t) & 0xFFFFFFFFul; }
 )");
 tokcase(VARSEG,       "(V)",   R"(
     template<typename T>
-    static inline int B_FuncVARSEG(const T& )
-        { return 0; }
+    static inline BAS_ULONG B_FuncVARSEG(const T& t)
+        { return reinterpret_cast<std::size_t>(&t) >> 32; }
 )");
      // other
 tokcase(FILEATTR,     "(N,N)", "");

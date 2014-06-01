@@ -202,6 +202,7 @@ static const struct
     { "_BIN$"      ,  qbcBIN_S },
     { "_BIT"       ,  qb64BIT },
     { "_BYTE"      ,  qb64BYTE },
+    { "_FLOAT"     ,  qb64FLOAT },
     { "_DISPLAY"   ,  qb64DISPLAY },
     { "_DONTBLEND" ,  qb64DONTBLEND },
     { "_KEYDOWN"   ,  qb64KEYDOWN },
@@ -232,6 +233,7 @@ static const struct
     { "_ACOSH"     ,  qbcACOSH },
     { "_ATANH"     ,  qbcATANH },
     { "_ATAN2"     ,  qbcATAN2 },
+    { "_OFFSET"    ,  qb64OFFSET },
     { "_UNSIGNED"  ,  qb64UNSIGNED }
 };
 static const struct
@@ -262,10 +264,11 @@ static const struct
     { VIEW,PRINT,    VIEW_PRINT },
     { WIDTH,HASHSYM, WIDTH_F },
     { WIDTH,LPRINT,  WIDTH_LPRINT },
-    { qb64UNSIGNED, INTEGER,  qb64UNSIGNEDINTEGER },
-    { qb64UNSIGNED, LONG,     qb64UNSIGNEDLONG },
-    { qb64UNSIGNED, qb64BIT,  qb64UNSIGNEDBIT },
-    { qb64UNSIGNED, qb64BYTE, qb64UNSIGNEDBYTE },
+    { qb64UNSIGNED, INTEGER,    qb64UNSIGNEDINTEGER },
+    { qb64UNSIGNED, LONG,       qb64UNSIGNEDLONG },
+    { qb64UNSIGNED, qb64OFFSET, qb64UNSIGNEDOFFSET },
+    { qb64UNSIGNED, qb64BIT,    qb64UNSIGNEDBIT },
+    { qb64UNSIGNED, qb64BYTE,   qb64UNSIGNEDBYTE },
 };
 
 struct saved_yy_context
@@ -348,7 +351,7 @@ struct saved_yy_context
 #ifdef LEXER_DEBUG
         dprintf(dp_lexer, "Lexer state%6d with '%c'; Row %d,column %d - Buffer(%4u/%2u): %s\n",
                 state,ch, loc_at_begin_of_token.line,loc_at_begin_of_token.col,
-                (unsigned)buffer.size(), (unsigned) Get().size(), Get().c_str());
+                buffer.size(), Get().size(), Get());
 #else
         state=state; ch=ch;
 #endif
@@ -413,7 +416,16 @@ void yyerror(const std::string& msg)
 }
 void yyerror(const std::string& msg, const LexLocation& loc)
 {
-    dprintf(dp_errors, "\n%s: Error: %s\n", loc.stringify().c_str(), msg.c_str());
+    dprintf(dp_errors, "%s: Error: %s\n", loc.stringify(), msg);
+}
+
+void yywarning(const std::string& msg)
+{
+    yywarning(msg, ctx.loc);
+}
+void yywarning(const std::string& msg, const LexLocation& loc)
+{
+    dprintf(dp_warnings, "%s: Warning: %s\n", loc.stringify(), msg);
 }
 
 QBtoken LexerGetToken()
@@ -435,10 +447,10 @@ colons   = ":"  [: \t]*  ;
 
 typelengthsuffix  = ([1-9] [0-9]*)?;
 stringtypesuffix  = "$" typelengthsuffix?;
-floattypesuffix   = [!#];
+floattypesuffix   = "!" | "#" | "##";
 unsignedtypesuffix = "~";
 bittypesuffix     = unsignedtypesuffix? "`" typelengthsuffix?;
-integertypesuffix = unsignedtypesuffix? ( "%" | "%%" | "&" ) | bittypesuffix;
+integertypesuffix = unsignedtypesuffix? ( "%" | "%%" | "&" | "%&" ) | bittypesuffix;
 typesuffix = stringtypesuffix | integertypesuffix | floattypesuffix;
 
 re2c:define:YYCTYPE = "unsigned char";
@@ -488,7 +500,7 @@ re2c:define:YYDEBUG  = "ctx.Debug";
     /* Exception: Comments */
 <INITIAL>'REM'     => COMMENT  {
                       #ifdef LEXER_DEBUG
-                        dprintf(dp_lexer, "REM acquired. Prev_return = %s\n", GetTokenName(prev_return).c_str());
+                        dprintf(dp_lexer, "REM acquired. Prev_return = %s\n", GetTokenName(prev_return));
                       #endif
                         if(prev_return == THEN || prev_return == ELSE)
                         {
@@ -527,6 +539,62 @@ re2c:define:YYDEBUG  = "ctx.Debug";
       Return(IDENTIFIER);
     }
 
+/* Hexadecimal: Always integer type */
+<INITIAL>"+"? '&H' hexdigit+ integertypesuffix? {
+   // wrap scope
+   {
+    //fprintf(stderr, "Hex integer: '%s'\n", yytext);
+    auto s = ctx.Get(); const char* yytext = s.c_str();
+    yylval.had_sign = *yytext=='+';
+    if(*yytext=='+') ++yytext;
+    char*endp;
+    yylval.number  = (strtoull(yytext+2,&endp,16));
+    yylval.numtype = endp;
+    goto AutomaticIntegerDeduction;
+   }
+AutomaticIntegerDeduction:
+    if(yylval.numtype.empty())
+    {
+      if(yylval.number > ~0u)               yylval.numtype = "~%&";
+      else if(yylval.number >= 0x80000000u) yylval.numtype = "~&";
+      else if(yylval.number >= 0x10000u) yylval.numtype = "&";
+      else if(yylval.number >= 0x8000u)  yylval.numtype = "~%";
+      else if(yylval.number >= 0x100u)   yylval.numtype = "%";
+      else if(yylval.number > 0u)        yylval.numtype = "~%%";
+      else if(yylval.number >= -0x80)    yylval.numtype = "%%";
+      else if(yylval.number >= -0x8000)  yylval.numtype = "%";
+      else if(yylval.number >= -0x80000000) yylval.numtype = "&";
+      else yylval.numtype = "%&";
+    }
+    //fprintf(stderr, "-> %Lg\n", yylval.number);
+    ReturnAfterBlanks(NUMBER);
+  }
+
+/* Octal: Always integer type */
+<INITIAL>"+"? '&O' octdigit+ integertypesuffix? {
+    //fprintf(stderr, "Octal integer: '%s'\n", yytext);
+    auto s = ctx.Get(); const char* yytext = s.c_str();
+    yylval.had_sign = *yytext=='+';
+    if(*yytext=='+') ++yytext;
+    char*endp;
+    yylval.number  = (strtoull(yytext+2,&endp,8));
+    yylval.numtype = endp;
+    goto AutomaticIntegerDeduction;
+  }
+
+/* Binary: Always integer type */
+<INITIAL>"+"? '&B' bindigit+ integertypesuffix? {
+    //fprintf(stderr, "Binary integer: '%s'\n", yytext);
+    auto s = ctx.Get(); const char* yytext = s.c_str();
+    yylval.had_sign = *yytext=='+';
+    if(*yytext=='+') ++yytext;
+    char*endp;
+    yylval.number  = (strtoull(yytext+2,&endp,2));
+    yylval.numtype = endp;
+    goto AutomaticIntegerDeduction;
+  }
+
+/* Explicitly integer constants */
 <INITIAL> sign? digit+ integertypesuffix {
     //fprintf(stderr, "Integer: '%s'\n", yytext);
     auto s = ctx.Get(); const char* yytext = s.c_str();
@@ -534,61 +602,112 @@ re2c:define:YYDEBUG  = "ctx.Debug";
     yylval.had_sign = *yytext=='-' || *yytext=='+';
     if(*yytext=='+') ++yytext;
 
-    yylval.number  = (strtoll(yytext,&endp,10));
+    errno = 0;
+    if(*yytext == '-')
+      yylval.number  = (strtoll(yytext,&endp,10));
+    else
+      yylval.number  = (strtoull(yytext,&endp,10));
     yylval.numtype = endp;
+    if(errno) yyerror("Overflow in integer constant '" + s + "'");
     Return(NUMBER);
   }
 
-<INITIAL>"+"? '&H' hexdigit+ integertypesuffix? {
-    //fprintf(stderr, "Hex integer: '%s'\n", yytext);
-    auto s = ctx.Get(); const char* yytext = s.c_str();
-    yylval.had_sign = *yytext=='+';
-    if(*yytext=='+') ++yytext;
-    char*endp;
-    yylval.number  = (strtoll(yytext+2,&endp,16));
-    yylval.numtype = *endp ? endp : "%";
-    //fprintf(stderr, "-> %Lg\n", yylval.number);
-    ReturnAfterBlanks(NUMBER);
-  }
-
-<INITIAL>"+"? '&O' octdigit+ integertypesuffix? {
-    //fprintf(stderr, "Octal integer: '%s'\n", yytext);
-    auto s = ctx.Get(); const char* yytext = s.c_str();
-    yylval.had_sign = *yytext=='+';
-    if(*yytext=='+') ++yytext;
-    char*endp;
-    yylval.number  = (strtoll(yytext+2,&endp,8));
-    yylval.numtype = *endp ? endp : "%";
-    //fprintf(stderr, "-> %Lg\n", yylval.number);
-    ReturnAfterBlanks(NUMBER);
-  }
-
-<INITIAL>"+"? '&B' bindigit+ integertypesuffix? {
-    //fprintf(stderr, "Binary integer: '%s'\n", yytext);
-    auto s = ctx.Get(); const char* yytext = s.c_str();
-    yylval.had_sign = *yytext=='+';
-    if(*yytext=='+') ++yytext;
-    char*endp;
-    yylval.number  = (strtoll(yytext+2,&endp,2));
-    yylval.numtype = *endp ? endp : "%";
-    //fprintf(stderr, "-> %Lg\n", yylval.number);
-    ReturnAfterBlanks(NUMBER);
-  }
-
-<INITIAL> sign? digit+ ("." digit*)? ('e' sign? digit+)? floattypesuffix?   |
-          sign?         "." digit+   ('e' sign? digit+)? floattypesuffix? {
+/* Single constants: Explicitly specified as "single" */
+<INITIAL> sign? digit* ("." digit*)   '!'
+       |  sign? digit+                '!'
+       |  sign? digit+ ("." digit*)? ('e' sign? digit+)
+       |  sign?        ("." digit*)  ('e' sign? digit+)
+  {
     auto s = ctx.Get(); const char* yytext = s.c_str();
     char*endp;
     yylval.had_sign = *yytext=='-' || *yytext=='+';
     if(*yytext=='+') ++yytext;
-    yylval.number   = (strtold(yytext,&endp));
-    yylval.numtype  = endp;
-    if(!*endp)
+    errno = 0;
+    yylval.numtype  = "!";
+    yylval.number   = (strtof(yytext,&endp));
+    if(errno && *endp != '!')
     {
-        yylval.numtype = "#";
-        if(yylval.number == (float)yylval.number) yylval.numtype = "!";
-        if(yylval.number == (long)yylval.number)  yylval.numtype = "&";
-        if(yylval.number == (short)yylval.number) yylval.numtype = "%";
+      yylval.numtype  = "##";
+      yylval.number   = (strtold(yytext,&endp));
+    }
+    Return(NUMBER);
+  }
+
+/* Double constants: Explicitly specified as "double" */
+<INITIAL> sign? digit* ("." digit*)   '#'
+       |  sign? digit+                '#'
+       |  sign? digit+ ("." digit*)? ('d' sign? digit+)
+       |  sign?        ("." digit*)  ('d' sign? digit+)
+  {
+    auto s = ctx.Get(); const char* yytext = s.c_str();
+    for(char& c: s) if(c=='d' || c=='D') c = 'e'; // Change 'd' into 'e' for strtold
+
+    char*endp;
+    yylval.had_sign = *yytext=='-' || *yytext=='+';
+    if(*yytext=='+') ++yytext;
+    errno = 0;
+    yylval.numtype  = "#";
+    yylval.number   = (strtod(yytext,&endp));
+    if(errno && *endp != '#')
+    {
+      yylval.numtype  = "##";
+      yylval.number   = (strtold(yytext,&endp));
+    }
+    Return(NUMBER);
+  }
+
+/* Float constants: Explicitly specified as "float" */
+<INITIAL> sign? digit* ("." digit*)   "##"
+       |  sign? digit+                "#"
+  {
+    auto s = ctx.Get(); const char* yytext = s.c_str();
+    for(char& c: s) if(c=='d' || c=='D') c = 'e'; // Change 'd' into 'e' for strtold
+
+    char*endp;
+    yylval.had_sign = *yytext=='-' || *yytext=='+';
+    if(*yytext=='+') ++yytext;
+    yylval.number   = (strtold(yytext,&endp));
+    yylval.numtype  = "##";
+    Return(NUMBER);
+  }
+
+/* Integer-like constants without explicit type */
+/* Also float constants without explicit type */
+<INITIAL> sign? digit+
+        | sign?        ("." digit+)
+        | sign? digit+ ("." digit*) {
+    //fprintf(stderr, "Integer: '%s'\n", yytext);
+    auto s = ctx.Get(); const char* yytext = s.c_str();
+    char *endp;
+    yylval.had_sign = *yytext=='-' || *yytext=='+';
+    if(*yytext=='+') ++yytext;
+
+    errno = 0;
+    if(*yytext == '-')
+      yylval.number  = (strtoll(yytext,&endp,10));
+    else
+      yylval.number  = (strtoull(yytext,&endp,10));
+    // See if it fits in _some_ integer type
+    if(errno == 0
+    && !*endp
+    && yylval.number <= 0xFFFFFFFFul && yylval.number >= -0x80000000l)
+    {
+      yylval.numtype.clear();
+      goto AutomaticIntegerDeduction;
+    }
+    errno = 0;
+    yylval.number  = (strtof(yytext,&endp));
+    yylval.numtype = "!"; // single
+    if(errno == ERANGE)
+    {
+      errno = 0;
+      yylval.number  = (strtod(yytext,&endp));
+      yylval.numtype = "#"; // double
+      if(errno == ERANGE)
+      {
+        yylval.number  = (strtold(yytext,&endp));
+        yylval.numtype = "##"; // float
+      }
     }
     Return(NUMBER);
   }
@@ -690,7 +809,7 @@ re2c:define:YYDEBUG  = "ctx.Debug";
     FILE* fp = std::fopen(yytext, "rt");
     if(!fp)
     {
-        dprintf(dp_errors, "Error: unable to open include file %s", yytext);
+        dprintf(dp_errors, "Error: unable to open include file %s\n", yytext);
         ctx.fp = nullptr;
         return static_cast<QBtoken>(0);
     }

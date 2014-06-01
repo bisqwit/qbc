@@ -218,13 +218,13 @@ class expr_userfun: public expr
     LexLocation lexloc;
     std::string name;
     TypeP type;
-    std::vector<exprp> params;
+    std::vector<std::pair<bool/*potential lvalue*/,exprp>> params;
 public:
     expr_userfun(const LexLocation& l, const std::string& n) : lexloc(l), name(n), type(), params() { }
     expr_userfun(const LexLocation& l,
                  const std::string& n,
                  TypeP t,
-                 std::vector<exprp>&& p) : lexloc(l), name(n), type(t), params(std::move(p)) { }
+                 std::vector<std::pair<bool,exprp>>&& p) : lexloc(l), name(n), type(t), params(std::move(p)) { }
 
     const std::string& getname() const { return name; }
 
@@ -238,7 +238,7 @@ public:
 
     virtual void ForEachSubExpr(const expr_visitor& func) const;
 
-    exprp& get_param(std::size_t a) { return params[a]; }
+    exprp& get_param(std::size_t a) { return params[a].second; }
 
     virtual bool IsSameAs(const expr& ) const;
 
@@ -246,7 +246,7 @@ public:
     // may produce errors, but they are not the responsibility of the caller.
     virtual bool MayErr() const
     {
-        for(const auto& p: params) if(p->MayErr()) return true;
+        for(const auto& p: params) if(p.second->MayErr()) return true;
         return false;
     }
 };
@@ -383,7 +383,7 @@ class expr_var: public expr
 {
     LexLocation lexloc;
     std::string name;
-    std::vector<exprp> indexes;
+    std::vector<std::pair<bool/*potential lvalue*/,exprp>> indexes;
     bool array_as_whole = false;
     std::unique_ptr<expr_var> member;            // NULL if none
     TypeP type;     // Type of referred element (variable, array element, usertype element)
@@ -394,7 +394,7 @@ public:
     virtual TypeP GetType() const { return type; }
     virtual bool is_const() const { return false; }
 
-    void addindex(exprp&& p)    { indexes.emplace_back( std::move(p) ); }
+    void addindex(bool lvalue, exprp&& p)    { indexes.emplace_back( lvalue, std::move(p) ); }
     void addmember(expr_var* m) { member.reset(m); }
 
     bool hasmember() const { return member.get(); }
@@ -409,7 +409,8 @@ public:
 
     bool hasindexes() const { return !indexes.empty(); }
     std::size_t numindexes() const { return indexes.size(); }
-    const exprp& getindex(unsigned n) const { return indexes[n]; }
+    const exprp& getindex(unsigned n) const { return indexes[n].second; }
+    const std::vector<std::pair<bool,exprp>>& getindexes() const { return indexes; }
 
     void set_type(TypeP t)     { type=t; }
     void set_basetype(TypeP t) { basetype=t; }

@@ -2,6 +2,7 @@
 #define bqtDprintfHH
 
 #include "tristate"
+#include "printf.hh"
 
 extern tristate AllowColors;
 
@@ -18,9 +19,12 @@ enum dprintf_type
 };
 #define dprintf dbg_printf
 
-extern "C" {
-void dprintf(dprintf_type, const char*fmt,...) __attribute__((format(printf,2,3)));
+template<typename... T>
+void dprintf(dprintf_type type, const std::string& format, T&& ...args)
+{
+    dprintf(type, Printf(format, std::forward<T>(args)...).c_str());
 }
 
+void dprintf(dprintf_type type, const char* message);
 
 #endif
