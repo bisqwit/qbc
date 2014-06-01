@@ -42,6 +42,8 @@ public:
         bool operator==(const iterator& b) const { return pos == b.pos; }
         bool operator!=(const iterator& b) const { return !operator==(b); }
 
+        iterator& operator--() { dec(); return *this; }
+
         typedef LexLocation LocType;
         typedef LexerResult InfoType;
 
@@ -65,6 +67,12 @@ public:
         void inc()
         {
             ++pos;
+            parent->updatepos();
+            if(parent->eof(pos)) { pos = eof_pos; }
+        }
+        void dec()
+        {
+            --pos;
             parent->updatepos();
             if(parent->eof(pos)) { pos = eof_pos; }
         }

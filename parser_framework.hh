@@ -35,6 +35,11 @@ public:
     }
     const iterator& pos() const { return cur; }
     void revert(iterator i) { cur=i; if(!eof()) info = cur.GetInfo(); }
+    void unget_one()
+    {
+        --cur;
+        if(!eof()) info = cur.GetInfo();
+    }
 
     template<typename ActionT>
     void act(const ActionT& act, const iterator& begin, const iterator& end)
