@@ -23,6 +23,7 @@ struct B_ErrorPacket_Full  { void *repeat, *ignore; const char* filename; unsign
     } \
     catch(const B_ErrorEv&) \
     { \
+        /* FIXME: ERL should contain BASIC linenumber, not file linenumber */ \
         static const B_ErrorPacket_Full err {&&Repeat_Label,&&Ignore_Label, filename,line,col }; \
         B_ERROR_Init2(err); \
         goto *B_ErrorHandler; \

@@ -191,6 +191,10 @@ namespace
 
 
 static const std::string Func_USING_Common = R"(
+}
+#include <cmath> /* For log10 and fabs */
+namespace
+{
 
 /*
                      Characters that format a numeric expression
@@ -1786,4 +1790,106 @@ namespace
     private:
         std::shared_ptr<MagicBase> impl;
     };
+)";
+
+static const std::string Open_Common = R"(
+}
+#include <unistd.h>   // open,close
+#include <fcntl.h>    // O_RDONLY
+#include <sys/file.h> // flock
+namespace
+{
+    void B_OPEN(const char* filename, BAS_INT filenumber,  unsigned mode_bitmask, BAS_LNG reclen=0)
+    {
+        if(fdmap.find(filenumber) != fdmap.end()) B_ERROR(55); // file already open
+        if(reclen < 0) B_ERROR(63); // bad record length
+
+        unsigned mode    = mode_bitmask >> 4;
+
+        if(mode < 1 || mode > 4 || (mode_bitmask&3) == 0) B_ERROR(54); // bad file mode
+
+        bool access_read  = mode_bitmask&1;
+        bool access_write = mode_bitmask&2;
+        bool lock_read    = mode_bitmask&4;
+        bool lock_write   = mode_bitmask&8;
+
+        // modes:   
+        //   1=RANDOM
+        //   2=INPUT and OUTPUT
+        //   3=BINARY
+        //   4=APPEND
+
+        bool create   = access_write;
+        bool truncate = access_write && !access_read && mode!=4;
+        bool append   = access_write && mode==4;
+
+        unsigned open_flags = access_read ? access_write ? O_RDWR : O_RDONLY : O_WRONLY;
+        if(create)    open_flags |= O_CREAT;
+        if(truncate)  open_flags |= O_TRUNC;
+        if(append)    open_flags |= O_APPEND;
+
+        if(reclen == 0) reclen = mode==2 ? 512 : 128;
+        if(mode == 3) reclen = 1; // For BINARY files, ignore the record length
+
+        int fd = open(filename, open_flags, 0644);
+        if(fd < 0) B_ERROR_Errno();
+
+        int lock_status = flock(fd, (lock_write || lock_read) ? LOCK_EX : LOCK_SH);
+        if((lock_read || lock_write) && lock_status < 0)
+        {
+            close(fd);
+            B_ERROR_Errno();
+        }
+        if(fd >= 0)
+        {
+            fdmap.emplace(filenumber, std::make_shared<FileDescriptor>(fd,reclen, access_read,access_write));
+        }
+    }
+
+    void B_OPEN(const std::string& filename,BAS_INT filenumber,  unsigned mode_bitmask, BAS_LNG reclen=0)
+    {
+        B_OPEN(filename.c_str(), filenumber, mode_bitmask, reclen);
+    }
+
+    void B_OPEN(const std::string& filename,BAS_INT filenumber, const std::string& mode, unsigned bitmask, BAS_LNG reclen=0)
+    {
+        if(mode.size() == 1)
+            switch(mode[0])
+            {
+                case 'O': B_OPEN(filename,filenumber, (2 << 4) + (bitmask|2), reclen); return;
+                case 'I': B_OPEN(filename,filenumber, (2 << 4) + (bitmask|1), reclen); return;
+                case 'R': B_OPEN(filename,filenumber, (1 << 4) + (bitmask|3), reclen); return;
+                case 'B': B_OPEN(filename,filenumber, (3 << 4) + (bitmask|3), reclen); return;
+                case 'A': B_OPEN(filename,filenumber, (4 << 4) + (bitmask|2), reclen); return;
+            }
+        B_ERROR(54); // bad file mode
+    }
+)";
+
+static const std::string AscMid_Common = R"(
+    BAS_INT B_ASC_MID(const std::string& s, int offset)
+    {
+        std::size_t p = offset-1; // produces unsigned
+        if(unlikely(p >= s.size())) B_ERROR(5); // illegal function call
+        return (unsigned char) s [ p ];
+    }
+)";
+
+static const std::string StaticBound_Common = R"(
+    template<typename IntType>
+    static inline IntType B_StaticBoundFunction(int which_index, const std::initializer_list<IntType>& bounds)
+    {
+        std::size_t i = which_index-1; // unsigned result
+        if(unlikely(i >= bounds.size())) B_ERROR(9); // subscript out of range
+        return bounds.begin()[i];
+    }
+)";
+
+static const std::string StaticBoundCheck_Common = R"(
+    template<long begin, std::size_t size, typename T>
+    static inline T B_StaticBoundCheck(T value)
+    {
+        if(unlikely(std::size_t(value-begin) >= size)) B_ERROR(9); // subscript out of range
+        return value;
+    }
 )";

@@ -1117,6 +1117,12 @@ std::string stmt_select::Compile() const
         for(const auto& c: cases) AnalyzeExpr(&*c.first,false,{},0);
         hashkeytype = GetTypeBaseNames(*expr_number((long)num_string_keys).GetType(), "").first;
 
+        AddSystemCode(R"(
+}
+#include <unordered_map> /* For select-cases with constant string options without ranges */
+namespace
+{
+)");
         std::string hashmap = "static const std::unordered_map<std::string," + hashkeytype + "> " + hashmapname
                             + " { " + hashmap_contents + " };";
         ScopeTemporaries.push_back(hashmap);
@@ -1554,79 +1560,7 @@ std::string stmt_label::Compile() const
 std::string stmt_fileopen::Compile() const
 {
     AddSystemCode(Stream_Common);
-    AddSystemCode(R"(
-}
-#include <unistd.h>   // open,close
-#include <fcntl.h>    // O_RDONLY
-#include <sys/file.h> // flock
-namespace
-{
-    void B_OPEN(const char* filename, BAS_INT filenumber,  unsigned mode_bitmask, BAS_LNG reclen=0)
-    {
-        if(fdmap.find(filenumber) != fdmap.end()) B_ERROR(55); // file already open
-        if(reclen < 0) B_ERROR(63); // bad record length
-
-        unsigned mode    = mode_bitmask >> 4;
-
-        if(mode < 1 || mode > 4 || (mode_bitmask&3) == 0) B_ERROR(54); // bad file mode
-
-        bool access_read  = mode_bitmask&1;
-        bool access_write = mode_bitmask&2;
-        bool lock_read    = mode_bitmask&4;
-        bool lock_write   = mode_bitmask&8;
-
-        // modes:   
-        //   1=RANDOM
-        //   2=INPUT and OUTPUT
-        //   3=BINARY
-        //   4=APPEND
-
-        bool create   = access_write;
-        bool truncate = access_write && !access_read && mode!=4;
-        bool append   = access_write && mode==4;
-
-        unsigned open_flags = access_read ? access_write ? O_RDWR : O_RDONLY : O_WRONLY;
-        if(create)    open_flags |= O_CREAT;
-        if(truncate)  open_flags |= O_TRUNC;
-        if(append)    open_flags |= O_APPEND;
-
-        if(reclen == 0) reclen = mode==2 ? 512 : 128;
-        if(mode == 3) reclen = 1; // For BINARY files, ignore the record length
-
-        int fd = open(filename, open_flags, 0644);
-        if(fd < 0) B_ERROR_Errno();
-
-        int lock_status = flock(fd, (lock_write || lock_read) ? LOCK_EX : LOCK_SH);
-        if((lock_read || lock_write) && lock_status < 0)
-        {
-            close(fd);
-            B_ERROR_Errno();
-        }
-        if(fd >= 0)
-        {
-            fdmap.emplace(filenumber, std::make_shared<FileDescriptor>(fd,reclen, access_read,access_write));
-        }
-    }
-
-    void B_OPEN(const std::string& filename,BAS_INT filenumber,  unsigned mode_bitmask, BAS_LNG reclen=0)
-    {
-        B_OPEN(filename.c_str(), filenumber, mode_bitmask, reclen);
-    }
-
-    void B_OPEN(const std::string& filename,BAS_INT filenumber, const std::string& mode, unsigned bitmask, BAS_LNG reclen=0)
-    {
-        if(mode.size() == 1)
-            switch(mode[0])
-            {
-                case 'O': B_OPEN(filename,filenumber, (2 << 4) + (bitmask|2), reclen); return;
-                case 'I': B_OPEN(filename,filenumber, (2 << 4) + (bitmask|1), reclen); return;
-                case 'R': B_OPEN(filename,filenumber, (1 << 4) + (bitmask|3), reclen); return;
-                case 'B': B_OPEN(filename,filenumber, (3 << 4) + (bitmask|3), reclen); return;
-                case 'A': B_OPEN(filename,filenumber, (4 << 4) + (bitmask|2), reclen); return;
-            }
-        B_ERROR(54); // bad file mode
-    }
-)");
+    AddSystemCode(Open_Common);
     // B_OPEN(filename,filenumber, mode,     bitmask)
     // B_OPEN(filename,filenumber, mode,     bitmask, reclen)
     // B_OPEN(filename,filenumber, mode_str, bitmask)
@@ -2409,36 +2343,37 @@ std::string expr_builtin_function::Compile(ExprCompileDefs defs) const
         result += "\n" + lexloc.make_cpp_line();
     }
 
-    const char* funcname = 0;
+    const char* funcname = nullptr;
+    const char* header = nullptr;
     #define tokcase(t, p, code) \
         case t: funcname = "B_Func"#t; AddSystemCode(code); goto DoParams;
     switch(token)
     {
-        case SIN: funcname = "std::sin"; goto DoParams;
-        case COS: funcname = "std::cos"; goto DoParams;
-        case TAN: funcname = "std::tan"; goto DoParams;
-        case qbcASIN: funcname = "std::asin"; goto DoParams;
-        case qbcACOS: funcname = "std::acos"; goto DoParams;
-        case ATN: funcname = "std::atan"; goto DoParams;
-        case qbcSINH: funcname = "std::sinh"; goto DoParams;
-        case qbcCOSH: funcname = "std::cosh"; goto DoParams;
-        case qbcTANH: funcname = "std::tanh"; goto DoParams;
-        case qbcASINH: funcname = "std::asinh"; goto DoParams;
-        case qbcACOSH: funcname = "std::acosh"; goto DoParams;
-        case qbcATANH: funcname = "std::atanh"; goto DoParams;
-        case qbcATAN2: funcname = "std::atan2"; goto DoParams;
+        case SIN: funcname = "std::sin"; header = "cmath"; goto DoParams;
+        case COS: funcname = "std::cos"; header = "cmath"; goto DoParams;
+        case TAN: funcname = "std::tan"; header = "cmath"; goto DoParams;
+        case qbcASIN: funcname = "std::asin"; header = "cmath"; goto DoParams;
+        case qbcACOS: funcname = "std::acos"; header = "cmath"; goto DoParams;
+        case ATN: funcname = "std::atan"; header = "cmath"; goto DoParams;
+        case qbcSINH: funcname = "std::sinh"; header = "cmath"; goto DoParams;
+        case qbcCOSH: funcname = "std::cosh"; header = "cmath"; goto DoParams;
+        case qbcTANH: funcname = "std::tanh"; header = "cmath"; goto DoParams;
+        case qbcASINH: funcname = "std::asinh"; header = "cmath"; goto DoParams;
+        case qbcACOSH: funcname = "std::acosh"; header = "cmath"; goto DoParams;
+        case qbcATANH: funcname = "std::atanh"; header = "cmath"; goto DoParams;
+        case qbcATAN2: funcname = "std::atan2"; header = "cmath"; goto DoParams;
         case ABS:
             if(params[0]->GetType()->is_integer())
                 return GetTypeBaseNames(GetType()->Type,"").first + "(std::labs(" + CompileExpr(&*params[0]) + "))";
                 funcname = "std::fabs";
-            goto DoParams;
-        case LOG: funcname = "std::log"; goto DoParams;
-        case EXP: funcname = "std::exp"; goto DoParams;
-        case SQR: funcname = "std::sqrt"; goto DoParams;
-        case INT: funcname = "std::floor"; goto DoParams;
-        case FIX: funcname = "std::trunc"; goto DoParams;
-        case CINT: funcname = "(BAS_INT)std::round"; goto DoParams;
-        case CLNG: funcname = "(BAS_LNG)std::round"; goto DoParams;
+            header = "cmath"; goto DoParams;
+        case LOG: funcname = "std::log"; header = "cmath"; goto DoParams;
+        case EXP: funcname = "std::exp"; header = "cmath"; goto DoParams;
+        case SQR: funcname = "std::sqrt"; header = "cmath"; goto DoParams;
+        case INT: funcname = "std::floor"; header = "cmath"; goto DoParams;
+        case FIX: funcname = "std::trunc"; header = "cmath"; goto DoParams;
+        case CINT: funcname = "(BAS_INT)std::round"; header = "cmath"; goto DoParams;
+        case CLNG: funcname = "(BAS_LNG)std::round"; header = "cmath"; goto DoParams;
         case CSNG: funcname = "BAS_SNG"; goto DoParams;
         case CDBL: funcname = "BAS_DBL"; goto DoParams;
 
@@ -2456,6 +2391,8 @@ DoParams:
     const expr_number* p0n = params.size() >= 1 ? dynamic_cast<const expr_number*>(params[0].get()) : nullptr;
     const expr_number* p1n = params.size() >= 2 ? dynamic_cast<const expr_number*>(params[1].get()) : nullptr;
     const expr_string* p1s = params.size() >= 2 ? dynamic_cast<const expr_string*>(params[1].get()) : nullptr;
+
+    if(header) AddSystemCode("}\n#include <%s>\nnamespace\n{\n"_f % header);
 
     switch(token)
     {
@@ -2484,14 +2421,7 @@ DoParams:
                     const expr_number* p3n = dynamic_cast<const expr_number*>(r->GetParam(2).get());
                     if(p3n && p3n->get_i() == 1)
                     {
-                        AddSystemCode(R"(
-    BAS_INT B_ASC_MID(const std::string& s, int offset)
-    {
-        std::size_t p = offset-1; // produces unsigned
-        if(unlikely(p >= s.size())) B_ERROR(5); // illegal function call
-        return (unsigned char) s [ p ];
-    }
-)");
+                        AddSystemCode(AscMid_Common);
                         // Change this function into an ASCMID.
                         std::vector<std::pair<bool,exprp>> plist;
                         // temporary sharing of unique_ptr
@@ -2587,18 +2517,15 @@ std::string expr_lubound::Compile(ExprCompileDefs defs) const
                 else if(min>=0 && max<=65535) typestr="BAS_UINT";
                 else typestr = (min<0) ? "BAS_LNG" : "BAS_ULONG";
 
-                AddSystemCode(R"(
-    template<typename IntType>
-    static inline IntType B_StaticBoundFunction(int which_index, const std::initializer_list<IntType>& bounds)
-    {
-        std::size_t i = which_index-1; // unsigned result
-        if(unlikely(i >= bounds.size())) B_ERROR(9); // subscript out of range
-        return bounds.begin()[i];
-    }
-)");
+                AddSystemCode(StaticBound_Common);
+
                 out << "B_StaticBoundFunction<" << typestr
-                    << ">(" << CompileExpr(&*num_index, exprdef_cast_to_int)
-                    << ", {";
+                    << ">(";
+                if(num_index)
+                    out << CompileExpr(&*num_index, exprdef_cast_to_int);
+                else
+                    out << '1';
+                out << ", {";
                 for(std::size_t a=0; a<type->dimensions.size(); ++a)
                 {
                     if(a) out << ",";
@@ -2671,14 +2598,7 @@ std::string expr_var::Compile(ExprCompileDefs defs) const
                 if(basetype->dimensions[a].first != 0) out << '(';
                 if(CheckStaticSubscripts)
                 {
-                    AddSystemCode(R"(
-    template<long begin, std::size_t size, typename T>
-    static inline T B_StaticBoundCheck(T value)
-    {
-        if(unlikely(std::size_t(value-begin) >= size)) B_ERROR(9); // subscript out of range
-        return value;
-    }
-)");
+                    AddSystemCode(StaticBoundCheck_Common);
                     out << "B_StaticBoundCheck<" << basetype->dimensions[a].first
                         << ", " << basetype->dimensions[a].second
                         << ">(";
@@ -2948,9 +2868,7 @@ void Compile(
 
     out << R"(
 #include <qblib.hh>
-#include <unordered_map>
 #include <ctime>
-#include <cmath>
 
 namespace
 {

@@ -152,6 +152,7 @@ public:
         return token == STOP
             || token == END
             || token == RESUME
+            || token == RESUME_NEXT
             || token == RETURN
             || (param && param->MayErr());
     }

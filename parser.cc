@@ -2132,7 +2132,6 @@ public:
                         tk(CLOSEPARENS).parse(scan);
                         return true;
                     }
-                    LambdaExpectToken(IDENTIFIER, return true);
                     const std::string arrayname = scan.GetInfo().str;
                     VarContext c = FindVariableFromScope(arrayname, true);
                     if(!c.info)

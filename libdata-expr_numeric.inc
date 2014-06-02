@@ -49,6 +49,7 @@ tokcase(FREEFILE,     "",     ( std::initializer_list<std::string>{ Stream_Commo
 tokcase(TIMER,        "",       R"(
 }
 #include <sys/time.h>
+#include <cmath>      /* for std::floor */
 namespace
 {
     BAS_SGN B_FuncTIMER()
