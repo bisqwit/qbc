@@ -608,7 +608,7 @@ std::string stmt_if::Compile() const
         ErrorHandlerCode error_handler;
         std::string result = error_handler.GetBegin(GetLoc(), condition->MayErr());
         result += CompileExpr(&*condition, exprdef_pure_condition);
-        result += ';';
+        result += "; /* Just evaluate the condition */";
         result += error_handler.GetEnd();
         return result;
     }

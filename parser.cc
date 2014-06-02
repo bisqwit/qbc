@@ -699,6 +699,7 @@ public:
                     if(!got_one_statement) got_begin_delimiter = true;
                     if(end_delimiter != delimiter_requirement::CRLF) got_end_delimiter = true;
                     needs_delimiter = false;
+                    first_statement_on_line = false;
                     break;
 
                 default:
