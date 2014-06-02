@@ -46,7 +46,7 @@ void GFX_OutS(const char* buffer, size_t nbytes)
     CurScreen->OutS(buffer, nbytes);
 }
 
-void B_StmtVIEWPRINT(int from, int to)
+void B_StmtVIEW_PRINT(int from, int to)
 {
     CurScreen->SetViewPrint(from, to);
 }

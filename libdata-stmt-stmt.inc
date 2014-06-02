@@ -302,7 +302,7 @@ tokcase(KEY,      "ZH"
 
 tokcase(RANDOMIZE, "N"
                    "|"     // User will be prompted for random seed
-                   "",     ( std::initializer_list<std::string>{ R"(
+                   "",     ( std::initializer_list<std::string>{ Stream_Common, Console_Common, R"(
     void B_RANDOMIZE(int i)
     {
         B_RandomSeed = (B_RandomSeed & ~0xFFFF00u) | ((i & 0xFFFF) << 8);

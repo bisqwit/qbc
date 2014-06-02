@@ -32,10 +32,14 @@ const TypeP TypeUoffs = std::make_shared<TypeInfo>(TypeType::UnsignedOffset);
 
 bool TypeInfo::operator==(const TypeInfo& b) const
 {
+    if((arraytype != b.arraytype || dimensions != b.dimensions)
+    && (arraytype != ParamArray && b.arraytype != ParamArray))
+    {
+        return false;
+    }
+
     return Type==b.Type
-        && arraytype==b.arraytype
         && fixlength==b.fixlength
-        && dimensions==b.dimensions
         && !members==!b.members
         && (!members || *members == *b.members)
       ;

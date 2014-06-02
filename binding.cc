@@ -430,24 +430,25 @@ const SubRoutine* DefineSubFunc(bool is_declare,
             && params[a].passconvention != SubRoutine::ParamSpec::ByRef)
             {
                 // If BYVAL was used in DECLARE but omitted in SUB, we allow that.
-                yyerror("In definition of %s - param %u: Passing convention does not match?"_f % name % (a+1));
+                yyerror("In sub %s - param %u (%s): Passing convention does not match?"_f % name % (a+1) % sub.params[a].name);
                 return 0;
             }
             if(!params[a].type)
             {
-                yyerror("In definition of %s - param %u has no type?"_f % name % (a+1));
+                yyerror("In sub %s - param %u (%s) has no type?"_f % name % (a+1) % sub.params[a].name );
                 return 0;
             }
 
             if(!sub.params[a].type)
             {
-                yywarning("In definition of %s - Param %u defined as %s"_f % name % a % params[a].type->Dump());
+                yywarning("In sub %s - Param %u (%s, which was previously ANY) is now fixed as %s"_f
+                          % name % (a+1) % sub.params[a].name % params[a].type->Dump());
                 sub.params[a].type = params[a].type;
             }
             else if(*params[a].type != *sub.params[a].type)
             {
-                yywarning("In definition of %s - Param %u: Type %s does not match previously defined type %s"_f
-                          % name % a
+                yywarning("In sub %s - Param %u (%s): Type %s does not match previously defined type %s"_f
+                          % name % (a+1) % sub.params[a].name
                           % params[a].type->Dump()
                           % sub.params[a].type->Dump());
                 return 0;
@@ -463,7 +464,7 @@ const SubRoutine* DefineSubFunc(bool is_declare,
 
         if(!first_def && oldname != sub.params[a].name && !oldname.empty())
         {
-            yywarning("In definition of %s - param %u name changed from %s to %s"_f
+            yywarning("In sub %s - param %u name changed from %s to %s"_f
                       % name % (a+1)
                       % oldname
                       % sub.params[a].name);

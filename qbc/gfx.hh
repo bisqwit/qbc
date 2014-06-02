@@ -5,7 +5,7 @@
 
 /* Text */
 
-void B_StmtVIEWPRINT(int from=-1, int to=-1);
+void B_StmtVIEW_PRINT(int from=-1, int to=-1);
 int B_FuncSCREEN(int y,int x, int colorflag=0);
 void B_ScreenPOKE(int x,int y, int colorflag, int value);
 

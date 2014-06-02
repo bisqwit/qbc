@@ -1046,7 +1046,7 @@ static void CompileCaseTest(
         if(IsSwitchCase) out << "case " << op;
         else out << varname << ' ' << op << ' ';
         out << CompileCaseExpr(&*e->ref, IsSwitchCase, string_keys);
-        if(IsSwitchCase) out << ":\n";
+        if(IsSwitchCase) out << ":;\n";
     }
     else if(const expr_caserange* e = dynamic_cast<const expr_caserange*>(&*expr))
     {
@@ -1054,7 +1054,7 @@ static void CompileCaseTest(
         {
             out << "case " << CompileCaseExpr(&*e->min, IsSwitchCase, string_keys);
             out << " ... " << CompileCaseExpr(&*e->max, IsSwitchCase, string_keys);
-            out << ":\n";
+            out << ":;\n";
         }
         else
         {
@@ -1174,7 +1174,7 @@ std::string stmt_select::Compile() const
 
             if(dynamic_cast<expr_caseelse*>(&*c.first))
             {
-                out << "default:\n";
+                out << "default:;\n";
                 out << CompileCode(c.second.get());
                 had_caseelse = true;
                 break;
@@ -1456,7 +1456,8 @@ std::string stmt_labelref::Compile() const
     && token != ON_TIMER
     && token != EXITDO && token != EXITFOR && token != EXITSUB
     && token != EXITDEF && token != EXITFUNCTION
-    && token != RESUME && token != RESTORE && token != RETURN)
+    && token != RESUME && token != RESUME_NEXT
+    && token != RESTORE && token != RETURN)
     {
         yyerror("0 is a permitted label only in ON ERROR GOTO and similar constructs.", GetLoc());
     }

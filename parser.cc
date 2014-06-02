@@ -221,6 +221,7 @@ namespace
             }
             else
             {
+                // FIXME: Don't give this error if the first REDIM did not have an explicit type
                 yywarning("QuickBASIC 4.5 commandline compiler would require explicit type in REDIM if the first REDIM had one. Accepted here.",
                           lexloc);
             }
@@ -1530,7 +1531,7 @@ public:
                         }
 
                         // USING requires at least one arg.
-                        if(!ParseExpr(scan))
+                        if(!ParseExpr(scan) || !ctx.exp_result)
                         {
                             if(was_using && first)
                                 yyerror("Expected: expression");
@@ -2123,6 +2124,14 @@ public:
                     ctx.exp_lvalue = false;
                     LexLocation lexloc = scan.GetLoc();
                     LambdaExpectToken(OPENPARENS, return true);
+                    if(!tq(IDENTIFIER).parse(scan))
+                    {
+                        //yyerror("LBOUND/UBOUND expects a variable", lexloc);
+                        ParseExpr(scan);
+                        if(tk(COMMA).parse(scan)) ParseExpr(scan);
+                        tk(CLOSEPARENS).parse(scan);
+                        return true;
+                    }
                     LambdaExpectToken(IDENTIFIER, return true);
                     const std::string arrayname = scan.GetInfo().str;
                     VarContext c = FindVariableFromScope(arrayname, true);
@@ -2264,6 +2273,11 @@ public:
 
             expected = true;
         } while(tk(COMMA).parse(scan));
+
+        if(is_explicit)
+        {
+            if(!tq(CLOSEPARENS).parse(scan)) goto no_params;
+        }
         if(!expected && tk(EQUALS).parse(scan))
         {
             yyerror("Unexpected '='");
@@ -2597,7 +2611,28 @@ no_params:;
 
         doloop_stmt->bodyp = std::move(ctx.stm_result);
 
-        LambdaExpectToken( tok==WHILE ? WEND : LOOP, );
+        if(tok==WHILE)
+        {
+            LexLocation lexloc = scan.GetLoc();
+            if(scan.eof())
+            {
+                if(!tq(WEND).parse(scan))
+                    yyerror("WHILE without WEND; got end-of-file", lexloc);
+            }
+            else
+            {
+                iterator_t it = scan.pos();
+                if(!tk(WEND).parse(scan))
+                {
+                    yyerror("WHILE without WEND; got %s"_f % GetTokenName(scan.get()), lexloc);
+                    scan.revert(it);
+                }
+            }
+        }
+        else
+        {
+            LambdaExpectToken(LOOP, );
+        }
 
         if(tok != WHILE && !has_starting_condition)
         {
