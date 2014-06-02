@@ -3150,7 +3150,7 @@ no_params:;
                 #include "libdata-expr_string.inc"
                 #undef tokcase
                     // If we got a builtin function token, verify that it is not also
-                    // a valid statement.
+                    // a valid statement. (For example, MID$)
                     test_stmt:
                         #define tokcase(s,p,code) case s: goto cancel_stmt;
                         switch(tok)

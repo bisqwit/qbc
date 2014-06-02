@@ -1466,17 +1466,18 @@ std::string stmt_labelref::Compile() const
     switch(token)
     {
         case EXITDO:
-            if(Current_EXITDO_label.empty()) yyerror("EXIT DO without DO", GetLoc());
+            if(Current_EXITDO_label.empty()) { yyerror("EXIT DO without DO", GetLoc()); break; }
             out << "goto " << Current_EXITDO_label << ";";
             break;
         case EXITFOR:
-            if(Current_EXITFOR_label.empty())
-                yyerror("EXIT FOR without FOR", GetLoc());
+            if(Current_EXITFOR_label.empty()) { yyerror("EXIT FOR without FOR", GetLoc()); break; }
             out << "goto " << Current_EXITFOR_label << ";";
             break;
         case EXITSUB:
         case EXITFUNCTION:
         case EXITDEF:
+            if(GetCurrentScope() == GetRootScope())
+                yyerror("%s is illegal outside of SUB/FUNCTION/DEF"_f % GetTokenName(token), GetLoc());
             out << "goto subfunc_exit;";
             break;
         case RETURN:
