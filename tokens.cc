@@ -64,7 +64,7 @@ case COMMAND_S: return "COMMAND$";
 case COMMON: return "COMMON";
 case CONST: return "CONST";
 case COS: return "COS";
-case CRLF: return "CRLF";
+case CRLF: return "end of line";
 case CSNG: return "CSNG";
 case CSRLIN: return "CSRLIN";
 case CVD: return "CVD";

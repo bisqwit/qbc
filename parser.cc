@@ -658,15 +658,19 @@ public:
 
         if(begin_delimiter != delimiter_requirement::optional) needs_delimiter = true;
 
+        LexLocation lexloc;
+        QBtoken offending_token{};
         while(!scan.eof())
         {
+            lexloc = scan.GetLoc();
             iterator_t it = scan.pos();
             QBtoken tok = scan.get();
 #ifdef PARSER_DEBUG
             dprintf(dp_rulematch, "ParseStatements: Token=%s, got_begin=%d,got_end=%d,got_statement=%d,needs_delim=%d\n",
-                GetTokenName(tok).c_str(),
+                GetTokenName(tok),
                 got_begin_delimiter, got_end_delimiter, got_one_statement, needs_delimiter);
 #endif
+            offending_token = tok;
             switch(tok)
             {
                 case CRLF:
@@ -700,7 +704,12 @@ public:
                 default:
                     scan.revert(it);
 
-                    if(needs_delimiter) goto exitloop;
+                    if(needs_delimiter)
+                    {
+                        if(tok == ELSE)
+                            goto exitloop;
+                        yyerror("Expected: %s; got %s"_f % "end of line or ':'" % GetTokenName(tok).c_str(), lexloc);
+                    }
                     if(!onestatement.parse(scan)) goto exitloop;
 
                     needs_delimiter   = true;
@@ -710,22 +719,25 @@ public:
             }
         }
     exitloop:;
+        bool fail = false;
         if(begin_delimiter != delimiter_requirement::optional && !got_begin_delimiter)
         {
-            yyerror("Expected: statement delimiter");
-            return false;
+            yyerror("Expected: %s; got %s"_f % (begin_delimiter==delimiter_requirement::CRLF ? "end of line" : "end of line or ':'")
+                                             % GetTokenName(offending_token), lexloc);
+            fail = true;
+        }
+        if(end_delimiter != delimiter_requirement::optional && !got_end_delimiter && !fail)
+        {
+            yyerror("Expected: %s; got %s"_f % (end_delimiter==delimiter_requirement::CRLF ? "end of line" : "end of line or ':'")
+                                             % GetTokenName(offending_token), lexloc);
+            fail = true;
         }
         if(at_least_one && !got_one_statement)
         {
-            yyerror("Expected: statement");
-            return false;
+            yyerror("Expected: statement", lexloc);
+            fail = true;
         }
-        if(end_delimiter != delimiter_requirement::optional && !got_end_delimiter)
-        {
-            yyerror("Expected: statement delimiter");
-            return false;
-        }
-        return true;
+        return fail ? false : true;
     }
 
     bool ParseLabels(scanner_t& scan) const
@@ -994,13 +1006,13 @@ public:
 
                     UtypeP utype = std::make_shared<UserType>();
 
-                    LambdaExpectToken(CRLF, );
-                    // FIXME: QuickBASIC doesn't actually require a CRLF here.
+                    rule_t delim = tk(CRLF) | tk(COLONCHAR); if(in_shortif) delim = tk(COLONCHAR);
+                    delim.expected().parse(scan);
 
                     while(!scan.eof())
                     {
                         // empty line is ok in typedef
-                        if(tk(CRLF).parse(scan)) continue;
+                        if(delim.parse(scan)) continue;
 
                         if(!tk(IDENTIFIER).parse(scan)) break;
 
@@ -1020,7 +1032,8 @@ public:
 
                             LambdaExpectToken(IDENTIFIER, break);
                         }
-                        LambdaExpectToken(CRLF, break);
+
+                        if(!delim.expected().parse(scan)) break;
                     }
                     LambdaExpectToken(ENDTYPE, return true);
 
@@ -1090,6 +1103,8 @@ public:
 
                             if(in_sub)
                                 yywarning("CONSTs declared inside a SUB are only visible inside the SUB.", lexloc);
+                            if(in_block)
+                                yywarning("CONSTs declared inside a control statement are in effect throughout the current scope regardless of runtime conditions.", lexloc);
                         }
                     const_missing:;
                     } while( tk(COMMA).parse(scan) );
@@ -1106,7 +1121,7 @@ public:
                     LambdaExpectToken(BASE, return true);
 
                     if(in_sub)
-                        throw InvalidateAction("OPTION BASE not allowed in SUB/FUNCTION/DEF");
+                        yyerror("OPTION BASE not allowed in SUB/FUNCTION/DEF", lexloc);
 
                     LambdaExpectToken(NUMBER, return true);
                     if(scan.GetInfo().number != 0.0
@@ -2094,6 +2109,13 @@ public:
                 #undef Do
                 #undef tokcase
 
+                case SPC: case TAB:
+                {
+                    yyerror("SPC and TAB functions cannot be invoked directly. They are part of the PRINT statement syntax.");
+                    ctx.exp_lvalue = false;
+                    return ParseLibFunction<expr_builtin_numeric>(scan, CINT, "(N)");
+                }
+
                 case LBOUND:
                 case UBOUND:
                 {
@@ -2262,6 +2284,7 @@ no_params:;
         SetStmt(stmtp(new stmt_subcall(lexloc, subname, std::move(params))));
     }
 
+    /* Anything that we know for sure it can't ever begin a statement */
     void parse_if(scanner_t& scan) const
     {
         /* IF statements:
@@ -2272,7 +2295,7 @@ no_params:;
         const block_setting<bool> block_marker(in_block, true);
         if(in_block_inside_shortif)
         {
-            yyerror("IF statement cannot be used inside a control block that is nested inside a single-line IF statement");
+            yyerror("IF statement cannot be used inside a control statement that is nested inside a single-line IF statement");
         }
 
         if(!ParseExpr(scan) || ctx.exp_result->is_num().is_false()) { yyerror("Expected: numeric expression"); }
@@ -2347,7 +2370,11 @@ no_params:;
                 else
                 {
                     SetStmt(nullptr); // begin a new chain of statements
+                recover_shortif:
                     ParseStatements(scan, delimiter_requirement::optional, false, delimiter_requirement::optional);
+                    if(DontExpectTokens(scan,{ENDIF},{CRLF})) goto end_shortif;
+                    if(DontExpectTokens(scan,{UNTIL,LOOP,WEND,ENDSELECT,NEXT},{CRLF})) { goto recover_shortif; }
+                end_shortif:;
                 }
 
                 if(ctx.stm_result) got_stmt = true;
@@ -2375,8 +2402,13 @@ no_params:;
         else
         {
             SetStmt(nullptr); // begin a new chain of statements
-            if(!ParseStatements(scan, delimiter_requirement::CRLF, false, delimiter_requirement::CRLF))
-                return;
+
+            auto firstdelim = delimiter_requirement::CRLF;
+        recover_then:
+            if(!ParseStatements(scan, firstdelim, false, delimiter_requirement::CRLF))
+                {}
+            if(DontExpectTokens(scan,{UNTIL,LOOP,WEND,ENDSELECT,NEXT},{ELSEIF,ELSE,ENDIF}))
+                { firstdelim = delimiter_requirement::optional; goto recover_then; }
 
             std::list<std::pair<exprp, stmtp>> elseifp;
             stmtp thenp( std::move(ctx.stm_result) ), elsep;
@@ -2389,22 +2421,33 @@ no_params:;
                 LambdaExpectToken(THEN, );
 
                 SetStmt(nullptr); // begin a new chain of statements
-                if(!ParseStatements(scan, delimiter_requirement::CRLF, false, delimiter_requirement::CRLF))
+                auto firstdelim = delimiter_requirement::CRLF;
+            recover_elseif:
+                if(!ParseStatements(scan, firstdelim, false, delimiter_requirement::CRLF))
                     {}
+                if(DontExpectTokens(scan,{UNTIL,CASE,THEN,LOOP,WEND,ENDSELECT,NEXT},{ELSEIF,ELSE,ENDIF}))
+                    { firstdelim = delimiter_requirement::optional; goto recover_elseif; }
+
                 if(ex)
                     elseifp.emplace_back( std::move(ex), std::move(ctx.stm_result) );
             }
             if(tk(ELSE).parse(scan))
             {
                 SetStmt(nullptr); // begin a new chain of statements
-                if(!ParseStatements(scan, delimiter_requirement::CRLF, false, delimiter_requirement::CRLF))
+                auto firstdelim = delimiter_requirement::CRLF;
+            recover_else:
+                if(!ParseStatements(scan, firstdelim, false, delimiter_requirement::CRLF))
                     {}
+                if(DontExpectTokens(scan,{UNTIL,ELSEIF,CASE,THEN,LOOP,WEND,ENDSELECT,NEXT},{ENDIF}))
+                    { firstdelim = delimiter_requirement::optional; goto recover_else; }
+
                 elsep = std::move(ctx.stm_result);
             }
 
             if_stmt->AddBody( std::move(thenp), std::move(elseifp), std::move(elsep) );
 
             SetStmt( std::move(if_stmt), std::move(prev) );
+
             LambdaExpectToken(ENDIF, );
         }
     }
@@ -2447,8 +2490,12 @@ no_params:;
 
         const block_setting<bool> shortifblock_marker(in_block_inside_shortif, in_shortif ? true : in_block_inside_shortif);
 
-        if(!ParseStatements(scan, delimiter_requirement::any, false, delimiter_requirement::any))
-            { return; }
+        auto firstdelim = delimiter_requirement::any;
+    recover_for:
+        if(!ParseStatements(scan, firstdelim, false, delimiter_requirement::any))
+            { }
+        if(DontExpectTokens(scan,{UNTIL,THEN,ELSE,ELSEIF,CASE,LOOP,WEND,ENDSELECT,ENDIF},{NEXT}))
+            { firstdelim = delimiter_requirement::optional; goto recover_for; }
 
         for_stmt->bodyp = std::move(ctx.stm_result);
 
@@ -2477,8 +2524,7 @@ no_params:;
 
         stmtp prev = std::move(ctx.stm_result); // Save the end of statements chain
 
-        rule_t delim = tk(CRLF) | tk(COLONCHAR);
-        if(in_shortif) delim = tk(COLONCHAR);
+        rule_t delim = tk(CRLF) | tk(COLONCHAR); if(in_shortif) delim = tk(COLONCHAR);
 
         delim.expected().parse(scan);
         while(delim.parse(scan)) {}
@@ -2492,8 +2538,12 @@ no_params:;
             LambdaExpectSubRule((casematch), break);
             exprp cond = std::move(ctx.exp_result);
 
-            if(!ParseStatements(scan, delimiter_requirement::any, false, delimiter_requirement::any))
-                { return; }
+            auto firstdelim = delimiter_requirement::any;
+        recover_select:
+            if(!ParseStatements(scan, firstdelim, false, delimiter_requirement::any))
+                { }
+            if(DontExpectTokens(scan,{UNTIL,LOOP,THEN,ELSE,ELSEIF,ENDIF,NEXT,WEND},{CASE,ENDSELECT}))
+                { firstdelim = delimiter_requirement::optional; goto recover_select; }
 
             select_stmt->cases.emplace_back( std::move(cond), std::move(ctx.stm_result) );
         }
@@ -2537,12 +2587,16 @@ no_params:;
 
         const block_setting<bool> shortifblock_marker(in_block_inside_shortif, in_shortif ? true : in_block_inside_shortif);
 
-        if(!ParseStatements(scan, delimiter_requirement::any, false, delimiter_requirement::any))
-            { return; }
+        auto firstdelim = delimiter_requirement::any;
+    recover_doloop:
+        if(!ParseStatements(scan, firstdelim, false, delimiter_requirement::any))
+            { }
+        if(DontExpectTokens(scan,{THEN,ELSE,ELSEIF,ENDIF,CASE,NEXT,ENDSELECT,tok==WHILE?LOOP:WEND},{tok==WHILE?WEND:LOOP}))
+            { firstdelim = delimiter_requirement::optional; goto recover_doloop; }
 
         doloop_stmt->bodyp = std::move(ctx.stm_result);
 
-        LambdaExpectToken( tok==WHILE ? WEND : LOOP, return );
+        LambdaExpectToken( tok==WHILE ? WEND : LOOP, );
 
         if(tok != WHILE && !has_starting_condition)
         {
@@ -2759,8 +2813,13 @@ no_params:;
             stmtp prev = std::move(ctx.stm_result); // Save the end of statements chain
 
             SetStmt(nullptr); // begin a new chain of statements
-            if(!ParseStatements(scan, delimiter_requirement::CRLF, false, delimiter_requirement::CRLF))
+
+            auto firstdelim = delimiter_requirement::CRLF;
+        recover_sub:
+            if(!ParseStatements(scan, firstdelim, false, delimiter_requirement::CRLF))
                 {}
+            if(DontExpectTokens(scan,{UNTIL,THEN,ELSE,ELSEIF,ENDIF,CASE,ENDSELECT,LOOP,WEND,NEXT,ENDTYPE},{endtoken}))
+                { firstdelim = delimiter_requirement::optional; goto recover_sub; }
 
             ExitSubFuncScope(subname, std::move(ctx.stm_result));
 
@@ -3052,6 +3111,115 @@ no_params:;
         return true;
     }
 
+    bool DontExpectTokens(scanner_t& scan, const std::initializer_list<QBtoken>& what_dont_expect,
+                                           const std::initializer_list<QBtoken>& what_do_expect) const
+    {
+        bool something_unaccepted = false;
+
+        iterator_t it = scan.pos();
+        for(; !scan.eof(); it = scan.pos())
+        {
+            LexLocation lexloc = scan.GetLoc();
+            QBtoken tok = scan.get();
+
+            bool unacceptable = false;
+            bool dont_expect_list_empty = true;
+            for(auto acceptable_tok : what_dont_expect)
+            {
+                dont_expect_list_empty = false;
+                unacceptable = true;
+                if(tok == acceptable_tok)
+                    { unacceptable = false; break; }
+            }
+            /* Anything that we know for sure it can't ever begin a statement */
+            switch(tok)
+            {
+                case USING: case BASE: case ACCESS: case RANDOM:
+                case OUTPUT: case APPEND: case BINARY: case LOCK:
+                case AS: case ALIAS: case CDECL: case TO:
+                case AND: case OR: case XOR: case IMP: case EQV:
+                case NOTEQUAL: case LESSOREQUAL: case GREATEROREQUAL: case GREATERTHAN: case LESSTHAN:
+                case MOD: case PLUS: case BKSLASH: case ASTERISK: case CIRCUMFLEX:
+                case OPENPARENS: case CLOSEPARENS: case SPC: case TAB:
+                    unacceptable = false;
+                    break;
+
+                // Also handle function names here.
+                #define tokcase(s,p,code) case s: goto test_stmt;
+                #include "libdata-expr_numeric.inc"
+                #include "libdata-expr_string.inc"
+                #undef tokcase
+                    // If we got a builtin function token, verify that it is not also
+                    // a valid statement.
+                    test_stmt:
+                        #define tokcase(s,p,code) case s: goto cancel_stmt;
+                        switch(tok)
+                        {
+                        #include "libdata-stmt-stmt.inc"
+                        #include "libdata-stmt-label.inc"
+                        default:
+                            // Nope, not a statement token.
+                            yyerror("Unexpected %s (functions can only be called in evaluated context)"_f % GetTokenName(tok), lexloc);
+                            if(tk(OPENPARENS).parse(scan))
+                            {
+                                do ParseExpr(scan); while(tk(COMMA).parse(scan));
+                                if(tk(CLOSEPARENS).parse(scan)) {}
+                            }
+                            continue;
+                        }
+                    cancel_stmt:;
+                default: break;
+            }
+
+            if(unacceptable) break;
+
+            std::string expected;
+            for(auto expected_tok : what_do_expect)
+            {
+                if(expected.empty())
+                    expected += "; expected ";
+                else
+                    expected += " or ";
+                expected += GetTokenName(expected_tok);
+            }
+
+            switch(tok)
+            {
+                case SPC:
+                case TAB:
+                case USING:        yyerror("%s without PRINT%s"_f % GetTokenName(tok) % expected, lexloc); break;
+                case BASE:         yyerror("BASE without OPTION" + expected, lexloc); break;
+                case ACCESS:
+                case RANDOM:
+                case OUTPUT:
+                case INPUT:
+                case APPEND:
+                case BINARY:
+                case LOCK:         yyerror("%s without OPEN%s"_f % GetTokenName(tok) % expected, lexloc); break;
+                case AS:           yyerror("AS without TYPE/DECLARE/OPEN/DIM/REDIM", lexloc); break;
+                case THEN:
+                case ELSE:
+                case ELSEIF:
+                case ENDIF:        yyerror("%s without IF%s"_f % GetTokenName(tok) % expected, lexloc); break;
+                case CASE:
+                case ENDSELECT:    yyerror("%s without SELECT%s"_f % GetTokenName(tok) % expected, lexloc); break;
+                case UNTIL:        yyerror("UNTIL without DO/LOOP" + expected, lexloc); break;
+                case LOOP:         yyerror("LOOP without DO" + expected, lexloc); break;
+                case ENDDEF:       yyerror("END DEF without DEF" + expected, lexloc); break;
+                case ENDSUB:       yyerror("END SUB without SUB" + expected, lexloc); break;
+                case ENDFUNCTION:  yyerror("END FUNCTION without FUNCTION" + expected, lexloc); break;
+                case ENDTYPE:      yyerror("END TYPE without TYPE" + expected, lexloc); break;
+                case WEND:         yyerror("WEND without WHILE" + expected, lexloc); break;
+                case NEXT:         yyerror("NEXT without FOR" + expected, lexloc); break;
+                default: yyerror("Unexpected " + GetTokenName(tok) + expected, lexloc);
+            }
+            something_unaccepted = true;
+            if(dont_expect_list_empty) return something_unaccepted;
+        }
+        scan.revert(it);
+        return something_unaccepted;
+    }
+
 public:
     QB_parser()
     {
@@ -3075,28 +3243,10 @@ public:
 
         /* Parse long statements */
         ParseLabels(scan); // We're at the beginning of a line, so parse possible labels first
-        ParseStatements(scan, delimiter_requirement::optional, false, delimiter_requirement::optional);
-
-        /* Check what was left over. */
         while(!scan.eof())
         {
-            QBtoken tok = scan.get();
-            switch(tok)
-            {
-                case COLONCHAR: break;
-                case CRLF: break;
-
-                case ENDIF:        throw InvalidateAction("END IF without IF");
-                case ENDDEF:       throw InvalidateAction("END DEF without DEF");
-                case ENDSUB:       throw InvalidateAction("END SUB without SUB");
-                case ENDFUNCTION:  throw InvalidateAction("END FUNCTION without FUNCTION");
-                case ENDSELECT:    throw InvalidateAction("END SELECT without SELECT");
-                case LOOP:         throw InvalidateAction("LOOP without DO");
-                case WEND:         throw InvalidateAction("WEND without WHILE");
-                case ENDTYPE:      throw InvalidateAction("END TYPE without TYPE");
-                case NEXT:         throw InvalidateAction("NEXT without FOR");
-                default: yyerror("Unexpected " + GetTokenName(tok));
-            }
+            ParseStatements(scan, delimiter_requirement::optional, false, delimiter_requirement::optional);
+            if(!DontExpectTokens(scan, {}, {})) break;
         }
         return true;
     }
