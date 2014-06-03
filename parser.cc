@@ -1157,77 +1157,64 @@ public:
                     } while( tk(COMMA).parse(scan) );
                     return true;
 
-                case SHARED:
-                    if(!in_sub)
-                        throw InvalidateAction("SHARED invalid outside SUB/FUNCTION");
-
-                    do {
-                        LambdaExpectToken(IDENTIFIER, );
-                        std::string gotvar   = scan.GetInfo().str;
-                        bool        is_array = false;
-                        TypeP       type;
-                        if(tk(OPENPARENS).parse(scan))
-                        {
-                            LambdaExpectToken(CLOSEPARENS, );
-                            is_array = true;
-                        }
-                        if(tk(AS).parse(scan))
-                        {
-                            LambdaExpectSubRule((this->type), );
-                            type = ctx.typ_result;
-                        }
-                        if(!gotvar.empty())
-                            SubScopeImportSharedVariable(UCase(gotvar), type, is_array);
-                    } while( tk(COMMA).parse(scan) );
-                    return true;
-
-                case COMMON:
-                    if(in_sub || in_block)
-                        throw InvalidateAction("COMMON not allowed in control statements");
-
-                    yywarning("COMMON not supported yet");
-
-                    /* TODO: do */
-                    return LambdaParseBody(
-                           !tk(SHARED)
-                         >> if_p(tk(SLASH)) [ tk(IDENTIFIER) >> SLASH ]
-                         >> (tq(IDENTIFIER) % COMMA)
-                    );
-
                 /* data commands */
                 case DIM:
                 case REDIM:
                 case STATIC:
+                case SHARED:
+                case COMMON:
                 {
                     // Note: If the DIM parameters are not constants, we
                     //       should probably make the array automatically $DYNAMIC.
-
-                    bool is_shared = false;
-                    bool is_static = false;
-                    if(tok != STATIC && tk(SHARED).parse(scan))
+                    enum { regular_dim, dim_shared, dim_static, shared_import } mode = regular_dim;
+                    switch(tok)
                     {
-                        if(in_sub)
-                            throw InvalidateAction("DIM SHARED invalid in SUB/FUNCTION");
-                        // all vars in this definition will be shared
-                        is_shared = true;
-                    }
-                    if(tok == STATIC)
-                    {
-                        if(!in_sub)
-                            throw InvalidateAction("STATIC invalid outside SUB/FUNCTION");
-
-                        is_static = true;
-                    }
-                    if(!is_shared)
-                    {
-                        /* If the SUB is declared STATIC, set is_static */
-                        if(in_sub && in_sub->is_static)
-                            is_static = true;
+                        case DIM:
+                        case REDIM:
+                        default:
+                            mode = regular_dim;
+                            if(tk(SHARED).parse(scan))
+                            {
+                                if(in_sub)
+                                    yyerror("DIM SHARED invalid in SUB/FUNCTION");
+                                // all vars in this definition will be shared
+                                mode = dim_shared;
+                            }
+                            else
+                            {
+                                /* If the SUB is declared STATIC, set is_static */
+                                if(in_sub && in_sub->is_static)
+                                    mode = dim_static;
+                            }
+                            break;
+                        case STATIC:
+                            if(!in_sub)
+                                yyerror("STATIC invalid outside SUB/FUNCTION");
+                            mode = dim_static;
+                            break;
+                        case SHARED:
+                            if(!in_sub)
+                                yyerror("SHARED invalid outside SUB/FUNCTION");
+                            mode = shared_import;
+                            break;
+                        case COMMON:
+                            if(in_sub || in_block)
+                                yyerror("COMMON not allowed in control statements");
+                            yywarning("COMMON not supported yet; treated as regular DIM");
+                            mode = regular_dim;
+                            if(tk(SHARED).parse(scan)) mode = dim_shared;
+                            if(tk(SLASH).parse(scan))
+                            {
+                                LambdaExpectToken(IDENTIFIER, );
+                                std::string common_blockname = scan.GetInfo().str;
+                                LambdaExpectToken(SLASH, );
+                            }
+                            break;
                     }
 #ifdef BINDING_DEBUG
                     fprintf(stderr, "DIM: %s, %s, %s\n",
-                        is_shared ? "Shared" : "Not shared",
-                        is_static ? "Static" : "Not static",
+                        mode==dim_shared ? "Shared" : "Not shared",
+                        mode==dim_static ? "Static" : "Not static",
                         in_sub ? (in_sub->is_static ? "Static sub" : "Non-static sub")
                                : "Not sub");
 #endif
@@ -1241,35 +1228,41 @@ public:
 
                     do {
                         std::string varname;
+                        LexLocation lexloc = scan.GetLoc();
                         LambdaExpectToken(IDENTIFIER, goto dim_fail_ident);
 
                         varname = scan.GetInfo().str;
                     dim_fail_ident:;
                         std::vector<std::pair<exprp,exprp> > dim_exprs;
+                        bool is_array = false;
 
                         if(tk(OPENPARENS).parse(scan))
                         {
-                            /* FIXME/TODO: Should also support mere () for STATIC */
-                            do {
-                                exprp first, second;
+                            is_array = true;
+                            /* Should also support mere () for STATIC and SHARED statements */
+                            if(tok == DIM || tok == REDIM || !tk(CLOSEPARENS).parse(scan))
+                            {
+                                do {
+                                    exprp first, second;
 
-                                if(!ParseExpr(scan) || ctx.exp_result->is_num().is_false()) { yyerror("Expected: numeric expression"); goto dim_fail_second; }
+                                    if(!ParseExpr(scan) || ctx.exp_result->is_num().is_false()) { yyerror("Expected: numeric expression"); goto dim_fail_second; }
 
-                                second = std::move(ctx.exp_result);
-                            dim_fail_second:;
-                                if(tk(TO).parse(scan))
-                                {
-                                    first = std::move(second);
-                                    if(!ParseExpr(scan) || ctx.exp_result->is_num().is_false()) { yyerror("Expected: numeric expression"); goto dim_fail_second_again; }
                                     second = std::move(ctx.exp_result);
-                            dim_fail_second_again:;
-                                }
-                                if(!first)
-                                    first.reset( new expr_number((long)option_base, TypeInt) );
+                                dim_fail_second:;
+                                    if(tk(TO).parse(scan))
+                                    {
+                                        first = std::move(second);
+                                        if(!ParseExpr(scan) || ctx.exp_result->is_num().is_false()) { yyerror("Expected: numeric expression"); goto dim_fail_second_again; }
+                                        second = std::move(ctx.exp_result);
+                                dim_fail_second_again:;
+                                    }
+                                    if(!first)
+                                        first.reset( new expr_number((long)option_base, TypeInt) );
 
-                                dim_exprs.emplace_back(std::move(first), std::move(second));
-                            } while(tk(COMMA).parse(scan));
-                            LambdaExpectToken(CLOSEPARENS, );
+                                    dim_exprs.emplace_back(std::move(first), std::move(second));
+                                } while(tk(COMMA).parse(scan));
+                                LambdaExpectToken(CLOSEPARENS, );
+                            }
                         }
 
                         TypeP type;
@@ -1279,21 +1272,29 @@ public:
                             LambdaExpectSubRule((this->type), goto dim_fail_expr);
                             type = ctx.typ_result;
 #ifdef BINDING_DEBUG
-                            dprintf(dp_declare, "DIM AS type: %s\n",
-                                type ? type->Dump() : "NULL");
+                            dprintf(dp_declare, "DIM AS type: %s\n", type ? type->Dump() : "NULL");
 #endif
                         }
 
                         if(varname.empty()) goto dim_fail_expr;
 
-                        if(!Do_Dim(lexloc, varname,
-                                   std::move(dim_exprs),
-                                   std::move(type),
-                                   tok == REDIM,
-                                   is_shared,
-                                   is_static))
+                        if(mode == shared_import)
                         {
-                            throw InvalidateAction("Illegal function call");
+                            if(!dim_exprs.empty())
+                                yyerror("Explicit array dimensions are ignored in the SHARED statement", lexloc);
+                            SubScopeImportSharedVariable(UCase(varname), type, is_array);
+                        }
+                        else
+                        {
+                            if(!Do_Dim(lexloc, varname,
+                                       std::move(dim_exprs),
+                                       std::move(type),
+                                       tok == REDIM,
+                                       mode==dim_shared,
+                                       mode==dim_static))
+                            {
+                                yyerror("Failed to dimension "+varname, lexloc);
+                            }
                         }
                     dim_fail_expr:;
                     } while(tk(COMMA).parse(scan));

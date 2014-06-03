@@ -602,7 +602,8 @@ try_finding_again:
         auto i = a[is_array].find(name);
         if(i != a[is_array].end())
         {
-            if(*type == *i->second.type)
+            if(type->Type      == i->second.type->Type
+            && type->utypename == i->second.type->utypename)
             {
                 if(is_array)
                 {
@@ -620,9 +621,15 @@ try_finding_again:
                 }
                 found = true;
             }
+            else
+            {
+                #ifdef BINDING_DEBUG
+                dprintf(dp_declare, "Did not import %s, type is %s (looking for %s)\n",
+                    name, i->second.type->Dump(), type->Dump());
+                #endif
+            }
         }
     }
-    // FIXME TODO
     if(!found)
     {
         if(!implicitly_defined)
@@ -632,8 +639,8 @@ try_finding_again:
                       % name
                       % type->Dump());
 
-            auto backup = CurrentScope;
-            CurrentScope = GetRootScope();
+            auto backup = CurrentScope; auto backups  = std::move(CurrentSubBaseName);
+            CurrentScope = GetRootScope(); CurrentSubBaseName.clear();
 
             TypeP deftype ( new TypeInfo(*type) );
             if(is_array)
@@ -641,7 +648,8 @@ try_finding_again:
             else
                 ImplicitlyDefineScalar(name, false,false, deftype);
 
-            CurrentScope = backup;
+            CurrentScope       = std::move(backup);
+            CurrentSubBaseName = std::move(backups);
 
             implicitly_defined = true;
             goto try_finding_again;
