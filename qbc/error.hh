@@ -12,7 +12,7 @@
 #include <vector>
 
 struct B_ErrorEv     { };
-struct B_ErrorPacket_Brief { void *repeat, *ignore; };
+struct B_ErrorPacket_Brief { void *repeat, *ignore; const char* this_is_null; };
 struct B_ErrorPacket_Full  { void *repeat, *ignore; const char* filename; unsigned line, column; };
 
 #define B_ERR_STMT_BEGIN(Repeat_Label) \
@@ -25,7 +25,7 @@ struct B_ErrorPacket_Full  { void *repeat, *ignore; const char* filename; unsign
     { \
         /* FIXME: ERL should contain BASIC linenumber, not file linenumber */ \
         static const B_ErrorPacket_Full err {&&Repeat_Label,&&Ignore_Label, filename,line,col }; \
-        B_ERROR_Init2(err); \
+        ErrorPacket = static_cast<const void*>(&err); \
         goto B_Error_Dispatch; \
     } Ignore_Label:;
 
@@ -33,21 +33,45 @@ struct B_ErrorPacket_Full  { void *repeat, *ignore; const char* filename; unsign
     } \
     catch(const B_ErrorEv&) \
     { \
-        static const B_ErrorPacket_Brief err { &&Repeat_Label,&&Ignore_Label }; \
-        B_ERROR_Init(err); \
+        static const B_ErrorPacket_Brief err { &&Repeat_Label,&&Ignore_Label, nullptr }; \
+        ErrorPacket = static_cast<const void*>(&err); \
         goto B_Error_Dispatch; \
     } Ignore_Label:;
+
+#define B_ERR_INIT_COMMON() ( \
+    ( ((const B_ErrorPacket_Full*)ErrorPacket)->filename ) \
+    ? B_ERROR_Init2( *(const B_ErrorPacket_Full*)ErrorPacket ) \
+    : B_ERROR_Init( *(const B_ErrorPacket_Brief*)ErrorPacket ) )
+
+#ifndef B_NO_ERROR_HANDLING
+# define B_ERR_FRAME_MAIN_BEGIN() \
+        void* EventReturn = nullptr; const void *ErrorPacket = nullptr; \
+        if(false) { B_Event_Dispatch: goto *B_GetEvent(EventReturn); EventReturn = &&B_Event_Dispatch; \
+                    B_Error_Dispatch: goto *B_ERR_INIT_COMMON();     EventReturn = &&B_Error_Dispatch; \
+                    B_Gosub_Dispatch: goto *EventReturn; EventReturn = &&B_Gosub_Dispatch; }
+        /* The dummy unreachable assigns to EventReturn = &&B_Event_Dispatch; solve two issues:
+         *  in GCC, it makes sure that B_Event_Dispatch will not be an _unused_ label
+         *  in Clang++, it makes sure that the "goto *" will have at least one accompanying
+         *  &&label expression in the same function, because Clang++ requires at least one.
+         */
+# define B_ERR_FRAME_MAIN_END()   /*nothing to do */
+#endif
+
+#define B_ERR_FRAME_SUB_BEGIN() \
+        void* EventReturn = nullptr; const void *ErrorPacket = nullptr; \
+        if(false) { B_Event_Dispatch: goto *B_GetEvent(EventReturn); EventReturn = &&B_Event_Dispatch; \
+                    B_Error_Dispatch: goto *B_ERR_INIT_COMMON();     EventReturn = &&B_Error_Dispatch; \
+                    B_Gosub_Dispatch: goto *EventReturn; EventReturn = &&B_Gosub_Dispatch;  }
+
+#define B_ERR_FRAME_SUB_END()   /*nothing to do */
+
+
 
 #ifdef B_NO_ERROR_HANDLING
 # define B_ERR_FRAME_MAIN_BEGIN() \
         void* EventReturn = nullptr; \
         B_ErrorHandling_Enabled = false; \
         if(false) { B_Event_Dispatch: goto *B_GetEvent(EventReturn); EventReturn = &&B_Event_Dispatch; } \
-        /* EventReturn = &&B_Event_Dispatch; solves two issues: \
-         *  in GCC, it makes sure that B_Event_Dispatch will not be an _unused_ label \
-         *  in Clang++, it makes sure that the "goto *" will have at least one accompanying \
-         *  &&label expression in the same function, because Clang++ requires at least one. \
-         */ \
      try {
 
 # define B_ERR_FRAME_MAIN_END() \
@@ -57,28 +81,15 @@ struct B_ErrorPacket_Full  { void *repeat, *ignore; const char* filename; unsign
         B_ERROR_Init(err); \
         \
      } Main_Error:;
-#else
-# define B_ERR_FRAME_MAIN_BEGIN() \
-        void* EventReturn = nullptr; \
-        if(false) { B_Event_Dispatch: goto *B_GetEvent(EventReturn); EventReturn = &&B_Event_Dispatch; \
-                    B_Error_Dispatch: goto *B_ErrorHandler; EventReturn = &&B_Error_Dispatch; }
-# define B_ERR_FRAME_MAIN_END()   /*nothing to do */
 #endif
-
-#define B_ERR_FRAME_SUB_BEGIN() \
-        void* EventReturn = nullptr; \
-        if(false) { B_Event_Dispatch: goto *B_GetEvent(EventReturn); EventReturn = &&B_Event_Dispatch; \
-                    B_Error_Dispatch: goto *B_ErrorHandler; EventReturn = &&B_Error_Dispatch; }
-
-#define B_ERR_FRAME_SUB_END()   /*nothing to do */
 
 extern "C" {
 
 extern bool  B_ErrorHandling_Enabled;
 extern void* B_ErrorHandler;
 extern int   B_ERR_VALUE, B_ERL_VALUE;
-void B_ERROR_Init2(const B_ErrorPacket_Full& err) __attribute__((regparm(1)));
-void B_ERROR_Init(const B_ErrorPacket_Brief& err) __attribute__((regparm(1)));
+void* B_ERROR_Init2(const B_ErrorPacket_Full& err) __attribute__((regparm(1)));
+void* B_ERROR_Init(const B_ErrorPacket_Brief& err) __attribute__((regparm(1)));
 void* B_RESUME_Execute(int mode) __attribute__((regparm(1)));
 
 /* These macros are invoked by the actual program */

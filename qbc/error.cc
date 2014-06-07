@@ -4,6 +4,8 @@
 #include <cstring>
 #include <errno.h>
 
+#include <execinfo.h> /* GNU libc backtrace support */
+
 /* This table of error messages comes almost directly
  * from QuickBASIC. Most of the messages are obsolete,
  * but they're maintained for compatibility with older
@@ -97,7 +99,23 @@ int B_ERL_VALUE;
 static void* B_ResumeRepeat = nullptr;
 static void* B_ResumeIgnore = nullptr;
 
-void B_ERROR_Init2(const B_ErrorPacket_Full& err)
+void B_Error_Terminate()
+{
+    const unsigned max_trace = 64;
+    void* backtraces[max_trace];
+    int n_trace    = backtrace(backtraces, max_trace);
+    char** symbols = backtrace_symbols(backtraces, n_trace);
+
+    if(n_trace > 0)
+    {
+        fprintf(stderr, "Backtrace:\n");
+        for(int n=0; n<n_trace; ++n)
+            fprintf(stderr, "%4d -- %p (%s)\n", n, backtraces[n], symbols[n]);
+    }
+    std::abort();
+}
+
+void* B_ERROR_Init2(const B_ErrorPacket_Full& err)
 {
     B_ERL_VALUE = err.line;
     if(!B_ErrorHandler)
@@ -114,12 +132,14 @@ void B_ERROR_Init2(const B_ErrorPacket_Full& err)
 
         //B_StmtSYSTEM(code);
         B_LibDone();
-        std::abort();
+
+        B_Error_Terminate();
     }
     B_ResumeRepeat = err.repeat;
     B_ResumeIgnore = err.ignore;
+    return B_ErrorHandler;
 }
-void B_ERROR_Init(const B_ErrorPacket_Brief& err)
+void* B_ERROR_Init(const B_ErrorPacket_Brief& err)
 {
     B_ERL_VALUE = -1;
     if(!B_ErrorHandler)
@@ -134,10 +154,12 @@ void B_ERROR_Init(const B_ErrorPacket_Brief& err)
 
         //B_StmtSYSTEM(code);
         B_LibDone();
-        std::abort();
+
+        B_Error_Terminate();
     }
     B_ResumeRepeat = err.repeat;
     B_ResumeIgnore = err.ignore;
+    return B_ErrorHandler;
 }
 
 
@@ -187,11 +209,15 @@ int B_ERROR_TranslateErrno()
 
 #undef B_StmtERROR
 
+/* This function (B_StmtERROR() is only invoked when B_NO_ERROR_HANDLING is in effect). */
+/* Normally, B_StmtERROR is a macro that sets B_ERR_VALUE and throws. */
 void B_StmtERROR(int code)
 {
     B_ERR_VALUE = code;
-    B_ErrorPacket_Brief err = {nullptr,nullptr};
+    B_ErrorPacket_Brief err = {nullptr,nullptr, nullptr};
     B_ERROR_Init(err);
+    // should not reach here!
+    std::abort();
 }
 
 void B_ERROR(int code)
@@ -199,7 +225,7 @@ void B_ERROR(int code)
     B_ERR_VALUE = code;
     if(B_ErrorHandling_Enabled) throw B_ErrorEv{};
 
-    B_ErrorPacket_Brief err = {nullptr,nullptr};
+    B_ErrorPacket_Brief err = {nullptr,nullptr, nullptr};
     B_ERROR_Init(err);
     // should not reach here!
     std::abort();
