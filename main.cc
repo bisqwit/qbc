@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <cstring> // strchr
 #include <vector>
+#include <deque>
 #include <string>
 
 #include <unistd.h> // execvp
@@ -86,7 +87,7 @@ int main(int argc, char** argv)
     if(!opt.empty()) { args.push_back(opt); opt.clear(); }
 
     bool expects_option = false;
-    std::vector<std::string> gcc_options;
+    std::deque<std::string> gcc_options;
     std::vector<std::string> filenames;
     if(!args.empty()) args.erase(args.begin()); // Remove argv[0]
 
@@ -97,8 +98,11 @@ int main(int argc, char** argv)
     gcc_options.push_back("-std=c++11");
     for(const auto& s: FindIncludePaths()) gcc_options.push_back("-I" + s);
     for(const auto& s: FindLibraryPaths()) gcc_options.push_back("-L" + s);
-    gcc_options.push_back("-Wno-missing-field-initializers");
-    gcc_options.push_back("-Wno-unused-function");
+
+    gcc_options.push_back("-Wno-missing-field-initializers"); // GCC
+    gcc_options.push_back("-Wno-unused-function");      // GCC and Clang++
+    gcc_options.push_back("-Wno-parentheses-equality"); // Clang++
+
     for(const auto& s: args)
     {
         if(expects_option && (s[0] != '-' || s=="-"))
@@ -185,7 +189,10 @@ int main(int argc, char** argv)
         {
             expects_option = true;
         }
-        gcc_options.push_back(s);
+        if(s.substr(0,2) == "-W")
+            gcc_options.push_front(s);
+        else
+            gcc_options.push_back(s);
     }
 
 

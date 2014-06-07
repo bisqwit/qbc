@@ -36,6 +36,7 @@ tristate DoERLhandling    = true;
 tristate DoEventChecks    = maybe;
 bool CheckStaticSubscripts = false;
 bool MakeLineLines = true;
+bool MakeFunctionsStatic = false; // TODO: Make this a commandline option. true = optimizes.
 
 std::vector<std::string> global_data;
 
@@ -387,11 +388,6 @@ public:
     {
         std::string result;
 
-        if(!event_label.empty())
-        {
-            result += " B_CHECK_EVENTS(" + event_label + ");";
-        }
-
         if(!repeat_label.empty())
         {
             if(DoERLhandling)
@@ -403,6 +399,12 @@ public:
             else
                 result += " B_ERR_STMT_END_BRIEF(" + repeat_label + "," + ignore_label + ");";
         }
+
+        if(!event_label.empty())
+        {
+            result += " B_CHECK_EVENTS(" + event_label + ");";
+        }
+
         return result;
     }
 };
@@ -477,7 +479,9 @@ static void CompileSubFunc(std::ostream& out, const std::string& name, const Sub
     LexLocation loc = decl_only ? sub.declared_at : sub.defined_at;
     out << loc.make_cpp_line();
 
-    out << "static ";
+    if(MakeFunctionsStatic)
+        out << "static ";
+
     if(sub.returntype)
     {
         const std::pair<std::string, std::string> base = GetTypeBaseNames(*sub.returntype, name);
@@ -2833,8 +2837,6 @@ void Compile(
         };
         scan_stmt(&*sub.code);
 
-        mout << "B_ERR_FRAME_SUB_BEGIN();\n";
-
         if(sub.returntype)
         {
             FunctionReturnVarName = CompileVarDeclaration(mout, "FunctionReturn", sub.returntype);
@@ -2844,6 +2846,8 @@ void Compile(
         std::string sub_code = CompileCode(sub.code.get());
 
         CompileVars(mout, subscope, false); // local only
+
+        mout << "B_ERR_FRAME_SUB_BEGIN();\n";
 
         mout << sub_code;
 

@@ -3,6 +3,7 @@
 #include <memory>
 
 #include <SDL.h>
+#include <unistd.h> // usleep
 
 #include "gfx_gfx.hh"
 #include "gfx.hh"
@@ -96,7 +97,8 @@ namespace
     {
         while(AutoUpdateEnabled)
         {
-            SDL_Delay(1000/60); // 60 fps
+            //SDL_Delay(1000/60); // 60 fps
+            usleep(1000000/60);
             AutoUpdateRequested = true;
         }
     }

@@ -1,7 +1,7 @@
 #ifndef bqtQBlibGraphicsHH
 #define bqtQBlibGraphicsHH
 
-#include <cstddef> // for size_t
+#include <stddef.h> // for size_t
 
 /* Text */
 

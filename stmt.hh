@@ -181,7 +181,7 @@ public:
     stmt_let(const LexLocation& ll, exprp&& t, exprp&& v): stmt(ll), target(std::move(t)), value(std::move(v)) { }
 public:
     virtual std::string Compile() const;
-    virtual bool MayErr() const { return target->MayErr() || value->MayErr(); }
+    virtual bool MayErr() const { return true || target->MayErr() || value->MayErr(); }
 
     virtual void ForEachSubStmt(const std::function<void(const stmt*)>& func) const;
     virtual void ForEachSubExpr(const expr_visitor& func) const;

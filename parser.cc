@@ -271,7 +271,7 @@ namespace
                 }
 
                 long long int min = begin->get_i(), count = end->get_i() - min + 1;
-                if(count < 0) throw InvalidateAction("Invalid function call");
+                if(count < 0) yyerror("DIM: Illegal array dimensions: %d TO %d"_f % min % end->get_i());
 
                 type->dimensions[a].first  = min;
                 type->dimensions[a].second = count;

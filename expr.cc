@@ -579,7 +579,7 @@ expr* expr_builtin_numeric::optimized() &&
         case CSNG: if(n0) return new expr_number(n0->get_f(), TypeSng); break;
         case CDBL: if(n0) return new expr_number(n0->get_f(), TypeDbl); break;
 
-        /* TODO: Check some formulas used to derive numerical functions:
+        /* Check some formulas used to derive numerical functions:
          *
          *   sinh(x) = 0.5 * (exp(x) - exp(-x))
          *           = 0.5 * exp(x) - 0.5 * exp(-x)

@@ -26,9 +26,8 @@ struct B_ErrorPacket_Full  { void *repeat, *ignore; const char* filename; unsign
         /* FIXME: ERL should contain BASIC linenumber, not file linenumber */ \
         static const B_ErrorPacket_Full err {&&Repeat_Label,&&Ignore_Label, filename,line,col }; \
         B_ERROR_Init2(err); \
-        goto *B_ErrorHandler; \
-        Ignore_Label:; \
-    }
+        goto B_Error_Dispatch; \
+    } Ignore_Label:;
 
 #define B_ERR_STMT_END_BRIEF(Repeat_Label,Ignore_Label) \
     } \
@@ -36,33 +35,40 @@ struct B_ErrorPacket_Full  { void *repeat, *ignore; const char* filename; unsign
     { \
         static const B_ErrorPacket_Brief err { &&Repeat_Label,&&Ignore_Label }; \
         B_ERROR_Init(err); \
-        goto *B_ErrorHandler; \
-        Ignore_Label:; \
-    }
+        goto B_Error_Dispatch; \
+    } Ignore_Label:;
 
 #ifdef B_NO_ERROR_HANDLING
 # define B_ERR_FRAME_MAIN_BEGIN() \
         void* EventReturn = nullptr; \
         B_ErrorHandling_Enabled = false; \
-        if(false) { B_Event_Dispatch: goto *B_GetEvent(EventReturn); goto B_Event_Dispatch; } \
+        if(false) { B_Event_Dispatch: goto *B_GetEvent(EventReturn); EventReturn = &&B_Event_Dispatch; } \
+        /* EventReturn = &&B_Event_Dispatch; solves two issues: \
+         *  in GCC, it makes sure that B_Event_Dispatch will not be an _unused_ label \
+         *  in Clang++, it makes sure that the "goto *" will have at least one accompanying \
+         *  &&label expression in the same function, because Clang++ requires at least one. \
+         */ \
      try {
+
 # define B_ERR_FRAME_MAIN_END() \
      } catch(const B_ErrorEv&) \
      { \
         static const B_ErrorPacket_Brief err { &&Main_Error,&&Main_Error }; \
         B_ERROR_Init(err); \
-        Main_Error:; \
-     }
+        \
+     } Main_Error:;
 #else
 # define B_ERR_FRAME_MAIN_BEGIN() \
         void* EventReturn = nullptr; \
-        if(false) { B_Event_Dispatch: goto *B_GetEvent(EventReturn); goto B_Event_Dispatch; }
+        if(false) { B_Event_Dispatch: goto *B_GetEvent(EventReturn); EventReturn = &&B_Event_Dispatch; \
+                    B_Error_Dispatch: goto *B_ErrorHandler; EventReturn = &&B_Error_Dispatch; }
 # define B_ERR_FRAME_MAIN_END()   /*nothing to do */
 #endif
 
 #define B_ERR_FRAME_SUB_BEGIN() \
         void* EventReturn = nullptr; \
-        if(false) { B_Event_Dispatch: goto *B_GetEvent(EventReturn); goto B_Event_Dispatch; }
+        if(false) { B_Event_Dispatch: goto *B_GetEvent(EventReturn); EventReturn = &&B_Event_Dispatch; \
+                    B_Error_Dispatch: goto *B_ErrorHandler; EventReturn = &&B_Error_Dispatch; }
 
 #define B_ERR_FRAME_SUB_END()   /*nothing to do */
 

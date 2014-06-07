@@ -49,6 +49,12 @@ namespace
         }
     }
 
+    struct AudioLock
+    {
+        AudioLock()  { SDL_LockAudio();  }
+        ~AudioLock() { SDL_UnlockAudio(); }
+    };
+
     class Mixer
     {
     private:
@@ -66,10 +72,8 @@ namespace
 
             SDL_AudioCVT convert_input;
             bool mono;
-            std::unique_ptr<std::mutex> data_guard;
         public:
-            Channel(Mixer& m, int num_channels)
-                : mix(m), mono(num_channels==1), data_guard(new std::mutex)
+            Channel(Mixer& m, int num_channels) : mix(m), mono(num_channels==1)
             {
                 SDL_BuildAudioCVT(&convert_input,
                     AUDIO_S16SYS,      mono ? 1 : 2,        mix.output_rate,
@@ -80,6 +84,7 @@ namespace
 
             void Feed(const short* ptr, std::size_t num_samples)
             {
+                AudioLock lock;
                 std::size_t num_bytes_input  = num_samples * (mono ? 1 : 2) * 2;
                 std::size_t num_bytes_output = num_samples * mix.output_channels * ((mix.output_format & 0xFF) / 8);
 
@@ -93,27 +98,25 @@ namespace
                 convert_input.len = num_bytes_input;
                 SDL_ConvertAudio(&convert_input);
 
-                std::lock_guard<std::mutex> channel_lock(*data_guard);
                 data.insert(data.end(), output_buffer.begin(), output_buffer.begin() + num_bytes_output);
                 SDL_PauseAudio(0);
             }
 
             void FeedBlank(std::size_t num_bytes_output)
             {
+                AudioLock lock;
                 //fprintf(stderr, "Feeding to channel %p: %u bytes of blank\n", this, (unsigned)num_bytes_output);
-                std::lock_guard<std::mutex> channel_lock(*data_guard);
                 data.insert(data.end(), num_bytes_output, Uint8(0));
             }
 
             void OnPlayTriggerHere(int num_notes_remaining)
             {
-                std::lock_guard<std::mutex> channel_lock(*data_guard);
+                AudioLock lock;
                 on_play_triggers[num_notes_remaining] = data.size();
             }
 
             void MixInto(Uint8* stream, std::size_t length, double volume_factor)
             {
-                std::lock_guard<std::mutex> channel_lock(*data_guard);
                 std::size_t eat = std::min(length, data.size());
 
                 //fprintf(stderr, "Mixing from %p: %u->%u bytes\n", this, (unsigned)data.size(), (unsigned)eat);
@@ -136,9 +139,14 @@ namespace
                         i = on_play_triggers.erase(i);
                     }
             }
+
+            std::size_t GetDataSize() const
+            {
+                AudioLock lock;
+                return data.size();
+            }
         };
         std::map<std::size_t, Channel> channels;
-        std::mutex add_remove_channels_guard;
 
     public:
         Mixer()
@@ -154,6 +162,7 @@ namespace
 
         unsigned GetRate()
         {
+            AudioLock lock;
             Initialize();
             return output_rate;
         }
@@ -164,6 +173,7 @@ namespace
 
         void AddSamples(std::size_t channel, const short* data, std::size_t num_samples)
         {
+            AudioLock lock;
             auto i = channels.find(channel);
             if(unlikely(i == channels.end()))
                 B_ERROR(51); // Internal error
@@ -173,6 +183,7 @@ namespace
 
         void OnPlayTriggerHere(std::size_t channel, int num_notes_remaining)
         {
+            AudioLock lock;
             // Attaches an "ON PLAY()" trigger to the current playing position.
             auto i = channels.find(channel);
             if(unlikely(i == channels.end())) B_ERROR(51); // Internal error
@@ -181,7 +192,7 @@ namespace
 
         void Fill(Uint8* stream, int length) // SDL audio callback
         {
-            std::lock_guard<std::mutex> channel_lock(add_remove_channels_guard);
+            AudioLock lock;
             /*fprintf(stderr, "Attempting to fill %d bytes\n", length);*/
             for(auto& c: channels)
                 c.second.MixInto(stream, length, 1 / double(channels.size()));
@@ -189,15 +200,16 @@ namespace
 
         std::size_t GetMaxQueueBytes() /*const*/
         {
-            std::lock_guard<std::mutex> channel_lock(add_remove_channels_guard);
+            AudioLock lock;
             std::size_t result = 0;
             for(const auto& c: channels)
-                result = std::max(result, c.second.data.size());
+                result = std::max(result, c.second.GetDataSize());
             return result;
         }
 
         double GetMaxQueueSeconds()
         {
+            AudioLock lock;
             unsigned bytes_per_sec = output_channels * output_rate * (output_format & 0xFF) / 8;
             return GetMaxQueueBytes() / double(bytes_per_sec);
         }
@@ -205,9 +217,8 @@ namespace
     private:
         std::size_t GetNewChannel(int num_channels)
         {
+            AudioLock lock;
             Initialize();
-
-            std::lock_guard<std::mutex> channel_lock(add_remove_channels_guard);
 
             std::size_t next_num = 0;
             auto i = channels.rbegin();
@@ -218,7 +229,7 @@ namespace
 
             std::size_t max_queue_bytes = 0;
             for(const auto& c: channels)
-                max_queue_bytes = std::max(max_queue_bytes, c.second.data.size());
+                max_queue_bytes = std::max(max_queue_bytes, c.second.GetDataSize());
 
             ip.first->second.FeedBlank(max_queue_bytes);
 
@@ -229,7 +240,6 @@ namespace
         {
             if(likely(initialized)) return;
 
-            //std::lock_guard<std::mutex> channel_lock(channel_guard);
             if(initialized) return;
 
             initialized = true;
