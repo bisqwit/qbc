@@ -147,7 +147,7 @@ int main(int argc, char** argv)
                 " two C++ language extensions that are used by QBLIB runtime:\n"
                 "   - Label address:         e.g. void* pointer = &&test2;   test2:;\n"
                 "   - Computed goto:         e.g. goto *pointer;\n"
-                " These extensiona are required to implement RESUME and GOSUB very efficiently.\n"
+                " These extensions are required to implement RESUME and GOSUB very efficiently.\n"
                 "\n"
                 " The CXX, CXXFLAGS and CPPFLAGS environment variables are honored.\n"
                 " This version of qbc assumes CXX=" << DEFAULT_CXX << " if not specified.\n"
