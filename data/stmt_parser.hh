@@ -61,7 +61,7 @@ case WINDOW:
     PushAlternative(1927);
     PushAlternative(1923);
     if(!tk(SCREEN).parse(scan)) { goto NextAlternative; }
-    SetModel(WINDOW, Stmt_WINDOW, "B_StmtWINDOW_SCREEN($1,$2,$3,$4);", 0);
+    SetModel(WINDOW, Stmt_WINDOW, "B_StmtWINDOW_SCREEN($1,$2,$3,$4)", 0);
     SetExpectation("'('");
     if(!tk(OPENPARENS).parse(scan)) { goto NextAlternative; }
     SetExpectation("numeric expression");
@@ -210,7 +210,7 @@ case ON_ERROR:
     SetExpectation("0 or label");
     PushAlternative(365);
     if(!tk(NUMBER).parse(scan) || scan.GetInfo().number != 0) { goto NextAlternative; }
-    SetModel(ON_ERROR, Stmt_ERROR, "ON_ERROR_GOTO_NOWHERE();", 0);
+    SetModel(ON_ERROR, Stmt_ERROR, "ON_ERROR_GOTO_NOWHERE()", 0);
     goto L1896;
 case ASC:
     SetModel(ASC, Stmt_ASC, "B_StmtASC($*)", 0);
@@ -289,7 +289,7 @@ case PRESET:
     SetExpectation("'('");
     goto L1163;
 case SWAP:
-    SetModel(SWAP, Stmt_SWAP, "std::swap($1, $2);", 0);
+    SetModel(SWAP, Stmt_SWAP, "std::swap($1, $2)", 0);
     SetExpectation("variable");
     if(!var_target.parse(scan)) { goto NextAlternative; }
     AddParam(std::move(ctx.exp_result), 'V');
@@ -317,7 +317,7 @@ case VIEW:
     PushAlternative(1852);
     PushAlternative(1831);
     if(!tk(PRINT).parse(scan)) { goto NextAlternative; }
-    SetModel(VIEW, Stmt_VIEW, "CurScreen->SetViewPrint($1,$2);", 0);
+    SetModel(VIEW, Stmt_VIEW, "CurScreen->SetViewPrint($1,$2)", 0);
     SetExpectation("numeric expression");
     if(!ParseExpr(scan) || ctx.exp_result->is_num().is_false()) { goto NextAlternative; }
     AddParam(std::move(ctx.exp_result), 'N');
@@ -336,7 +336,7 @@ case RETURN:
     SetModel(RETURN, Stmt_RETURN, "B_RETURN_TO($1)", 0);
     goto L1896;
 case CIRCLE:
-    SetModel(CIRCLE, Stmt_CIRCLE, "B_CIRCLE(CurScreen->TranslateCoord($1,$2,$3), $4,$5,$6,$7,$8);", 0);
+    SetModel(CIRCLE, Stmt_CIRCLE, "B_CIRCLE(CurScreen->TranslateCoord($1,$2,$3), $4,$5,$6,$7,$8)", 0);
     SetExpectation("STEP or '('");
     PushAlternative(150);
     if(!tk(STEP).parse(scan)) { goto NextAlternative; }
@@ -406,7 +406,7 @@ case OUT:
     SetExpectation("numeric expression");
     goto L1145;
 case GOSUB:
-    SetModel(GOSUB, Stmt_GOSUB, "B_GOSUB($1, gosub_return$+); gosub_return$+:;", 0);
+    SetModel(GOSUB, Stmt_GOSUB, "do { B_GOSUB($1, gosub_return$+); gosub_return$+: ; } while(0)", 0);
     SetExpectation("label");
     goto L1752;
 case LOCATE:
@@ -448,7 +448,7 @@ case WIDTH:
     PushAlternative(1884);
     PushAlternative(1876);
     if(!tk(HASHSYM).parse(scan)) { goto NextAlternative; }
-    SetModel(WIDTH, Stmt_WIDTH, "B_StmtWIDTH_file($1,$2);", 0);
+    SetModel(WIDTH, Stmt_WIDTH, "B_StmtWIDTH_file($1,$2)", 0);
     SetExpectation("numeric expression");
     goto L1145;
 case PALETTE:
@@ -477,7 +477,7 @@ case PLAY:
     PushAlternative(1089);
     PushAlternative(1084);
     if(!tk(OFF).parse(scan)) { goto NextAlternative; }
-    SetModel(PLAY, Stmt_PLAY, "B_StmtPLAY_OFF();", 0);
+    SetModel(PLAY, Stmt_PLAY, "B_StmtPLAY_OFF()", 0);
     goto L1896;
 case SEEK:
     SetModel(SEEK, Stmt_SEEK, "B_StmtSEEK($*)", 0);
@@ -499,7 +499,7 @@ case ON_PLAY:
     SetExpectation("0 or label");
     PushAlternative(1109);
     if(!tk(NUMBER).parse(scan) || scan.GetInfo().number != 0) { goto NextAlternative; }
-    SetModel(ON_PLAY, Stmt_ON_PLAY, "ON_PLAY_GOSUB_NOWHERE();", 0);
+    SetModel(ON_PLAY, Stmt_ON_PLAY, "ON_PLAY_GOSUB_NOWHERE()", 0);
     goto L1896;
 case PUT:
     SetExpectation("STEP or '(' or '#' or numeric expression");
@@ -523,7 +523,7 @@ case RESTORE:
     PushAlternative(1344);
     PushAlternative(1340);
     if(!tk(NUMBER).parse(scan) || scan.GetInfo().number != 0) { goto NextAlternative; }
-    SetModel(RESTORE, Stmt_RESTORE, "B_DataPtr = 0;", 0);
+    SetModel(RESTORE, Stmt_RESTORE, "B_DataPtr = 0", 0);
     goto L1896;
 case FILES:
     SetModel(FILES, Stmt_FILES, "B_StmtFILES($*)", 0);
@@ -531,7 +531,7 @@ case FILES:
     PushAlternative(976);
     goto L1761;
 case DEF_SEG:
-    SetModel(DEF_SEG, Stmt_DEF_SEG, "B_DefSeg = BAS_ULONG($1);", 0);
+    SetModel(DEF_SEG, Stmt_DEF_SEG, "B_DefSeg = BAS_ULONG($1)", 0);
     SetExpectation("'='");
     PushAlternative(1895);
     goto L24;
@@ -684,7 +684,7 @@ case 365:
 L365:
     if(!anylabeltarget.parse(scan)) { goto NextAlternative; }
     AddParam(std::move(ctx.exp_result), 'L');
-    SetModel(ON_ERROR, Stmt_ERROR, "ON_ERROR_GOTO($1);", 0);
+    SetModel(ON_ERROR, Stmt_ERROR, "ON_ERROR_GOTO($1)", 0);
     goto L1896;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
@@ -1305,7 +1305,7 @@ case 1084:
 #endif
 L1084:
     if(!tk(ON).parse(scan)) { goto NextAlternative; }
-    SetModel(PLAY, Stmt_PLAY_56, "B_StmtPLAY_ON();", 0);
+    SetModel(PLAY, Stmt_PLAY_56, "B_StmtPLAY_ON()", 0);
     goto L1896;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
@@ -1313,7 +1313,7 @@ case 1089:
 #endif
 L1089:
     if(!tk(STOP).parse(scan)) { goto NextAlternative; }
-    SetModel(PLAY, Stmt_PLAY_57, "B_StmtPLAY_STOP();", 0);
+    SetModel(PLAY, Stmt_PLAY_57, "B_StmtPLAY_STOP()", 0);
     goto L1896;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
@@ -1335,7 +1335,7 @@ case 1109:
 L1109:
     if(!anylabeltarget.parse(scan)) { goto NextAlternative; }
     AddParam(std::move(ctx.exp_result), 'L');
-    SetModel(ON_PLAY, Stmt_ON_PLAY_60, "ON_PLAY_GOSUB($1, $2);", 0);
+    SetModel(ON_PLAY, Stmt_ON_PLAY_60, "ON_PLAY_GOSUB($1, $2)", 0);
     goto L1896;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
@@ -1554,14 +1554,14 @@ L1340:
     if(!anylabeltarget.parse(scan)) { goto NextAlternative; }
     (dynamic_cast<expr_label*>(&*ctx.exp_result))->set_restore();
     AddParam(std::move(ctx.exp_result), 'L');
-    SetModel(RESTORE, Stmt_RESTORE, "B_DataPtr = $1;", 0);
+    SetModel(RESTORE, Stmt_RESTORE, "B_DataPtr = $1", 0);
     goto L1896;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 1344:
 #endif
 L1344:
-    SetModel(RESTORE, Stmt_RESTORE, "B_DataPtr = 0;", 0);
+    SetModel(RESTORE, Stmt_RESTORE, "B_DataPtr = 0", 0);
     goto L1895;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
@@ -1592,7 +1592,7 @@ L1363:
 case 1372:
 #endif
 L1372:
-    SetModel(RETURN, Stmt_RETURN, "EventReturn = B_GOSUB_Pop(); goto B_Gosub_Dispatch;", 0);
+    SetModel(RETURN, Stmt_RETURN, "do { EventReturn = B_GOSUB_Pop(); goto B_Gosub_Dispatch; } while(0)", 0);
     goto L1895;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
@@ -1878,7 +1878,7 @@ case 1876:
 #endif
 L1876:
     if(!tk(LPRINT).parse(scan)) { goto NextAlternative; }
-    SetModel(WIDTH, Stmt_WIDTH_114, "B_StmtWIDTH_LPRINT($1);", 0);
+    SetModel(WIDTH, Stmt_WIDTH_114, "B_StmtWIDTH_LPRINT($1)", 0);
     SetExpectation("numeric expression");
     goto L1857;
 // break; not necessary
@@ -1909,7 +1909,7 @@ case 1892:
 L1892:
     if(!ParseExpr(scan) || ctx.exp_result->is_string().is_false()) { goto NextAlternative; }
     AddParam(std::move(ctx.exp_result), 'S');
-    SetModel(WIDTH, Stmt_WIDTH_116, "B_StmtWIDTH_device($1,$2);", 0);
+    SetModel(WIDTH, Stmt_WIDTH_116, "B_StmtWIDTH_device($1,$2)", 0);
     SetExpectation("','");
     goto L1484;
 // break; not necessary

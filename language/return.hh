@@ -7,6 +7,6 @@
 
 //$TOKEN        RETURN
 //$STATEMENT    
-//$NAME         EventReturn = B_GOSUB_Pop(); goto B_Gosub_Dispatch;
+//$NAME         do { EventReturn = B_GOSUB_Pop(); goto B_Gosub_Dispatch; } while(0)
 
 #include "macro/gosubpop.hh"

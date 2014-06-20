@@ -11,7 +11,7 @@
 
 //$TOKEN        PLAY
 //$STATEMENT    <OFF>
-//$NAME         B_StmtPLAY_OFF();
+//$NAME         B_StmtPLAY_OFF()
 
 #include "macro/play.hh"
 
@@ -23,7 +23,7 @@
 
 //$TOKEN        PLAY
 //$STATEMENT    <ON>
-//$NAME         B_StmtPLAY_ON();
+//$NAME         B_StmtPLAY_ON()
 
 #include "macro/play.hh"
 
@@ -36,7 +36,7 @@
 
 //$TOKEN        PLAY
 //$STATEMENT    <STOP>
-//$NAME         B_StmtPLAY_STOP();
+//$NAME         B_StmtPLAY_STOP()
 
 #include "macro/play.hh"
 
@@ -75,7 +75,7 @@
 
 //$TOKEN        ON PLAY
 //$STATEMENT    (N) <GOSUB> Z
-//$NAME         ON_PLAY_GOSUB_NOWHERE();
+//$NAME         ON_PLAY_GOSUB_NOWHERE()
 
 #include "macro/play.hh"
 
@@ -83,7 +83,7 @@
 
 //$TOKEN        ON PLAY
 //$STATEMENT    (N) <GOSUB> L
-//$NAME         ON_PLAY_GOSUB($1, $2);
+//$NAME         ON_PLAY_GOSUB($1, $2)
 
 #include "macro/play.hh"
 

@@ -3,8 +3,8 @@
 
 //$TOKEN        ON ERROR
 //$STATEMENT    <GOTO> Z
-//$NAME         ON_ERROR_GOTO_NOWHERE();
+//$NAME         ON_ERROR_GOTO_NOWHERE()
 
 //$TOKEN        ON ERROR
 //$STATEMENT    <GOTO> L
-//$NAME         ON_ERROR_GOTO($1);
+//$NAME         ON_ERROR_GOTO($1)

@@ -1,6 +1,6 @@
 //$TOKEN        WINDOW
 //$STATEMENT    <SCREEN> (N,N)-(N,N)
-//$NAME         B_StmtWINDOW_SCREEN($1,$2,$3,$4);
+//$NAME         B_StmtWINDOW_SCREEN($1,$2,$3,$4)
 
     void B_StmtWINDOW_SCREEN(double x1,double y1, double x2,double y2)
     {

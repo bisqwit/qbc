@@ -1,6 +1,6 @@
 //$TOKEN        WIDTH
 //$STATEMENT    # N,N
-//$NAME         B_StmtWIDTH_file($1,$2);
+//$NAME         B_StmtWIDTH_file($1,$2)
 
     void B_StmtWIDTH_file(int filenumber, int width)
     {
@@ -9,7 +9,7 @@
 
 //$TOKEN        WIDTH
 //$STATEMENT    <LPRINT> N
-//$NAME         B_StmtWIDTH_LPRINT($1);
+//$NAME         B_StmtWIDTH_LPRINT($1)
 
     #warning "FIXME: WIDTH LPRINT is unimplemented"
 
@@ -26,7 +26,7 @@
 
 //$TOKEN        WIDTH
 //$STATEMENT    S,N
-//$NAME         B_StmtWIDTH_device($1,$2);
+//$NAME         B_StmtWIDTH_device($1,$2)
 
     void B_StmtWIDTH_device(const std::string& devname, int width)
     {

@@ -1,6 +1,6 @@
 //$TOKEN        VIEW
 //$STATEMENT    <PRINT> N <TO> N
-//$NAME         CurScreen->SetViewPrint($1,$2);
+//$NAME         CurScreen->SetViewPrint($1,$2)
 
 #include "macro/screen_base.hh"
 
