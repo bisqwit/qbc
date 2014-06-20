@@ -328,11 +328,6 @@ enum QBtoken
     extFLOAT,
     extDEFINE,
     extUNSIGNED,
-    extUNSIGNEDBIT,
-    extUNSIGNEDBYTE,
-    extUNSIGNEDINTEGER,
-    extUNSIGNEDLONG,
-    extUNSIGNEDOFFSET,
     extSHL,
     extSHR,
 #include "data/lexlist.inc"

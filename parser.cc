@@ -519,6 +519,9 @@ public:
 
     rule_t type = LambdaTokParser([] (QBtoken tok, scanner_t& scan) -> bool
         {
+            TypeP t;
+            iterator_t it = scan.pos();
+            LexLocation loc = scan.GetLoc();
             switch(tok)
             {
                 case INTEGER: GotBit16: SetType(std::make_shared<TypeInfo>(*TypeInt)); return true;
@@ -528,18 +531,10 @@ public:
                 case extFLOAT: SetType(std::make_shared<TypeInfo>(*TypeFlt)); return true;
                 case extBYTE:            GotBit8: SetType(std::make_shared<TypeInfo>(*TypeByte)); return true;
                 case extOFFSET:          GotBit64: SetType(std::make_shared<TypeInfo>(*TypeOffs)); return true;
-                case extUNSIGNEDBYTE:    GotUbit8: SetType(std::make_shared<TypeInfo>(*TypeUbyte)); return true;
-                case extUNSIGNEDINTEGER: GotUbit16: SetType(std::make_shared<TypeInfo>(*TypeUint));  return true;
-                case extUNSIGNEDLONG:    GotUbit32: SetType(std::make_shared<TypeInfo>(*TypeUlong)); return true;
-                case extUNSIGNEDOFFSET:  GotUbit64: SetType(std::make_shared<TypeInfo>(*TypeUoffs)); return true;
-                case STRING:
-                case extBIT:
-                case extUNSIGNEDBIT:
+                case STRING:  t = std::make_shared<TypeInfo>(TypeType::String); goto deal_with_star;
+                case extBIT:  t = std::make_shared<TypeInfo>(TypeType::Bit); goto deal_with_star;
                 {
-                    TypeP t;
-                    if(tok == STRING)          t = std::make_shared<TypeInfo>(TypeType::String);
-                    if(tok == extBIT)         t = std::make_shared<TypeInfo>(TypeType::Bit);
-                    if(tok == extUNSIGNEDBIT) t = std::make_shared<TypeInfo>(TypeType::UnsignedBit);
+                deal_with_star:
                     if((tk(ASTERISK).parse(scan)))
                     {
                         // TODO: Accept constant-expression here
@@ -550,14 +545,14 @@ public:
                             yyerror("STRING/_BIT length must be 1..65535\n", scan.GetLoc());
                         t->fixlength = len;
 
-                        if(tok == extBIT && len == 8) goto GotBit8;
-                        if(tok == extBIT && len ==16) goto GotBit16;
-                        if(tok == extBIT && len ==32) goto GotBit32;
-                        if(tok == extBIT && len ==64) goto GotBit64;
-                        if(tok == extUNSIGNEDBIT && len == 8) goto GotUbit8;
-                        if(tok == extUNSIGNEDBIT && len ==16) goto GotUbit16;
-                        if(tok == extUNSIGNEDBIT && len ==32) goto GotUbit32;
-                        if(tok == extUNSIGNEDBIT && len ==64) goto GotUbit64;
+                        if(t->Type == TypeType::Bit && len == 8) goto GotBit8;
+                        if(t->Type == TypeType::Bit && len ==16) goto GotBit16;
+                        if(t->Type == TypeType::Bit && len ==32) goto GotBit32;
+                        if(t->Type == TypeType::Bit && len ==64) goto GotBit64;
+                        if(t->Type == TypeType::UnsignedBit && len == 8) goto GotUbit8;
+                        if(t->Type == TypeType::UnsignedBit && len ==16) goto GotUbit16;
+                        if(t->Type == TypeType::UnsignedBit && len ==32) goto GotUbit32;
+                        if(t->Type == TypeType::UnsignedBit && len ==64) goto GotUbit64;
                       }
                     asterisk_expr_missing:;
                     }
@@ -565,6 +560,22 @@ public:
                         t->fixlength = 1; // Default _BIT*1
 
                     SetType( std::move(t) );
+                    return true;
+                }
+                case extUNSIGNED:
+                {
+                    switch(tok = scan.get())
+                    {
+                        case extBYTE:    GotUbit8: SetType(std::make_shared<TypeInfo>(*TypeUbyte)); return true;
+                        case INTEGER:    GotUbit16: SetType(std::make_shared<TypeInfo>(*TypeUint));  return true;
+                        case LONG:       GotUbit32: SetType(std::make_shared<TypeInfo>(*TypeUlong)); return true;
+                        case extOFFSET:  GotUbit64: SetType(std::make_shared<TypeInfo>(*TypeUoffs)); return true;
+                        case extBIT:     t = std::make_shared<TypeInfo>(TypeType::UnsignedBit); goto deal_with_star;
+                        default:
+                            yyerror("_UNSIGNED what? Expected _BYTE, INTEGER, LONG, _OFFSET or _BIT; got %s"_f
+                                    % GetTokenName(tok), loc);
+                            scan.revert(it);
+                    }
                     return true;
                 }
                 case IDENTIFIER:

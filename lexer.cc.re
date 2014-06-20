@@ -92,11 +92,6 @@ static const struct
     { EXIT,FUNCTION, EXITFUNCTION },
     { EXIT,SUB,      EXITSUB },
     { LINE,INPUT,    LINE_INPUT },
-    { extUNSIGNED, INTEGER,    extUNSIGNEDINTEGER },
-    { extUNSIGNED, LONG,       extUNSIGNEDLONG },
-    { extUNSIGNED, extOFFSET, extUNSIGNEDOFFSET },
-    { extUNSIGNED, extBIT,    extUNSIGNEDBIT },
-    { extUNSIGNED, extBYTE,   extUNSIGNEDBYTE },
 #include "data/lexpairs.inc"
 };
 

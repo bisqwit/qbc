@@ -107,11 +107,6 @@ case extOFFSET: return "_OFFSET";
 case extFLOAT: return "_FLOAT";
 case extDEFINE: return "_DEFINE";
 case extUNSIGNED: return "_UNSIGNED";
-case extUNSIGNEDBIT: return "_UNSIGNED _BIT";
-case extUNSIGNEDBYTE: return "_UNSIGNED _BYTE";
-case extUNSIGNEDINTEGER: return "_UNSIGNED INTEGER";
-case extUNSIGNEDLONG: return "_UNSIGNED LONG";
-case extUNSIGNEDOFFSET: return "_UNSIGNED _OFFSET";
 case extSHL: return "_SHL";
 case extSHR: return "_SHR";
 #include "data/lexnames.inc"

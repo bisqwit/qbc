@@ -460,6 +460,12 @@ void MakeTokenLexingList(std::FILE *fp)
 }
 void MakePairTokenLexingList(std::FILE* fp)
 {
+    std::fprintf(fp,
+        "// List of pair-tokens that must be recognized separately.\n"
+        "// This includes all tokens where the first component is DEF or ON;\n"
+        "// because those must be handled separately in parser.cc, and cannot\n"
+        "// go through the function parsing logic.\n");
+
     for(const auto& s: pair_tokens)
         std::fprintf(fp, "    { %-6s%-8s %s },\n",
             (MakeTokenName(s.second.first) + ",").c_str(),
