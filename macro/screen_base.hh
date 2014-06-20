@@ -74,7 +74,7 @@
             ViewPrint.second = to;
             std::pair<int,int> pos = GetCursorPos();
             /*
-            fprintf(stderr, "viewprint(%d,%d); cursor(%d,%d)\n",
+            std::fprintf(stderr, "viewprint(%d,%d); cursor(%d,%d)\n",
                 from,to, pos.first,pos.second); fflush(stderr);*/
             if(pos.second < from)      { pos.second = from; SetCursorPos(pos); }
             else if(pos.second >   to) { pos.second = to;   SetCursorPos(pos); }

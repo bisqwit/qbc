@@ -1,12 +1,15 @@
 //$TOKEN REM
 #include "macro/error_core.hh"
 #include "macro/event.hh"
+#include "macro/erl.hh"
+#include "macro/err.hh"
 
     /* ONE OF THE THREE MANDATORY ERROR FRAMEWORKS: When RESUME is NOT supported */
     void B_LibDone();
 
     // In this version, there is no error handler.
 
+    void B_ERROR_Init() __attribute__((noreturn));
     void B_ERROR_Init()
     {
         B_ERL_VALUE = -1;
@@ -17,7 +20,7 @@
         || code > NumMessages
         || !ErrorMessages[code-1]) code = 21; // Unprintable error
 
-        fprintf(stderr, "%s (error %d)\n", ErrorMessages[code-1], (int)B_ERR_VALUE);
+        std::fprintf(stderr, "%s (error %d)\n", ErrorMessages[code-1], (int)B_ERR_VALUE);
 
         //B_StmtSYSTEM(code);
         B_LibDone();
@@ -28,16 +31,16 @@
     #define B_ERR_FRAME_SUB_BEGIN() \
             void* EventReturn = nullptr; \
             if(false) { B_Event_Dispatch: goto *B_GetEvent(EventReturn);   EventReturn = &&B_Event_Dispatch; \
-                        B_Gosub_Dispatch: goto *EventReturn; EventReturn = &&B_Gosub_Dispatch; }
+                        B_Return_Dispatch: goto *EventReturn; EventReturn = &&B_Return_Dispatch; }
 
     #define B_ERR_FRAME_SUB_END()   /*nothing to do */
 
     #define B_ERR_FRAME_MAIN_BEGIN() \
             void* EventReturn = nullptr; \
             if(false) { B_Event_Dispatch: goto *B_GetEvent(EventReturn); EventReturn = &&B_Event_Dispatch; \
-                        B_Gosub_Dispatch: goto *EventReturn; EventReturn = &&B_Gosub_Dispatch;  }
+                        B_Return_Dispatch: goto *EventReturn; EventReturn = &&B_Return_Dispatch;  }
 
-    #define B_ERR_FRAME_MAIN_END()
+    #define B_ERR_FRAME_MAIN_END()  /*nothing to do */
 
     void B_ERROR(int code) __attribute__((noreturn));
     void B_ERROR(int code)

@@ -2,8 +2,8 @@
 #include "libpieces.hh"
 namespace content_macro
 {
-const char language_abs[] { R"qbc(
-#line 7 "language/abs.hh"
+const char language_abs[] {
+R"qbc(#line 7 "language/abs.hh"
     template<typename T>
     inline typename std::enable_if<B_IsFloatType<T>::value,T>::type
            B_FuncABS(T n)
@@ -37,8 +37,8 @@ const char language_abs[] { R"qbc(
     inline BAS_FLT   B_FuncABS(BAS_FLT n) { return std::fabs(n); }
     */)qbc" };
 const char language_acos[] { "" };
-const char language_asc[] { R"qbc(
-#line 4 "language/asc.hh"
+const char language_asc[] {
+R"qbc(#line 4 "language/asc.hh"
     void B_StmtASC(std::string& s, int offset, int n) // MID$(s, offset, 1) = CHR$(value) (qb64 extension)
     {
         std::size_t p = offset-1; // produces unsigned
@@ -46,21 +46,21 @@ const char language_asc[] { R"qbc(
         if(unlikely(n < 0 || n > 255)) B_ERROR(5); // illegal function call
         s[p] = (char)n;
     })qbc" };
-const char language_asc_3[] { R"qbc(
-#line 15 "language/asc.hh"
+const char language_asc_3[] {
+R"qbc(#line 15 "language/asc.hh"
     BAS_UBYTE B_FuncASC(const std::string& s)
     {
         if(unlikely(s.empty())) B_ERROR(5); // illegal function call
         return (unsigned char) s[0];
     })qbc" };
-const char language_beep[] { R"qbc(
-#line 6 "language/beep.hh"
+const char language_beep[] {
+R"qbc(#line 6 "language/beep.hh"
     void B_StmtBEEP()
     {
         B_StmtSOUND(400, 6);
     })qbc" };
-const char language_bins[] { R"qbc(
-#line 4 "language/bins.hh"
+const char language_bins[] {
+R"qbc(#line 4 "language/bins.hh"
     const std::string B_Func_BIN_S(BAS_UOFFS i)
     {
         std::string result;
@@ -88,19 +88,19 @@ const char language_bins[] { R"qbc(
     {
         return B_Func_BIN_S( BAS_OFFS(std::round(n)) );
     })qbc" };
-const char language_chdir[] { R"qbc(
-#line 4 "language/chdir.hh"
+const char language_chdir[] {
+R"qbc(#line 4 "language/chdir.hh"
     #warning "FIXME: CHDIR is not implemented")qbc" };
-const char language_chrs[] { R"qbc(
-#line 4 "language/chrs.hh"
+const char language_chrs[] {
+R"qbc(#line 4 "language/chrs.hh"
     std::string B_FuncCHR_S(long n) __attribute__((regparm(2)));
     std::string B_FuncCHR_S(long n)
     {
         if(unlikely(n < 0 || n > 255)) B_ERROR(5); // illegal function call"
         return std::string( std::size_t(1), char(n) );
     })qbc" };
-const char language_clear[] { R"qbc(
-#line 9 "language/clear.hh"
+const char language_clear[] {
+R"qbc(#line 9 "language/clear.hh"
     template<bool insub>
     static void B_StmtCLEAR(int,int,int);
 
@@ -124,8 +124,8 @@ const char language_clear[] { R"qbc(
         /* This clears possible active error. */
         if(B_ERR_VALUE) B_Resume_Execute(2);
     })qbc" };
-const char language_close[] { R"qbc(
-#line 7 "language/close.hh"
+const char language_close[] {
+R"qbc(#line 7 "language/close.hh"
     void B_StmtCLOSE()
     {
         for(const auto& f: fdmap) close(f.second->fd);
@@ -140,14 +140,14 @@ const char language_close[] { R"qbc(
 
         B_StmtCLOSE(std::forward<T>(rest)...);
     })qbc" };
-const char language_cls[] { R"qbc(
-#line 4 "language/cls.hh"
+const char language_cls[] {
+R"qbc(#line 4 "language/cls.hh"
     void B_StmtCLS(int type) // clear_level (0/1/2/-1)
     {
         CurScreen->CLS(type);
     })qbc" };
-const char language_color[] { R"qbc(
-#line 4 "language/color.hh"
+const char language_color[] {
+R"qbc(#line 4 "language/color.hh"
     void B_StmtCOLOR(int fg,int bg=-1,int border=-1)
     {
         if(CurScreen->GetModeNumber() == 1)
@@ -174,39 +174,39 @@ const char language_color[] { R"qbc(
 
         CurScreen->SetColor(fg, bg, border);
     })qbc" };
-const char language_com[] { R"qbc(
-#line 4 "language/com.hh"
+const char language_com[] {
+R"qbc(#line 4 "language/com.hh"
     #warning "FIXME: COM OFF unimplemented")qbc" };
-const char language_com_13[] { R"qbc(
-#line 9 "language/com.hh"
+const char language_com_13[] {
+R"qbc(#line 9 "language/com.hh"
     #warning "FIXME: COM ON unimplemented")qbc" };
-const char language_com_14[] { R"qbc(
-#line 14 "language/com.hh"
+const char language_com_14[] {
+R"qbc(#line 14 "language/com.hh"
     #warning "FIXME: COM STOP unimplemented")qbc" };
-const char language_com_15[] { R"qbc(
-#line 19 "language/com.hh"
+const char language_com_15[] {
+R"qbc(#line 19 "language/com.hh"
     #warning "FIXME: ON COM unimplemented")qbc" };
-const char language_commands[] { R"qbc(
-#line 5 "language/commands.hh"
+const char language_commands[] {
+R"qbc(#line 5 "language/commands.hh"
     std::string B_CmdLine;
 
     #define CMDLINE_REQUIRED 1)qbc" };
-const char language_csrlin[] { R"qbc(
-#line 6 "language/csrlin.hh"
+const char language_csrlin[] {
+R"qbc(#line 6 "language/csrlin.hh"
     int B_FuncCSRLIN()
     {
         std::pair<int,int> pos = CurScreen->GetCursorPos();
         return pos.second;
     })qbc" };
-const char language_cvd[] { R"qbc(
-#line 4 "language/cvd.hh"
+const char language_cvd[] {
+R"qbc(#line 4 "language/cvd.hh"
     BAS_DBL B_FuncCVD(const std::string& s)
     {
         if(s.size() < sizeof(double)) B_ERROR(5);
         return BAS_DBL( *(const double*) &s[0] );
     })qbc" };
-const char language_cvi[] { R"qbc(
-#line 4 "language/cvi.hh"
+const char language_cvi[] {
+R"qbc(#line 4 "language/cvi.hh"
     BAS_INT B_FuncCVI(const std::string& s)
     {
         if(s.size() < 2) B_ERROR(5);
@@ -215,8 +215,8 @@ const char language_cvi[] { R"qbc(
         // automatic conversion to signed
         return result;
     })qbc" };
-const char language_cvl[] { R"qbc(
-#line 4 "language/cvl.hh"
+const char language_cvl[] {
+R"qbc(#line 4 "language/cvl.hh"
     BAS_LNG B_FuncCVL(const std::string& s)
     {
         if(s.size() < 4) B_ERROR(5);
@@ -227,28 +227,28 @@ const char language_cvl[] { R"qbc(
         // automatic conversion to signed
         return result;
     })qbc" };
-const char language_cvs[] { R"qbc(
-#line 4 "language/cvs.hh"
+const char language_cvs[] {
+R"qbc(#line 4 "language/cvs.hh"
     BAS_SNG B_FuncCVS(const std::string& s)
     {
         if(s.size() < sizeof(float)) B_ERROR(5);
         return BAS_SNG( *(const float*) &s[0] );
     })qbc" };
-const char language_dates[] { R"qbc(
-#line 6 "language/dates.hh"
+const char language_dates[] {
+R"qbc(#line 6 "language/dates.hh"
     void B_StmtDATE_S(const std::string& d)
     {
         // accepted formats:  mm-dd-yy, mm-dd-yyyy, mm/dd/yy, mm/dd/yyyy
         TrySetTime(d + " " + B_FuncTIME_S()); // date + time
     })qbc" };
-const char language_dontblend[] { R"qbc(
-#line 4 "language/dontblend.hh"
+const char language_dontblend[] {
+R"qbc(#line 4 "language/dontblend.hh"
     void B_Stmt_DONTBLEND(int screen_number=-1)
     {
         #warning "FIXME: _DONTBLEND is not implemented"
     })qbc" };
-const char language_draw[] { R"qbc(
-#line 10 "language/draw.hh"
+const char language_draw[] {
+R"qbc(#line 10 "language/draw.hh"
     void B_StmtDRAW(const std::string& commands)
     {
         CurScreen->Draw(commands);
@@ -483,8 +483,8 @@ const char language_draw[] { R"qbc(
             }
         --info.Recursion;
     })qbc" };
-const char language_end[] { R"qbc(
-#line 3 "language/end.hh"
+const char language_end[] {
+R"qbc(#line 3 "language/end.hh"
     void B_LibDone();
 
     void B_StmtEND(int code = 0)    __attribute__((noreturn));
@@ -493,15 +493,15 @@ const char language_end[] { R"qbc(
         B_LibDone();
         std::exit(code);
     })qbc" };
-const char language_environs[] { R"qbc(
-#line 6 "language/environs.hh"
+const char language_environs[] {
+R"qbc(#line 6 "language/environs.hh"
     std::string B_FuncENVIRON_S(const std::string& key)
     {
         auto s = std::getenv(key.c_str());
         return s ? s : "";
     })qbc" };
-const char language_environs_27[] { R"qbc(
-#line 18 "language/environs.hh"
+const char language_environs_27[] {
+R"qbc(#line 18 "language/environs.hh"
     std::string B_FuncENVIRON_S(int index) // Note: In QuickBASIC, the valid range for this parameter is 1-255.
     {
         if(index <= 0) B_ERROR(5); // illegal function call
@@ -509,8 +509,8 @@ const char language_environs_27[] { R"qbc(
         for(; index > 1 && *p; --index) ++p;
         return *p ? *p : "";
     })qbc" };
-const char language_field[] { R"qbc(
-#line 6 "language/field.hh"
+const char language_field[] {
+R"qbc(#line 6 "language/field.hh"
     typedef std::pair<struct FileDescriptor&,std::size_t> B_FIELD_Temp;
 
     B_FIELD_Temp B_FIELD_Init(BAS_INT filenumber)
@@ -550,14 +550,14 @@ const char language_field[] { R"qbc(
     {
         B_FIELD_Cont(B_FIELD_Init(filenumber), std::forward<T>(rest)...);
     })qbc" };
-const char language_fileattr[] { R"qbc(
-#line 4 "language/fileattr.hh"
+const char language_fileattr[] {
+R"qbc(#line 4 "language/fileattr.hh"
     #warning "FIXME: FILEATTR is not implemented")qbc" };
-const char language_files[] { R"qbc(
-#line 4 "language/files.hh"
+const char language_files[] {
+R"qbc(#line 4 "language/files.hh"
     #warning "FIXME: FILES is not implemented")qbc" };
-const char language_fre[] { R"qbc(
-#line 4 "language/fre.hh"
+const char language_fre[] {
+R"qbc(#line 4 "language/fre.hh"
     BAS_UOFFS B_FuncFRE(const std::string&)
     {
         // Note: The string itself is ignored.
@@ -565,8 +565,8 @@ const char language_fre[] { R"qbc(
         //       and return the size of that block.
         return 0x7FFFFFF;
     })qbc" };
-const char language_fre_32[] { R"qbc(
-#line 15 "language/fre.hh"
+const char language_fre_32[] {
+R"qbc(#line 15 "language/fre.hh"
     BAS_UOFFS B_FuncFRE(int mode)
     {
         switch(mode)
@@ -582,23 +582,23 @@ const char language_fre_32[] { R"qbc(
                 return 0x7FFFFF;
         }
     })qbc" };
-const char language_freefile[] { R"qbc(
-#line 6 "language/freefile.hh"
+const char language_freefile[] {
+R"qbc(#line 6 "language/freefile.hh"
     BAS_INT B_FuncFREEFILE()
     {
         if(fdmap.empty()) return 1;
         return fdmap.rbegin()->first + 1;
     })qbc" };
-const char language_get[] { R"qbc(
-#line 4 "language/get.hh"
+const char language_get[] {
+R"qbc(#line 4 "language/get.hh"
     template<typename Data>
     void B_StmtGET(bool step1, double x1,double y1,
                    bool step2, double x2,double y2, Data& data)
     {
         #warning "FIXME: GET (graphics) is not implemented"
     })qbc" };
-const char language_get_35[] { R"qbc(
-#line 17 "language/get.hh"
+const char language_get_35[] {
+R"qbc(#line 17 "language/get.hh"
     void B_StmtGET(BAS_INT filenumber, BAS_LNG recnumber=-1)
     {
         auto i = fdmap.find(filenumber);
@@ -665,8 +665,8 @@ const char language_get_35[] { R"qbc(
     template<typename T>
     static inline void B_StmtGET(BAS_INT filenumber, BAS_LNG recnumber, T& target)
         { B_StmtGET(filenumber,recnumber,(void*)&target, sizeof(target)); })qbc" };
-const char language_hexs[] { R"qbc(
-#line 7 "language/hexs.hh"
+const char language_hexs[] {
+R"qbc(#line 7 "language/hexs.hh"
     template<typename T>
     typename std::enable_if<!B_IsFloatType<T>::value, std::string>::type
              B_FuncHEX_S(T n)
@@ -682,8 +682,8 @@ const char language_hexs[] { R"qbc(
     {
         return B_FuncHEX_S( BAS_OFFS(std::round(n)) );
     })qbc" };
-const char language_inkeys[] { R"qbc(
-#line 8 "language/inkeys.hh"
+const char language_inkeys[] {
+R"qbc(#line 8 "language/inkeys.hh"
     const std::string B_FuncINKEY_S(bool wait = false)
     {
         return CurScreen->Inkeys(wait);
@@ -754,8 +754,8 @@ const char language_inkeys[] { R"qbc(
 
         return std::move(val);
     })qbc" };
-const char language_inp[] { R"qbc(
-#line 8 "language/inp.hh"
+const char language_inp[] {
+R"qbc(#line 8 "language/inp.hh"
 //#include "macro/console_input_text.hh"
 
     int B_FuncINP(int port)
@@ -774,53 +774,53 @@ const char language_inp[] { R"qbc(
         GetIOperm(port);
         return inportb(port);
     })qbc" };
-const char language_inputs[] { R"qbc(
-#line 6 "language/inputs.hh"
+const char language_inputs[] {
+R"qbc(#line 6 "language/inputs.hh"
     std::string B_FuncINPUT_S(int n, int filenumber) { return GET_STREAM_INPUT(filenumber).Input_N(n); })qbc" };
-const char language_inputs_40[] { R"qbc(
-#line 14 "language/inputs.hh"
+const char language_inputs_40[] {
+R"qbc(#line 14 "language/inputs.hh"
     std::string B_FuncINPUT_S(int n)                 { return GET_STDIN().Input_N(n); })qbc" };
-const char language_instr[] { R"qbc(
-#line 11 "language/instr.hh"
+const char language_instr[] {
+R"qbc(#line 11 "language/instr.hh"
     int B_FuncINSTR(         const std::string& haystack, const std::string& needle)
     {
         return B_FuncINSTR(1, haystack, needle);
     })qbc" };
-const char language_key[] { R"qbc(
-#line 4 "language/key.hh"
+const char language_key[] {
+R"qbc(#line 4 "language/key.hh"
     #warning "FIXME: KEY ON unimplemented")qbc" };
-const char language_key_43[] { R"qbc(
-#line 9 "language/key.hh"
+const char language_key_43[] {
+R"qbc(#line 9 "language/key.hh"
     #warning "FIXME: KEY OFF unimplemented")qbc" };
-const char language_key_44[] { R"qbc(
-#line 14 "language/key.hh"
+const char language_key_44[] {
+R"qbc(#line 14 "language/key.hh"
     #warning "FIXME: KEY LIST unimplemented")qbc" };
-const char language_key_45[] { R"qbc(
-#line 19 "language/key.hh"
+const char language_key_45[] {
+R"qbc(#line 19 "language/key.hh"
     #warning "FIXME: KEY unimplemented")qbc" };
-const char language_key_46[] { R"qbc(
-#line 24 "language/key.hh"
+const char language_key_46[] {
+R"qbc(#line 24 "language/key.hh"
     #warning "FIXME: KEY(N) ON unimplemented")qbc" };
-const char language_key_47[] { R"qbc(
-#line 29 "language/key.hh"
+const char language_key_47[] {
+R"qbc(#line 29 "language/key.hh"
     #warning "FIXME: KEY(N) OFF unimplemented")qbc" };
-const char language_key_48[] { R"qbc(
-#line 34 "language/key.hh"
+const char language_key_48[] {
+R"qbc(#line 34 "language/key.hh"
     #warning "FIXME: KEY(N) STOP unimplemented")qbc" };
-const char language_key_49[] { R"qbc(
-#line 39 "language/key.hh"
+const char language_key_49[] {
+R"qbc(#line 39 "language/key.hh"
     #warning "FIXME: ON KEY(N) unimplemented")qbc" };
-const char language_keydown[] { R"qbc(
-#line 4 "language/keydown.hh"
+const char language_keydown[] {
+R"qbc(#line 4 "language/keydown.hh"
     bool B_Func_KEYDOWN(int keycode)
     {
         #warning "FIXME: _KEYDOWN is not implemented"
     })qbc" };
-const char language_kill[] { R"qbc(
-#line 4 "language/kill.hh"
+const char language_kill[] {
+R"qbc(#line 4 "language/kill.hh"
     #warning "FIXME: KILL is not implemented")qbc" };
-const char language_lcases[] { R"qbc(
-#line 6 "language/lcases.hh"
+const char language_lcases[] {
+R"qbc(#line 6 "language/lcases.hh"
     std::string B_FuncLCASE_S(const std::string& s)
     {
         std::string result = s;
@@ -833,8 +833,8 @@ const char language_lcases[] { R"qbc(
         for(char& c: s) c = std::tolower(c);
         return std::move(s);
     })qbc" };
-const char language_lefts[] { R"qbc(
-#line 4 "language/lefts.hh"
+const char language_lefts[] {
+R"qbc(#line 4 "language/lefts.hh"
     std::string B_FuncLEFT_S(const std::string& s, long count)
     {
         if(unlikely(count < 0)) B_ERROR(5);
@@ -849,21 +849,21 @@ const char language_lefts[] { R"qbc(
             s.erase(count);
         return std::move(s);
     })qbc" };
-const char language_len[] { R"qbc(
-#line 4 "language/len.hh"
+const char language_len[] {
+R"qbc(#line 4 "language/len.hh"
     std::size_t B_FuncLEN(const std::string& s)
     {
         return s.size();
     })qbc" };
-const char language_len_55[] { R"qbc(
-#line 12 "language/len.hh"
+const char language_len_55[] {
+R"qbc(#line 12 "language/len.hh"
     template<typename T>
     static inline std::size_t B_FuncLEN(const T& )
     {
         return sizeof(T);
     })qbc" };
-const char language_line[] { R"qbc(
-#line 6 "language/line.hh"
+const char language_line[] {
+R"qbc(#line 6 "language/line.hh"
     void B_StmtLINE(bool step1, double x1,double y1,
                     bool step2, double x2,double y2,
                     int color=-1, int style=-1)
@@ -877,8 +877,8 @@ const char language_line[] { R"qbc(
                         coord2.first,coord2.second,
                         color,style);
     })qbc" };
-const char language_line_57[] { R"qbc(
-#line 25 "language/line.hh"
+const char language_line_57[] {
+R"qbc(#line 25 "language/line.hh"
     void B_StmtLINE(bool step2, double x2,double y2,
                     int color=-1, int style=-1)
     {
@@ -890,8 +890,8 @@ const char language_line_57[] { R"qbc(
                         coord2.first,coord2.second,
                         color,style);
     })qbc" };
-const char language_line_58[] { R"qbc(
-#line 43 "language/line.hh"
+const char language_line_58[] {
+R"qbc(#line 43 "language/line.hh"
     void B_Rectangle(bool step1, double x1,double y1,
                      bool step2, double x2,double y2,
                      int color=-1, int style=-1)
@@ -905,8 +905,8 @@ const char language_line_58[] { R"qbc(
                              coord2.first,coord2.second,
                              color,style);
     })qbc" };
-const char language_line_59[] { R"qbc(
-#line 63 "language/line.hh"
+const char language_line_59[] {
+R"qbc(#line 63 "language/line.hh"
     void B_Rectangle(bool step2, double x2,double y2,
                      int color=-1, int style=-1)
     {
@@ -918,8 +918,8 @@ const char language_line_59[] { R"qbc(
                              coord2.first,coord2.second,
                              color,style);
     })qbc" };
-const char language_line_60[] { R"qbc(
-#line 81 "language/line.hh"
+const char language_line_60[] {
+R"qbc(#line 81 "language/line.hh"
     void B_FilledRectangle(bool step1, double x1,double y1,
                            bool step2, double x2,double y2,
                            int color=-1, int=0)
@@ -933,8 +933,8 @@ const char language_line_60[] { R"qbc(
                                    coord2.first,coord2.second,
                                    color);
     })qbc" };
-const char language_line_61[] { R"qbc(
-#line 100 "language/line.hh"
+const char language_line_61[] {
+R"qbc(#line 100 "language/line.hh"
     void B_FilledRectangle(bool step2, double x2,double y2,
                            int color=-1, int=0)
     {
@@ -946,11 +946,11 @@ const char language_line_61[] { R"qbc(
                                    coord2.first,coord2.second,
                                    color);
     })qbc" };
-const char language_loc[] { R"qbc(
-#line 4 "language/loc.hh"
+const char language_loc[] {
+R"qbc(#line 4 "language/loc.hh"
     #warning "FIXME: LOC is not implemented")qbc" };
-const char language_locate[] { R"qbc(
-#line 4 "language/locate.hh"
+const char language_locate[] {
+R"qbc(#line 4 "language/locate.hh"
     void B_StmtLOCATE(int row,int col,int c_vis,int c_start,int c_stop=-1)
     {
         if(row != -1 || col != -1)
@@ -982,14 +982,14 @@ const char language_locate[] { R"qbc(
         // LOCATE without parameters is a valid statement.
         // Without parameters, LOCATE does nothing
     })qbc" };
-const char language_lof[] { R"qbc(
-#line 4 "language/lof.hh"
+const char language_lof[] {
+R"qbc(#line 4 "language/lof.hh"
     #warning "FIXME: LOF is not implemented")qbc" };
-const char language_lpos[] { R"qbc(
-#line 4 "language/lpos.hh"
+const char language_lpos[] {
+R"qbc(#line 4 "language/lpos.hh"
     #warning "FIXME: LPOS is not implemented")qbc" };
-const char language_lset[] { R"qbc(
-#line 4 "language/lset.hh"
+const char language_lset[] {
+R"qbc(#line 4 "language/lset.hh"
     void B_StmtLSET(std::string& result, const std::string& input)
     {
         std::size_t copy_length = std::min( result.size(), input.size() );
@@ -998,8 +998,8 @@ const char language_lset[] { R"qbc(
         result.replace(0, copy_length, input, 0, copy_length);
         result.replace(copy_length, pad_length-copy_length, pad_length-copy_length, ' ');
     })qbc" };
-const char language_ltrims[] { R"qbc(
-#line 4 "language/ltrims.hh"
+const char language_ltrims[] {
+R"qbc(#line 4 "language/ltrims.hh"
     std::string B_FuncLTRIM_S(const std::string& s)
     {
         std::size_t p = 0;
@@ -1015,24 +1015,24 @@ const char language_ltrims[] { R"qbc(
         s.erase(0, p);
         return std::move(s);
     })qbc" };
-const char language_mids[] { R"qbc(
-#line 4 "language/mids.hh"
+const char language_mids[] {
+R"qbc(#line 4 "language/mids.hh"
     void B_StmtMID_S(std::string& target, int offset, int number, const std::string& input)
     {
         std::size_t offs = offset-1; // unsigned
         if(number < 0 || std::size_t(offset+number) >= target.size()) B_ERROR(5); // illegal function call
         target.replace(offs, number, input);
     })qbc" };
-const char language_mids_69[] { R"qbc(
-#line 14 "language/mids.hh"
+const char language_mids_69[] {
+R"qbc(#line 14 "language/mids.hh"
     void B_StmtMID_S(std::string& target, int offset, const std::string& input)
     {
         std::size_t offs = offset-1; // unsigned
         if(number < 0 || offs >= target.size()) B_ERROR(5); // illegal function call
         target.replace(offs, number, input);
     })qbc" };
-const char language_mids_70[] { R"qbc(
-#line 24 "language/mids.hh"
+const char language_mids_70[] {
+R"qbc(#line 24 "language/mids.hh"
     std::string B_FuncMID_S(const std::string& s, int pos, int count)
     {
         std::size_t p = pos-1; // unsigned
@@ -1050,8 +1050,8 @@ const char language_mids_70[] { R"qbc(
         s.erase(0, p);
         return std::move(s);
     })qbc" };
-const char language_mids_71[] { R"qbc(
-#line 45 "language/mids.hh"
+const char language_mids_71[] {
+R"qbc(#line 45 "language/mids.hh"
     std::string B_FuncMID_S(const std::string& s, int pos)
     {
         std::size_t p = pos-1; // unsigned
@@ -1067,26 +1067,26 @@ const char language_mids_71[] { R"qbc(
         s.erase(0, p);
         return std::move(s);
     })qbc" };
-const char language_mkdir[] { R"qbc(
-#line 4 "language/mkdir.hh"
+const char language_mkdir[] {
+R"qbc(#line 4 "language/mkdir.hh"
     #warning "FIXME: MKDIR is not implemented")qbc" };
-const char language_mkds[] { R"qbc(
-#line 4 "language/mkds.hh"
+const char language_mkds[] {
+R"qbc(#line 4 "language/mkds.hh"
     std::string B_FuncMKD_S(BAS_DBL v)
     {
         return std::string( reinterpret_cast<const char*>(&v),
                             reinterpret_cast<const char*>(&v) + sizeof(v) );
     })qbc" };
-const char language_mkis[] { R"qbc(
-#line 4 "language/mkis.hh"
+const char language_mkis[] {
+R"qbc(#line 4 "language/mkis.hh"
     std::string B_FuncMKI_S(BAS_INT v)
     {
         BAS_UINT vv = v;
         char Buf[2] = { char(vv & 0xFF), char((vv >> 8) & 0xFF) };
         return std::string(Buf, Buf+2);
     })qbc" };
-const char language_mkls[] { R"qbc(
-#line 4 "language/mkls.hh"
+const char language_mkls[] {
+R"qbc(#line 4 "language/mkls.hh"
     std::string B_FuncMKL_S(BAS_LNG v)
     {
         BAS_ULONG vv = v;
@@ -1096,15 +1096,15 @@ const char language_mkls[] { R"qbc(
                         char((vv >> 24) & 0xFF) };
         return std::string(Buf, Buf+4);
     })qbc" };
-const char language_mkss[] { R"qbc(
-#line 4 "language/mkss.hh"
+const char language_mkss[] {
+R"qbc(#line 4 "language/mkss.hh"
     std::string B_FuncMKS_S(BAS_SNG v)
     {
         return std::string( reinterpret_cast<const char*>(&v),
                             reinterpret_cast<const char*>(&v) + sizeof(v) );
     })qbc" };
-const char language_newimage[] { R"qbc(
-#line 5 "language/newimage.hh"
+const char language_newimage[] {
+R"qbc(#line 5 "language/newimage.hh"
     int B_Func_NEWIMAGE(int width, int height, int bpp=0)
     {
         std::shared_ptr<GraphicScreen> p = std::make_shared<GraphicScreen> ();
@@ -1139,8 +1139,8 @@ const char language_newimage[] { R"qbc(
         OtherScreens[screen_number] = p;
         return screen_number;
     })qbc" };
-const char language_noise[] { R"qbc(
-#line 6 "language/noise.hh"
+const char language_noise[] {
+R"qbc(#line 6 "language/noise.hh"
     /* Noise modes: 0..3 = periodic noise
      *              4..7 = white noise
      *              0,4: pitch = something
@@ -1154,8 +1154,8 @@ const char language_noise[] { R"qbc(
         noise_player.GenerateNoise(mode, volume, duration * 65536);
         // Don't WaitSound() here, it's supposed to be queued.
     })qbc" };
-const char language_octs[] { R"qbc(
-#line 7 "language/octs.hh"
+const char language_octs[] {
+R"qbc(#line 7 "language/octs.hh"
     template<typename T>
     typename std::enable_if<!B_IsFloatType<T>::value, std::string>::type
              B_FuncOCT_S(T n)
@@ -1171,8 +1171,8 @@ const char language_octs[] { R"qbc(
     {
         return B_FuncOCT_S( BAS_OFFS(std::round(n)) );
     })qbc" };
-const char language_open[] { R"qbc(
-#line 1 "language/open.hh"
+const char language_open[] {
+R"qbc(#line 1 "language/open.hh"
 // OPEN
 //
 // Syntax 1:
@@ -1206,8 +1206,8 @@ const char language_open[] { R"qbc(
 // Syntax 2:
 //
 //    S,F,S?,N)qbc" };
-const char language_out[] { R"qbc(
-#line 11 "language/out.hh"
+const char language_out[] {
+R"qbc(#line 11 "language/out.hh"
     void B_StmtOUT(int port, int value)
     {
         using namespace outp;
@@ -1233,16 +1233,16 @@ const char language_out[] { R"qbc(
                 // Permit them.
                 return;
             case 0x3D4: index_3D4=value; return;
-            case 0x3D5: fprintf(stderr, "3D5 write %02X, %02X\n", index_3D4,value);
+            case 0x3D5: std::fprintf(stderr, "3D5 write %02X, %02X\n", index_3D4,value);
                         if(index_3D4 == 0x13)
                         {
-                            fprintf(stderr, "Changing to %dx%d mode\n", value*8, tweak_height); fflush(stderr);
+                            std::fprintf(stderr, "Changing to %dx%d mode\n", value*8, tweak_height); fflush(stderr);
                             B_StmtSCREEN(B_Func_NEWIMAGE( tweak_width=value*8, tweak_height, 13));
                             return;
                         }
                         if(index_3D4 == 0x12)
                         {
-                            fprintf(stderr, "Changing to %dx%d mode\n", tweak_width, ((value+256)+1)/2); fflush(stderr);
+                            std::fprintf(stderr, "Changing to %dx%d mode\n", tweak_width, ((value+256)+1)/2); fflush(stderr);
                             B_StmtSCREEN(B_Func_NEWIMAGE( tweak_width, tweak_height=((value+256)+1)/2, 13));
                             return;
                         }
@@ -1257,8 +1257,8 @@ const char language_out[] { R"qbc(
         GetIOperm(port);
         outportb(port, value);
     })qbc" };
-const char language_paint[] { R"qbc(
-#line 6 "language/paint.hh"
+const char language_paint[] {
+R"qbc(#line 6 "language/paint.hh"
     void B_StmtPAINT(bool step, double x,double y, const std::string& paint,
                      int border=-1, const std::string& background = "")
     {
@@ -1268,8 +1268,8 @@ const char language_paint[] { R"qbc(
         // FIXME: Deal with background
         CurScreen->Paint(paint, border, {}/*back1*/, {}/*back2*/);
     })qbc" };
-const char language_paint_83[] { R"qbc(
-#line 22 "language/paint.hh"
+const char language_paint_83[] {
+R"qbc(#line 22 "language/paint.hh"
     void B_StmtPAINT(bool step, double x,double y, int paint=-1,         int border=-1)
     {
         if(paint  == -1) paint = CurScreen->GetFGC();
@@ -1278,29 +1278,29 @@ const char language_paint_83[] { R"qbc(
         // FIXME: Place CurScreen->GFXcursor at coord
         CurScreen->Paint(paint, border);
     })qbc" };
-const char language_palette[] { R"qbc(
-#line 4 "language/palette.hh"
+const char language_palette[] {
+R"qbc(#line 4 "language/palette.hh"
     void B_StmtPALETTE(int index, int value)
     {
         CurScreen->SetPalette(index, value);
     })qbc" };
-const char language_palette_85[] { R"qbc(
-#line 12 "language/palette.hh"
+const char language_palette_85[] {
+R"qbc(#line 12 "language/palette.hh"
     void B_StmtPALETTE()
     {
         #warning "FIXME: PALETTE without params is unimplemented"
         // TODO: Restore default palette
     })qbc" };
-const char language_palette_86[] { R"qbc(
-#line 21 "language/palette.hh"
+const char language_palette_86[] {
+R"qbc(#line 21 "language/palette.hh"
     template<typename Data>
     void B_StmtPALETTE_USING(Data& data)
     {
         #warning "FIXME: PALETTE USING is unimplemented"
         // FIXME: Allow an array index
     })qbc" };
-const char language_peek[] { R"qbc(
-#line 8 "language/peek.hh"
+const char language_peek[] {
+R"qbc(#line 8 "language/peek.hh"
     int B_FuncPEEK(BAS_ULONG addr)
     {
         BAS_LNG temp = B_DefSeg;
@@ -1347,51 +1347,51 @@ const char language_peek[] { R"qbc(
         real_address += addr;
         return *reinterpret_cast<const unsigned char*>(real_address);
     })qbc" };
-const char language_pen[] { R"qbc(
-#line 4 "language/pen.hh"
+const char language_pen[] {
+R"qbc(#line 4 "language/pen.hh"
     #warning "FIXME: PEN OFF unimplemented")qbc" };
-const char language_pen_89[] { R"qbc(
-#line 9 "language/pen.hh"
+const char language_pen_89[] {
+R"qbc(#line 9 "language/pen.hh"
     #warning "FIXME: PEN ON unimplemented")qbc" };
-const char language_pen_90[] { R"qbc(
-#line 14 "language/pen.hh"
+const char language_pen_90[] {
+R"qbc(#line 14 "language/pen.hh"
     #warning "FIXME: PEN STOP unimplemented")qbc" };
-const char language_pen_91[] { R"qbc(
-#line 19 "language/pen.hh"
+const char language_pen_91[] {
+R"qbc(#line 19 "language/pen.hh"
     #warning "FIXME: ON PEN unimplemented")qbc" };
-const char language_pen_92[] { R"qbc(
-#line 30 "language/pen.hh"
+const char language_pen_92[] {
+R"qbc(#line 30 "language/pen.hh"
     #warning "FIXME: PEN function is unimplemented")qbc" };
-const char language_play[] { R"qbc(
-#line 6 "language/play.hh"
+const char language_play[] {
+R"qbc(#line 6 "language/play.hh"
     int  B_FuncPLAY(int=0)
     {
         // FIXME: Return number of notes in queue
         return PlayEventTriggered;
     })qbc" };
-const char language_play_94[] { R"qbc(
-#line 18 "language/play.hh"
+const char language_play_94[] {
+R"qbc(#line 18 "language/play.hh"
     void B_StmtPLAY_OFF()
     {
         PlayMode = TrappingForgotten;
         CheckPlayEventTrigger();
     })qbc" };
-const char language_play_95[] { R"qbc(
-#line 30 "language/play.hh"
+const char language_play_95[] {
+R"qbc(#line 30 "language/play.hh"
     void B_StmtPLAY_ON()
     {
         PlayMode = TrappingActive;
         CheckPlayEventTrigger();
     })qbc" };
-const char language_play_96[] { R"qbc(
-#line 43 "language/play.hh"
+const char language_play_96[] {
+R"qbc(#line 43 "language/play.hh"
     void B_StmtPLAY_STOP()
     {
         PlayMode = TrappingQueued;
         CheckPlayEventTrigger();
     })qbc" };
-const char language_play_97[] { R"qbc(
-#line 54 "language/play.hh"
+const char language_play_97[] {
+R"qbc(#line 54 "language/play.hh"
     void B_StmtPLAY(const std::string& pattern)
     {
         play_parsers[0].OnPlayKey();
@@ -1413,24 +1413,24 @@ const char language_play_97[] { R"qbc(
         play_parsers[2].Feed(p3);
         IteratePlay();
     })qbc" };
-const char language_play_98[] { R"qbc(
-#line 82 "language/play.hh"
+const char language_play_98[] {
+R"qbc(#line 82 "language/play.hh"
     #define ON_PLAY_GOSUB_NOWHERE() PlayHandler = nullptr)qbc" };
-const char language_play_99[] { R"qbc(
-#line 90 "language/play.hh"
+const char language_play_99[] {
+R"qbc(#line 90 "language/play.hh"
     #define ON_PLAY_GOSUB(n,label)  do { PlayThreshold = (n); PlayHandler = &&label; } while(0))qbc" };
-const char language_pmap[] { R"qbc(
-#line 4 "language/pmap.hh"
+const char language_pmap[] {
+R"qbc(#line 4 "language/pmap.hh"
     #warning "FIXME: PMAP is not implemented")qbc" };
-const char language_point[] { R"qbc(
-#line 4 "language/point.hh"
+const char language_point[] {
+R"qbc(#line 4 "language/point.hh"
     int B_FuncPOINT(double x,double y)
     {
         std::pair<int,int> coord = CurScreen->TranslateCoord(false,x,y);
         return CurScreen->GetPixel(coord.first,coord.second);
     })qbc" };
-const char language_point_102[] { R"qbc(
-#line 13 "language/point.hh"
+const char language_point_102[] {
+R"qbc(#line 13 "language/point.hh"
     int B_FuncPOINT(int whattoreport)
     {
         switch(whattoreport)
@@ -1442,8 +1442,8 @@ const char language_point_102[] { R"qbc(
                 ;
         }
     })qbc" };
-const char language_poke[] { R"qbc(
-#line 8 "language/poke.hh"
+const char language_poke[] {
+R"qbc(#line 8 "language/poke.hh"
     void B_StmtPOKE(BAS_ULONG addr, int value)
     {
         BAS_LNG temp = B_DefSeg;
@@ -1502,67 +1502,67 @@ const char language_poke[] { R"qbc(
         real_address += addr;
         *reinterpret_cast<unsigned char*>(real_address) = value;
     })qbc" };
-const char language_pos[] { R"qbc(
-#line 6 "language/pos.hh"
+const char language_pos[] {
+R"qbc(#line 6 "language/pos.hh"
     int B_FuncPOS(int=0)
     {
         std::pair<int,int> pos = CurScreen->GetCursorPos();
         return pos.first;
     })qbc" };
-const char language_preset[] { R"qbc(
-#line 6 "language/preset.hh"
+const char language_preset[] {
+R"qbc(#line 6 "language/preset.hh"
     void B_StmtPRESET(bool step, double x,double y, int color)
     {
         std::pair<int,int> coord = CurScreen->TranslateCoord(step,x,y);
         CurScreen->SetPixel(coord.first,coord.second, color);
     })qbc" };
-const char language_preset_106[] { R"qbc(
-#line 18 "language/preset.hh"
+const char language_preset_106[] {
+R"qbc(#line 18 "language/preset.hh"
     void B_StmtPRESET(bool step, double x,double y)
     {
         std::pair<int,int> coord = CurScreen->TranslateCoord(step,x,y);
         CurScreen->SetPixel(coord.first,coord.second, CurScreen->GetBGC());
     })qbc" };
-const char language_pset[] { R"qbc(
-#line 6 "language/pset.hh"
+const char language_pset[] {
+R"qbc(#line 6 "language/pset.hh"
     void B_StmtPSET(bool step, double x,double y, int color)
     {
         std::pair<int,int> coord = CurScreen->TranslateCoord(step,x,y);
         CurScreen->SetPixel(coord.first,coord.second, color);
     })qbc" };
-const char language_pset_108[] { R"qbc(
-#line 18 "language/pset.hh"
+const char language_pset_108[] {
+R"qbc(#line 18 "language/pset.hh"
     void B_StmtPSET(bool step, double x,double y)
     {
         std::pair<int,int> coord = CurScreen->TranslateCoord(step,x,y);
         CurScreen->SetPixel(coord.first,coord.second, CurScreen->GetFGC());
     })qbc" };
-const char language_put[] { R"qbc(
-#line 5 "language/put.hh"
+const char language_put[] {
+R"qbc(#line 5 "language/put.hh"
     template<typename Data> void B_StmtPUT_XOR(bool step, double x,double y, Data& data) { }
     #warning "FIXME: PUT ..., XOR is not implemented")qbc" };
-const char language_put_110[] { R"qbc(
-#line 12 "language/put.hh"
+const char language_put_110[] {
+R"qbc(#line 12 "language/put.hh"
     template<typename Data> void B_StmtPUT_AND(bool step, double x,double y, Data& data) { }
     #warning "FIXME: PUT ..., AND is not implemented")qbc" };
-const char language_put_111[] { R"qbc(
-#line 19 "language/put.hh"
+const char language_put_111[] {
+R"qbc(#line 19 "language/put.hh"
     template<typename Data> void B_StmtPUT_OR(bool step, double x,double y, Data& data) { }
     #warning "FIXME: PUT ..., OR is not implemented")qbc" };
-const char language_put_112[] { R"qbc(
-#line 26 "language/put.hh"
+const char language_put_112[] {
+R"qbc(#line 26 "language/put.hh"
     template<typename Data> void B_StmtPUT_PSET(bool step, double x,double y, Data& data) { }
     #warning "FIXME: PUT ..., PSET is not implemented")qbc" };
-const char language_put_113[] { R"qbc(
-#line 33 "language/put.hh"
+const char language_put_113[] {
+R"qbc(#line 33 "language/put.hh"
     template<typename Data> void B_StmtPUT_PRESET(bool step, double x,double y, Data& data) { }
     #warning "FIXME: PUT ..., PRESET is not implemented")qbc" };
-const char language_put_114[] { R"qbc(
-#line 40 "language/put.hh"
+const char language_put_114[] {
+R"qbc(#line 40 "language/put.hh"
     template<typename Data> void B_StmtPUT_XOR(bool step, double x,double y, Data& data) { }
     #warning "FIXME: PUT (graphics) is not implemented")qbc" };
-const char language_put_115[] { R"qbc(
-#line 49 "language/put.hh"
+const char language_put_115[] {
+R"qbc(#line 49 "language/put.hh"
     void B_StmtPUT(BAS_INT filenumber, BAS_LNG recnumber=-1)
     {
         auto i = fdmap.find(filenumber);
@@ -1613,8 +1613,8 @@ const char language_put_115[] { R"qbc(
     template<typename T>
     static inline void B_StmtPUT(BAS_INT filenumber, BAS_LNG recnumber, const T& source)
         { B_StmtPUT(filenumber,recnumber,(const void*)&source, sizeof(source)); })qbc" };
-const char language_randomize[] { R"qbc(
-#line 6 "language/randomize.hh"
+const char language_randomize[] {
+R"qbc(#line 6 "language/randomize.hh"
     void B_StmtRANDOMIZE(BAS_DBL n)
     {
         const std::uint_least16_t* words = (const std::uint_least16_t*) (&n);
@@ -1622,8 +1622,8 @@ const char language_randomize[] { R"qbc(
         unsigned mask = words[2] ^ words[3];
         B_RANDOMIZE(mask);
     })qbc" };
-const char language_randomize_117[] { R"qbc(
-#line 21 "language/randomize.hh"
+const char language_randomize_117[] {
+R"qbc(#line 21 "language/randomize.hh"
     void B_StmtRANDOMIZE()
     {
         /* INPUT "Random Number Seed (-32768 to 32767)?"; seed
@@ -1643,8 +1643,8 @@ const char language_randomize_117[] { R"qbc(
         o.DoCRLF();
         B_RANDOMIZE(result);
     })qbc" };
-const char language_read[] { R"qbc(
-#line 7 "language/read.hh"
+const char language_read[] {
+R"qbc(#line 7 "language/read.hh"
     template<typename T>
     struct B_DoRead
     {
@@ -1673,8 +1673,11 @@ const char language_read[] { R"qbc(
 
         B_StmtREAD( std::forward<Rest>(rest)... );
     })qbc" };
-const char language_rights[] { R"qbc(
-#line 4 "language/rights.hh"
+const char language_return[] {
+R"qbc(#line 13 "language/return.hh"
+#define B_StmtRETURN() do { EventReturn = B_GOSUB_Pop(); goto B_Return_Dispatch; } while(0))qbc" };
+const char language_rights[] {
+R"qbc(#line 4 "language/rights.hh"
     std::string B_FuncRIGHT_S(const std::string& s, long count)
     {
         if(unlikely(count < 0)) B_ERROR(5);
@@ -1689,11 +1692,11 @@ const char language_rights[] { R"qbc(
             s.erase(0, s.size()-count);
         return std::move(s);
     })qbc" };
-const char language_rmdir[] { R"qbc(
-#line 4 "language/rmdir.hh"
+const char language_rmdir[] {
+R"qbc(#line 4 "language/rmdir.hh"
     #warning "FIXME: RMDIR is unimplemented")qbc" };
-const char language_rset[] { R"qbc(
-#line 4 "language/rset.hh"
+const char language_rset[] {
+R"qbc(#line 4 "language/rset.hh"
     void B_StmtRSET(std::string& result, const std::string& input)
     {
         std::size_t copy_length = std::min( result.size(), input.size() );
@@ -1702,8 +1705,8 @@ const char language_rset[] { R"qbc(
         result.replace(pad_length-copy_length, copy_length, input, 0, copy_length);
         result.replace(0, pad_length-copy_length, pad_length-copy_length, ' ');
     })qbc" };
-const char language_rtrims[] { R"qbc(
-#line 4 "language/rtrims.hh"
+const char language_rtrims[] {
+R"qbc(#line 4 "language/rtrims.hh"
     std::string B_FuncRTRIM_S(const std::string& s)
     {
         std::size_t q = s.size();
@@ -1718,8 +1721,8 @@ const char language_rtrims[] { R"qbc(
         s.erase(q);
         return std::move(s);
     })qbc" };
-const char language_screen[] { R"qbc(
-#line 6 "language/screen.hh"
+const char language_screen[] {
+R"qbc(#line 6 "language/screen.hh"
     int B_FuncSCREEN(int y,int x, int colorflag=0)
     {
         std::pair<int,int> chr = CurScreen->ReadScreen(x,y);
@@ -1727,8 +1730,8 @@ const char language_screen[] { R"qbc(
             return chr.second;
         return chr.first;
     })qbc" };
-const char language_screen_124[] { R"qbc(
-#line 19 "language/screen.hh"
+const char language_screen_125[] {
+R"qbc(#line 19 "language/screen.hh"
     void B_StmtSCREEN(int mode,int color=-1,int apage=-1,int vpage=-1)
     {
         color=color; // We ignore the color parameter.
@@ -1847,11 +1850,11 @@ const char language_screen_124[] { R"qbc(
         if(apage >= 0) CurScreen->SetAPage(apage);
         if(vpage >= 0) CurScreen->SetVPage(vpage);
     })qbc" };
-const char language_seek[] { R"qbc(
-#line 4 "language/seek.hh"
+const char language_seek[] {
+R"qbc(#line 4 "language/seek.hh"
     #warning "FIXME: SEEK is unimplemented")qbc" };
-const char language_sgn[] { R"qbc(
-#line 6 "language/sgn.hh"
+const char language_sgn[] {
+R"qbc(#line 6 "language/sgn.hh"
     template<typename T>
     inline typename std::enable_if<!B_IsUnsignedType<T>::value,BAS_INT>::type
            B_FuncSGN(T n)
@@ -1864,11 +1867,11 @@ const char language_sgn[] { R"qbc(
     {
         return n > 0;
     })qbc" };
-const char language_shell[] { R"qbc(
-#line 4 "language/shell.hh"
+const char language_shell[] {
+R"qbc(#line 4 "language/shell.hh"
     #warning "FIXME: SHELL unimplemented")qbc" };
-const char language_sleep[] { R"qbc(
-#line 7 "language/sleep.hh"
+const char language_sleep[] {
+R"qbc(#line 7 "language/sleep.hh"
     // FIXME: How about graphics modes?
 
     void B_StmtSLEEP(double duration = -1.0)
@@ -1891,44 +1894,44 @@ const char language_sleep[] { R"qbc(
             duration -= (int)(duration * 1e6) / 1e6;
         }
     })qbc" };
-const char language_sndbal[] { R"qbc(
-#line 4 "language/sndbal.hh"
+const char language_sndbal[] {
+R"qbc(#line 4 "language/sndbal.hh"
     #warning "FIXME: _SNDBAL is unimplemented"
     // FIXME: omitted elements should be assumed 0, not -1)qbc" };
-const char language_sndclose[] { R"qbc(
-#line 4 "language/sndclose.hh"
+const char language_sndclose[] {
+R"qbc(#line 4 "language/sndclose.hh"
     #warning "FIXME: _SNDCLOSE is unimplemented")qbc" };
-const char language_sndcopy[] { R"qbc(
-#line 4 "language/sndcopy.hh"
+const char language_sndcopy[] {
+R"qbc(#line 4 "language/sndcopy.hh"
     #warning "FIXME: _SNDCOPY is unimplemented")qbc" };
-const char language_sndopen[] { R"qbc(
-#line 4 "language/sndopen.hh"
+const char language_sndopen[] {
+R"qbc(#line 4 "language/sndopen.hh"
     #warning "FIXME: _SNDOPEN is unimplemented")qbc" };
-const char language_sndpause[] { R"qbc(
-#line 4 "language/sndpause.hh"
+const char language_sndpause[] {
+R"qbc(#line 4 "language/sndpause.hh"
     #warning "FIXME: _SNDPAUSE is unimplemented")qbc" };
-const char language_sndpaused[] { R"qbc(
-#line 4 "language/sndpaused.hh"
+const char language_sndpaused[] {
+R"qbc(#line 4 "language/sndpaused.hh"
     #warning "FIXME: _SNDPAUSED is unimplemented")qbc" };
-const char language_sndplay[] { R"qbc(
-#line 4 "language/sndplay.hh"
+const char language_sndplay[] {
+R"qbc(#line 4 "language/sndplay.hh"
     #warning "FIXME: _SNDPLAY is unimplemented")qbc" };
-const char language_sndplaycopy[] { R"qbc(
-#line 4 "language/sndplaycopy.hh"
+const char language_sndplaycopy[] {
+R"qbc(#line 4 "language/sndplaycopy.hh"
     #warning "FIXME: _SNDPLAYCOPY is unimplemented")qbc" };
-const char language_sndplaying[] { R"qbc(
-#line 4 "language/sndplaying.hh"
+const char language_sndplaying[] {
+R"qbc(#line 4 "language/sndplaying.hh"
     #warning "FIXME: _SNDPLAYING is unimplemented")qbc" };
-const char language_sndraw[] { R"qbc(
-#line 7 "language/sndraw.hh"
+const char language_sndraw[] {
+R"qbc(#line 7 "language/sndraw.hh"
     void      B_Stmt_SNDRAWleft(double left)
     {
         B_Stmt_SNDRAWOPEN(-1);
         short samples[2] = { short(32767 * left), short(32767 * left) };
         mixer.AddSamples(RawHandles.find(-1)->second, samples, 1);
     })qbc" };
-const char language_sndraw_139[] { R"qbc(
-#line 19 "language/sndraw.hh"
+const char language_sndraw_140[] {
+R"qbc(#line 19 "language/sndraw.hh"
     void      B_Stmt_SNDRAW(double left, double right)
     {
         B_Stmt_SNDRAWOPEN(-1);
@@ -1936,8 +1939,8 @@ const char language_sndraw_139[] { R"qbc(
         short samples[2] = { short(32767 * left), short(32767 * right) };
         mixer.AddSamples(RawHandles.find(-1)->second, samples, 1);
     })qbc" };
-const char language_sndraw_140[] { R"qbc(
-#line 32 "language/sndraw.hh"
+const char language_sndraw_141[] {
+R"qbc(#line 32 "language/sndraw.hh"
     void      B_Stmt_SNDRAW(double left, double right, long handle)
     {
         B_Stmt_SNDRAWOPEN(handle);
@@ -1945,8 +1948,8 @@ const char language_sndraw_140[] { R"qbc(
         short samples[2] = { short(32767 * left), short(32767 * right) };
         mixer.AddSamples(RawHandles.find(handle)->second, samples, 1);
     })qbc" };
-const char language_sndraw_141[] { R"qbc(
-#line 46 "language/sndraw.hh"
+const char language_sndraw_142[] {
+R"qbc(#line 46 "language/sndraw.hh"
     void      B_Stmt_SNDRAW(double left, long handle)
     {
         B_Stmt_SNDRAWOPEN(handle);
@@ -1954,22 +1957,22 @@ const char language_sndraw_141[] { R"qbc(
         short samples[2] = { short(32767 * left), short(32767 * left) };
         mixer.AddSamples(RawHandles.find(handle)->second, samples, 1);
     })qbc" };
-const char language_sndrawdone[] { R"qbc(
-#line 4 "language/sndrawdone.hh"
+const char language_sndrawdone[] {
+R"qbc(#line 4 "language/sndrawdone.hh"
     #warning "FIXME: _SNDRAWDONE is unimplemented")qbc" };
-const char language_sndrawopen[] { R"qbc(
-#line 6 "language/sndrawopen.hh"
+const char language_sndrawopen[] {
+R"qbc(#line 6 "language/sndrawopen.hh"
     void      B_Stmt_SNDRAWOPEN(BAS_LNG handle)
     {
         auto i = RawHandles.find(handle);
         if(i == RawHandles.end())
             RawHandles.insert( {handle, mixer.GetStereoChannel()} );
     })qbc" };
-const char language_sndstop[] { R"qbc(
-#line 4 "language/sndstop.hh"
+const char language_sndstop[] {
+R"qbc(#line 4 "language/sndstop.hh"
     #warning "FIXME: _SNDSTOP is unimplemented")qbc" };
-const char language_sound[] { R"qbc(
-#line 6 "language/sound.hh"
+const char language_sound[] {
+R"qbc(#line 6 "language/sound.hh"
     /* BEEP, SOUND and PLAY are mutually exclusive. NOISE can be layered over any. */
     void B_StmtSOUND(int freq, int duration/*PIT ticks*/)
     {
@@ -1980,50 +1983,50 @@ const char language_sound[] { R"qbc(
         sound_player.Generate(freq, duration * 65536);
         WaitSound();
     })qbc" };
-const char language_spaces[] { R"qbc(
-#line 6 "language/spaces.hh"
+const char language_spaces[] {
+R"qbc(#line 6 "language/spaces.hh"
     std::string B_FuncSPACE_S(long n)
     {
         if(unlikely(n < 0)) B_ERROR(5); // illegal function call
         return std::string(n, ' ');
     })qbc" };
-const char language_stop[] { R"qbc(
-#line 4 "language/stop.hh"
+const char language_stop[] {
+R"qbc(#line 4 "language/stop.hh"
     void B_StmtSTOP()
     {
         B_ERROR(80); // STOP
     })qbc" };
-const char language_strig[] { R"qbc(
-#line 4 "language/strig.hh"
+const char language_strig[] {
+R"qbc(#line 4 "language/strig.hh"
     #warning "FIXME: STRIG OFF unimplemented")qbc" };
-const char language_strig_149[] { R"qbc(
-#line 9 "language/strig.hh"
+const char language_strig_150[] {
+R"qbc(#line 9 "language/strig.hh"
     #warning "FIXME: STRIG ON unimplemented")qbc" };
-const char language_strig_150[] { R"qbc(
-#line 14 "language/strig.hh"
+const char language_strig_151[] {
+R"qbc(#line 14 "language/strig.hh"
     #warning "FIXME: STRIG STOP unimplemented")qbc" };
-const char language_strig_151[] { R"qbc(
-#line 19 "language/strig.hh"
+const char language_strig_152[] {
+R"qbc(#line 19 "language/strig.hh"
     #warning "FIXME: ON STRIG unimplemented")qbc" };
-const char language_strig_152[] { R"qbc(
-#line 30 "language/strig.hh"
+const char language_strig_153[] {
+R"qbc(#line 30 "language/strig.hh"
     #warning "FIXME: STRIG function is unimplemented")qbc" };
-const char language_strings[] { R"qbc(
-#line 4 "language/strings.hh"
+const char language_strings[] {
+R"qbc(#line 4 "language/strings.hh"
     std::string B_FuncSTRING_S(long n, int i)
     {
         if(unlikely(i < 0 || i > 255)) B_ERROR(5); // illegal function call
         return std::string(n, (char) i);
     })qbc" };
-const char language_strings_154[] { R"qbc(
-#line 13 "language/strings.hh"
+const char language_strings_155[] {
+R"qbc(#line 13 "language/strings.hh"
     std::string B_FuncSTRING_S(long n, const std::string& s)
     {
         if(unlikely(s.empty())) B_ERROR(5); // illegal function call
         return std::string(n, s[0]);
     })qbc" };
-const char language_strs[] { R"qbc(
-#line 6 "language/strs.hh"
+const char language_strs[] {
+R"qbc(#line 6 "language/strs.hh"
     template<typename T>
     typename std::enable_if<!B_IsFloatType<T>::value, std::string>::type
              B_FuncSTR_S(T n)
@@ -2039,8 +2042,8 @@ const char language_strs[] { R"qbc(
         s << ' ' << n;
         return s.str();
     })qbc" };
-const char language_system[] { R"qbc(
-#line 3 "language/system.hh"
+const char language_system[] {
+R"qbc(#line 3 "language/system.hh"
     void B_LibDone();
 
     void B_StmtSYSTEM(int code = 0) __attribute__((noreturn));
@@ -2049,8 +2052,8 @@ const char language_system[] { R"qbc(
         B_LibDone();
         std::exit(code);
     })qbc" };
-const char language_timer[] { R"qbc(
-#line 9 "language/timer.hh"
+const char language_timer[] {
+R"qbc(#line 9 "language/timer.hh"
     BAS_SNG B_FuncTIMER()
     {
         B_RerenderTextScreen();
@@ -2075,27 +2078,27 @@ const char language_timer[] { R"qbc(
 
         return std::floor(result / precision) * precision;
     })qbc" };
-const char language_timer_158[] { R"qbc(
-#line 39 "language/timer.hh"
+const char language_timer_159[] {
+R"qbc(#line 39 "language/timer.hh"
     #warning "FIXME: TIMER OFF unimplemented")qbc" };
-const char language_timer_159[] { R"qbc(
-#line 44 "language/timer.hh"
+const char language_timer_160[] {
+R"qbc(#line 44 "language/timer.hh"
     #warning "FIXME: TIMER ON unimplemented")qbc" };
-const char language_timer_160[] { R"qbc(
-#line 49 "language/timer.hh"
+const char language_timer_161[] {
+R"qbc(#line 49 "language/timer.hh"
     #warning "FIXME: TIMER STOP unimplemented")qbc" };
-const char language_timer_161[] { R"qbc(
-#line 54 "language/timer.hh"
+const char language_timer_162[] {
+R"qbc(#line 54 "language/timer.hh"
     #warning "FIXME: ON TIMER unimplemented")qbc" };
-const char language_times[] { R"qbc(
-#line 6 "language/times.hh"
+const char language_times[] {
+R"qbc(#line 6 "language/times.hh"
     void B_StmtTIME_S(const std::string& t)
     {
         // accepted formats: hh, hh:mm, hh:mm:ss
         TrySetTime(B_FuncDATE_S() + " " + t); // date + time
     })qbc" };
-const char language_ucases[] { R"qbc(
-#line 6 "language/ucases.hh"
+const char language_ucases[] {
+R"qbc(#line 6 "language/ucases.hh"
     std::string B_FuncUCASE_S(const std::string& s)
     {
         std::string result = s;
@@ -2108,21 +2111,21 @@ const char language_ucases[] { R"qbc(
         for(char& c: s) c = std::toupper(c);
         return std::move(s);
     })qbc" };
-const char language_val[] { R"qbc(
-#line 6 "language/val.hh"
+const char language_val[] {
+R"qbc(#line 6 "language/val.hh"
     long double B_FuncVAL(const std::string& s)
     {
         long double result;
         B_ReadGeneric<long double, false>(result, s.c_str());
         return result;
     })qbc" };
-const char language_varptr[] { R"qbc(
-#line 4 "language/varptr.hh"
+const char language_varptr[] {
+R"qbc(#line 4 "language/varptr.hh"
     template<typename T>
     static inline BAS_ULONG B_FuncVARPTR(const T& t)
         { return reinterpret_cast<std::size_t>(&t) & 0xFFFFFFFFul; })qbc" };
-const char language_varptrs[] { R"qbc(
-#line 6 "language/varptrs.hh"
+const char language_varptrs[] {
+R"qbc(#line 6 "language/varptrs.hh"
     const std::string B_FuncVARPTR_S(int typetag, unsigned long offs)
     {
         std::string result(1, (char)typetag);
@@ -2144,21 +2147,21 @@ const char language_varptrs[] { R"qbc(
     std::string B_FuncVARPTR_S(const BAS_ULONG& s) { return B_FuncVARPTR_S(VARPTR_TAG_ULONG, B_FuncVARPTR(s)); }
     std::string B_FuncVARPTR_S(const BAS_UOFFS& s) { return B_FuncVARPTR_S(VARPTR_TAG_UOFFS, B_FuncVARPTR(s)); }
     std::string B_FuncVARPTR_S(const std::string& s) { return B_FuncVARPTR_S(VARPTR_TAG_STR, B_FuncVARPTR(s)); })qbc" };
-const char language_varseg[] { R"qbc(
-#line 4 "language/varseg.hh"
+const char language_varseg[] {
+R"qbc(#line 4 "language/varseg.hh"
     template<typename T>
     static inline BAS_ULONG B_FuncVARSEG(const T& t)
         { return (reinterpret_cast<std::size_t>(&t) >> 16) >> 16; }
     // ^ Downshift twice by 16 is done to avoid compiler warning
     //   on platforms where size_t is 32 bits.)qbc" };
-const char language_view[] { R"qbc(
-#line 12 "language/view.hh"
+const char language_view[] {
+R"qbc(#line 12 "language/view.hh"
     #warning "FIXME: VIEW SCREEN is not implemented")qbc" };
-const char language_view_169[] { R"qbc(
-#line 17 "language/view.hh"
+const char language_view_170[] {
+R"qbc(#line 17 "language/view.hh"
     #warning "FIXME: VIEW is not implemented")qbc" };
-const char language_wait[] { R"qbc(
-#line 8 "language/wait.hh"
+const char language_wait[] {
+R"qbc(#line 8 "language/wait.hh"
     void B_StmtWAIT(int port, int andvalue, int xorvalue=0)
     {
         for(;;)
@@ -2168,47 +2171,47 @@ const char language_wait[] { R"qbc(
             sched_yield();
         }
     })qbc" };
-const char language_width[] { R"qbc(
-#line 5 "language/width.hh"
+const char language_width[] {
+R"qbc(#line 5 "language/width.hh"
     void B_StmtWIDTH_file(int filenumber, int width)
     {
         #warning "FIXME: WIDTH_file is unimplemented"
     })qbc" };
-const char language_width_172[] { R"qbc(
-#line 14 "language/width.hh"
+const char language_width_173[] {
+R"qbc(#line 14 "language/width.hh"
     #warning "FIXME: WIDTH LPRINT is unimplemented")qbc" };
-const char language_width_173[] { R"qbc(
-#line 22 "language/width.hh"
+const char language_width_174[] {
+R"qbc(#line 22 "language/width.hh"
     void B_StmtWIDTH(int w,int h)
     {
         CurScreen->SetWinSize(std::pair<int,int>(w,h), false);
     })qbc" };
-const char language_width_174[] { R"qbc(
-#line 31 "language/width.hh"
+const char language_width_175[] {
+R"qbc(#line 31 "language/width.hh"
     void B_StmtWIDTH_device(const std::string& devname, int width)
     {
         #warning "FIXME: WIDTH_device is unimplemented"
     })qbc" };
-const char language_window[] { R"qbc(
-#line 5 "language/window.hh"
+const char language_window[] {
+R"qbc(#line 5 "language/window.hh"
     void B_StmtWINDOW_SCREEN(double x1,double y1, double x2,double y2)
     {
         #warning "FIXME: WINDOW SCREEN is unimplemented"
     })qbc" };
-const char language_window_176[] { R"qbc(
-#line 13 "language/window.hh"
+const char language_window_177[] {
+R"qbc(#line 13 "language/window.hh"
     void B_StmtWINDOW(double x1,double y1, double x2,double y2)
     {
         #warning "FIXME: WINDOW is unimplemented"
     })qbc" };
-const char language_window_177[] { R"qbc(
-#line 21 "language/window.hh"
+const char language_window_178[] {
+R"qbc(#line 21 "language/window.hh"
     void B_StmtWINDOW()
     {
         #warning "FIXME: WINDOW is unimplemented"
     })qbc" };
-const char macro_Blip_Buffer[] { R"qbc(
-#line 9 "macro/Blip_Buffer.hh"
+const char macro_Blip_Buffer[] {
+R"qbc(#line 9 "macro/Blip_Buffer.hh"
         /*
         #if INT_MAX >= 0x7FFFFFFF
             typedef int blip_long;
@@ -3119,8 +3122,8 @@ const char macro_Blip_Buffer[] { R"qbc(
         }
         *out -= prev;
     })qbc" };
-const char macro_adlib_emu[] { R"qbc(
-#line 10 "macro/adlib_emu.hh"
+const char macro_adlib_emu[] {
+R"qbc(#line 10 "macro/adlib_emu.hh"
     void AdlibMonoAudio(Bitu,Bit32s*);
     void AdlibStereoAudio(Bitu,Bit32s*);
     class AdlibEmulator
@@ -3223,16 +3226,16 @@ const char macro_adlib_emu[] { R"qbc(
         for(unsigned a=0; a<n*2; ++a) buffer[a] = src[a];// / 65536;
         mixer.AddSamples(AdlibEmulator.GetChannel(), &buffer[0], n);
     })qbc" };
-const char macro_ascmid[] { R"qbc(
-#line 4 "macro/ascmid.hh"
+const char macro_ascmid[] {
+R"qbc(#line 4 "macro/ascmid.hh"
     BAS_INT B_ASC_MID(const std::string& s, int offset)
     {
         std::size_t p = offset-1; // produces unsigned
         if(unlikely(p >= s.size())) B_ERROR(5); // illegal function call
         return BAS_UBYTE( s[p] );
     })qbc" };
-const char macro_bittypes[] { R"qbc(
-#line 4 "macro/bittypes.hh"
+const char macro_bittypes[] {
+R"qbc(#line 4 "macro/bittypes.hh"
     template<unsigned nbits,bool is_signed,
              bool fitsin8  = (nbits<=8),
              bool fitsin16 = (nbits<=16),
@@ -3429,8 +3432,8 @@ const char macro_bittypes[] { R"qbc(
         }
         operator bool() const { return operator T(); }
     };)qbc" };
-const char macro_circle[] { R"qbc(
-#line 1 "macro/circle.hh"
+const char macro_circle[] {
+R"qbc(#line 1 "macro/circle.hh"
     class Screen::CircleRenderer
     {
         bool scaling_x;
@@ -3654,8 +3657,8 @@ const char macro_circle[] { R"qbc(
         if(color==-1) color=CurScreen->GetFGC();
         r.Render(color);
     })qbc" };
-const char macro_console_input_graphics[] { R"qbc(
-#line 4 "macro/console_input_graphics.hh"
+const char macro_console_input_graphics[] {
+R"qbc(#line 4 "macro/console_input_graphics.hh"
     unsigned LastKeyboardEvent=0;
     std::deque<unsigned>    KeyboardEventQueue;
     std::deque<std::string> InputQueue;
@@ -3774,8 +3777,8 @@ const char macro_console_input_graphics[] { R"qbc(
 
         return LastKeyboardEvent = val;
     })qbc" };
-const char macro_consolestream[] { R"qbc(
-#line 8 "macro/consolestream.hh"
+const char macro_consolestream[] {
+R"qbc(#line 8 "macro/consolestream.hh"
     void GFX_OutS(const char* buffer, size_t nbytes)
     {
         CurScreen->OutS(buffer, nbytes);
@@ -3919,11 +3922,11 @@ const char macro_consolestream[] { R"qbc(
             *this << "Overflow\n";
         }
     } cons;)qbc" };
-const char macro_data[] { R"qbc(
-#line 1 "macro/data.hh"
+const char macro_data[] {
+R"qbc(#line 1 "macro/data.hh"
     std::size_t B_DataPtr = 0;)qbc" };
-const char macro_dates[] { R"qbc(
-#line 4 "macro/dates.hh"
+const char macro_dates[] {
+R"qbc(#line 4 "macro/dates.hh"
     std::string B_FuncDATE_S()
     {
         // mm-dd-yyyy
@@ -3932,8 +3935,8 @@ const char macro_dates[] { R"qbc(
         std::strftime(Buf, 512, "%m-%d-%Y", std::localtime(&t));
         return Buf;
     })qbc" };
-const char macro_dbopl[] { R"qbc(
-#line 2 "macro/dbopl.hh"
+const char macro_dbopl[] {
+R"qbc(#line 2 "macro/dbopl.hh"
     /*
      *  Copyright (C) 2002-2010  The DOSBox Team
      *
@@ -5513,8 +5516,8 @@ const char macro_dbopl[] { R"qbc(
         }
         /*fprintf(stderr, "attack rate table: ");
         for ( Bit8u i = 0; i < 62; i++ )
-            fprintf(stderr, ",%u", attackRates[i]);
-        fprintf(stderr, "\n");*/
+            std::fprintf(stderr, ",%u", attackRates[i]);
+        std::fprintf(stderr, "\n");*/
 
         for ( Bit8u i = 62; i < 76; i++ ) {
             //This should provide instant volume maximizing
@@ -5743,11 +5746,11 @@ const char macro_dbopl[] { R"qbc(
 
 
     }		//Namespace DBOPL)qbc" };
-const char macro_defseg[] { R"qbc(
-#line 1 "macro/defseg.hh"
+const char macro_defseg[] {
+R"qbc(#line 1 "macro/defseg.hh"
     BAS_ULONG B_DefSeg = 0;)qbc" };
-const char macro_dynarray[] { R"qbc(
-#line 3 "macro/dynarray.hh"
+const char macro_dynarray[] {
+R"qbc(#line 3 "macro/dynarray.hh"
     template<typename T, unsigned numdims>
     class B_DYNARRAY
     {
@@ -5855,14 +5858,14 @@ const char macro_dynarray[] { R"qbc(
         int         begin[numdims];
         std::vector<T> container;
     };)qbc" };
-const char macro_erl[] { R"qbc(
-#line 1 "macro/erl.hh"
+const char macro_erl[] {
+R"qbc(#line 1 "macro/erl.hh"
     int B_ERL_VALUE;)qbc" };
-const char macro_err[] { R"qbc(
-#line 1 "macro/err.hh"
+const char macro_err[] {
+R"qbc(#line 1 "macro/err.hh"
     int B_ERR_VALUE;)qbc" };
-const char macro_error_core[] { R"qbc(
-#line 6 "macro/error_core.hh"
+const char macro_error_core[] {
+R"qbc(#line 4 "macro/error_core.hh"
     /* This table of error messages comes almost directly
      * from QuickBASIC. Most of the messages are obsolete,
      * but they're maintained for compatibility with older
@@ -5898,22 +5901,22 @@ const char macro_error_core[] { R"qbc(
         "Device fault", //25,
         "FOR without NEXT", //26,
         "Out of paper", //27,
-        0,
+        nullptr,
         "WHILE without WEND", //29,
         "WEND without WHILE", //30,
-        0,
-        0,
+        nullptr,
+        nullptr,
         "Duplicate label", //33,
-        0,
+        nullptr,
         "Subprogram not defined", //35,
         "Subprogram already in use", //36 (!),
         "Argument-count mismatch", //37,
         "Array not defined", //38,
         "CASE ELSE expected", //39,
         "Variable required", //40,
-        0,0,0,0,
-        0,0,0,0,
-        0,
+        nullptr,nullptr,nullptr,nullptr,
+        nullptr,nullptr,nullptr,nullptr,
+        nullptr,
         "FIELD overflow", //50,
         "Internal error", //51,
         "Bad file name or number", //52,
@@ -5924,12 +5927,12 @@ const char macro_error_core[] { R"qbc(
         "Device I/O error", //57,
         "File already exists", //58,
         "Bad record length", //59,
-        0,
+        nullptr,
         "Disk full", //61,
         "Input past end of file", //62,
         "Bad record number", //63,
         "Bad file name", //64,
-        0,
+        nullptr,
         "Direct statement in file", //66,
         "Too many files", //67,
         "Device unavailable", //68,
@@ -5948,6 +5951,7 @@ const char macro_error_core[] { R"qbc(
         "STOP" // 80 (QBC)
     };
 
+    void B_Error_Terminate() __attribute__((noreturn));
     void B_Error_Terminate()
     {
         const unsigned max_trace = 64;
@@ -5963,8 +5967,8 @@ const char macro_error_core[] { R"qbc(
         }
         std::abort();
     })qbc" };
-const char macro_error_framework_brief[] { R"qbc(
-#line 5 "macro/error_framework_brief.hh"
+const char macro_error_framework_brief[] {
+R"qbc(#line 7 "macro/error_framework_brief.hh"
     /* ONE OF THE THREE MANDATORY ERROR FRAMEWORKS: When ERL is not filled with proper information */
     void B_LibDone();
 
@@ -5986,7 +5990,7 @@ const char macro_error_framework_brief[] { R"qbc(
             || code > NumMessages
             || !ErrorMessages[code-1]) code = 21; // Unprintable error
 
-            fprintf(stderr, "%s (error %d)\n", ErrorMessages[code-1], (int)B_ERR_VALUE);
+            std::fprintf(stderr, "%s (error %d)\n", ErrorMessages[code-1], (int)B_ERR_VALUE);
 
             //B_StmtSYSTEM(code);
             B_LibDone();
@@ -6014,16 +6018,16 @@ const char macro_error_framework_brief[] { R"qbc(
     #define B_ERR_FRAME_SUB_BEGIN() \
             void* EventReturn = nullptr; const B_ErrorPacket_Brief *ErrorPacket = nullptr; \
             if(false) { B_Event_Dispatch: goto *B_GetEvent(EventReturn);   EventReturn = &&B_Event_Dispatch; \
-                        B_Error_Dispatch: goto *B_Error_Init(ErrorPacket); EventReturn = &&B_Error_Dispatch; \
-                        B_Gosub_Dispatch: goto *EventReturn; EventReturn = &&B_Gosub_Dispatch;  }
+                        B_Error_Dispatch: goto *B_ERROR_Init(*ErrorPacket); EventReturn = &&B_Error_Dispatch; \
+                        B_Return_Dispatch: goto *EventReturn; EventReturn = &&B_Return_Dispatch;  }
 
     #define B_ERR_FRAME_SUB_END()   /*nothing to do */
 
     #define B_ERR_FRAME_MAIN_BEGIN() \
             void* EventReturn = nullptr; const B_ErrorPacket_Brief *ErrorPacket = nullptr; \
             if(false) { B_Event_Dispatch: goto *B_GetEvent(EventReturn);   EventReturn = &&B_Event_Dispatch; \
-                        B_Error_Dispatch: goto *B_Error_Init(ErrorPacket); EventReturn = &&B_Error_Dispatch; \
-                        B_Gosub_Dispatch: goto *EventReturn; EventReturn = &&B_Gosub_Dispatch;  }
+                        B_Error_Dispatch: goto *B_ERROR_Init(*ErrorPacket); EventReturn = &&B_Error_Dispatch; \
+                        B_Return_Dispatch: goto *EventReturn; EventReturn = &&B_Return_Dispatch;  }
 
     #define B_ERR_FRAME_MAIN_END()   /*nothing to do */
 
@@ -6055,8 +6059,8 @@ const char macro_error_framework_brief[] { R"qbc(
         B_ERL_VALUE = 0;
         return result;
     })qbc" };
-const char macro_error_framework_full[] { R"qbc(
-#line 5 "macro/error_framework_full.hh"
+const char macro_error_framework_full[] {
+R"qbc(#line 7 "macro/error_framework_full.hh"
     /* ONE OF THE THREE MANDATORY ERROR FRAMEWORKS: When full information is submitted to ERL */
     void B_LibDone();
 
@@ -6078,7 +6082,7 @@ const char macro_error_framework_full[] { R"qbc(
             || code > NumMessages
             || !ErrorMessages[code-1]) code = 21; // Unprintable error
 
-            fprintf(stderr, "%s (error %d) at %s:%d:%d\n",
+            std::fprintf(stderr, "%s (error %d) at %s:%d:%d\n",
                 ErrorMessages[code-1], (int)B_ERR_VALUE,
                 err.filename ? err.filename : "(unknown)", (int)B_ERL_VALUE, err.column);
 
@@ -6109,16 +6113,16 @@ const char macro_error_framework_full[] { R"qbc(
     #define B_ERR_FRAME_SUB_BEGIN() \
             void* EventReturn = nullptr; const B_ErrorPacket_Full *ErrorPacket = nullptr; \
             if(false) { B_Event_Dispatch: goto *B_GetEvent(EventReturn);    EventReturn = &&B_Event_Dispatch; \
-                        B_Error_Dispatch: goto *B_Error_Init(ErrorPacket); EventReturn = &&B_Error_Dispatch; \
-                        B_Gosub_Dispatch: goto *EventReturn; EventReturn = &&B_Gosub_Dispatch;  }
+                        B_Error_Dispatch: goto *B_ERROR_Init(*ErrorPacket); EventReturn = &&B_Error_Dispatch; \
+                        B_Return_Dispatch: goto *EventReturn; EventReturn = &&B_Return_Dispatch;  }
 
     #define B_ERR_FRAME_SUB_END()   /*nothing to do */
 
     #define B_ERR_FRAME_MAIN_BEGIN() \
             void* EventReturn = nullptr; const B_ErrorPacket_Full *ErrorPacket = nullptr; \
             if(false) { B_Event_Dispatch: goto *B_GetEvent(EventReturn);    EventReturn = &&B_Event_Dispatch; \
-                        B_Error_Dispatch: goto *B_Error_Init(ErrorPacket); EventReturn = &&B_Error_Dispatch; \
-                        B_Gosub_Dispatch: goto *EventReturn; EventReturn = &&B_Gosub_Dispatch;  }
+                        B_Error_Dispatch: goto *B_ERROR_Init(*ErrorPacket); EventReturn = &&B_Error_Dispatch; \
+                        B_Return_Dispatch: goto *EventReturn; EventReturn = &&B_Return_Dispatch;  }
             /* The dummy unreachable assigns to EventReturn = &&B_Event_Dispatch; solve two issues:
              *  in GCC, it makes sure that B_Event_Dispatch will not be an _unused_ label
              *  in Clang++, it makes sure that the "goto *" will have at least one accompanying
@@ -6155,13 +6159,14 @@ const char macro_error_framework_full[] { R"qbc(
         B_ERL_VALUE = 0;
         return result;
     })qbc" };
-const char macro_error_framework_none[] { R"qbc(
-#line 5 "macro/error_framework_none.hh"
+const char macro_error_framework_none[] {
+R"qbc(#line 7 "macro/error_framework_none.hh"
     /* ONE OF THE THREE MANDATORY ERROR FRAMEWORKS: When RESUME is NOT supported */
     void B_LibDone();
 
     // In this version, there is no error handler.
 
+    void B_ERROR_Init() __attribute__((noreturn));
     void B_ERROR_Init()
     {
         B_ERL_VALUE = -1;
@@ -6172,7 +6177,7 @@ const char macro_error_framework_none[] { R"qbc(
         || code > NumMessages
         || !ErrorMessages[code-1]) code = 21; // Unprintable error
 
-        fprintf(stderr, "%s (error %d)\n", ErrorMessages[code-1], (int)B_ERR_VALUE);
+        std::fprintf(stderr, "%s (error %d)\n", ErrorMessages[code-1], (int)B_ERR_VALUE);
 
         //B_StmtSYSTEM(code);
         B_LibDone();
@@ -6183,16 +6188,16 @@ const char macro_error_framework_none[] { R"qbc(
     #define B_ERR_FRAME_SUB_BEGIN() \
             void* EventReturn = nullptr; \
             if(false) { B_Event_Dispatch: goto *B_GetEvent(EventReturn);   EventReturn = &&B_Event_Dispatch; \
-                        B_Gosub_Dispatch: goto *EventReturn; EventReturn = &&B_Gosub_Dispatch; }
+                        B_Return_Dispatch: goto *EventReturn; EventReturn = &&B_Return_Dispatch; }
 
     #define B_ERR_FRAME_SUB_END()   /*nothing to do */
 
     #define B_ERR_FRAME_MAIN_BEGIN() \
             void* EventReturn = nullptr; \
             if(false) { B_Event_Dispatch: goto *B_GetEvent(EventReturn); EventReturn = &&B_Event_Dispatch; \
-                        B_Gosub_Dispatch: goto *EventReturn; EventReturn = &&B_Gosub_Dispatch;  }
+                        B_Return_Dispatch: goto *EventReturn; EventReturn = &&B_Return_Dispatch;  }
 
-    #define B_ERR_FRAME_MAIN_END()
+    #define B_ERR_FRAME_MAIN_END()  /*nothing to do */
 
     void B_ERROR(int code) __attribute__((noreturn));
     void B_ERROR(int code)
@@ -6211,8 +6216,8 @@ const char macro_error_framework_none[] { R"qbc(
     #define ON_ERROR_GOTO_NOWHERE()
 
     #define B_RESUME_Execute(n)     (B_ERROR(20),nullptr) /* Resume without error */)qbc" };
-const char macro_error_from_errno[] { R"qbc(
-#line 3 "macro/error_from_errno.hh"
+const char macro_error_from_errno[] {
+R"qbc(#line 3 "macro/error_from_errno.hh"
     int B_ERROR_TranslateErrno()
     {
         switch(errno)
@@ -6242,8 +6247,8 @@ const char macro_error_from_errno[] { R"qbc(
     }
 
     #define B_ERROR_Errno() B_ERROR(B_ERROR_TranslateErrno()))qbc" };
-const char macro_event[] { R"qbc(
-#line 6 "macro/event.hh"
+const char macro_event[] {
+R"qbc(#line 6 "macro/event.hh"
     void* EventPointer   = nullptr;
     bool  EventTriggered = false;
 
@@ -6272,8 +6277,8 @@ const char macro_event[] { R"qbc(
                                          goto B_Event_Dispatch; \
                                      } \
                                 event_end:; } while(0))qbc" };
-const char macro_filedescriptor[] { R"qbc(
-#line 7 "macro/filedescriptor.hh"
+const char macro_filedescriptor[] {
+R"qbc(#line 7 "macro/filedescriptor.hh"
     struct FileDescriptor
     {
         int fd; // system filedescriptor
@@ -6305,8 +6310,8 @@ const char macro_filedescriptor[] { R"qbc(
         }
     };
     std::map<int/*qbasic filenum*/, std::shared_ptr<FileDescriptor>> fdmap;)qbc" };
-const char macro_gosub[] { R"qbc(
-#line 5 "macro/gosub.hh"
+const char macro_gosub[] {
+R"qbc(#line 5 "macro/gosub.hh"
     /* NOTE: GOSUB relies on a GNU extension.
      *
      * There is a way to do this with switch-cases, but there would be restrictions:
@@ -6315,11 +6320,11 @@ const char macro_gosub[] { R"qbc(
 
     /* Note: If we did "goto *B_GOSUB_Pop();" here, it wouldn't compile on Clang++
      *       when -fresume is used: jump exits a try block. This is why we bounce
-     *       the goto through the B_Gosub_Dispatch part in the beginning of the function.
+     *       the goto through the B_Return_Dispatch part in the beginning of the function.
      */
     #define B_GOSUB(label, return_label) do { B_GOSUB_Push(&&return_label); goto label; } while(0))qbc" };
-const char macro_gosubpop[] { R"qbc(
-#line 5 "macro/gosubpop.hh"
+const char macro_gosubpop[] {
+R"qbc(#line 5 "macro/gosubpop.hh"
     void* B_GOSUB_Pop()
     {
         if(GosubStack.empty()) B_ERROR(3); /* RETURN WITHOUT GOSUB */
@@ -6331,14 +6336,14 @@ const char macro_gosubpop[] { R"qbc(
 
     #define B_RETURN_TO(label) { B_GOSUB_Pop(); goto label; }
     // ^ This macro must exist, because it is used in gosub-case (ON expr GOSUB).)qbc" };
-const char macro_gosubpush[] { R"qbc(
-#line 3 "macro/gosubpush.hh"
+const char macro_gosubpush[] {
+R"qbc(#line 3 "macro/gosubpush.hh"
     void B_GOSUB_Push(void* label) { GosubStack.push_back(label); })qbc" };
-const char macro_gosubstack[] { R"qbc(
-#line 3 "macro/gosubstack.hh"
+const char macro_gosubstack[] {
+R"qbc(#line 3 "macro/gosubstack.hh"
     std::vector<void*> GosubStack;)qbc" };
-const char macro_init_exit[] { R"qbc(
-#line 3 "macro/init_exit.hh"
+const char macro_init_exit[] {
+R"qbc(#line 3 "macro/init_exit.hh"
     void B_LibInit(int argc, char** argv)
     {
 #ifdef CMDLINE_REQUIRED
@@ -6359,8 +6364,8 @@ const char macro_init_exit[] { R"qbc(
         GFX_Done();
 #endif
     })qbc" };
-const char macro_inputimplement[] { R"qbc(
-#line 6 "macro/inputimplement.hh"
+const char macro_inputimplement[] {
+R"qbc(#line 6 "macro/inputimplement.hh"
     class InputImplement: public InputStreamBase
     {
     protected:
@@ -6501,8 +6506,8 @@ const char macro_inputimplement[] { R"qbc(
             return InputError;
         }
     };)qbc" };
-const char macro_inputstreambase[] { R"qbc(
-#line 1 "macro/inputstreambase.hh"
+const char macro_inputstreambase[] {
+R"qbc(#line 1 "macro/inputstreambase.hh"
     class InputStreamBase
     {
     public:
@@ -6545,8 +6550,8 @@ const char macro_inputstreambase[] { R"qbc(
         InputStreamBase(const InputStreamBase&);
         void operator=(const InputStreamBase&);
     };)qbc" };
-const char macro_instr[] { R"qbc(
-#line 2 "macro/instr.hh"
+const char macro_instr[] {
+R"qbc(#line 2 "macro/instr.hh"
     int B_FuncINSTR(int pos, const std::string& haystack, const std::string& needle)
     {
         if(unlikely(pos < 0)) B_ERROR(5);
@@ -6555,8 +6560,8 @@ const char macro_instr[] { R"qbc(
             return needle.empty() && std::size_t(pos) <= haystack.size() ? pos : 0;
         return p+1;
     })qbc" };
-const char macro_ioperm[] { R"qbc(
-#line 4 "macro/ioperm.hh"
+const char macro_ioperm[] {
+R"qbc(#line 4 "macro/ioperm.hh"
 # define inportb(x) inb(x)
 # define outportb(p,x) outb(x,p)
 #if defined(__BORLANDC__) || defined(DJGPP)
@@ -6576,8 +6581,8 @@ const char macro_ioperm[] { R"qbc(
             B_ERROR_Errno();
         permissions[port] = true;
     })qbc" };
-const char macro_likely[] { R"qbc(
-#line 1 "macro/likely.hh"
+const char macro_likely[] {
+R"qbc(#line 1 "macro/likely.hh"
     #ifdef __GNUC__
     # define likely(x)       __builtin_expect(!!(x), 1)
     # define unlikely(x)     __builtin_expect(!!(x), 0)
@@ -6585,8 +6590,8 @@ const char macro_likely[] { R"qbc(
     # define likely(x)   (x)
     # define unlikely(x) (x)
     #endif)qbc" };
-const char macro_line[] { R"qbc(
-#line 3 "macro/line.hh"
+const char macro_line[] {
+R"qbc(#line 3 "macro/line.hh"
     void ClipUtil(int& b1,int& a1, int oa1,int ob1, int oa2,int ob2, int vb1)
     {
         /* FIXME: the 0.5 here is pretty meaningless considering the int division */
@@ -6706,8 +6711,8 @@ const char macro_line[] { R"qbc(
             #undef LineSetP
         }
     })qbc" };
-const char macro_magicarray[] { R"qbc(
-#line 5 "macro/magicarray.hh"
+const char macro_magicarray[] {
+R"qbc(#line 5 "macro/magicarray.hh"
     /* Magical arrays are arrays that have the following properties:
      * They are arrays and they have a type.
      *
@@ -6762,8 +6767,8 @@ const char macro_magicarray[] { R"qbc(
     private:
         std::unique_ptr<MagicBase<T>> impl;
     };)qbc" };
-const char macro_magicarray_dynamic[] { R"qbc(
-#line 7 "macro/magicarray_dynamic.hh"
+const char macro_magicarray_dynamic[] {
+R"qbc(#line 7 "macro/magicarray_dynamic.hh"
     template<typename T, unsigned numdims>
     class Magic_DynWrapper: public MagicBase<T>
     {
@@ -6826,8 +6831,8 @@ const char macro_magicarray_dynamic[] { R"qbc(
     {
         return new Magic_DynWrapper<T,numdims>(data);
     })qbc" };
-const char macro_magicarray_static[] { R"qbc(
-#line 6 "macro/magicarray_static.hh"
+const char macro_magicarray_static[] {
+R"qbc(#line 6 "macro/magicarray_static.hh"
     template<typename T, unsigned numdims>
     class Magic_StaticWrapper: public MagicBase<T>
     {
@@ -6920,8 +6925,8 @@ const char macro_magicarray_static[] { R"qbc(
         return new Magic_StaticWrapper<T, sizeof...(dimensions) / 2>
                    (data, std::forward<U>(dimensions)...);
     })qbc" };
-const char macro_mixer[] { R"qbc(
-#line 7 "macro/mixer.hh"
+const char macro_mixer[] {
+R"qbc(#line 7 "macro/mixer.hh"
 //#include <SDL_mixer.h>
 
 
@@ -7118,7 +7123,7 @@ const char macro_mixer[] { R"qbc(
             output_channels = obtained.channels;
             output_format   = obtained.format;
 
-            fprintf(stderr, "Audio is %u x %u\n", output_rate,output_channels);
+            std::fprintf(stderr, "Audio is %u x %u\n", output_rate,output_channels);
         }
 
 /*
@@ -7154,8 +7159,8 @@ const char macro_mixer[] { R"qbc(
     {
         mixer.Fill(stream, len);
     })qbc" };
-const char macro_open[] { R"qbc(
-#line 10 "macro/open.hh"
+const char macro_open[] {
+R"qbc(#line 10 "macro/open.hh"
     void B_OPEN_Do(const char* filename, BAS_INT filenumber,  unsigned mode_bitmask, BAS_LNG reclen=0)
     {
         if(fdmap.find(filenumber) != fdmap.end()) B_ERROR(55); // file already open
@@ -7214,8 +7219,8 @@ const char macro_open[] { R"qbc(
     {
         B_OPEN_Do(filename, std::forward<T>(rest)...);
     })qbc" };
-const char macro_open_old[] { R"qbc(
-#line 5 "macro/open_old.hh"
+const char macro_open_old[] {
+R"qbc(#line 5 "macro/open_old.hh"
     template<typename T>
     void B_OPEN(const T& filename,BAS_INT filenumber, const std::string& mode, unsigned bitmask, BAS_LNG reclen=0)
     {
@@ -7230,8 +7235,8 @@ const char macro_open_old[] { R"qbc(
             }
         B_ERROR(54); // bad file mode
     })qbc" };
-const char macro_paint[] { R"qbc(
-#line 3 "macro/paint.hh"
+const char macro_paint[] {
+R"qbc(#line 3 "macro/paint.hh"
     void Screen::FloodFill_Recurse(int x,int y, unsigned color,int edge, unsigned forbid_dirs=0)
     {
         const unsigned N=1, S=2, W=4, E=8;
@@ -7299,8 +7304,8 @@ const char macro_paint[] { R"qbc(
         ValidateColor(edge);
         // TODO
     })qbc" };
-const char macro_play[] { R"qbc(
-#line 11 "macro/play.hh"
+const char macro_play[] {
+R"qbc(#line 11 "macro/play.hh"
     void* PlayHandler = 0;
     int   PlayThreshold = 0;
     enum { TrappingActive=1, TrappingForgotten=-1, TrappingQueued=0 } PlayMode;
@@ -7658,8 +7663,8 @@ const char macro_play[] { R"qbc(
         else
             WaitSound();
     })qbc" };
-const char macro_printstreambase[] { R"qbc(
-#line 1 "macro/printstreambase.hh"
+const char macro_printstreambase[] {
+R"qbc(#line 1 "macro/printstreambase.hh"
     struct PrintCRLFtag { };
     struct PrintSPCtag  { int count; };
     struct PrintTABtag  { int count; };
@@ -7768,8 +7773,8 @@ const char macro_printstreambase[] { R"qbc(
         PrintStreamBase(const PrintStreamBase&);
         void operator=(const PrintStreamBase&);
     };)qbc" };
-const char macro_printusing[] { R"qbc(
-#line 4 "macro/printusing.hh"
+const char macro_printusing[] {
+R"qbc(#line 4 "macro/printusing.hh"
 /*
                      Characters that format a numeric expression
  #    Digit position.                    | -     Placed after digit, prints
@@ -8257,22 +8262,22 @@ private:
         }
         FlushLiteral();
       #if 0
-        fprintf(stderr, "%u format items\n",(unsigned)format.size());
+        std::fprintf(stderr, "%u format items\n",(unsigned)format.size());
         for(size_t n=0; n<format.size(); ++n)
         {
             FormatItem& fmt = format[n];
             switch(fmt.type)
             {
                 case FormatItem::Literal:
-                    fprintf(stderr, "[%d]: Literal \"%s\"\r\n",
+                    std::fprintf(stderr, "[%d]: Literal \"%s\"\r\n",
                         (int)n, fmt.literal.c_str());
                     break;
                 case FormatItem::String:
-                    fprintf(stderr, "[%d]: String %d\r\n",
+                    std::fprintf(stderr, "[%d]: String %d\r\n",
                         (int)n, fmt.length);
                     break;
                 case FormatItem::Numeric:
-                    fprintf(stderr, "[%d]: Numeric %d.%d sci=%d %s %s %s %s %d\r\n",
+                    std::fprintf(stderr, "[%d]: Numeric %d.%d sci=%d %s %s %s %s %d\r\n",
                         (int)n,
                         fmt.num_leading_chars,
                         fmt.num_trailing_chars,
@@ -8285,7 +8290,7 @@ private:
                     );
                     break;
                default:
-                   fprintf(stderr, "[%d]: eh?\r\n", (int)n);
+                   std::fprintf(stderr, "[%d]: eh?\r\n", (int)n);
             }
         }
         fflush(stderr);
@@ -8368,8 +8373,8 @@ private:
         out << num_basis;
     }
 };)qbc" };
-const char macro_qbfistream[] { R"qbc(
-#line 4 "macro/qbfistream.hh"
+const char macro_qbfistream[] {
+R"qbc(#line 4 "macro/qbfistream.hh"
     /* File input */
     class QbFIstream: public InputImplement
     {
@@ -8439,8 +8444,8 @@ const char macro_qbfistream[] { R"qbc(
             InputError = true;
         }
     };)qbc" };
-const char macro_qbfpstream[] { R"qbc(
-#line 7 "macro/qbfpstream.hh"
+const char macro_qbfpstream[] {
+R"qbc(#line 7 "macro/qbfpstream.hh"
     /* File writing */
     class QbFPstream: public PrintStreamBase
     {
@@ -8476,20 +8481,20 @@ const char macro_qbfpstream[] { R"qbc(
             fflush(fp);
         }
     };)qbc" };
-const char macro_randomize[] { R"qbc(
-#line 3 "macro/randomize.hh"
+const char macro_randomize[] {
+R"qbc(#line 3 "macro/randomize.hh"
     void B_RANDOMIZE(int i) // Internal function
     {
         B_RandomSeed = (B_RandomSeed & ~0xFFFF00u) | ((i & 0xFFFF) << 8);
     })qbc" };
-const char macro_randseed[] { R"qbc(
-#line 1 "macro/randseed.hh"
+const char macro_randseed[] {
+R"qbc(#line 1 "macro/randseed.hh"
     unsigned long B_RandomSeed = 0x00050000;)qbc" };
-const char macro_rawaudio[] { R"qbc(
-#line 5 "macro/rawaudio.hh"
+const char macro_rawaudio[] {
+R"qbc(#line 5 "macro/rawaudio.hh"
     std::map<BAS_LNG, std::size_t> RawHandles;)qbc" };
-const char macro_readfrom[] { R"qbc(
-#line 3 "macro/readfrom.hh"
+const char macro_readfrom[] {
+R"qbc(#line 3 "macro/readfrom.hh"
     template<typename CharP>
     void SkipSpace(CharP& input)
     {
@@ -8610,8 +8615,8 @@ const char macro_readfrom[] { R"qbc(
                 break;
         }
     })qbc" };
-const char macro_rectangle[] { R"qbc(
-#line 3 "macro/rectangle.hh"
+const char macro_rectangle[] {
+R"qbc(#line 3 "macro/rectangle.hh"
     void Screen::Rectangle(int x1,int y1, int x2,int y2, unsigned color, int style)
     {
         if(style == -1)
@@ -8640,8 +8645,8 @@ const char macro_rectangle[] { R"qbc(
         Line(x1,y1, x1,y2, color,style);
         Line(x2,y1, x2,y2, color,style);
     })qbc" };
-const char macro_rndfunc[] { R"qbc(
-#line 3 "macro/rndfunc.hh"
+const char macro_rndfunc[] {
+R"qbc(#line 3 "macro/rndfunc.hh"
     BAS_SNG  B_FuncRND(int n = 1)
     {
         // n < 0     : generates a number corresponding that value
@@ -8661,8 +8666,8 @@ const char macro_rndfunc[] { R"qbc(
         }
         return B_RandomSeed / (float)(1 << 24);
     })qbc" };
-const char macro_screen_base[] { R"qbc(
-#line 7 "macro/screen_base.hh"
+const char macro_screen_base[] {
+R"qbc(#line 7 "macro/screen_base.hh"
     class Screen
     {
     protected:
@@ -8733,7 +8738,7 @@ const char macro_screen_base[] { R"qbc(
             ViewPrint.second = to;
             std::pair<int,int> pos = GetCursorPos();
             /*
-            fprintf(stderr, "viewprint(%d,%d); cursor(%d,%d)\n",
+            std::fprintf(stderr, "viewprint(%d,%d); cursor(%d,%d)\n",
                 from,to, pos.first,pos.second); fflush(stderr);*/
             if(pos.second < from)      { pos.second = from; SetCursorPos(pos); }
             else if(pos.second >   to) { pos.second = to;   SetCursorPos(pos); }
@@ -8968,8 +8973,8 @@ const char macro_screen_base[] { R"qbc(
 
     std::shared_ptr<Screen> CurScreen = nullptr;
     std::map<int, std::shared_ptr<Screen>> OtherScreens;)qbc" };
-const char macro_screen_graphics[] { R"qbc(
-#line 12 "macro/screen_graphics.hh"
+const char macro_screen_graphics[] {
+R"qbc(#line 12 "macro/screen_graphics.hh"
     SDL_Surface* volatile surface = nullptr;
     std::unique_ptr<std::thread> gfx_updater(nullptr);
     volatile bool AutoUpdateEnabled   = true;
@@ -9413,8 +9418,8 @@ const char macro_screen_graphics[] { R"qbc(
             DoAutoUpdate();
         }
     })qbc" };
-const char macro_screen_terminal[] { R"qbc(
-#line 9 "macro/screen_terminal.hh"
+const char macro_screen_terminal[] {
+R"qbc(#line 9 "macro/screen_terminal.hh"
     class TerminalScreen* term = nullptr;
 
     extern "C" { static void SlangUpdate(int); }
@@ -9907,8 +9912,8 @@ const char macro_screen_terminal[] { R"qbc(
         // TODO
         return 0;
     })qbc" };
-const char macro_sn76496[] { R"qbc(
-#line 4 "macro/sn76496.hh"
+const char macro_sn76496[] {
+R"qbc(#line 4 "macro/sn76496.hh"
     struct SN76496
     {
         static constexpr unsigned MAX_OUTPUT = 0x7FFF;
@@ -10111,16 +10116,16 @@ const char macro_sn76496[] { R"qbc(
             }
         }
     } noise_player;)qbc" };
-const char macro_spc_tab[] { R"qbc(
-#line 1 "macro/spc_tab.hh"
+const char macro_spc_tab[] {
+R"qbc(#line 1 "macro/spc_tab.hh"
     template<typename T>
     int B_SPCorTAB(const T&)
     {
         static_assert(0, "SPC or TAB functions cannot be invoked directly. They are part of the PRINT statement syntax.");
         return 0;
     })qbc" };
-const char macro_squarewave[] { R"qbc(
-#line 5 "macro/squarewave.hh"
+const char macro_squarewave[] {
+R"qbc(#line 5 "macro/squarewave.hh"
     static constexpr unsigned long PITrate = 0x1234DD;
 
     class SquareWavePlayer
@@ -10207,8 +10212,8 @@ const char macro_squarewave[] { R"qbc(
             return sound_channel;
         }
     };)qbc" };
-const char macro_staticbound[] { R"qbc(
-#line 4 "macro/staticbound.hh"
+const char macro_staticbound[] {
+R"qbc(#line 4 "macro/staticbound.hh"
     template<typename IntType>
     static inline IntType B_StaticBoundFunction(int which_index, const std::initializer_list<IntType>& bounds)
     {
@@ -10216,24 +10221,24 @@ const char macro_staticbound[] { R"qbc(
         if(unlikely(i >= bounds.size())) B_ERROR(9); // subscript out of range
         return bounds.begin()[i];
     })qbc" };
-const char macro_staticboundcheck[] { R"qbc(
-#line 4 "macro/staticboundcheck.hh"
+const char macro_staticboundcheck[] {
+R"qbc(#line 4 "macro/staticboundcheck.hh"
     template<long begin, std::size_t size, typename T>
     static inline T B_StaticBoundCheck(T value)
     {
         if(unlikely(std::size_t(value-begin) >= size)) B_ERROR(9); // subscript out of range
         return value;
     })qbc" };
-const char macro_stdin[] { R"qbc(
-#line 6 "macro/stdin.hh"
+const char macro_stdin[] {
+R"qbc(#line 6 "macro/stdin.hh"
     InputStreamBase& GetStdin()  { static QbFIstream in(0); return in; }
     InputStreamBase& GET_STDIN() { static InputStreamBase& result = isatty(0) ? cons : GetStdin(); return result; })qbc" };
-const char macro_stdout[] { R"qbc(
-#line 6 "macro/stdout.hh"
+const char macro_stdout[] {
+R"qbc(#line 6 "macro/stdout.hh"
     PrintStreamBase& GetStdout() { static QbFPstream out(1); return out; }
     PrintStreamBase& GET_STDOUT() { static PrintStreamBase& result = isatty(1) ? cons : GetStdout(); return result; })qbc" };
-const char macro_stream[] { R"qbc(
-#line 5 "macro/stream.hh"
+const char macro_stream[] {
+R"qbc(#line 5 "macro/stream.hh"
     class InputStreamBase
     {
     public:
@@ -10417,8 +10422,8 @@ const char macro_stream[] { R"qbc(
             return InputError;
         }
     };)qbc" };
-const char macro_stream_input[] { R"qbc(
-#line 4 "macro/stream_input.hh"
+const char macro_stream_input[] {
+R"qbc(#line 4 "macro/stream_input.hh"
     InputStreamBase& GET_STREAM_INPUT(int filenumber)
     {
         auto i = fdmap.find(filenumber);
@@ -10426,8 +10431,8 @@ const char macro_stream_input[] { R"qbc(
         if(!i->second->readable) B_ERROR(54); // bad file mode
         return i->second->fpin;
     })qbc" };
-const char macro_stream_output[] { R"qbc(
-#line 5 "macro/stream_output.hh"
+const char macro_stream_output[] {
+R"qbc(#line 5 "macro/stream_output.hh"
     PrintStreamBase& GET_STREAM_OUTPUT(int filenumber)
     {
         auto i = fdmap.find(filenumber);
@@ -10436,11 +10441,11 @@ const char macro_stream_output[] { R"qbc(
 
         return i->second->fpout;
     })qbc" };
-const char macro_stream_printer[] { R"qbc(
-#line 5 "macro/stream_printer.hh"
+const char macro_stream_printer[] {
+R"qbc(#line 5 "macro/stream_printer.hh"
     extern PrintStreamBase& GET_PRINTER();)qbc" };
-const char macro_times[] { R"qbc(
-#line 4 "macro/times.hh"
+const char macro_times[] {
+R"qbc(#line 4 "macro/times.hh"
     std::string B_FuncTIME_S()
     {
         // hh:mm:ss
@@ -10449,8 +10454,8 @@ const char macro_times[] { R"qbc(
         std::strftime(Buf, 512, "%H:%M:%S", std::localtime(&t));
         return Buf;
     })qbc" };
-const char macro_times_dates[] { R"qbc(
-#line 5 "macro/times_dates.hh"
+const char macro_times_dates[] {
+R"qbc(#line 5 "macro/times_dates.hh"
     void TrySetTime(const std::string& str)
     {
         int month=0,
@@ -10479,10 +10484,10 @@ const char macro_times_dates[] { R"qbc(
         tm.tm_mon  = month - 1;
         tm.tm_year = year  - 1900;
         auto t = std::mktime(&tm); if(t == (decltype(t))-1) goto Error;
-        if(std::stime(&t) < 0) B_ERROR_Errno();
+        if(stime(&t) < 0) B_ERROR_Errno(); // stime is not in std::
     })qbc" };
-const char macro_tweakmode[] { R"qbc(
-#line 1 "macro/tweakmode.hh"
+const char macro_tweakmode[] {
+R"qbc(#line 1 "macro/tweakmode.hh"
     namespace outp
     {
         unsigned palette_color_index=0, subindex=0;
@@ -10491,8 +10496,8 @@ const char macro_tweakmode[] { R"qbc(
         unsigned tweak_width=320, tweak_height=200;
         unsigned tweak_planes=~0u;
     })qbc" };
-const char macro_types[] { R"qbc(
-#line 8 "macro/types.hh"
+const char macro_types[] {
+R"qbc(#line 8 "macro/types.hh"
     typedef std::int_least8_t   BAS_BYTE;
     typedef std::uint_least8_t  BAS_UBYTE;
     typedef std::int_least16_t  BAS_INT;
@@ -10530,8 +10535,8 @@ const char macro_types[] { R"qbc(
     template<> struct B_MinValue<BAS_INT>  : public std::integral_constant<unsigned long long, B_MaxValue<BAS_UINT> ::value/2ul+1ul> {};
     template<> struct B_MinValue<BAS_LNG>  : public std::integral_constant<unsigned long long, B_MaxValue<BAS_ULONG>::value/2ul+1ul> {};
     template<> struct B_MinValue<BAS_OFFS> : public std::integral_constant<unsigned long long, B_MaxValue<BAS_UOFFS>::value/2ull+1ull> {};)qbc" };
-const char macro_varptr_readnum[] { R"qbc(
-#line 3 "macro/varptr_readnum.hh"
+const char macro_varptr_readnum[] {
+R"qbc(#line 3 "macro/varptr_readnum.hh"
     // VARPTR_Read*() are used by DRAW and PLAY.
     template<typename CharP>
     long double VARPTR_ReadNum(CharP s)
@@ -10561,8 +10566,8 @@ const char macro_varptr_readnum[] { R"qbc(
         }
         return 0;
     })qbc" };
-const char macro_varptr_readstr[] { R"qbc(
-#line 3 "macro/varptr_readstr.hh"
+const char macro_varptr_readstr[] {
+R"qbc(#line 3 "macro/varptr_readstr.hh"
     // VARPTR_Read*() are used by DRAW and PLAY.
     template<typename CharP>
     const std::string& VARPTR_ReadStr(CharP s)
@@ -10579,8 +10584,8 @@ const char macro_varptr_readstr[] { R"qbc(
         }
         return *reinterpret_cast<const std::string*>(offs);
     })qbc" };
-const char macro_varptr_tags[] { R"qbc(
-#line 1 "macro/varptr_tags.hh"
+const char macro_varptr_tags[] {
+R"qbc(#line 1 "macro/varptr_tags.hh"
     enum { VARPTR_TAG_BYTE=1, VARPTR_TAG_INT=2, VARPTR_TAG_STR=3,
            VARPTR_TAG_SGN=4, VARPTR_TAG_FLT=6, VARPTR_TAG_DBL=8, VARPTR_TAG_LNG=20,
            VARPTR_TAG_OFFS=5,
@@ -10759,7 +10764,7 @@ namespace
         "limits", // 164
         "string", // 165
     };
-    const char* const library_pieces[553] = {
+    const char* const library_pieces[556] = {
         content_macro::language_asc, // 0
         content_macro::macro_likely, // 1
         content_macro::macro_mixer, // 2
@@ -10877,7 +10882,7 @@ namespace
         content_macro::macro_screen_graphics, // 114
         content_macro::language_newimage, // 115
         content_macro::language_screen, // 116
-        content_macro::language_screen_124, // 117
+        content_macro::language_screen_125, // 117
         content_macro::language_out, // 118
         content_macro::macro_screen_base, // 119
         content_macro::macro_paint, // 120
@@ -11021,298 +11026,301 @@ namespace
         content_macro::macro_gosubstack, // 258
         content_macro::macro_gosubpop, // 259
         content_macro::language_acos, // 260
-        content_macro::language_rmdir, // 261
-        content_macro::language_rset, // 262
-        content_macro::macro_screen_base, // 263
-        content_macro::language_screen_124, // 264
-        content_macro::language_seek, // 265
-        content_macro::language_shell, // 266
-        content_macro::macro_screen_base, // 267
-        content_macro::macro_screen_terminal, // 268
-        content_macro::language_sleep, // 269
-        content_macro::language_sndbal, // 270
-        content_macro::language_sndclose, // 271
-        content_macro::language_sndpause, // 272
-        content_macro::language_sndplay, // 273
-        content_macro::language_sndplaycopy, // 274
-        content_macro::macro_likely, // 275
-        content_macro::macro_mixer, // 276
-        content_macro::macro_rawaudio, // 277
-        content_macro::language_sndrawopen, // 278
-        content_macro::language_sndraw, // 279
-        content_macro::macro_likely, // 280
-        content_macro::macro_mixer, // 281
-        content_macro::macro_rawaudio, // 282
-        content_macro::language_sndrawopen, // 283
-        content_macro::language_sndraw_139, // 284
-        content_macro::macro_likely, // 285
-        content_macro::macro_mixer, // 286
-        content_macro::macro_rawaudio, // 287
-        content_macro::language_sndrawopen, // 288
-        content_macro::language_sndraw_140, // 289
-        content_macro::macro_likely, // 290
-        content_macro::macro_mixer, // 291
-        content_macro::macro_rawaudio, // 292
-        content_macro::language_sndrawopen, // 293
-        content_macro::language_sndraw_141, // 294
-        content_macro::language_sndrawdone, // 295
-        content_macro::language_sndstop, // 296
-        content_macro::language_stop, // 297
-        content_macro::language_strig, // 298
-        content_macro::language_strig_149, // 299
-        content_macro::language_strig_150, // 300
-        content_macro::language_strig_151, // 301
-        content_macro::language_system, // 302
-        content_macro::language_timer_158, // 303
-        content_macro::language_timer_159, // 304
-        content_macro::language_timer_160, // 305
-        content_macro::language_timer_161, // 306
-        content_macro::macro_error_from_errno, // 307
-        content_macro::macro_times_dates, // 308
-        content_macro::macro_dates, // 309
-        content_macro::language_times, // 310
-        content_macro::macro_screen_base, // 311
-        content_macro::language_acos, // 312
-        content_macro::language_view, // 313
-        content_macro::language_view_169, // 314
-        content_macro::macro_likely, // 315
-        content_macro::macro_mixer, // 316
-        content_macro::macro_dbopl, // 317
-        content_macro::macro_adlib_emu, // 318
-        content_macro::macro_screen_base, // 319
-        content_macro::macro_error_from_errno, // 320
-        content_macro::macro_ioperm, // 321
-        content_macro::macro_screen_graphics, // 322
-        content_macro::macro_console_input_graphics, // 323
-        content_macro::language_inp, // 324
-        content_macro::language_wait, // 325
-        content_macro::language_width, // 326
-        content_macro::language_width_172, // 327
-        content_macro::macro_screen_base, // 328
-        content_macro::language_width_173, // 329
-        content_macro::language_width_174, // 330
-        content_macro::language_window, // 331
-        content_macro::language_window_176, // 332
-        content_macro::language_window_177, // 333
-        content_macro::language_abs, // 334
-        content_macro::language_asc_3, // 335
-        content_macro::language_bins, // 336
-        content_macro::language_chrs, // 337
-        content_macro::macro_spc_tab, // 338
-        content_macro::language_acos, // 339
-        content_macro::language_commands, // 340
-        content_macro::macro_screen_base, // 341
-        content_macro::language_csrlin, // 342
-        content_macro::language_cvd, // 343
-        content_macro::language_cvi, // 344
-        content_macro::language_cvl, // 345
-        content_macro::language_cvs, // 346
-        content_macro::macro_error_from_errno, // 347
-        content_macro::macro_times_dates, // 348
-        content_macro::macro_dates, // 349
-        content_macro::language_acos, // 350
-        content_macro::language_environs, // 351
-        content_macro::language_environs_27, // 352
-        content_macro::macro_erl, // 353
-        content_macro::language_acos, // 354
-        content_macro::macro_err, // 355
-        content_macro::language_acos, // 356
-        content_macro::language_fileattr, // 357
-        content_macro::language_fre, // 358
-        content_macro::language_fre_32, // 359
-        content_macro::macro_printstreambase, // 360
-        content_macro::macro_error_from_errno, // 361
-        content_macro::macro_qbfpstream, // 362
-        content_macro::macro_inputstreambase, // 363
-        content_macro::macro_inputimplement, // 364
-        content_macro::macro_qbfistream, // 365
-        content_macro::macro_filedescriptor, // 366
-        content_macro::language_freefile, // 367
-        content_macro::language_hexs, // 368
-        content_macro::macro_printstreambase, // 369
-        content_macro::macro_error_from_errno, // 370
-        content_macro::macro_qbfpstream, // 371
-        content_macro::macro_inputstreambase, // 372
-        content_macro::macro_inputimplement, // 373
-        content_macro::macro_qbfistream, // 374
-        content_macro::macro_filedescriptor, // 375
-        content_macro::macro_stream_input, // 376
-        content_macro::language_inputs, // 377
-        content_macro::macro_inputstreambase, // 378
-        content_macro::macro_inputimplement, // 379
-        content_macro::macro_error_from_errno, // 380
-        content_macro::macro_qbfistream, // 381
-        content_macro::macro_printstreambase, // 382
-        content_macro::macro_screen_base, // 383
-        content_macro::macro_likely, // 384
-        content_macro::macro_screen_graphics, // 385
-        content_macro::macro_console_input_graphics, // 386
-        content_macro::macro_screen_terminal, // 387
-        content_macro::language_inkeys, // 388
-        content_macro::language_locate, // 389
-        content_macro::macro_consolestream, // 390
-        content_macro::macro_stdin, // 391
-        content_macro::language_inputs_40, // 392
-        content_macro::macro_likely, // 393
-        content_macro::macro_instr, // 394
-        content_macro::language_acos, // 395
+        content_macro::macro_gosubstack, // 261
+        content_macro::macro_gosubpop, // 262
+        content_macro::language_return, // 263
+        content_macro::language_rmdir, // 264
+        content_macro::language_rset, // 265
+        content_macro::macro_screen_base, // 266
+        content_macro::language_screen_125, // 267
+        content_macro::language_seek, // 268
+        content_macro::language_shell, // 269
+        content_macro::macro_screen_base, // 270
+        content_macro::macro_screen_terminal, // 271
+        content_macro::language_sleep, // 272
+        content_macro::language_sndbal, // 273
+        content_macro::language_sndclose, // 274
+        content_macro::language_sndpause, // 275
+        content_macro::language_sndplay, // 276
+        content_macro::language_sndplaycopy, // 277
+        content_macro::macro_likely, // 278
+        content_macro::macro_mixer, // 279
+        content_macro::macro_rawaudio, // 280
+        content_macro::language_sndrawopen, // 281
+        content_macro::language_sndraw, // 282
+        content_macro::macro_likely, // 283
+        content_macro::macro_mixer, // 284
+        content_macro::macro_rawaudio, // 285
+        content_macro::language_sndrawopen, // 286
+        content_macro::language_sndraw_140, // 287
+        content_macro::macro_likely, // 288
+        content_macro::macro_mixer, // 289
+        content_macro::macro_rawaudio, // 290
+        content_macro::language_sndrawopen, // 291
+        content_macro::language_sndraw_141, // 292
+        content_macro::macro_likely, // 293
+        content_macro::macro_mixer, // 294
+        content_macro::macro_rawaudio, // 295
+        content_macro::language_sndrawopen, // 296
+        content_macro::language_sndraw_142, // 297
+        content_macro::language_sndrawdone, // 298
+        content_macro::language_sndstop, // 299
+        content_macro::language_stop, // 300
+        content_macro::language_strig, // 301
+        content_macro::language_strig_150, // 302
+        content_macro::language_strig_151, // 303
+        content_macro::language_strig_152, // 304
+        content_macro::language_system, // 305
+        content_macro::language_timer_159, // 306
+        content_macro::language_timer_160, // 307
+        content_macro::language_timer_161, // 308
+        content_macro::language_timer_162, // 309
+        content_macro::macro_error_from_errno, // 310
+        content_macro::macro_times_dates, // 311
+        content_macro::macro_dates, // 312
+        content_macro::language_times, // 313
+        content_macro::macro_screen_base, // 314
+        content_macro::language_acos, // 315
+        content_macro::language_view, // 316
+        content_macro::language_view_170, // 317
+        content_macro::macro_likely, // 318
+        content_macro::macro_mixer, // 319
+        content_macro::macro_dbopl, // 320
+        content_macro::macro_adlib_emu, // 321
+        content_macro::macro_screen_base, // 322
+        content_macro::macro_error_from_errno, // 323
+        content_macro::macro_ioperm, // 324
+        content_macro::macro_screen_graphics, // 325
+        content_macro::macro_console_input_graphics, // 326
+        content_macro::language_inp, // 327
+        content_macro::language_wait, // 328
+        content_macro::language_width, // 329
+        content_macro::language_width_173, // 330
+        content_macro::macro_screen_base, // 331
+        content_macro::language_width_174, // 332
+        content_macro::language_width_175, // 333
+        content_macro::language_window, // 334
+        content_macro::language_window_177, // 335
+        content_macro::language_window_178, // 336
+        content_macro::language_abs, // 337
+        content_macro::language_asc_3, // 338
+        content_macro::language_bins, // 339
+        content_macro::language_chrs, // 340
+        content_macro::macro_spc_tab, // 341
+        content_macro::language_acos, // 342
+        content_macro::language_commands, // 343
+        content_macro::macro_screen_base, // 344
+        content_macro::language_csrlin, // 345
+        content_macro::language_cvd, // 346
+        content_macro::language_cvi, // 347
+        content_macro::language_cvl, // 348
+        content_macro::language_cvs, // 349
+        content_macro::macro_error_from_errno, // 350
+        content_macro::macro_times_dates, // 351
+        content_macro::macro_dates, // 352
+        content_macro::language_acos, // 353
+        content_macro::language_environs, // 354
+        content_macro::language_environs_27, // 355
+        content_macro::macro_erl, // 356
+        content_macro::language_acos, // 357
+        content_macro::macro_err, // 358
+        content_macro::language_acos, // 359
+        content_macro::language_fileattr, // 360
+        content_macro::language_fre, // 361
+        content_macro::language_fre_32, // 362
+        content_macro::macro_printstreambase, // 363
+        content_macro::macro_error_from_errno, // 364
+        content_macro::macro_qbfpstream, // 365
+        content_macro::macro_inputstreambase, // 366
+        content_macro::macro_inputimplement, // 367
+        content_macro::macro_qbfistream, // 368
+        content_macro::macro_filedescriptor, // 369
+        content_macro::language_freefile, // 370
+        content_macro::language_hexs, // 371
+        content_macro::macro_printstreambase, // 372
+        content_macro::macro_error_from_errno, // 373
+        content_macro::macro_qbfpstream, // 374
+        content_macro::macro_inputstreambase, // 375
+        content_macro::macro_inputimplement, // 376
+        content_macro::macro_qbfistream, // 377
+        content_macro::macro_filedescriptor, // 378
+        content_macro::macro_stream_input, // 379
+        content_macro::language_inputs, // 380
+        content_macro::macro_inputstreambase, // 381
+        content_macro::macro_inputimplement, // 382
+        content_macro::macro_error_from_errno, // 383
+        content_macro::macro_qbfistream, // 384
+        content_macro::macro_printstreambase, // 385
+        content_macro::macro_screen_base, // 386
+        content_macro::macro_likely, // 387
+        content_macro::macro_screen_graphics, // 388
+        content_macro::macro_console_input_graphics, // 389
+        content_macro::macro_screen_terminal, // 390
+        content_macro::language_inkeys, // 391
+        content_macro::language_locate, // 392
+        content_macro::macro_consolestream, // 393
+        content_macro::macro_stdin, // 394
+        content_macro::language_inputs_40, // 395
         content_macro::macro_likely, // 396
         content_macro::macro_instr, // 397
-        content_macro::language_instr, // 398
-        content_macro::language_keydown, // 399
-        content_macro::language_lcases, // 400
-        content_macro::language_lefts, // 401
-        content_macro::language_len, // 402
-        content_macro::language_len_55, // 403
-        content_macro::language_loc, // 404
-        content_macro::language_lof, // 405
-        content_macro::language_lpos, // 406
-        content_macro::language_ltrims, // 407
-        content_macro::language_mids_70, // 408
-        content_macro::language_mids_71, // 409
-        content_macro::language_mkds, // 410
-        content_macro::language_mkis, // 411
-        content_macro::language_mkls, // 412
-        content_macro::language_mkss, // 413
-        content_macro::macro_likely, // 414
-        content_macro::macro_screen_graphics, // 415
-        content_macro::language_newimage, // 416
-        content_macro::language_octs, // 417
-        content_macro::macro_defseg, // 418
-        content_macro::macro_screen_base, // 419
-        content_macro::macro_tweakmode, // 420
-        content_macro::language_peek, // 421
-        content_macro::language_pen_92, // 422
-        content_macro::macro_likely, // 423
-        content_macro::macro_mixer, // 424
-        content_macro::macro_Blip_Buffer, // 425
-        content_macro::macro_squarewave, // 426
-        content_macro::macro_gosubstack, // 427
-        content_macro::macro_gosubpush, // 428
-        content_macro::macro_event, // 429
-        content_macro::macro_varptr_tags, // 430
-        content_macro::macro_varptr_readnum, // 431
-        content_macro::macro_varptr_readstr, // 432
-        content_macro::macro_play, // 433
-        content_macro::language_play, // 434
-        content_macro::language_pmap, // 435
-        content_macro::language_point, // 436
-        content_macro::language_point_102, // 437
-        content_macro::macro_screen_base, // 438
-        content_macro::language_pos, // 439
-        content_macro::language_rights, // 440
-        content_macro::macro_randseed, // 441
-        content_macro::macro_rndfunc, // 442
-        content_macro::language_acos, // 443
-        content_macro::language_rtrims, // 444
-        content_macro::macro_screen_base, // 445
-        content_macro::language_screen, // 446
-        content_macro::language_sgn, // 447
-        content_macro::language_sndcopy, // 448
-        content_macro::language_sndopen, // 449
-        content_macro::language_sndpaused, // 450
-        content_macro::language_sndplaying, // 451
-        content_macro::macro_likely, // 452
-        content_macro::macro_mixer, // 453
-        content_macro::language_acos, // 454
+        content_macro::language_acos, // 398
+        content_macro::macro_likely, // 399
+        content_macro::macro_instr, // 400
+        content_macro::language_instr, // 401
+        content_macro::language_keydown, // 402
+        content_macro::language_lcases, // 403
+        content_macro::language_lefts, // 404
+        content_macro::language_len, // 405
+        content_macro::language_len_55, // 406
+        content_macro::language_loc, // 407
+        content_macro::language_lof, // 408
+        content_macro::language_lpos, // 409
+        content_macro::language_ltrims, // 410
+        content_macro::language_mids_70, // 411
+        content_macro::language_mids_71, // 412
+        content_macro::language_mkds, // 413
+        content_macro::language_mkis, // 414
+        content_macro::language_mkls, // 415
+        content_macro::language_mkss, // 416
+        content_macro::macro_likely, // 417
+        content_macro::macro_screen_graphics, // 418
+        content_macro::language_newimage, // 419
+        content_macro::language_octs, // 420
+        content_macro::macro_defseg, // 421
+        content_macro::macro_screen_base, // 422
+        content_macro::macro_tweakmode, // 423
+        content_macro::language_peek, // 424
+        content_macro::language_pen_92, // 425
+        content_macro::macro_likely, // 426
+        content_macro::macro_mixer, // 427
+        content_macro::macro_Blip_Buffer, // 428
+        content_macro::macro_squarewave, // 429
+        content_macro::macro_gosubstack, // 430
+        content_macro::macro_gosubpush, // 431
+        content_macro::macro_event, // 432
+        content_macro::macro_varptr_tags, // 433
+        content_macro::macro_varptr_readnum, // 434
+        content_macro::macro_varptr_readstr, // 435
+        content_macro::macro_play, // 436
+        content_macro::language_play, // 437
+        content_macro::language_pmap, // 438
+        content_macro::language_point, // 439
+        content_macro::language_point_102, // 440
+        content_macro::macro_screen_base, // 441
+        content_macro::language_pos, // 442
+        content_macro::language_rights, // 443
+        content_macro::macro_randseed, // 444
+        content_macro::macro_rndfunc, // 445
+        content_macro::language_acos, // 446
+        content_macro::language_rtrims, // 447
+        content_macro::macro_screen_base, // 448
+        content_macro::language_screen, // 449
+        content_macro::language_sgn, // 450
+        content_macro::language_sndcopy, // 451
+        content_macro::language_sndopen, // 452
+        content_macro::language_sndpaused, // 453
+        content_macro::language_sndplaying, // 454
         content_macro::macro_likely, // 455
-        content_macro::language_spaces, // 456
-        content_macro::language_strig_152, // 457
-        content_macro::language_strings, // 458
-        content_macro::language_strings_154, // 459
-        content_macro::language_strs, // 460
-        content_macro::macro_screen_base, // 461
-        content_macro::macro_screen_terminal, // 462
-        content_macro::language_timer, // 463
-        content_macro::macro_error_from_errno, // 464
-        content_macro::macro_times_dates, // 465
-        content_macro::macro_times, // 466
-        content_macro::language_acos, // 467
-        content_macro::language_ucases, // 468
-        content_macro::macro_likely, // 469
-        content_macro::macro_readfrom, // 470
-        content_macro::language_val, // 471
-        content_macro::language_varptr, // 472
-        content_macro::macro_varptr_tags, // 473
-        content_macro::language_varptrs, // 474
-        content_macro::language_varseg, // 475
-        content_macro::macro_likely, // 476
-        content_macro::macro_ascmid, // 477
-        content_macro::macro_bittypes, // 478
+        content_macro::macro_mixer, // 456
+        content_macro::language_acos, // 457
+        content_macro::macro_likely, // 458
+        content_macro::language_spaces, // 459
+        content_macro::language_strig_153, // 460
+        content_macro::language_strings, // 461
+        content_macro::language_strings_155, // 462
+        content_macro::language_strs, // 463
+        content_macro::macro_screen_base, // 464
+        content_macro::macro_screen_terminal, // 465
+        content_macro::language_timer, // 466
+        content_macro::macro_error_from_errno, // 467
+        content_macro::macro_times_dates, // 468
+        content_macro::macro_times, // 469
+        content_macro::language_acos, // 470
+        content_macro::language_ucases, // 471
+        content_macro::macro_likely, // 472
+        content_macro::macro_readfrom, // 473
+        content_macro::language_val, // 474
+        content_macro::language_varptr, // 475
+        content_macro::macro_varptr_tags, // 476
+        content_macro::language_varptrs, // 477
+        content_macro::language_varseg, // 478
         content_macro::macro_likely, // 479
-        content_macro::macro_dynarray, // 480
-        content_macro::macro_erl, // 481
-        content_macro::macro_err, // 482
-        content_macro::macro_error_core, // 483
-        content_macro::macro_likely, // 484
-        content_macro::macro_gosubstack, // 485
-        content_macro::macro_gosubpush, // 486
-        content_macro::macro_event, // 487
-        content_macro::macro_error_framework_brief, // 488
+        content_macro::macro_ascmid, // 480
+        content_macro::macro_bittypes, // 481
+        content_macro::macro_likely, // 482
+        content_macro::macro_dynarray, // 483
+        content_macro::macro_error_core, // 484
+        content_macro::macro_likely, // 485
+        content_macro::macro_gosubstack, // 486
+        content_macro::macro_gosubpush, // 487
+        content_macro::macro_event, // 488
         content_macro::macro_erl, // 489
         content_macro::macro_err, // 490
-        content_macro::macro_error_core, // 491
-        content_macro::macro_likely, // 492
-        content_macro::macro_gosubstack, // 493
-        content_macro::macro_gosubpush, // 494
-        content_macro::macro_event, // 495
-        content_macro::macro_error_framework_full, // 496
+        content_macro::macro_error_framework_brief, // 491
+        content_macro::macro_error_core, // 492
+        content_macro::macro_likely, // 493
+        content_macro::macro_gosubstack, // 494
+        content_macro::macro_gosubpush, // 495
+        content_macro::macro_event, // 496
         content_macro::macro_erl, // 497
         content_macro::macro_err, // 498
-        content_macro::macro_error_core, // 499
-        content_macro::macro_likely, // 500
-        content_macro::macro_gosubstack, // 501
-        content_macro::macro_gosubpush, // 502
-        content_macro::macro_event, // 503
-        content_macro::macro_error_framework_none, // 504
-        content_macro::macro_init_exit, // 505
-        content_macro::macro_magicarray, // 506
-        content_macro::macro_likely, // 507
-        content_macro::macro_dynarray, // 508
+        content_macro::macro_error_framework_full, // 499
+        content_macro::macro_error_core, // 500
+        content_macro::macro_likely, // 501
+        content_macro::macro_gosubstack, // 502
+        content_macro::macro_gosubpush, // 503
+        content_macro::macro_event, // 504
+        content_macro::macro_erl, // 505
+        content_macro::macro_err, // 506
+        content_macro::macro_error_framework_none, // 507
+        content_macro::macro_init_exit, // 508
         content_macro::macro_magicarray, // 509
-        content_macro::macro_magicarray_dynamic, // 510
-        content_macro::macro_magicarray, // 511
-        content_macro::macro_likely, // 512
-        content_macro::macro_magicarray_static, // 513
-        content_macro::macro_printstreambase, // 514
-        content_macro::macro_error_from_errno, // 515
-        content_macro::macro_qbfpstream, // 516
-        content_macro::macro_inputstreambase, // 517
-        content_macro::macro_inputimplement, // 518
-        content_macro::macro_qbfistream, // 519
-        content_macro::macro_filedescriptor, // 520
-        content_macro::macro_open, // 521
-        content_macro::macro_open_old, // 522
-        content_macro::macro_printusing, // 523
-        content_macro::macro_likely, // 524
-        content_macro::macro_staticbound, // 525
-        content_macro::macro_likely, // 526
-        content_macro::macro_staticboundcheck, // 527
-        content_macro::macro_printstreambase, // 528
-        content_macro::macro_error_from_errno, // 529
-        content_macro::macro_qbfpstream, // 530
-        content_macro::macro_inputstreambase, // 531
-        content_macro::macro_inputimplement, // 532
-        content_macro::macro_screen_base, // 533
-        content_macro::macro_likely, // 534
-        content_macro::macro_screen_graphics, // 535
-        content_macro::macro_console_input_graphics, // 536
-        content_macro::macro_screen_terminal, // 537
-        content_macro::language_inkeys, // 538
-        content_macro::language_locate, // 539
-        content_macro::macro_consolestream, // 540
-        content_macro::macro_stdout, // 541
-        content_macro::macro_printstreambase, // 542
-        content_macro::macro_error_from_errno, // 543
-        content_macro::macro_qbfpstream, // 544
-        content_macro::macro_inputstreambase, // 545
-        content_macro::macro_inputimplement, // 546
-        content_macro::macro_qbfistream, // 547
-        content_macro::macro_filedescriptor, // 548
-        content_macro::macro_stream_output, // 549
-        content_macro::macro_printstreambase, // 550
-        content_macro::macro_stream_printer, // 551
-        content_macro::macro_types, // 552
+        content_macro::macro_likely, // 510
+        content_macro::macro_dynarray, // 511
+        content_macro::macro_magicarray, // 512
+        content_macro::macro_magicarray_dynamic, // 513
+        content_macro::macro_magicarray, // 514
+        content_macro::macro_likely, // 515
+        content_macro::macro_magicarray_static, // 516
+        content_macro::macro_printstreambase, // 517
+        content_macro::macro_error_from_errno, // 518
+        content_macro::macro_qbfpstream, // 519
+        content_macro::macro_inputstreambase, // 520
+        content_macro::macro_inputimplement, // 521
+        content_macro::macro_qbfistream, // 522
+        content_macro::macro_filedescriptor, // 523
+        content_macro::macro_open, // 524
+        content_macro::macro_open_old, // 525
+        content_macro::macro_printusing, // 526
+        content_macro::macro_likely, // 527
+        content_macro::macro_staticbound, // 528
+        content_macro::macro_likely, // 529
+        content_macro::macro_staticboundcheck, // 530
+        content_macro::macro_printstreambase, // 531
+        content_macro::macro_error_from_errno, // 532
+        content_macro::macro_qbfpstream, // 533
+        content_macro::macro_inputstreambase, // 534
+        content_macro::macro_inputimplement, // 535
+        content_macro::macro_screen_base, // 536
+        content_macro::macro_likely, // 537
+        content_macro::macro_screen_graphics, // 538
+        content_macro::macro_console_input_graphics, // 539
+        content_macro::macro_screen_terminal, // 540
+        content_macro::language_inkeys, // 541
+        content_macro::language_locate, // 542
+        content_macro::macro_consolestream, // 543
+        content_macro::macro_stdout, // 544
+        content_macro::macro_printstreambase, // 545
+        content_macro::macro_error_from_errno, // 546
+        content_macro::macro_qbfpstream, // 547
+        content_macro::macro_inputstreambase, // 548
+        content_macro::macro_inputimplement, // 549
+        content_macro::macro_qbfistream, // 550
+        content_macro::macro_filedescriptor, // 551
+        content_macro::macro_stream_output, // 552
+        content_macro::macro_printstreambase, // 553
+        content_macro::macro_stream_printer, // 554
+        content_macro::macro_types, // 555
     };
 }
 const LibraryItem Stmt_ASC { { system_includes+0, system_includes+0 },
@@ -11406,173 +11414,173 @@ const LibraryItem Stmt_READ { { system_includes+0, system_includes+0 },
 const LibraryItem Stmt_RESTORE { { system_includes+0, system_includes+0 },
                           { library_pieces+256, library_pieces+258 } };
 const LibraryItem Stmt_RMDIR { { system_includes+0, system_includes+0 },
-                          { library_pieces+261, library_pieces+262 } };
+                          { library_pieces+264, library_pieces+265 } };
 const LibraryItem Stmt_RSET { { system_includes+0, system_includes+0 },
-                          { library_pieces+262, library_pieces+263 } };
-const LibraryItem Stmt_SEEK { { system_includes+0, system_includes+0 },
                           { library_pieces+265, library_pieces+266 } };
+const LibraryItem Stmt_SEEK { { system_includes+0, system_includes+0 },
+                          { library_pieces+268, library_pieces+269 } };
 const LibraryItem Stmt_SHELL { { system_includes+0, system_includes+0 },
-                          { library_pieces+266, library_pieces+267 } };
+                          { library_pieces+269, library_pieces+270 } };
 const LibraryItem Stmt__SNDBAL { { system_includes+0, system_includes+0 },
-                          { library_pieces+270, library_pieces+271 } };
-const LibraryItem Stmt__SNDCLOSE { { system_includes+0, system_includes+0 },
-                          { library_pieces+271, library_pieces+272 } };
-const LibraryItem Stmt__SNDPAUSE { { system_includes+0, system_includes+0 },
-                          { library_pieces+272, library_pieces+273 } };
-const LibraryItem Stmt__SNDPLAY { { system_includes+0, system_includes+0 },
                           { library_pieces+273, library_pieces+274 } };
-const LibraryItem Stmt__SNDPLAYCOPY { { system_includes+0, system_includes+0 },
+const LibraryItem Stmt__SNDCLOSE { { system_includes+0, system_includes+0 },
                           { library_pieces+274, library_pieces+275 } };
+const LibraryItem Stmt__SNDPAUSE { { system_includes+0, system_includes+0 },
+                          { library_pieces+275, library_pieces+276 } };
+const LibraryItem Stmt__SNDPLAY { { system_includes+0, system_includes+0 },
+                          { library_pieces+276, library_pieces+277 } };
+const LibraryItem Stmt__SNDPLAYCOPY { { system_includes+0, system_includes+0 },
+                          { library_pieces+277, library_pieces+278 } };
 const LibraryItem Stmt__SNDRAWDONE { { system_includes+0, system_includes+0 },
-                          { library_pieces+295, library_pieces+296 } };
-const LibraryItem Stmt__SNDSTOP { { system_includes+0, system_includes+0 },
-                          { library_pieces+296, library_pieces+297 } };
-const LibraryItem Stmt_STOP { { system_includes+0, system_includes+0 },
-                          { library_pieces+297, library_pieces+298 } };
-const LibraryItem Stmt_STRIG { { system_includes+0, system_includes+0 },
                           { library_pieces+298, library_pieces+299 } };
-const LibraryItem Stmt_STRIG_99 { { system_includes+0, system_includes+0 },
+const LibraryItem Stmt__SNDSTOP { { system_includes+0, system_includes+0 },
                           { library_pieces+299, library_pieces+300 } };
-const LibraryItem Stmt_STRIG_100 { { system_includes+0, system_includes+0 },
+const LibraryItem Stmt_STOP { { system_includes+0, system_includes+0 },
                           { library_pieces+300, library_pieces+301 } };
-const LibraryItem Stmt_ON_STRIG { { system_includes+0, system_includes+0 },
+const LibraryItem Stmt_STRIG { { system_includes+0, system_includes+0 },
                           { library_pieces+301, library_pieces+302 } };
-const LibraryItem Stmt_SYSTEM { { system_includes+0, system_includes+0 },
+const LibraryItem Stmt_STRIG_100 { { system_includes+0, system_includes+0 },
                           { library_pieces+302, library_pieces+303 } };
-const LibraryItem Stmt_TIMER { { system_includes+0, system_includes+0 },
+const LibraryItem Stmt_STRIG_101 { { system_includes+0, system_includes+0 },
                           { library_pieces+303, library_pieces+304 } };
-const LibraryItem Stmt_TIMER_105 { { system_includes+0, system_includes+0 },
+const LibraryItem Stmt_ON_STRIG { { system_includes+0, system_includes+0 },
                           { library_pieces+304, library_pieces+305 } };
-const LibraryItem Stmt_TIMER_106 { { system_includes+0, system_includes+0 },
+const LibraryItem Stmt_SYSTEM { { system_includes+0, system_includes+0 },
                           { library_pieces+305, library_pieces+306 } };
-const LibraryItem Stmt_ON_TIMER { { system_includes+0, system_includes+0 },
+const LibraryItem Stmt_TIMER { { system_includes+0, system_includes+0 },
                           { library_pieces+306, library_pieces+307 } };
-const LibraryItem Stmt_VIEW_110 { { system_includes+0, system_includes+0 },
-                          { library_pieces+313, library_pieces+314 } };
+const LibraryItem Stmt_TIMER_106 { { system_includes+0, system_includes+0 },
+                          { library_pieces+307, library_pieces+308 } };
+const LibraryItem Stmt_TIMER_107 { { system_includes+0, system_includes+0 },
+                          { library_pieces+308, library_pieces+309 } };
+const LibraryItem Stmt_ON_TIMER { { system_includes+0, system_includes+0 },
+                          { library_pieces+309, library_pieces+310 } };
 const LibraryItem Stmt_VIEW_111 { { system_includes+0, system_includes+0 },
-                          { library_pieces+314, library_pieces+315 } };
+                          { library_pieces+316, library_pieces+317 } };
+const LibraryItem Stmt_VIEW_112 { { system_includes+0, system_includes+0 },
+                          { library_pieces+317, library_pieces+318 } };
 const LibraryItem Stmt_WIDTH { { system_includes+0, system_includes+0 },
-                          { library_pieces+326, library_pieces+327 } };
-const LibraryItem Stmt_WIDTH_114 { { system_includes+0, system_includes+0 },
-                          { library_pieces+327, library_pieces+328 } };
-const LibraryItem Stmt_WIDTH_116 { { system_includes+0, system_includes+0 },
+                          { library_pieces+329, library_pieces+330 } };
+const LibraryItem Stmt_WIDTH_115 { { system_includes+0, system_includes+0 },
                           { library_pieces+330, library_pieces+331 } };
-const LibraryItem Stmt_WINDOW { { system_includes+0, system_includes+0 },
-                          { library_pieces+331, library_pieces+332 } };
-const LibraryItem Stmt_WINDOW_118 { { system_includes+0, system_includes+0 },
-                          { library_pieces+332, library_pieces+333 } };
-const LibraryItem Stmt_WINDOW_119 { { system_includes+0, system_includes+0 },
+const LibraryItem Stmt_WIDTH_117 { { system_includes+0, system_includes+0 },
                           { library_pieces+333, library_pieces+334 } };
-const LibraryItem Func_ASC { { system_includes+0, system_includes+0 },
+const LibraryItem Stmt_WINDOW { { system_includes+0, system_includes+0 },
+                          { library_pieces+334, library_pieces+335 } };
+const LibraryItem Stmt_WINDOW_119 { { system_includes+0, system_includes+0 },
                           { library_pieces+335, library_pieces+336 } };
-const LibraryItem Func__BIN_S { { system_includes+0, system_includes+0 },
+const LibraryItem Stmt_WINDOW_120 { { system_includes+0, system_includes+0 },
                           { library_pieces+336, library_pieces+337 } };
+const LibraryItem Func_ASC { { system_includes+0, system_includes+0 },
+                          { library_pieces+338, library_pieces+339 } };
+const LibraryItem Func__BIN_S { { system_includes+0, system_includes+0 },
+                          { library_pieces+339, library_pieces+340 } };
 const LibraryItem Func_CHR_S { { system_includes+0, system_includes+0 },
-                          { library_pieces+337, library_pieces+338 } };
-const LibraryItem Func_SPC { { system_includes+0, system_includes+0 },
-                          { library_pieces+338, library_pieces+340 } };
-const LibraryItem Func_COMMAND_S { { system_includes+0, system_includes+0 },
                           { library_pieces+340, library_pieces+341 } };
-const LibraryItem Func_CVD { { system_includes+0, system_includes+0 },
+const LibraryItem Func_SPC { { system_includes+0, system_includes+0 },
+                          { library_pieces+341, library_pieces+343 } };
+const LibraryItem Func_COMMAND_S { { system_includes+0, system_includes+0 },
                           { library_pieces+343, library_pieces+344 } };
-const LibraryItem Func_CVI { { system_includes+0, system_includes+0 },
-                          { library_pieces+344, library_pieces+345 } };
-const LibraryItem Func_CVL { { system_includes+0, system_includes+0 },
-                          { library_pieces+345, library_pieces+346 } };
-const LibraryItem Func_CVS { { system_includes+0, system_includes+0 },
+const LibraryItem Func_CVD { { system_includes+0, system_includes+0 },
                           { library_pieces+346, library_pieces+347 } };
+const LibraryItem Func_CVI { { system_includes+0, system_includes+0 },
+                          { library_pieces+347, library_pieces+348 } };
+const LibraryItem Func_CVL { { system_includes+0, system_includes+0 },
+                          { library_pieces+348, library_pieces+349 } };
+const LibraryItem Func_CVS { { system_includes+0, system_includes+0 },
+                          { library_pieces+349, library_pieces+350 } };
 const LibraryItem Func_ERL { { system_includes+0, system_includes+0 },
-                          { library_pieces+353, library_pieces+355 } };
+                          { library_pieces+356, library_pieces+358 } };
 const LibraryItem Func_ERR { { system_includes+0, system_includes+0 },
-                          { library_pieces+355, library_pieces+357 } };
+                          { library_pieces+358, library_pieces+360 } };
 const LibraryItem Func_FILEATTR { { system_includes+0, system_includes+0 },
-                          { library_pieces+357, library_pieces+358 } };
+                          { library_pieces+360, library_pieces+361 } };
 const LibraryItem Func_FRE { { system_includes+0, system_includes+0 },
-                          { library_pieces+358, library_pieces+359 } };
-const LibraryItem Func_FRE_139 { { system_includes+0, system_includes+0 },
-                          { library_pieces+359, library_pieces+360 } };
+                          { library_pieces+361, library_pieces+362 } };
+const LibraryItem Func_FRE_140 { { system_includes+0, system_includes+0 },
+                          { library_pieces+362, library_pieces+363 } };
 const LibraryItem Func_INSTR { { system_includes+0, system_includes+0 },
-                          { library_pieces+393, library_pieces+396 } };
-const LibraryItem Func_INSTR_147 { { system_includes+0, system_includes+0 },
                           { library_pieces+396, library_pieces+399 } };
+const LibraryItem Func_INSTR_148 { { system_includes+0, system_includes+0 },
+                          { library_pieces+399, library_pieces+402 } };
 const LibraryItem Func__KEYDOWN { { system_includes+0, system_includes+0 },
-                          { library_pieces+399, library_pieces+400 } };
-const LibraryItem Func_LEFT_S { { system_includes+0, system_includes+0 },
-                          { library_pieces+401, library_pieces+402 } };
-const LibraryItem Func_LEN { { system_includes+0, system_includes+0 },
                           { library_pieces+402, library_pieces+403 } };
-const LibraryItem Func_LEN_152 { { system_includes+0, system_includes+0 },
-                          { library_pieces+403, library_pieces+404 } };
-const LibraryItem Func_LOC { { system_includes+0, system_includes+0 },
+const LibraryItem Func_LEFT_S { { system_includes+0, system_includes+0 },
                           { library_pieces+404, library_pieces+405 } };
-const LibraryItem Func_LOF { { system_includes+0, system_includes+0 },
+const LibraryItem Func_LEN { { system_includes+0, system_includes+0 },
                           { library_pieces+405, library_pieces+406 } };
-const LibraryItem Func_LPOS { { system_includes+0, system_includes+0 },
+const LibraryItem Func_LEN_153 { { system_includes+0, system_includes+0 },
                           { library_pieces+406, library_pieces+407 } };
-const LibraryItem Func_LTRIM_S { { system_includes+0, system_includes+0 },
+const LibraryItem Func_LOC { { system_includes+0, system_includes+0 },
                           { library_pieces+407, library_pieces+408 } };
-const LibraryItem Func_MID_S { { system_includes+0, system_includes+0 },
+const LibraryItem Func_LOF { { system_includes+0, system_includes+0 },
                           { library_pieces+408, library_pieces+409 } };
-const LibraryItem Func_MID_S_158 { { system_includes+0, system_includes+0 },
+const LibraryItem Func_LPOS { { system_includes+0, system_includes+0 },
                           { library_pieces+409, library_pieces+410 } };
-const LibraryItem Func_MKD_S { { system_includes+0, system_includes+0 },
+const LibraryItem Func_LTRIM_S { { system_includes+0, system_includes+0 },
                           { library_pieces+410, library_pieces+411 } };
-const LibraryItem Func_MKI_S { { system_includes+0, system_includes+0 },
+const LibraryItem Func_MID_S { { system_includes+0, system_includes+0 },
                           { library_pieces+411, library_pieces+412 } };
-const LibraryItem Func_MKL_S { { system_includes+0, system_includes+0 },
+const LibraryItem Func_MID_S_159 { { system_includes+0, system_includes+0 },
                           { library_pieces+412, library_pieces+413 } };
-const LibraryItem Func_MKS_S { { system_includes+0, system_includes+0 },
+const LibraryItem Func_MKD_S { { system_includes+0, system_includes+0 },
                           { library_pieces+413, library_pieces+414 } };
+const LibraryItem Func_MKI_S { { system_includes+0, system_includes+0 },
+                          { library_pieces+414, library_pieces+415 } };
+const LibraryItem Func_MKL_S { { system_includes+0, system_includes+0 },
+                          { library_pieces+415, library_pieces+416 } };
+const LibraryItem Func_MKS_S { { system_includes+0, system_includes+0 },
+                          { library_pieces+416, library_pieces+417 } };
 const LibraryItem Func_PEN { { system_includes+0, system_includes+0 },
-                          { library_pieces+422, library_pieces+423 } };
+                          { library_pieces+425, library_pieces+426 } };
 const LibraryItem Func_PMAP { { system_includes+0, system_includes+0 },
-                          { library_pieces+435, library_pieces+436 } };
+                          { library_pieces+438, library_pieces+439 } };
 const LibraryItem Func_POINT { { system_includes+0, system_includes+0 },
-                          { library_pieces+436, library_pieces+437 } };
-const LibraryItem Func_POINT_170 { { system_includes+0, system_includes+0 },
-                          { library_pieces+437, library_pieces+438 } };
-const LibraryItem Func_RIGHT_S { { system_includes+0, system_includes+0 },
+                          { library_pieces+439, library_pieces+440 } };
+const LibraryItem Func_POINT_171 { { system_includes+0, system_includes+0 },
                           { library_pieces+440, library_pieces+441 } };
+const LibraryItem Func_RIGHT_S { { system_includes+0, system_includes+0 },
+                          { library_pieces+443, library_pieces+444 } };
 const LibraryItem Func_RND { { system_includes+0, system_includes+0 },
-                          { library_pieces+441, library_pieces+444 } };
+                          { library_pieces+444, library_pieces+447 } };
 const LibraryItem Func_RTRIM_S { { system_includes+0, system_includes+0 },
-                          { library_pieces+444, library_pieces+445 } };
+                          { library_pieces+447, library_pieces+448 } };
 const LibraryItem Func__SNDCOPY { { system_includes+0, system_includes+0 },
-                          { library_pieces+448, library_pieces+449 } };
-const LibraryItem Func__SNDOPEN { { system_includes+0, system_includes+0 },
-                          { library_pieces+449, library_pieces+450 } };
-const LibraryItem Func__SNDPAUSED { { system_includes+0, system_includes+0 },
-                          { library_pieces+450, library_pieces+451 } };
-const LibraryItem Func__SNDPLAYING { { system_includes+0, system_includes+0 },
                           { library_pieces+451, library_pieces+452 } };
+const LibraryItem Func__SNDOPEN { { system_includes+0, system_includes+0 },
+                          { library_pieces+452, library_pieces+453 } };
+const LibraryItem Func__SNDPAUSED { { system_includes+0, system_includes+0 },
+                          { library_pieces+453, library_pieces+454 } };
+const LibraryItem Func__SNDPLAYING { { system_includes+0, system_includes+0 },
+                          { library_pieces+454, library_pieces+455 } };
 const LibraryItem Func_SPACE_S { { system_includes+0, system_includes+0 },
-                          { library_pieces+455, library_pieces+457 } };
+                          { library_pieces+458, library_pieces+460 } };
 const LibraryItem Func_STRIG { { system_includes+0, system_includes+0 },
-                          { library_pieces+457, library_pieces+458 } };
+                          { library_pieces+460, library_pieces+461 } };
 const LibraryItem Func_STRING_S { { system_includes+0, system_includes+0 },
-                          { library_pieces+458, library_pieces+459 } };
-const LibraryItem Func_STRING_S_185 { { system_includes+0, system_includes+0 },
-                          { library_pieces+459, library_pieces+460 } };
+                          { library_pieces+461, library_pieces+462 } };
+const LibraryItem Func_STRING_S_186 { { system_includes+0, system_includes+0 },
+                          { library_pieces+462, library_pieces+463 } };
 const LibraryItem Func_VAL { { system_includes+0, system_includes+0 },
-                          { library_pieces+469, library_pieces+472 } };
+                          { library_pieces+472, library_pieces+475 } };
 const LibraryItem Func_VARPTR { { system_includes+0, system_includes+0 },
-                          { library_pieces+472, library_pieces+473 } };
-const LibraryItem Func_VARPTR_S { { system_includes+0, system_includes+0 },
-                          { library_pieces+473, library_pieces+475 } };
-const LibraryItem Func_VARSEG { { system_includes+0, system_includes+0 },
                           { library_pieces+475, library_pieces+476 } };
-const LibraryItem Macro_BINARY { { system_includes+0, system_includes+0 },
+const LibraryItem Func_VARPTR_S { { system_includes+0, system_includes+0 },
                           { library_pieces+476, library_pieces+478 } };
-const LibraryItem Macro_REDIM { { system_includes+0, system_includes+0 },
+const LibraryItem Func_VARSEG { { system_includes+0, system_includes+0 },
+                          { library_pieces+478, library_pieces+479 } };
+const LibraryItem Macro_BINARY { { system_includes+0, system_includes+0 },
                           { library_pieces+479, library_pieces+481 } };
+const LibraryItem Macro_REDIM { { system_includes+0, system_includes+0 },
+                          { library_pieces+482, library_pieces+484 } };
 const LibraryItem Macro_EXIT { { system_includes+0, system_includes+0 },
-                          { library_pieces+505, library_pieces+506 } };
+                          { library_pieces+508, library_pieces+509 } };
 const LibraryItem Macro_LBOUND { { system_includes+0, system_includes+0 },
-                          { library_pieces+524, library_pieces+526 } };
+                          { library_pieces+527, library_pieces+529 } };
 const LibraryItem Macro_BASE { { system_includes+0, system_includes+0 },
-                          { library_pieces+526, library_pieces+528 } };
+                          { library_pieces+529, library_pieces+531 } };
 const LibraryItem Macro_LPRINT { { system_includes+0, system_includes+0 },
-                          { library_pieces+550, library_pieces+552 } };
+                          { library_pieces+553, library_pieces+555 } };
 const LibraryItem Stmt_SOUND { { system_includes+0, system_includes+13 },
                           { library_pieces+1, library_pieces+13 } };
 const LibraryItem Stmt_BEEP { { system_includes+0, system_includes+13 },
@@ -11590,19 +11598,19 @@ const LibraryItem Stmt_ON_PLAY { { system_includes+0, system_includes+13 },
 const LibraryItem Stmt_ON_PLAY_60 { { system_includes+0, system_includes+13 },
                           { library_pieces+192, library_pieces+204 } };
 const LibraryItem Func_PLAY { { system_includes+0, system_includes+13 },
-                          { library_pieces+423, library_pieces+435 } };
+                          { library_pieces+426, library_pieces+438 } };
 const LibraryItem Stmt_NOISE { { system_includes+2, system_includes+7 },
                           { library_pieces+102, library_pieces+106 } };
 const LibraryItem Func__SNDRATE { { system_includes+2, system_includes+7 },
-                          { library_pieces+452, library_pieces+455 } };
+                          { library_pieces+455, library_pieces+458 } };
 const LibraryItem Stmt_SWAP { { system_includes+5, system_includes+6 },
                           { library_pieces+16, library_pieces+17 } };
 const LibraryItem Func_ENVIRON_S { { system_includes+9, system_includes+10 },
-                          { library_pieces+351, library_pieces+352 } };
+                          { library_pieces+354, library_pieces+355 } };
 const LibraryItem Func__ACOS { { system_includes+10, system_includes+11 },
                           { library_pieces+16, library_pieces+17 } };
 const LibraryItem Macro_USING { { system_includes+10, system_includes+11 },
-                          { library_pieces+523, library_pieces+524 } };
+                          { library_pieces+526, library_pieces+527 } };
 const LibraryItem Macro_GOSUB { { system_includes+12, system_includes+13 },
                           { library_pieces+68, library_pieces+71 } };
 const LibraryItem Stmt_GOSUB { { system_includes+12, system_includes+13 },
@@ -11611,48 +11619,50 @@ const LibraryItem Macro_RETURN { { system_includes+12, system_includes+13 },
                           { library_pieces+258, library_pieces+260 } };
 const LibraryItem Stmt_RETURN { { system_includes+12, system_includes+13 },
                           { library_pieces+258, library_pieces+261 } };
+const LibraryItem Stmt_RETURN_78 { { system_includes+12, system_includes+13 },
+                          { library_pieces+261, library_pieces+264 } };
 const LibraryItem Macro_ON { { system_includes+12, system_includes+13 },
-                          { library_pieces+484, library_pieces+488 } };
+                          { library_pieces+485, library_pieces+489 } };
 const LibraryItem Stmt_CLEAR { { system_includes+12, system_includes+19 },
                           { library_pieces+17, library_pieces+28 } };
-const LibraryItem Func_ENVIRON_S_134 { { system_includes+13, system_includes+14 },
-                          { library_pieces+352, library_pieces+353 } };
+const LibraryItem Func_ENVIRON_S_135 { { system_includes+13, system_includes+14 },
+                          { library_pieces+355, library_pieces+356 } };
 const LibraryItem Macro_BYVAL { { system_includes+15, system_includes+16 },
-                          { library_pieces+506, library_pieces+507 } };
+                          { library_pieces+509, library_pieces+510 } };
 const LibraryItem Macro_metaDYNAMIC { { system_includes+15, system_includes+16 },
-                          { library_pieces+507, library_pieces+511 } };
+                          { library_pieces+510, library_pieces+514 } };
 const LibraryItem Macro_metaSTATIC { { system_includes+15, system_includes+16 },
-                          { library_pieces+511, library_pieces+514 } };
+                          { library_pieces+514, library_pieces+517 } };
 const LibraryItem Func_STR_S { { system_includes+18, system_includes+19 },
-                          { library_pieces+460, library_pieces+461 } };
+                          { library_pieces+463, library_pieces+464 } };
 const LibraryItem Stmt_CLOSE { { system_includes+19, system_includes+26 },
                           { library_pieces+18, library_pieces+26 } };
 const LibraryItem Stmt_FIELD { { system_includes+20, system_includes+26 },
                           { library_pieces+50, library_pieces+58 } };
 const LibraryItem Func_FREEFILE { { system_includes+20, system_includes+26 },
-                          { library_pieces+360, library_pieces+368 } };
+                          { library_pieces+363, library_pieces+371 } };
 const LibraryItem Macro_INPUT { { system_includes+20, system_includes+26 },
-                          { library_pieces+369, library_pieces+377 } };
+                          { library_pieces+372, library_pieces+380 } };
 const LibraryItem Func_INPUT_S { { system_includes+20, system_includes+26 },
-                          { library_pieces+369, library_pieces+378 } };
+                          { library_pieces+372, library_pieces+381 } };
 const LibraryItem Macro_OUTPUT { { system_includes+20, system_includes+26 },
-                          { library_pieces+542, library_pieces+550 } };
+                          { library_pieces+545, library_pieces+553 } };
 const LibraryItem Stmt_DATE_S { { system_includes+26, system_includes+30 },
                           { library_pieces+34, library_pieces+38 } };
 const LibraryItem Stmt_TIME_S { { system_includes+26, system_includes+30 },
-                          { library_pieces+307, library_pieces+311 } };
+                          { library_pieces+310, library_pieces+314 } };
 const LibraryItem Func_DATE_S { { system_includes+26, system_includes+30 },
-                          { library_pieces+347, library_pieces+351 } };
+                          { library_pieces+350, library_pieces+354 } };
 const LibraryItem Func_TIME_S { { system_includes+26, system_includes+30 },
-                          { library_pieces+464, library_pieces+468 } };
+                          { library_pieces+467, library_pieces+471 } };
 const LibraryItem Stmt__DISPLAY { { system_includes+30, system_includes+36 },
                           { library_pieces+40, library_pieces+43 } };
 const LibraryItem Func__NEWIMAGE { { system_includes+30, system_includes+36 },
-                          { library_pieces+414, library_pieces+417 } };
+                          { library_pieces+417, library_pieces+420 } };
 const LibraryItem Func_LCASE_S { { system_includes+36, system_includes+37 },
-                          { library_pieces+400, library_pieces+401 } };
+                          { library_pieces+403, library_pieces+404 } };
 const LibraryItem Func_UCASE_S { { system_includes+36, system_includes+37 },
-                          { library_pieces+468, library_pieces+469 } };
+                          { library_pieces+471, library_pieces+472 } };
 const LibraryItem Stmt_DRAW { { system_includes+36, system_includes+43 },
                           { library_pieces+44, library_pieces+49 } };
 const LibraryItem Stmt_LINE { { system_includes+38, system_includes+43 },
@@ -11682,72 +11692,72 @@ const LibraryItem Stmt_PSET { { system_includes+38, system_includes+43 },
 const LibraryItem Stmt_PSET_65 { { system_includes+38, system_includes+43 },
                           { library_pieces+214, library_pieces+216 } };
 const LibraryItem Stmt_SCREEN { { system_includes+38, system_includes+43 },
-                          { library_pieces+263, library_pieces+265 } };
+                          { library_pieces+266, library_pieces+268 } };
 const LibraryItem Stmt_VIEW { { system_includes+38, system_includes+43 },
-                          { library_pieces+311, library_pieces+313 } };
-const LibraryItem Stmt_WIDTH_115 { { system_includes+38, system_includes+43 },
-                          { library_pieces+328, library_pieces+330 } };
+                          { library_pieces+314, library_pieces+316 } };
+const LibraryItem Stmt_WIDTH_116 { { system_includes+38, system_includes+43 },
+                          { library_pieces+331, library_pieces+333 } };
 const LibraryItem Func_CSRLIN { { system_includes+38, system_includes+43 },
-                          { library_pieces+341, library_pieces+343 } };
+                          { library_pieces+344, library_pieces+346 } };
 const LibraryItem Func_PEEK { { system_includes+38, system_includes+43 },
-                          { library_pieces+418, library_pieces+422 } };
+                          { library_pieces+421, library_pieces+425 } };
 const LibraryItem Func_POS { { system_includes+38, system_includes+43 },
-                          { library_pieces+438, library_pieces+440 } };
+                          { library_pieces+441, library_pieces+443 } };
 const LibraryItem Func_SCREEN { { system_includes+38, system_includes+43 },
-                          { library_pieces+445, library_pieces+447 } };
+                          { library_pieces+448, library_pieces+450 } };
 const LibraryItem Stmt_GET_22 { { system_includes+43, system_includes+50 },
                           { library_pieces+60, library_pieces+68 } };
 const LibraryItem Stmt_PUT_72 { { system_includes+43, system_includes+50 },
                           { library_pieces+222, library_pieces+230 } };
 const LibraryItem Func_HEX_S { { system_includes+49, system_includes+51 },
-                          { library_pieces+368, library_pieces+369 } };
+                          { library_pieces+371, library_pieces+372 } };
 const LibraryItem Func_OCT_S { { system_includes+49, system_includes+51 },
-                          { library_pieces+417, library_pieces+418 } };
+                          { library_pieces+420, library_pieces+421 } };
 const LibraryItem Stmt_OUT { { system_includes+50, system_includes+65 },
                           { library_pieces+106, library_pieces+119 } };
 const LibraryItem Func_INP { { system_includes+50, system_includes+65 },
-                          { library_pieces+315, library_pieces+325 } };
+                          { library_pieces+318, library_pieces+328 } };
 const LibraryItem Stmt_RANDOMIZE_74 { { system_includes+65, system_includes+80 },
                           { library_pieces+233, library_pieces+252 } };
 const LibraryItem Macro_INPUT_S { { system_includes+65, system_includes+80 },
                           { library_pieces+235, library_pieces+249 } };
-const LibraryItem Func_INPUT_S_145 { { system_includes+65, system_includes+80 },
-                          { library_pieces+378, library_pieces+393 } };
+const LibraryItem Func_INPUT_S_146 { { system_includes+65, system_includes+80 },
+                          { library_pieces+381, library_pieces+396 } };
 const LibraryItem Stmt_SLEEP { { system_includes+80, system_includes+89 },
-                          { library_pieces+267, library_pieces+270 } };
+                          { library_pieces+270, library_pieces+273 } };
 const LibraryItem Stmt__SNDRAWOPEN { { system_includes+89, system_includes+94 },
-                          { library_pieces+275, library_pieces+279 } };
+                          { library_pieces+278, library_pieces+282 } };
 const LibraryItem Stmt__SNDRAW { { system_includes+89, system_includes+94 },
-                          { library_pieces+275, library_pieces+280 } };
-const LibraryItem Stmt__SNDRAW_90 { { system_includes+89, system_includes+94 },
-                          { library_pieces+280, library_pieces+285 } };
+                          { library_pieces+278, library_pieces+283 } };
 const LibraryItem Stmt__SNDRAW_91 { { system_includes+89, system_includes+94 },
-                          { library_pieces+285, library_pieces+290 } };
+                          { library_pieces+283, library_pieces+288 } };
 const LibraryItem Stmt__SNDRAW_92 { { system_includes+89, system_includes+94 },
-                          { library_pieces+290, library_pieces+295 } };
+                          { library_pieces+288, library_pieces+293 } };
+const LibraryItem Stmt__SNDRAW_93 { { system_includes+89, system_includes+94 },
+                          { library_pieces+293, library_pieces+298 } };
 const LibraryItem Stmt_WAIT { { system_includes+94, system_includes+110 },
-                          { library_pieces+315, library_pieces+326 } };
+                          { library_pieces+318, library_pieces+329 } };
 const LibraryItem Func_SGN { { system_includes+110, system_includes+111 },
-                          { library_pieces+447, library_pieces+448 } };
+                          { library_pieces+450, library_pieces+451 } };
 const LibraryItem Func_ABS { { system_includes+110, system_includes+112 },
-                          { library_pieces+334, library_pieces+335 } };
+                          { library_pieces+337, library_pieces+338 } };
 const LibraryItem Func_INKEY_S { { system_includes+112, system_includes+124 },
                           { library_pieces+240, library_pieces+246 } };
 const LibraryItem Func_TIMER { { system_includes+124, system_includes+134 },
-                          { library_pieces+461, library_pieces+464 } };
+                          { library_pieces+464, library_pieces+467 } };
 const LibraryItem Macro__BIT { { system_includes+134, system_includes+135 },
-                          { library_pieces+478, library_pieces+479 } };
+                          { library_pieces+481, library_pieces+482 } };
 const LibraryItem Macro_ERR { { system_includes+135, system_includes+138 },
-                          { library_pieces+481, library_pieces+489 } };
+                          { library_pieces+484, library_pieces+492 } };
 const LibraryItem Macro_ERL { { system_includes+135, system_includes+138 },
-                          { library_pieces+489, library_pieces+497 } };
+                          { library_pieces+492, library_pieces+500 } };
 const LibraryItem Macro_REM { { system_includes+135, system_includes+138 },
-                          { library_pieces+497, library_pieces+505 } };
+                          { library_pieces+500, library_pieces+508 } };
 const LibraryItem Macro_OPEN { { system_includes+138, system_includes+147 },
-                          { library_pieces+514, library_pieces+522 } };
+                          { library_pieces+517, library_pieces+525 } };
 const LibraryItem Macro_RANDOM { { system_includes+138, system_includes+147 },
-                          { library_pieces+514, library_pieces+523 } };
+                          { library_pieces+517, library_pieces+526 } };
 const LibraryItem Macro_PRINT { { system_includes+147, system_includes+162 },
-                          { library_pieces+528, library_pieces+542 } };
+                          { library_pieces+531, library_pieces+545 } };
 const LibraryItem Macro_INTEGER { { system_includes+162, system_includes+166 },
-                          { library_pieces+552, library_pieces+553 } };
+                          { library_pieces+555, library_pieces+556 } };

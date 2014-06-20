@@ -1580,8 +1580,8 @@
         }
         /*fprintf(stderr, "attack rate table: ");
         for ( Bit8u i = 0; i < 62; i++ )
-            fprintf(stderr, ",%u", attackRates[i]);
-        fprintf(stderr, "\n");*/
+            std::fprintf(stderr, ",%u", attackRates[i]);
+        std::fprintf(stderr, "\n");*/
 
         for ( Bit8u i = 62; i < 76; i++ ) {
             //This should provide instant volume maximizing

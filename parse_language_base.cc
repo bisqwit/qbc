@@ -639,7 +639,7 @@ void MakeContentList(std::FILE* fp)
                 std::fprintf(fp, "const char %s[] { \"\" };\n", contentname.c_str());
             else
             {
-                std::fprintf(fp, "const char %s[] { R\"qbc(\n", contentname.c_str());
+                std::fprintf(fp, "const char %s[] {\nR\"qbc(", contentname.c_str());
                 std::fprintf(fp, "#line %u \"%s\"\n", file.first_line, files_entry.first.c_str());
                 std::fprintf(fp, "%s", content.c_str());
                 std::fprintf(fp, ")qbc\" };\n");
@@ -1240,7 +1240,7 @@ void BuildStateMachines()
             "NextAlternative:\n"
             "    if(Alternatives.empty())\n"
             "    {\n"
-            "        if(!expectation.what) yyerror(\"Expected: %s\"_f % expectation.what, expectation.lexloc);\n"
+            "        if(expectation.what) yyerror(\"Expected: %s\"_f % expectation.what, expectation.lexloc);\n"
             "        else yyerror(\"Parse error in %s\"_f % GetTokenName(tok), lexloc);\n"
             "        return true;\n"
             "    }\n"

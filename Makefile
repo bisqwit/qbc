@@ -47,7 +47,7 @@ ARCHFILES=\
 	data/lexnames.inc data/lextokens.inc \
 	data/libpieces.cc data/libpieces.hh \
 	data/library.hh data/nonstatements.hh \
-	parse_language_data.cc \
+	parse_language_base.cc \
 	$(MACRO_FILES) $(LANGUAGE_FILES) \
 	\
 	doc/Statements.txt \

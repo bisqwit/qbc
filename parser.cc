@@ -1285,6 +1285,9 @@ public:
                             break;
                         }
 
+                        if(need_delim)
+                            yywarning("Run-in expression (expected ';' or ',' between expressions)");
+
                         exprp param = std::move(ctx.exp_result);
 
                         if(tok == WRITE && !first)

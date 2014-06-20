@@ -201,7 +201,7 @@
             output_channels = obtained.channels;
             output_format   = obtained.format;
 
-            fprintf(stderr, "Audio is %u x %u\n", output_rate,output_channels);
+            std::fprintf(stderr, "Audio is %u x %u\n", output_rate,output_channels);
         }
 
 /*

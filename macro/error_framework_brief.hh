@@ -1,6 +1,8 @@
 //$TOKEN ERR
 #include "macro/error_core.hh"
 #include "macro/event.hh"
+#include "macro/erl.hh"
+#include "macro/err.hh"
 
     /* ONE OF THE THREE MANDATORY ERROR FRAMEWORKS: When ERL is not filled with proper information */
     void B_LibDone();
@@ -23,7 +25,7 @@
             || code > NumMessages
             || !ErrorMessages[code-1]) code = 21; // Unprintable error
 
-            fprintf(stderr, "%s (error %d)\n", ErrorMessages[code-1], (int)B_ERR_VALUE);
+            std::fprintf(stderr, "%s (error %d)\n", ErrorMessages[code-1], (int)B_ERR_VALUE);
 
             //B_StmtSYSTEM(code);
             B_LibDone();
@@ -51,16 +53,16 @@
     #define B_ERR_FRAME_SUB_BEGIN() \
             void* EventReturn = nullptr; const B_ErrorPacket_Brief *ErrorPacket = nullptr; \
             if(false) { B_Event_Dispatch: goto *B_GetEvent(EventReturn);   EventReturn = &&B_Event_Dispatch; \
-                        B_Error_Dispatch: goto *B_Error_Init(ErrorPacket); EventReturn = &&B_Error_Dispatch; \
-                        B_Gosub_Dispatch: goto *EventReturn; EventReturn = &&B_Gosub_Dispatch;  }
+                        B_Error_Dispatch: goto *B_ERROR_Init(*ErrorPacket); EventReturn = &&B_Error_Dispatch; \
+                        B_Return_Dispatch: goto *EventReturn; EventReturn = &&B_Return_Dispatch;  }
 
     #define B_ERR_FRAME_SUB_END()   /*nothing to do */
 
     #define B_ERR_FRAME_MAIN_BEGIN() \
             void* EventReturn = nullptr; const B_ErrorPacket_Brief *ErrorPacket = nullptr; \
             if(false) { B_Event_Dispatch: goto *B_GetEvent(EventReturn);   EventReturn = &&B_Event_Dispatch; \
-                        B_Error_Dispatch: goto *B_Error_Init(ErrorPacket); EventReturn = &&B_Error_Dispatch; \
-                        B_Gosub_Dispatch: goto *EventReturn; EventReturn = &&B_Gosub_Dispatch;  }
+                        B_Error_Dispatch: goto *B_ERROR_Init(*ErrorPacket); EventReturn = &&B_Error_Dispatch; \
+                        B_Return_Dispatch: goto *EventReturn; EventReturn = &&B_Return_Dispatch;  }
 
     #define B_ERR_FRAME_MAIN_END()   /*nothing to do */
 

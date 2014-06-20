@@ -1,7 +1,5 @@
 #include <cstdio>
 #include <execinfo.h> /* GNU libc backtrace support */
-#include "macro/erl.hh"
-#include "macro/err.hh"
 
     /* This table of error messages comes almost directly
      * from QuickBASIC. Most of the messages are obsolete,
@@ -38,22 +36,22 @@
         "Device fault", //25,
         "FOR without NEXT", //26,
         "Out of paper", //27,
-        0,
+        nullptr,
         "WHILE without WEND", //29,
         "WEND without WHILE", //30,
-        0,
-        0,
+        nullptr,
+        nullptr,
         "Duplicate label", //33,
-        0,
+        nullptr,
         "Subprogram not defined", //35,
         "Subprogram already in use", //36 (!),
         "Argument-count mismatch", //37,
         "Array not defined", //38,
         "CASE ELSE expected", //39,
         "Variable required", //40,
-        0,0,0,0,
-        0,0,0,0,
-        0,
+        nullptr,nullptr,nullptr,nullptr,
+        nullptr,nullptr,nullptr,nullptr,
+        nullptr,
         "FIELD overflow", //50,
         "Internal error", //51,
         "Bad file name or number", //52,
@@ -64,12 +62,12 @@
         "Device I/O error", //57,
         "File already exists", //58,
         "Bad record length", //59,
-        0,
+        nullptr,
         "Disk full", //61,
         "Input past end of file", //62,
         "Bad record number", //63,
         "Bad file name", //64,
-        0,
+        nullptr,
         "Direct statement in file", //66,
         "Too many files", //67,
         "Device unavailable", //68,
@@ -88,6 +86,7 @@
         "STOP" // 80 (QBC)
     };
 
+    void B_Error_Terminate() __attribute__((noreturn));
     void B_Error_Terminate()
     {
         const unsigned max_trace = 64;

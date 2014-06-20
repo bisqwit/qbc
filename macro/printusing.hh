@@ -488,22 +488,22 @@ private:
         }
         FlushLiteral();
       #if 0
-        fprintf(stderr, "%u format items\n",(unsigned)format.size());
+        std::fprintf(stderr, "%u format items\n",(unsigned)format.size());
         for(size_t n=0; n<format.size(); ++n)
         {
             FormatItem& fmt = format[n];
             switch(fmt.type)
             {
                 case FormatItem::Literal:
-                    fprintf(stderr, "[%d]: Literal \"%s\"\r\n",
+                    std::fprintf(stderr, "[%d]: Literal \"%s\"\r\n",
                         (int)n, fmt.literal.c_str());
                     break;
                 case FormatItem::String:
-                    fprintf(stderr, "[%d]: String %d\r\n",
+                    std::fprintf(stderr, "[%d]: String %d\r\n",
                         (int)n, fmt.length);
                     break;
                 case FormatItem::Numeric:
-                    fprintf(stderr, "[%d]: Numeric %d.%d sci=%d %s %s %s %s %d\r\n",
+                    std::fprintf(stderr, "[%d]: Numeric %d.%d sci=%d %s %s %s %s %d\r\n",
                         (int)n,
                         fmt.num_leading_chars,
                         fmt.num_trailing_chars,
@@ -516,7 +516,7 @@ private:
                     );
                     break;
                default:
-                   fprintf(stderr, "[%d]: eh?\r\n", (int)n);
+                   std::fprintf(stderr, "[%d]: eh?\r\n", (int)n);
             }
         }
         fflush(stderr);

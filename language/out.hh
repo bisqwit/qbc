@@ -33,16 +33,16 @@
                 // Permit them.
                 return;
             case 0x3D4: index_3D4=value; return;
-            case 0x3D5: fprintf(stderr, "3D5 write %02X, %02X\n", index_3D4,value);
+            case 0x3D5: std::fprintf(stderr, "3D5 write %02X, %02X\n", index_3D4,value);
                         if(index_3D4 == 0x13)
                         {
-                            fprintf(stderr, "Changing to %dx%d mode\n", value*8, tweak_height); fflush(stderr);
+                            std::fprintf(stderr, "Changing to %dx%d mode\n", value*8, tweak_height); fflush(stderr);
                             B_StmtSCREEN(B_Func_NEWIMAGE( tweak_width=value*8, tweak_height, 13));
                             return;
                         }
                         if(index_3D4 == 0x12)
                         {
-                            fprintf(stderr, "Changing to %dx%d mode\n", tweak_width, ((value+256)+1)/2); fflush(stderr);
+                            std::fprintf(stderr, "Changing to %dx%d mode\n", tweak_width, ((value+256)+1)/2); fflush(stderr);
                             B_StmtSCREEN(B_Func_NEWIMAGE( tweak_width, tweak_height=((value+256)+1)/2, 13));
                             return;
                         }

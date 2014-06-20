@@ -30,5 +30,5 @@
         tm.tm_mon  = month - 1;
         tm.tm_year = year  - 1900;
         auto t = std::mktime(&tm); if(t == (decltype(t))-1) goto Error;
-        if(std::stime(&t) < 0) B_ERROR_Errno();
+        if(stime(&t) < 0) B_ERROR_Errno(); // stime is not in std::
     }
