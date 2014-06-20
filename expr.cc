@@ -132,6 +132,31 @@ static TypeP TypeForLevel(int level)
     return nullptr;
 }
 
+static TypeP FloatPromotion(const expr* e)
+{
+    switch(e->GetType()->Type)
+    {
+        case TypeType::Float:
+        case TypeType::Offset:
+        case TypeType::UnsignedOffset:
+            return TypeFlt;
+
+        case TypeType::Double:
+        case TypeType::Long:
+        case TypeType::UnsignedLong:
+            return TypeDbl;
+
+        case TypeType::Single:
+        case TypeType::Integer:
+        case TypeType::UnsignedInteger:
+        case TypeType::Byte:
+        case TypeType::UnsignedByte:
+        default:
+            return TypeSng;
+    }
+    return TypeSng;
+}
+
 TypeP expr_binary::GetType() const
 {
     // choices:
@@ -147,7 +172,7 @@ TypeP expr_binary::GetType() const
     switch(token)
     {
         case OR: case XOR: case AND:
-        case qbcSHR:
+        case extSHR:
             never_promote  = true;
             always_integer = true;
             break;
@@ -164,7 +189,7 @@ TypeP expr_binary::GetType() const
             break;
 
         case BKSLASH:
-        case qbcSHL:
+        case extSHL:
             always_integer = true;
             break;
 
@@ -193,9 +218,20 @@ TypeP expr_binary::GetType() const
     }
 
     if(a->Type == TypeType::String || b->Type == TypeType::String) return TypeStr;
-    if(a->Type == TypeType::Single && b->Type == TypeType::Single) return TypeSng;
-    if(a->Type == TypeType::UserType || b->Type == TypeType::UserType) return 0;
-    return TypeDbl;
+    if(a->Type == TypeType::UserType || b->Type == TypeType::UserType) return nullptr;
+
+    int max_float = 0;
+    if(a->Type == TypeType::Single || b->Type == TypeType::Single) max_float = 1;
+    if(a->Type == TypeType::UnsignedLong || a->Type == TypeType::Long
+    || b->Type == TypeType::UnsignedLong || b->Type == TypeType::Long) max_float = 2;
+    if(a->Type == TypeType::Double || b->Type == TypeType::Double) max_float = 2;
+    if(a->Type == TypeType::Float || b->Type == TypeType::Float) max_float = 3;
+    if(a->Type == TypeType::UnsignedOffset || a->Type == TypeType::Offset
+    || b->Type == TypeType::UnsignedOffset || b->Type == TypeType::Offset) max_float = 3;
+
+    if(max_float >= 3) return TypeFlt;
+    if(max_float >= 2) return TypeDbl;
+    return TypeSng;
 }
 
 bool expr_binary::IsComparison() const
@@ -285,14 +321,14 @@ expr* expr_binary::optimized() &&
                 if(u1 && u1->GetToken() == MINUS && ep0->GetParam(0)->IsSameAs(*u1->p))
                 {
                     token = ASTERISK;
-                    ep0->ChangeToken( qbcCOSH );
+                    ep0->ChangeToken( extCOSH );
                     p1.reset( new expr_number(2, TypeUbyte) );
                     return std::move(*this).optimized();
                 }
                 if(u0 && u0->GetToken() == MINUS && ep1->GetParam(0)->IsSameAs(*u0->p))
                 {
                     token = ASTERISK;
-                    ep1->ChangeToken( qbcCOSH );
+                    ep1->ChangeToken( extCOSH );
                     p0.reset( new expr_number(2, TypeUbyte) );
                     return std::move(*this).optimized();
                 }
@@ -312,7 +348,7 @@ expr* expr_binary::optimized() &&
                 if(u && u->GetToken() == MINUS && ep0->GetParam(0)->IsSameAs(*u->p))
                 {
                     token = ASTERISK;
-                    ep0->ChangeToken( qbcSINH );
+                    ep0->ChangeToken( extSINH );
                     p1.reset( new expr_number(2, TypeUbyte) );
                     return std::move(*this).optimized();
                 }
@@ -345,7 +381,9 @@ expr* expr_binary::optimized() &&
                         exprp subexpr_p0 = std::move(bp0p0->GetParam(0));
                         exprp subexpr ( new expr_binary(ASTERISK, std::move(subexpr_p0), exprp(new expr_number(0.5, bp0p0->GetType()))) );
                         OptimizeExprp(subexpr);
-                        exprp result ( new expr_builtin_numeric(LexLocation(), qbcTANH, std::move(subexpr), "N") );
+                        auto e = new expr_builtin_numeric(LexLocation(), extTANH, std::move(subexpr), "N");
+                        e->set_namepattern("std::tanh($1)");
+                        exprp result (e);
                         OptimizeExprp(result);
                         return result.release();
             }   }   }
@@ -355,14 +393,14 @@ expr* expr_binary::optimized() &&
         {
             // Change a * (1 SHL b)  into a SHL b
             expr_binary* b1 = dynamic_cast<expr_binary*> (&*p1);
-            if(b1 && b1->token == qbcSHL)
+            if(b1 && b1->token == extSHL)
             {
                 expr_number *bn0 = dynamic_cast<expr_number*> (&*b1->p0);
                 if(bn0 && bn0->is_int() && bn0->get_i() == 1)
                 {
                     // Move their p1 here
                     exprp tmp = std::move(b1->p1); p1 = std::move(tmp);
-                    token = qbcSHL;
+                    token = extSHL;
                     // reoptimize
                     return std::move(*this).optimized();
             }   }
@@ -385,14 +423,14 @@ expr* expr_binary::optimized() &&
             // Change  a / (1 SHL b)  into a SHR b
 
             expr_binary* b1 = dynamic_cast<expr_binary*> (&*p1);
-            if(b1 && b1->token == qbcSHL)
+            if(b1 && b1->token == extSHL)
             {
                 expr_number *bn0 = dynamic_cast<expr_number*> (&*b1->p0);
                 if(bn0 && bn0->is_int() && bn0->get_i() == 1)
                 {
                     // Move their p1 here
                     exprp tmp = std::move(b1->p1); p1 = std::move(tmp);
-                    token = qbcSHR;
+                    token = extSHR;
                     // reoptimize
                     return std::move(*this).optimized();
                 }
@@ -404,12 +442,24 @@ expr* expr_binary::optimized() &&
 
         case CIRCUMFLEX:
         {
-            if(n0 && n0->is_int() && n0->get_i() == 2 && p1->GetType()->is_integer())
+            if(n0 && n0->is_int() && n0->get_i() == 2)
             {
-                // Change 2^x into 1 << x
-                p0.reset(new expr_number(1));
-                token = qbcSHL;
-                return std::move(*this).expr::optimized();
+                if(p1->GetType()->is_integer())
+                {
+                    // Change 2^x into 1 << x
+                    p0.reset(new expr_number(1));
+                    token = extSHL;
+                    return std::move(*this).expr::optimized();
+                }
+                else
+                {
+                    // Change 2^x into EXP2(x)
+                    auto e = new expr_builtin_numeric(LexLocation(), extEXP2, std::move(p1), "N");
+                    e->set_namepattern("std::exp2($1)");
+                    exprp n(e);
+                    OptimizeExprp(n);
+                    return n.release();
+                }
             }
             if(n0&&n1) return (new expr_number(std::pow(n0->get_f(), n1->get_f()), GetType())); break;
         } break;
@@ -430,8 +480,8 @@ expr* expr_binary::optimized() &&
         case XOR: if(n0&&n1) return (new expr_number(n0->get_i() ^ n1->get_i(), GetType())); break;
         case OR:  if(n0&&n1) return (new expr_number(n0->get_i() | n1->get_i(), GetType())); break;
         case AND: if(n0&&n1) return (new expr_number(n0->get_i() & n1->get_i(), GetType())); break;
-        case qbcSHL: if(n0&&n1) return (new expr_number(n0->get_i() << n1->get_i(), GetType())); break;
-        case qbcSHR: if(n0&&n1) return (new expr_number(n0->get_i() >> n1->get_i(), GetType())); break;
+        case extSHL: if(n0&&n1) return (new expr_number(n0->get_i() << n1->get_i(), GetType())); break;
+        case extSHR: if(n0&&n1) return (new expr_number(n0->get_i() >> n1->get_i(), GetType())); break;
 
         #undef numberop
 
@@ -449,9 +499,9 @@ expr* expr_builtin_numeric::optimized() &&
 
     switch(token)
     {
-        case ABS: if(n0) return (new expr_number(std::fabs(n0->get_f()))); break;
-        case EXP: if(n0) return (new expr_number(std::exp(n0->get_f()))); break;
-        case LOG: if(n0) return (new expr_number(std::log(n0->get_f())));
+        case ABS: if(n0) return (new expr_number(std::fabs(n0->get_f()), FloatPromotion(n0))); break;
+        case EXP: if(n0) return (new expr_number(std::exp(n0->get_f()), FloatPromotion(n0))); break;
+        case LOG: if(n0) return (new expr_number(std::log(n0->get_f()), FloatPromotion(n0)));
         {
             // If argument is "sqrt(x^2 + 1)) + x", we can convert this into asinh(x)
             // If argument is "sqrt(x^2 - 1)) + x", we can convert this into acosh(x)
@@ -481,7 +531,7 @@ expr* expr_builtin_numeric::optimized() &&
                                             if((p0b->GetToken() == PLUS && p0bp1->get_f() == 1)
                                             || (p0b->GetToken() ==MINUS && p0bp1->get_f() == -1))
                                             {
-                                                token = qbcASINH;
+                                                token = extASINH;
                                                 params[0] = std::move(b->get_p1());
                                                 return std::move(*this).optimized();
                                             }
@@ -489,7 +539,7 @@ expr* expr_builtin_numeric::optimized() &&
                                             if((p0b->GetToken() == PLUS && p0bp1->get_f() == -1)
                                             || (p0b->GetToken() ==MINUS && p0bp1->get_f() == 1))
                                             {
-                                                token = qbcACOSH;
+                                                token = extACOSH;
                                                 params[0] = std::move(b->get_p1());
                                                 return std::move(*this).optimized();
                 }   }       }   }       }   }
@@ -508,7 +558,9 @@ expr* expr_builtin_numeric::optimized() &&
                             if( (bp0->get_p0()->IsSameAs(*bp1->get_p1()) && bp0->get_p1()->IsSameAs(*bp1->get_p0()))
                             ||  (bp0->get_p1()->IsSameAs(*bp1->get_p1()) && bp0->get_p0()->IsSameAs(*bp1->get_p0())))
                             {
-                                exprp atanh(new expr_builtin_numeric(std::move(lexloc), qbcATANH, std::move(bp1->get_p1()), "N"));
+                                auto e = new expr_builtin_numeric(std::move(lexloc), extATANH, std::move(bp1->get_p1()), "N");
+                                e->set_namepattern("std::atanh($1)");
+                                exprp atanh(e);
                                 OptimizeExprp(atanh);
 
                                 exprp result( new expr_binary(ASTERISK, std::move(atanh), exprp(new expr_number(2, TypeUbyte)) ) );
@@ -518,14 +570,14 @@ expr* expr_builtin_numeric::optimized() &&
                 }   }   }   }
             }
         } break;
-        case SQR: if(n0) return (new expr_number(std::sqrt(n0->get_f()))); break;
+        case SQR: if(n0) return (new expr_number(std::sqrt(n0->get_f()), FloatPromotion(n0))); break;
 
-        case qbcASIN: if(n0) return (new expr_number(std::asin(n0->get_f()))); break;
-        case qbcACOS: if(n0) return (new expr_number(std::acos(n0->get_f()))); break;
-        case SIN: if(n0) return (new expr_number(std::sin(n0->get_f()))); break;
-        case COS: if(n0) return (new expr_number(std::cos(n0->get_f()))); break;
-        case TAN: if(n0) return (new expr_number(std::tan(n0->get_f()))); break;
-        case ATN: if(n0) return (new expr_number(std::atan(n0->get_f())));
+        case extASIN: if(n0) return (new expr_number(std::asin(n0->get_f()), FloatPromotion(n0))); break;
+        case extACOS: if(n0) return (new expr_number(std::acos(n0->get_f()), FloatPromotion(n0))); break;
+        case SIN: if(n0) return (new expr_number(std::sin(n0->get_f()), FloatPromotion(n0))); break;
+        case COS: if(n0) return (new expr_number(std::cos(n0->get_f()), FloatPromotion(n0))); break;
+        case TAN: if(n0) return (new expr_number(std::tan(n0->get_f()), FloatPromotion(n0))); break;
+        case ATN: if(n0) return (new expr_number(std::atan(n0->get_f()), FloatPromotion(n0)));
         {
             // If argument is "x / sqrt(1 - x^2))", we can convert this into asin(x)
             if(auto b = dynamic_cast<expr_binary*>(&*params[0]))
@@ -550,24 +602,24 @@ expr* expr_builtin_numeric::optimized() &&
                                     if(auto exp = dynamic_cast<expr_number*>(&*p1bp1->get_p1()))
                                         if(exp->get_f() == 2)
                                         {
-                                            token = qbcASIN;
+                                            token = extASIN;
                                             params[0] = std::move(b->get_p0());
                                             return std::move(*this).optimized();
                                         }
                 }   }       }   }
         } break;
-        case qbcSINH: if(n0) return (new expr_number(std::sinh(n0->get_f()))); break;
-        case qbcCOSH: if(n0) return (new expr_number(std::cosh(n0->get_f()))); break;
-        case qbcTANH: if(n0) return (new expr_number(std::tanh(n0->get_f()))); break;
-        case qbcASINH: if(n0) return (new expr_number(std::asinh(n0->get_f()))); break;
-        case qbcACOSH: if(n0) return (new expr_number(std::acosh(n0->get_f()))); break;
-        case qbcATANH: if(n0) return (new expr_number(std::atanh(n0->get_f()))); break;
+        case extSINH: if(n0) return (new expr_number(std::sinh(n0->get_f()), FloatPromotion(n0))); break;
+        case extCOSH: if(n0) return (new expr_number(std::cosh(n0->get_f()), FloatPromotion(n0))); break;
+        case extTANH: if(n0) return (new expr_number(std::tanh(n0->get_f()), FloatPromotion(n0))); break;
+        case extASINH: if(n0) return (new expr_number(std::asinh(n0->get_f()), FloatPromotion(n0))); break;
+        case extACOSH: if(n0) return (new expr_number(std::acosh(n0->get_f()), FloatPromotion(n0))); break;
+        case extATANH: if(n0) return (new expr_number(std::atanh(n0->get_f()), FloatPromotion(n0))); break;
 
         // INT: Rounds down, no type conversion
-        case INT: if(n0) return (new expr_number(std::floor(n0->get_f()))); break;
+        case INT: if(n0) return (new expr_number(std::floor(n0->get_f()), FloatPromotion(n0))); break;
 
         // FIX: Rounds towards zero, no type conversion
-        case FIX: if(n0) return (new expr_number(std::trunc(n0->get_f()))); break;
+        case FIX: if(n0) return (new expr_number(std::trunc(n0->get_f()), FloatPromotion(n0))); break;
 
         // CINT: Round towards nearest, result is TypeInt
         case CINT: if(n0) return (new expr_number((short)std::round(n0->get_f()), TypeInt)); break;
@@ -610,10 +662,10 @@ expr* expr_builtin_numeric::optimized() &&
          *   acos(x) = pi/2 - asin(x)
          */
 
-        case qbcATAN2:
+        case extATAN2:
         {
             expr_number* n1 = dynamic_cast<expr_number*> (&*params[1]);
-            if(n0&&n1) return new expr_number(std::atan2(n0->get_i(), n1->get_i()));
+            if(n0&&n1) return new expr_number(std::atan2(n0->get_f(), n1->get_f()));
         } break;
 
         /*case VAL:
@@ -983,7 +1035,7 @@ bool expr_builtin_function::MayErr() const
 
     switch(token)
     {
-        // TODO: qbcASIN and other functions might theoretically error,
+        // TODO: extASIN and other functions might theoretically error,
         //       but it is currently unimplemented.
 
         case CHR_S:
@@ -1003,7 +1055,8 @@ bool expr_builtin_function::MayErr() const
                     return true;
             return false;
         case ASC:
-            // ASC can error if the string is empty
+        case CVI: case CVD: case CVS: case CVL:
+            // ASC can error if the string is empty; similarly for CV*
             return true;
         case INPUT_S:
         case LPOS:
@@ -1016,9 +1069,24 @@ bool expr_builtin_function::MayErr() const
             return true;
         case POINT:
         case PMAP:
-        case qb64NEWIMAGE:
-        case qb64SNDOPEN:
+        case extNEWIMAGE:
+        case extSNDOPEN:
             // Graphics can error
+            return true;
+
+        // File statements that can error:
+        case CLOSE: case PUT: case GET: case FIELD:
+        case CHDIR: case RMDIR: case MKDIR:
+            return true;
+
+        // Graphics can always error
+        case PSET: case PRESET: case LINE: case CIRCLE: case PAINT:
+        case DRAW: case WINDOW: case VIEW:
+            return true;
+
+        // Other:
+        case READ: case SOUND: case PLAY:
+        case ERROR:
             return true;
 
         default: break;

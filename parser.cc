@@ -1,4 +1,11 @@
-#define PARSER_CLIKE_MAX_CASES 4
+#ifdef __GNUC__
+ //#define USE_COMPUTED_GOTO 1
+ #define USE_COMPUTED_GOTO 0
+ /* clang++: 34 seconds without computed goto, 49 seconds with it */
+ /* g++:     36 seconds without computed goto, 40 seconds with it */
+#else
+ #define USE_COMPUTED_GOTO 0
+#endif
 
 #include "blocksetting"
 
@@ -19,6 +26,9 @@
 #include "parser_lexiterator.hh"
 
 #include "util.hh"
+#include "data/libpieces.hh"
+
+#include <assert.h>
 
 typedef Lex<QBtoken>::iterator iterator_t;
 typedef scanner<iterator_t> scanner_t;
@@ -34,6 +44,18 @@ namespace
     bool in_shortif = false;
     bool in_block_inside_shortif = false;
     bool first_statement_on_line = true;
+
+    bool in_doloop  = false; // For EXITDO
+    bool in_fornext = false; // For EXITFOR
+    std::string current_exitdo_label;
+    std::string current_exitfor_label;
+    std::string current_exitsub_label;
+    std::size_t ExitLabelCounter = 0;
+
+    std::string CreateExitLabel()
+    {
+        return "L_Exit" + std::to_string(ExitLabelCounter++);
+    }
 
     struct CoordType
     {
@@ -348,302 +370,9 @@ class QB_parser: public parser<QB_parser>
     #define tk(x) ch_p(QBtoken(x))
     #define tq(x) ch_p(QBtoken(x)).expected()
 
-    #define LambdaParseBody(x)  ((x).parse(scan))
-
-    #define TypeCheckAny(e)    {}
-    #define TypeCheckNum(e)    if(e->is_num().is_false()) throw InvalidateAction("Type mismatch");
-    #define TypeCheckString(e) if(e->is_string().is_false()) throw InvalidateAction("Type mismatch");
-
     #define LambdaExpectToken(tkn, ifnot)    do { if(!tq(tkn).parse(scan)) { ifnot; }; } while(0)
     #define LambdaExpectSubRule(rule, ifnot) do { if(!(rule).expected().parse(scan)) { ifnot; }; } while(0)
 
-private:
-    template<typename RetType>
-    bool ParseLibItem(scanner_t& scan, QBtoken tok,
-        const char* defs, std::unique_ptr<RetType>& result,
-        std::string& matched_pattern)
-    {
-        // lowercase means optional
-        // S       string
-        // N       numeric
-        // X       string or numeric
-        // L       anylabeltarget
-        // R       anylabeltarget where zero constitutes as no parameter
-        // P       step coordinate                                              param: flag,x,y
-        // C       coordinate (no step)                                         param: x,y
-        // V       var_target
-        // VS      var_target that must be a string
-        // VN      var_target that must be numeric
-        // A       array with optional indexes
-        // F       file number
-        // ZG      GOSUB                                     (ON PLAY/KEY/TIMER)
-        // ZH      LIST/OFF/ON                               (KEY)              param: 0/-1/1
-        // ZK      STOP/OFF/ON                               (PLAY,TIMER)       param: 0/-1/1
-        // ZL      B/BF                                      (LINE)             param: 1/2 [0]
-        // ZO      GOTO                                      (ON ERROR)
-        // ZA      AS                                        (FIELD)
-        // ZP      XOR/PSET/PRESET/AND/OR, XOR being default (PSET/PRESET)      param: 0/1/2/3/4 [0]
-        // ZS      SCREEN                                    (VIEW)
-        // ZT      TO                                        (VIEW PRINT)
-
-        // ,-=()   literals
-        // %       any >=1 number of following separated by comma
-        // ?%      any >=0 number of following separated by comma
-        //
-        // |       another alternative for entire syntax
-        // ?       if next token is not matched, parsing skips successfully
-        //         to the next closing parenthesis or end of pattern
-        //
-        //
-        // spaces are ignored
-        std::vector<exprp> params;
-        std::vector<bool> lvaluemap;
-        iterator_t it = scan.pos();
-
-        LexLocation lexloc = scan.GetLoc();
-
-        #define MATCH()   matched_pattern += std::toupper(MatchType)
-        #define NOMATCH() matched_pattern += std::tolower(MatchType)
-        /*
-          Matched pattern keywords:
-            S = simple (string)
-            N = simple (num)
-            X = S or N
-            L = label
-            P = stepcoordinate (three nums)
-            C = coordinate (two nums)
-            V = lvalue
-        */
-
-        const char* loopbegin = 0;
-        bool        loop_opt = false;
-        matched_pattern.clear();
-      reloop:
-        while(*defs)
-        {
-            bool optional = loop_opt;
-            char MatchType = 0;
-        reswitch:
-
-            // FIXME: In case of optional parameters (such as with CLOSE),
-            // figure out a way to suppress "Expected:" errors
-
-            iterator_t curit = scan.pos();
-            if(*defs == '|') break;
-            //fprintf(stderr, "'%c' (%s) (%s)? - optionality=%d\n", *defs, defs, GetTokenName(tok).c_str(), optional);
-            switch(*defs)
-            {
-                case ' ': ++defs; goto reswitch;
-                case '?':
-                    optional = true; ++defs; goto reswitch;
-                case 'S': case 's':
-                    MatchType='S';
-                    if(!ParseExpr(scan) || ctx.exp_result->is_string().is_false())
-                    { if(*defs=='S')goto Failed;
-                    IgnoreFail: scan.revert(curit); NOMATCH();
-                      params.push_back(nullptr); break; }
-                    MATCH(); params.emplace_back(std::move(ctx.exp_result)); break;
-                case 'N': case 'n':
-                    MatchType='N';
-                    if(!ParseExpr(scan) || ctx.exp_result->is_num().is_false())
-                    { if(*defs=='N')goto Failed; goto IgnoreFail; }
-                    MATCH(); params.emplace_back(std::move(ctx.exp_result)); break;
-                case 'X': case 'x':
-                    MatchType='X';
-                    if(!ParseExpr(scan))
-                    { if(*defs=='X')goto Failed; goto IgnoreFail; }
-                    MATCH(); params.emplace_back(std::move(ctx.exp_result)); break;
-                case 'L': case 'l':
-                    MatchType='L';
-                    if(!anylabeltarget.parse(scan))
-                    { if(*defs=='L')goto Failed; goto IgnoreFail; }
-                    MATCH(); params.emplace_back(std::move(ctx.exp_result)); break;
-                case 'R': case 'r':
-                    MatchType='L';
-                  { if(!anylabeltarget.parse(scan))
-                    { if(*defs=='R')goto Failed; goto IgnoreFail; }
-                    expr_label* labelp = dynamic_cast<expr_label*>(&*ctx.exp_result);
-                    if(labelp && labelp->get_label().empty()) ctx.exp_result = nullptr;
-                    if(ctx.exp_result) { MATCH(); } else { NOMATCH(); }
-                    params.emplace_back(std::move(ctx.exp_result)); break; }
-                case 'P': case 'p':
-                    MatchType='P';
-                  { if(!step_coordinate.parse(scan))
-                    { if(*defs=='P')goto Failed; goto IgnoreFail; }
-                    MATCH();
-                    params.emplace_back(new expr_number(coord_res.step));
-                    params.emplace_back(std::move(coord_res.x));
-                    params.emplace_back(std::move(coord_res.y));
-                    break; }
-                case 'C': case 'c':
-                    MatchType='C';
-                  { if(!plain_coordinate.parse(scan))
-                    { if(*defs=='C')goto Failed; goto IgnoreFail; }
-                    MATCH();
-                    params.emplace_back(std::move(coord_res.x));
-                    params.emplace_back(std::move(coord_res.y));
-                    break; }
-                case 'V': case 'v':
-                    MatchType='V';
-                    if(!var_target.parse(scan))
-                    { if(*defs=='V')goto Failed; goto IgnoreFail; }
-                    MATCH();
-                    params.emplace_back(std::move(ctx.exp_result));
-                    lvaluemap.resize(params.size());
-                    lvaluemap[params.size()-1] = true;
-                    if(defs[1]=='S') { ++defs; TypeCheckString(ctx.exp_result); }
-                    if(defs[1]=='N') { ++defs; TypeCheckNum(ctx.exp_result);    }
-                    break;
-                case 'F': case 'f':
-                    MatchType='N';
-                    if(!autofilenum.parse(scan))
-                    { if(*defs=='F')goto Failed; goto IgnoreFail; }
-                    MATCH();
-                    params.emplace_back(std::move(ctx.exp_result)); break;
-                case 'A': case 'a':
-                {
-                    /* TODO */
-                    /* array name, possibly with starting offset */
-                    MatchType='A';
-                    if(!ParseExpr(scan))
-                    { if(*defs=='A')goto Failed; goto IgnoreFail; }
-                    MATCH(); params.emplace_back(std::move(ctx.exp_result)); break;
-                    break;
-                }
-                case ',': case '-':
-                case '=': case '(':
-                case ')':
-                    if(!tk(*defs).parse(scan)) goto Failed;
-                    break;
-                case '%':
-                    loopbegin = ++defs;
-                    loop_opt = optional;
-                    goto reswitch;
-                case 'Z': case 'z':
-                {
-                    switch(defs[1])
-                    {
-                        case 'P': case 'p': // XOR/PSET/PRESET/AND/OR
-                            MatchType='N';
-                            MATCH();
-                            if(tk(XOR).parse(scan)) params.emplace_back(new expr_number(0));
-                            else if(tk(PSET).parse(scan)) params.emplace_back(new expr_number(1));
-                            else if(tk(PRESET).parse(scan)) params.emplace_back(new expr_number(2));
-                            else if(tk(AND).parse(scan)) params.emplace_back(new expr_number(3));
-                            else if(tk(OR).parse(scan)) params.emplace_back(new expr_number(4));
-                            else params.emplace_back(new expr_number(0));
-                            ++defs; break;
-                        case 'T': case 't': // TO
-                            if(!tk(TO).parse(scan))
-                                { Zfail: if(*defs=='Z') goto Failed; ++defs; goto IgnoreFail; }
-                            ++defs; break;
-                        case 'L': case 'l': // B/BF
-                            MatchType='N';
-                          { if(!tk(IDENTIFIER).parse(scan))
-                                goto Zfail;
-                            const std::string id = UCase(scan.GetInfo().str);
-                            if(id == "B") { MATCH(); params.emplace_back(new expr_number(1)); }
-                            else if(id == "BF") { MATCH(); params.emplace_back(new expr_number(2)); }
-                            else goto Zfail;
-                            ++defs; break; }
-                        case 'S': case 's': // SCREEN
-                            MatchType='N';
-                            if(tk(SCREEN).parse(scan)) params.emplace_back(new expr_number(1));
-                            else params.emplace_back(new expr_number(0));
-                            MATCH();
-                            ++defs; break;
-                        case 'K': case 'k': // STOP/OFF/ON
-                            MatchType='N';
-                            if(tk(STOP).parse(scan)) params.emplace_back(new expr_number(0));
-                            else if(tk(OFF).parse(scan)) params.emplace_back(new expr_number(-1));
-                            else if(tk(ON).parse(scan)) params.emplace_back(new expr_number(1));
-                            else goto Zfail;
-                            MATCH();
-                            ++defs; break;
-                        case 'H': case 'h': // LIST/OFF/ON
-                            MatchType='N';
-                            if(tk(LIST).parse(scan)) params.emplace_back(new expr_number(0));
-                            else if(tk(OFF).parse(scan)) params.emplace_back(new expr_number(-1));
-                            else if(tk(ON).parse(scan)) params.emplace_back(new expr_number(1));
-                            else goto Zfail;
-                            MATCH();
-                            ++defs; break;
-                        case 'G': case 'g': // GOSUB
-                            if(!tk(GOSUB).parse(scan))
-                                goto Zfail;
-                            ++defs; break;
-                        case 'O': case 'o': // GOTO
-                            if(!tk(GOTO).parse(scan))
-                                goto Zfail;
-                            ++defs; break;
-                        case 'A': case 'a': // AS
-                            if(!tk(AS).parse(scan))
-                                goto Zfail;
-                            ++defs; break;
-                    }
-                }
-            }
-            //fprintf(stderr, "- ok\n");
-            if(false)
-            {
-            Failed:
-                //fprintf(stderr, "- fail\n");
-                if(optional)
-                {
-                    while(*defs && *defs != '|' && *defs != ')') ++defs;
-                    if(*defs == ')') { continue; }
-                    if(!*defs) break;
-                }
-                while(*defs && *defs!='|') ++defs;
-                if(*defs=='|')
-                {
-                    ++defs;
-                    scan.revert(it);
-                    params.clear();
-                    lvaluemap.clear();
-                    matched_pattern.clear();
-                    continue;
-                }
-                return false;
-            }
-            ++defs;
-        }
-        if(loopbegin && tk(COMMA).parse(scan))
-        {
-            defs = loopbegin;
-            goto reloop;
-        }
-
-        result.reset( new RetType(lexloc, tok) );
-        result->set_params( std::move(params) );
-        result->set_lvalue_map(lvaluemap);
-
-        return true;
-    }
-
-    template<typename StmtType>
-    bool ParseLibCommand(scanner_t& scan, QBtoken tok,
-                         const char* defs)
-    {
-        std::unique_ptr<StmtType> result;
-        std::string matched_pattern;
-        if(!ParseLibItem(scan, tok, defs, result, matched_pattern)) return false;
-        result->set_pattern(matched_pattern);
-        SetStmt( std::move(result) );
-        return true;
-    }
-
-    template<typename ExprType>
-    bool ParseLibFunction(scanner_t& scan, QBtoken tok,
-                          const char* defs)
-    {
-        std::unique_ptr<ExprType> result;
-        std::string matched_pattern;
-        if(!ParseLibItem(scan, tok, defs, result, matched_pattern)) return false;
-        result->set_pattern(matched_pattern);
-        SetExpr( std::move(result) );
-        return true;
-    }
 
 public:
     enum class delimiter_requirement { optional, any, CRLF };
@@ -796,21 +525,21 @@ public:
                 case SINGLE:  SetType(std::make_shared<TypeInfo>(*TypeSng)); return true;
                 case DOUBLE:  SetType(std::make_shared<TypeInfo>(*TypeDbl)); return true;
                 case LONG:    GotBit32: SetType(std::make_shared<TypeInfo>(*TypeLng)); return true;
-                case qb64FLOAT: SetType(std::make_shared<TypeInfo>(*TypeFlt)); return true;
-                case qb64BYTE:            GotBit8: SetType(std::make_shared<TypeInfo>(*TypeByte)); return true;
-                case qb64OFFSET:          GotBit64: SetType(std::make_shared<TypeInfo>(*TypeOffs)); return true;
-                case qb64UNSIGNEDBYTE:    GotUbit8: SetType(std::make_shared<TypeInfo>(*TypeUbyte)); return true;
-                case qb64UNSIGNEDINTEGER: GotUbit16: SetType(std::make_shared<TypeInfo>(*TypeUint));  return true;
-                case qb64UNSIGNEDLONG:    GotUbit32: SetType(std::make_shared<TypeInfo>(*TypeUlong)); return true;
-                case qb64UNSIGNEDOFFSET:  GotUbit64: SetType(std::make_shared<TypeInfo>(*TypeUoffs)); return true;
+                case extFLOAT: SetType(std::make_shared<TypeInfo>(*TypeFlt)); return true;
+                case extBYTE:            GotBit8: SetType(std::make_shared<TypeInfo>(*TypeByte)); return true;
+                case extOFFSET:          GotBit64: SetType(std::make_shared<TypeInfo>(*TypeOffs)); return true;
+                case extUNSIGNEDBYTE:    GotUbit8: SetType(std::make_shared<TypeInfo>(*TypeUbyte)); return true;
+                case extUNSIGNEDINTEGER: GotUbit16: SetType(std::make_shared<TypeInfo>(*TypeUint));  return true;
+                case extUNSIGNEDLONG:    GotUbit32: SetType(std::make_shared<TypeInfo>(*TypeUlong)); return true;
+                case extUNSIGNEDOFFSET:  GotUbit64: SetType(std::make_shared<TypeInfo>(*TypeUoffs)); return true;
                 case STRING:
-                case qb64BIT:
-                case qb64UNSIGNEDBIT:
+                case extBIT:
+                case extUNSIGNEDBIT:
                 {
                     TypeP t;
                     if(tok == STRING)          t = std::make_shared<TypeInfo>(TypeType::String);
-                    if(tok == qb64BIT)         t = std::make_shared<TypeInfo>(TypeType::Bit);
-                    if(tok == qb64UNSIGNEDBIT) t = std::make_shared<TypeInfo>(TypeType::UnsignedBit);
+                    if(tok == extBIT)         t = std::make_shared<TypeInfo>(TypeType::Bit);
+                    if(tok == extUNSIGNEDBIT) t = std::make_shared<TypeInfo>(TypeType::UnsignedBit);
                     if((tk(ASTERISK).parse(scan)))
                     {
                         // TODO: Accept constant-expression here
@@ -821,14 +550,14 @@ public:
                             yyerror("STRING/_BIT length must be 1..65535\n", scan.GetLoc());
                         t->fixlength = len;
 
-                        if(tok == qb64BIT && len == 8) goto GotBit8;
-                        if(tok == qb64BIT && len ==16) goto GotBit16;
-                        if(tok == qb64BIT && len ==32) goto GotBit32;
-                        if(tok == qb64BIT && len ==64) goto GotBit64;
-                        if(tok == qb64UNSIGNEDBIT && len == 8) goto GotUbit8;
-                        if(tok == qb64UNSIGNEDBIT && len ==16) goto GotUbit16;
-                        if(tok == qb64UNSIGNEDBIT && len ==32) goto GotUbit32;
-                        if(tok == qb64UNSIGNEDBIT && len ==64) goto GotUbit64;
+                        if(tok == extBIT && len == 8) goto GotBit8;
+                        if(tok == extBIT && len ==16) goto GotBit16;
+                        if(tok == extBIT && len ==32) goto GotBit32;
+                        if(tok == extBIT && len ==64) goto GotBit64;
+                        if(tok == extUNSIGNEDBIT && len == 8) goto GotUbit8;
+                        if(tok == extUNSIGNEDBIT && len ==16) goto GotUbit16;
+                        if(tok == extUNSIGNEDBIT && len ==32) goto GotUbit32;
+                        if(tok == extUNSIGNEDBIT && len ==64) goto GotUbit64;
                       }
                     asterisk_expr_missing:;
                     }
@@ -959,7 +688,10 @@ public:
     rule_t onestatement = LambdaTokParser([this] (QBtoken tok, scanner_t& scan) -> bool
         {
             LexLocation lexloc = scan.GetLoc();
-            const char* pattern = nullptr; // Used by libstatements
+
+#define PARSE_PHASE 1
+#include "data/stmt_parser.hh"
+#undef PARSE_PHASE
 
             switch(tok)
             {
@@ -1047,19 +779,37 @@ public:
                     return true;
                 }
 
-                /* LIBSTATEMENTS */
-                got_stmt_libstmt:
-                    return (ParseLibCommand<stmt_lib_stmt>)(scan, tok, pattern);
-                got_stmt_labelref:
-                    return (ParseLibCommand<stmt_labelref>)(scan, tok, pattern);
+                /* CONTROL COMMANDS */
+                case EXITDO:
+                    if(!in_doloop) yyerror("EXIT DO without DO", lexloc);
+                    if(current_exitdo_label.empty()) current_exitdo_label = CreateExitLabel();
+                    SetStmt( stmtp(new stmt_goto(lexloc, exprp(new expr_label(current_exitdo_label)))) );
+                    return true;
+                case EXITFOR:
+                    if(!in_fornext) yyerror("EXIT FOR without FOR", lexloc);
+                    if(current_exitfor_label.empty()) current_exitfor_label = CreateExitLabel();
+                    SetStmt( stmtp(new stmt_goto(lexloc, exprp(new expr_label(current_exitfor_label)))) );
+                    return true;
 
-                #define tokcase(s,p,code) case s: { pattern=p; goto got_stmt_libstmt; }
-#include "libdata-stmt-stmt.inc"
-                #undef tokcase
+                case EXITDEF:
+                case EXITSUB:
+                case EXITFUNCTION:
+                    /* TODO: If token is EXITFUNCTION and current context is SUB,
+                     * warn about incompatibility with QuickBASIC's BC */
+                    if(!in_sub)
+                        yyerror("%s is illegal outside of %s"_f % GetTokenName(tok).substr(5), lexloc);
+                    if(current_exitsub_label.empty()) current_exitsub_label = CreateExitLabel();
+                    SetStmt( stmtp(new stmt_goto(lexloc, exprp(new expr_label(current_exitsub_label)))) );
+                    return true;
 
-                #define tokcase(s,p,code) case s: { pattern=p; goto got_stmt_labelref; }
-#include "libdata-stmt-label.inc"
-                #undef tokcase
+                case GOTO:
+                    LambdaExpectSubRule(anylabeltarget, return true);
+                    SetStmt( stmtp(new stmt_goto(lexloc, std::move(ctx.exp_result))) );
+                    return true;
+
+#define PARSE_PHASE 2
+#include "data/stmt_parser.hh"
+#undef PARSE_PHASE
 
                 /* More complex statements */
                 case LET:
@@ -1526,10 +1276,6 @@ public:
                                 continue;
                             }
                         }
-                        if(tok == WRITE && !first)
-                        {
-                            print_stmt->AppendCommaCh();
-                        }
 
                         // USING requires at least one arg.
                         if(!ParseExpr(scan) || !ctx.exp_result)
@@ -1540,6 +1286,11 @@ public:
                         }
 
                         exprp param = std::move(ctx.exp_result);
+
+                        if(tok == WRITE && !first)
+                        {
+                            print_stmt->AppendCommaCh();
+                        }
 
                         if(tok == WRITE && param->is_string())
                         {
@@ -1686,8 +1437,13 @@ public:
                             exprp tg = std::move(ctx.exp_result);
                             exprp ex ( new expr_caseis( EQUALS, exprp(new expr_number(value))) );
 
-                            select_stmt->cases.emplace_back(std::move(ex), stmtp(new stmt_labelref
-                                (lexloc, is_goto?GOTO:GOSUB, std::move(tg))));
+                            stmtp stm;
+                            if(is_goto)
+                                stm.reset( new stmt_goto(lexloc, std::move(tg)) );
+                            else
+                                stm.reset( new stmt_lib_stmt(lexloc, GOSUB, std::move(tg), "L") );
+
+                            select_stmt->cases.emplace_back(std::move(ex), std::move(stm));
                         }
                         if(!tk(COMMA).parse(scan)) break;
                     }
@@ -1705,7 +1461,7 @@ public:
                     return true;
                 }
 
-                case qb64DEFINE:
+                case extDEFINE:
                 {
                     std::string as_def   = scan.GetInfo().numtype;
                     std::string charlist = scan.GetInfo().str;
@@ -1793,6 +1549,11 @@ public:
                 default: break;
             }
             return false;
+
+#define PARSE_PHASE 3
+#include "data/stmt_parser.hh"
+#undef PARSE_PHASE
+            return false;
         }, "statement");
 
     /**** LVAL */
@@ -1811,7 +1572,12 @@ public:
 
                 if(basename == GetCurrentSubBaseName())
                 {
-                    SetExpr( exprp(new expr_returnvalueholder(lexloc, name)) );
+                    auto e = new expr_returnvalueholder(lexloc, name);
+
+                    const SubRoutine* s = FindSubFunc(basename);
+                    if(s) e->set_type(s->returntype); // Needed by stmt_let::Compile()
+
+                    SetExpr( exprp(e) );
                     return true;
                 }
 
@@ -1936,7 +1702,7 @@ public:
                     }
                     switch(top.tok)
                     {
-                        case IMP: // a IMP b = b OR NOT a
+                        case IMP: // a IMP b = (NOT a) OR b
                             ctx.exp_lvalue = false;
                           { exprp p = std::move(ctx.exp_result);
                             SetExpr(exprp(new expr_unary(NOT, std::move(top.exp))));
@@ -1997,7 +1763,7 @@ public:
                           BINARY_OP(7, opr); goto Continues;
                 case PLUS: case MINUS:
                           BINARY_OP(8, opr); goto Continues;
-                case MOD: case qbcSHL: case qbcSHR:
+                case MOD: case extSHL: case extSHR:
                           BINARY_OP(9, opr); goto Continues;
                 case BKSLASH: BINARY_OP(10, opr); goto Continues;
                 case ASTERISK: case SLASH:
@@ -2065,7 +1831,12 @@ public:
         LambdaTokParser(
         [this] (QBtoken tok, scanner_t& scan) -> bool
         {
-            const char* pattern = 0;
+            LexLocation lexloc = scan.GetLoc();
+
+#define PARSE_PHASE 1
+#include "data/func_parser.hh"
+#undef PARSE_PHASE
+
             switch(tok)
             {
                 case OPENPARENS:
@@ -2076,48 +1847,9 @@ public:
                     return true;
                 }
 
-                /* LIBFUNCTIONS */
-                default:break;
-                got_expr_builtin_numeric:
-                    ctx.exp_lvalue = false;
-                    return (ParseLibFunction<expr_builtin_numeric>)(scan, tok, pattern);
-                got_expr_builtin_string:
-                    ctx.exp_lvalue = false;
-                    return (ParseLibFunction<expr_builtin_string>)(scan, tok, pattern);
-
-                #define tokcase(s,p,code) case s: Do(p)
-                #define Do(p) { pattern=p; goto got_expr_builtin_numeric; }
-
-                     // numeric -> numeric functions
-#include "libdata-expr_numeric.inc"
-
-                // These 7 functions are handled separately in compile.cc,
-                // and for convenience they are also removed from libdata-expr_numeric.inc .
-                case COS: case SIN: case ATN: case TAN:
-                case ABS: case LOG: case EXP: case SQR:
-                case qbcASIN: case qbcACOS:
-                case qbcASINH: case qbcACOSH: case qbcATANH:
-                case qbcSINH: case qbcCOSH: case qbcTANH:
-                case INT: case FIX:
-                case CINT: case CLNG: case CSNG: case CDBL:
-                    Do("(N)"); goto got_expr_builtin_numeric;
-                case qbcATAN2:
-                    Do("(N,N)"); goto got_expr_builtin_numeric;
-
-                #undef Do
-                #define Do(p) { pattern=p; goto got_expr_builtin_string; }
-
-#include "libdata-expr_string.inc"
-
-                #undef Do
-                #undef tokcase
-
-                case SPC: case TAB:
-                {
-                    yyerror("SPC and TAB functions cannot be invoked directly. They are part of the PRINT statement syntax.");
-                    ctx.exp_lvalue = false;
-                    return ParseLibFunction<expr_builtin_numeric>(scan, CINT, "(N)");
-                }
+#define PARSE_PHASE 2
+#include "data/func_parser.hh"
+#undef PARSE_PHASE
 
                 case LBOUND:
                 case UBOUND:
@@ -2155,7 +1887,14 @@ public:
 
                 case NUMBER:      { ctx.exp_lvalue = false; DoNumber(scan); return true; }
                 case STRINGCONST: { ctx.exp_lvalue = false; DoString(scan); return true; }
+
+                default: break;
             }
+            return false;
+
+#define PARSE_PHASE 3
+#include "data/func_parser.hh"
+#undef PARSE_PHASE
             return false;
         }, "a constant or a built-in function")
 
@@ -2378,7 +2117,7 @@ no_params:;
                     DoNumericLabelRef(scan);
 
                     SetStmt(nullptr); // begin a new chain of statements (only GOTO will be inserted though)
-                    SetStmt( stmtp(new stmt_labelref(scan.GetLoc(), GOTO, std::move(ctx.exp_result))) );
+                    SetStmt( stmtp(new stmt_goto(scan.GetLoc(), std::move(ctx.exp_result))) );
 
                     while(tk(COLONCHAR).parse(scan));
                 }
@@ -2470,6 +2209,8 @@ no_params:;
     void parse_for(scanner_t& scan) const
     {
         const block_setting<bool> block_marker(in_block, true);
+        const block_setting<bool> fornext_marker(in_fornext, true);
+        const block_setting<std::string> exitfor_marker(current_exitfor_label, "");
 
         LambdaExpectSubRule((var_target), return);
 
@@ -2525,6 +2266,12 @@ no_params:;
 
         for_stmt->Optimize();
         SetStmt( std::move(for_stmt), std::move(prev) );
+
+        if(!current_exitfor_label.empty())
+        {
+            AnchorLabelHere(current_exitfor_label);
+            SetStmt( stmtp(new stmt_label(scan.GetLoc(), current_exitfor_label)));
+        }
     }
 
     void parse_select(scanner_t& scan) const
@@ -2571,6 +2318,8 @@ no_params:;
     void parse_doloop(scanner_t& scan, QBtoken tok) const
     {
         const block_setting<bool> block_marker(in_block, true);
+        const block_setting<bool> doloop_marker(in_doloop, true);
+        const block_setting<std::string> exitdo_marker(current_exitdo_label, "");
 
         bool has_starting_condition = false;
         bool negated_condition      = false;
@@ -2634,8 +2383,9 @@ no_params:;
             LambdaExpectToken(LOOP, );
         }
 
-        if(tok != WHILE && !has_starting_condition)
+        if(tok != WHILE)
         {
+            LexLocation lexloc = scan.GetLoc();
             bool has_ending_condition = false;
             if(tk(WHILE).parse(scan))
                 { has_ending_condition = true; }
@@ -2644,7 +2394,9 @@ no_params:;
 
             if(has_ending_condition)
             {
-                if(!ParseExpr(scan) || ctx.exp_result->is_num().is_false()) { yyerror("Expected: numeric expression"); }
+                if(has_starting_condition)
+                    yywarning("DO ... LOOP can contain a WHILE/UNTIL condition in the beginning or in the end, not both", lexloc);
+                if(!ParseExpr(scan) || ctx.exp_result->is_num().is_false()) { yyerror("Expected: numeric expression", lexloc); }
                 if(negated_condition)
                     ctx.exp_result.reset( new expr_unary(NOT, std::move(ctx.exp_result)) );
                 doloop_stmt->postcondition = std::move(ctx.exp_result);
@@ -2652,6 +2404,12 @@ no_params:;
         }
 
         SetStmt( std::move(doloop_stmt) , std::move(prev) );
+
+        if(!current_exitdo_label.empty())
+        {
+            AnchorLabelHere(current_exitdo_label);
+            SetStmt( stmtp(new stmt_label(scan.GetLoc(), current_exitdo_label)));
+        }
         return;
     }
 
@@ -2845,6 +2603,7 @@ no_params:;
             EnterSubFuncScope(subname, tok == DEF);
 
             const block_setting<const SubRoutine*> block_marker(in_sub, sub);
+            const block_setting<std::string> exitsub_marker(current_exitsub_label, "");
 
             stmtp prev = std::move(ctx.stm_result); // Save the end of statements chain
 
@@ -2856,6 +2615,12 @@ no_params:;
                 {}
             if(DontExpectTokens(scan,{UNTIL,THEN,ELSE,ELSEIF,ENDIF,CASE,ENDSELECT,LOOP,WEND,NEXT,ENDTYPE},{endtoken}))
                 { firstdelim = delimiter_requirement::optional; goto recover_sub; }
+
+            if(!current_exitsub_label.empty())
+            {
+                AnchorLabelHere(current_exitsub_label);
+                SetStmt( stmtp(new stmt_label(scan.GetLoc(), current_exitsub_label)));
+            }
 
             ExitSubFuncScope(subname, std::move(ctx.stm_result));
 
@@ -3176,34 +2941,20 @@ no_params:;
                 case AND: case OR: case XOR: case IMP: case EQV:
                 case NOTEQUAL: case LESSOREQUAL: case GREATEROREQUAL: case GREATERTHAN: case LESSTHAN:
                 case MOD: case PLUS: case BKSLASH: case ASTERISK: case CIRCUMFLEX:
-                case OPENPARENS: case CLOSEPARENS: case SPC: case TAB:
+                case OPENPARENS: case CLOSEPARENS:
+                case extSHL: case extSHR:
                     unacceptable = false;
                     break;
 
                 // Also handle function names here.
-                #define tokcase(s,p,code) case s: goto test_stmt;
-                #include "libdata-expr_numeric.inc"
-                #include "libdata-expr_string.inc"
-                #undef tokcase
-                    // If we got a builtin function token, verify that it is not also
-                    // a valid statement. (For example, MID$)
-                    test_stmt:
-                        #define tokcase(s,p,code) case s: goto cancel_stmt;
-                        switch(tok)
-                        {
-                        #include "libdata-stmt-stmt.inc"
-                        #include "libdata-stmt-label.inc"
-                        default:
-                            // Nope, not a statement token.
-                            yyerror("Unexpected %s (functions can only be called in evaluated context)"_f % GetTokenName(tok), lexloc);
-                            if(tk(OPENPARENS).parse(scan))
-                            {
-                                do ParseExpr(scan); while(tk(COMMA).parse(scan));
-                                if(tk(CLOSEPARENS).parse(scan)) {}
-                            }
-                            continue;
-                        }
-                    cancel_stmt:;
+                #include "data/nonstatements.hh"
+                yyerror("Unexpected %s (functions can only be called in evaluated context)"_f % GetTokenName(tok), lexloc);
+                if(tk(OPENPARENS).parse(scan))
+                {
+                    do ParseExpr(scan); while(tk(COMMA).parse(scan));
+                    if(tk(CLOSEPARENS).parse(scan)) {}
+                }
+
                 default: break;
             }
 

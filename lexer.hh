@@ -1,7 +1,7 @@
 #ifndef qbLexerHH
 #define qbLexerHH
 
-//#define LEXER_DEBUG
+///#define LEXER_DEBUG
 
 #include <string>
 

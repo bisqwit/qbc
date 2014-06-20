@@ -8,53 +8,69 @@
 #include <string>
 
 #include <unistd.h> // execvp
-#include <sys/stat.h> // stat
 
 #include <iostream> // std::cout
 
 #include "dprintf.hh"
 
-static std::string argv0;
-
-static std::string FindQBC_RunningPath()
+namespace
 {
-    static char* path = nullptr;
-    if(!path)
+    std::string argv0;
+
+    bool verbose_exec = false;
+    bool compilation  = true;
+
+    void GuessCompilationOptions(
+        std::deque<std::string>& options,
+        const std::string& default_guess,
+        const std::string& cmdline1,
+        const std::string& cmdline2)
     {
-        path = realpath(argv0.c_str(), NULL);
-        char* end = std::strchr(path, '\0');
-        while(end > path && *end != '/') { --end; }
-        *end = '\0';
+        bool success = false;
+        auto Try = [&options,&success](const std::string& cmd)
+        {
+            std::string tempfn = "qbc.tmp";
+            std::string s = cmd + " > " + tempfn;
+            std::remove(tempfn.c_str());
+
+            if(verbose_exec)
+            {
+                std::fprintf(stderr, "QBC: running %s\n", s.c_str());
+            }
+
+            if(std::system(s.c_str()) == 0)
+            {
+                std::FILE* fp = fopen(tempfn.c_str(), "rt");
+                if(fp)
+                {
+                    char Buf[512];
+                    while(std::fgets(Buf, sizeof(Buf), fp))
+                    {
+                        char* begin = Buf;
+                        for(;;)
+                        {
+                            while(*begin == ' ' || *begin == '\t' || *begin == '\r' || *begin == '\n') ++begin;
+                            char* end   = begin;
+                            while(!(*end == ' ' || *end == '\t' || *end == '\r' || *end == '\n' || *end == '\0')) ++end;
+                            if(end > begin)
+                            {
+                                success = true;
+                                options.push_back( std::string(begin,end) );
+                            }
+                            if(*end == '\0') break;
+                            begin = end;
+                        }
+                    }
+                    std::fclose(fp);
+                }
+            }
+            std::remove(tempfn.c_str());
+        };
+
+        if(!success && !cmdline1.empty()) Try(cmdline1);
+        if(!success && !cmdline2.empty()) Try(cmdline2);
+        if(!success && !default_guess.empty()) options.push_back(default_guess);
     }
-    return path;
-}
-
-static void AddDirIfExists(std::vector<std::string>& output, const std::string& path)
-{
-    struct stat st;
-    if(stat(path.c_str(), &st)==0 && S_ISDIR(st.st_mode))
-        output.push_back(path);
-}
-
-static std::vector<std::string> FindIncludePaths()
-{
-    std::vector<std::string> result;
-
-    AddDirIfExists(result,  FindQBC_RunningPath() + "/qbc" );
-    AddDirIfExists(result, "/usr/local/" TARGET "/include/qbc");
-    AddDirIfExists(result, "/usr/" TARGET "/include/qbc");
-    AddDirIfExists(result, "/usr/include/qbc");
-    return result;
-}
-static std::vector<std::string> FindLibraryPaths()
-{
-    std::vector<std::string> result;
-
-    AddDirIfExists(result,  FindQBC_RunningPath() + "/qbc");
-    AddDirIfExists(result, "/usr/local/" TARGET "/lib/qbc");
-    AddDirIfExists(result, "/usr/" TARGET "/lib/qbc");
-    AddDirIfExists(result, "/usr/lib/qbc");
-    return result;
 }
 
 int main(int argc, char** argv)
@@ -91,17 +107,15 @@ int main(int argc, char** argv)
     std::vector<std::string> filenames;
     if(!args.empty()) args.erase(args.begin()); // Remove argv[0]
 
-    bool shared_qblib = false;
-    bool verbose_exec = false;
-    bool compilation  = true;
-
     gcc_options.push_back("-std=c++11");
-    for(const auto& s: FindIncludePaths()) gcc_options.push_back("-I" + s);
-    for(const auto& s: FindLibraryPaths()) gcc_options.push_back("-L" + s);
 
-    gcc_options.push_back("-Wno-missing-field-initializers"); // GCC
+    if(std::string(cxx).find("clang") == std::string::npos)
+        gcc_options.push_back("-Wno-missing-field-initializers"); // GCC
+
     gcc_options.push_back("-Wno-unused-function");      // GCC and Clang++
-    gcc_options.push_back("-Wno-parentheses-equality"); // Clang++
+
+    if(std::string(cxx).find("clang") != std::string::npos)
+        gcc_options.push_back("-Wno-parentheses-equality"); // Clang++
 
     for(const auto& s: args)
     {
@@ -137,10 +151,6 @@ int main(int argc, char** argv)
                 "  -fdiagnostics-color=[never|always|auto] Colorize diagnostics\n"
                 "  -fcheck-subscripts          Check static array subscripts\n"
                 "  -flines, -fno-lines         Enable/disable #line lines in generated C++ code\n"
-                "  -fshared-qblib, -fno-static-qblib\n"
-                "                              Link qblib shared/dynamically rather than statically\n"
-                "  -fstatic-qblib, -fno-shared-qblib\n"
-                "                              Link qblib statically rather than dynamically\n"
                 "\n"
                 " Any other options are passed directly to the compiler.\n"
                 " Note that a GCC-compatible compiler is required because of the following\n"
@@ -174,8 +184,6 @@ int main(int argc, char** argv)
         if(s == "-fno-events") { DoEventChecks = false; continue; }
         if(s == "-flines")     { MakeLineLines = true; continue;  }
         if(s == "-fno-lines")  { MakeLineLines = false; continue; }
-        if(s == "-fshared-qblib" || s == "-fno-static-qblib") { shared_qblib = true;  continue; }
-        if(s == "-fstatic-qblib" || s == "-fno-shared-qblib") { shared_qblib = false; continue; }
         if(s == "-fcheck-subscripts")    { CheckStaticSubscripts = true; continue;  }
         if(s == "-fno-check-subscripts") { CheckStaticSubscripts = false; continue; }
         if(s == "-fno-diagnostics-color" || s == "-fdiagnostics-color=never") AllowColors=false;
@@ -232,8 +240,15 @@ int main(int argc, char** argv)
         return -1;
     }
 
-    if(shared_qblib)
-        for(const auto& s: FindLibraryPaths()) { gcc_options.push_back("-Wl,-rpath"); gcc_options.push_back(s); }
+    if(sdl_was_used)
+    {
+        GuessCompilationOptions(gcc_options, "-lSDL", "sdl-config --libs --cflags", "pkg-config sdl --libs --cflags");
+    }
+
+    if(slang_was_used)
+    {
+        GuessCompilationOptions(gcc_options, "-lslang", "pkg-config slang --libs --cflags", "");
+    }
 
     std::vector<const char*> gcc_args;
     gcc_args.push_back(cxx);
@@ -241,20 +256,6 @@ int main(int argc, char** argv)
 
     for(const auto& s: gcc_options)
         gcc_args.push_back(s.c_str());
-
-    gcc_args.push_back("-lSDL");
-    gcc_args.push_back("-lslang");
-
-    if(!shared_qblib)
-    {
-        gcc_args.push_back("-Wl,-Bstatic");
-        gcc_args.push_back("-lqblib");
-        gcc_args.push_back("-Wl,-Bdynamic");
-    }
-    else
-    {
-        gcc_args.push_back("-lqblib");
-    }
 
     if(verbose_exec)
     {

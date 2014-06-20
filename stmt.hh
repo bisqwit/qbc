@@ -125,47 +125,18 @@ public:
     virtual void ForEachSubStmt(const std::function<void(const stmt*)>& func) const;
     virtual void ForEachSubExpr(const expr_visitor& func) const;
 };
-class stmt_labelref: public stmt
+class stmt_goto: public stmt
 {
 public:
-    QBtoken token;
-    // GOTO, GOSUB or ON_ERROR, or RESTORE
-    // Tokens:
-    //  GOTO, GOSUB, ON_ERROR, RESTORE
-    //  RETURN
-    //  EXITDEF, EXITDO, EXITSUB, EXITFUNCTION, EXITFOR
-    //  RESUME, RESUMENEXT
-    //  STOP, END
     exprp label; // May only be expr_label
-    // label only used by GOTO, GOSUB, ON_ERROR, RESTORE,
-    //                    ON_TIMER, ON_KEY, ON_PLAY
-    //                    RESUME and RETURN
-    exprp param = nullptr;
 
-    stmt_labelref(const LexLocation& ll, QBtoken tok, exprp&& l = nullptr) :
-        stmt(ll), token(tok), label(std::move(l)) { }
-
-    void set_label(exprp&& l) { label = std::move(l); }
+    stmt_goto(const LexLocation& ll, exprp&& l)
+        : stmt(ll), label(std::move(l)) { }
 
     virtual bool MayErr() const
     {
-        return token == STOP
-            || token == END
-            || token == RESUME
-            || token == RESUME_NEXT
-            || token == RETURN
-            || (param && param->MayErr());
+        return false;
     }
-
-    void set_params(std::vector<exprp>&& p)
-    {
-        //if(p.size() >= 1)
-        label = p.size() >= 1 ? std::move(p[p.size()-1]) : nullptr; // last param
-        param = p.size() >= 2 ? std::move(p[0])          : nullptr;
-    }
-
-    void set_lvalue_map(const std::vector<bool>& ) {}
-    void set_pattern(const std::string&) { }
 
 public:
     virtual std::string Compile() const;
@@ -344,37 +315,21 @@ public:
     virtual void ForEachSubExpr(const expr_visitor& func) const;
 };
 
-class stmt_lib_stmt: public stmt
+class stmt_lib_stmt: public stmt, public expr_builtin_function
 {
-    QBtoken token;
-    std::vector<exprp> params;
-    std::vector<bool> lvaluemap;
-    std::string pattern;
 public:
-    /* Note: Params must not be written into */
+    template<typename... T>
+    stmt_lib_stmt(const LexLocation& ll, T&&... params)
+        : stmt(ll), expr_builtin_function(ll, std::forward<T>(params)... )
+    {
+    }
 
-    stmt_lib_stmt(const LexLocation& ll, QBtoken t, const std::string& pat = {})
-        : stmt(ll), token(t), pattern(pat) {}
-    stmt_lib_stmt(const LexLocation& ll, QBtoken t,exprp&& p, const std::string& pat = {})
-        : stmt(ll), token(t), pattern(pat) { params.emplace_back(std::move(p)); }
-    stmt_lib_stmt(const LexLocation& ll, QBtoken t,exprp&& p1,exprp&& p2, const std::string& pat = {})
-        : stmt(ll), token(t), pattern(pat) {params.emplace_back(std::move(p1));
-                                            params.emplace_back(std::move(p2));}
-    stmt_lib_stmt(const LexLocation& ll, QBtoken t,exprp&& p1,exprp&& p2,exprp&& p3, const std::string& pat = {})
-        : stmt(ll), token(t), pattern(pat) {params.emplace_back(std::move(p1));
-                                            params.emplace_back(std::move(p2));
-                                            params.emplace_back(std::move(p3));}
-    stmt_lib_stmt(const LexLocation& ll, QBtoken t,exprp&& p1,exprp&& p2,exprp&& p3,exprp&& p4, const std::string& pat = {})
-        : stmt(ll), token(t), pattern(pat) {params.emplace_back(std::move(p1));
-                                            params.emplace_back(std::move(p2));
-                                            params.emplace_back(std::move(p3));
-                                            params.emplace_back(std::move(p4));}
+    virtual TypeP GetType() const { return nullptr; }
 
-    void set_params(std::vector<exprp>&& p) { params=std::move(p); }
-    void set_lvalue_map(const std::vector<bool>& l) { lvaluemap=l; }
-    void set_pattern(const std::string& p) { pattern=p; }
+    virtual bool MayErr() const { return expr_builtin_function::MayErr(); }
 
 public:
+    virtual std::string Compile(ExprCompileDefs d) const { return expr_builtin_function::Compile(d); }
     virtual std::string Compile() const;
 
     virtual void ForEachSubStmt(const std::function<void(const stmt*)>& func) const;

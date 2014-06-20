@@ -209,6 +209,6 @@ public:
 
 #include "parser_meat.hh"
 #include "parser_operators.hh"
-#include "parser_clike.hh"
+//#include "parser_clike.hh"
 #include "parser_nonterminal.hh"
 #include "parser_lambda.hh"

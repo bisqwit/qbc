@@ -196,14 +196,15 @@ public:
 class expr_label: public expr
 {
     std::string label;
+    bool        is_restore;
 public:
-    expr_label() : label(0) { }
-    expr_label(const std::string& l) : label(l) { }
-    expr_label(long long int i) : label( std::to_string(i) ) { }
+    expr_label(const std::string& l) : label(l), is_restore(false) { }
+    expr_label(long long int i) : label( std::to_string(i) ), is_restore(false) { }
 
-    virtual TypeP GetType() const { return 0; }
+    virtual TypeP GetType() const { return nullptr; }
 
     const std::string& get_label() const { return label; }
+    void set_restore() { is_restore = true; }
 
     virtual std::string Compile(ExprCompileDefs defs) const;
     virtual bool MayErr() const { return false; }
@@ -258,7 +259,16 @@ protected:
     QBtoken token;
     std::vector<exprp> params;
     std::vector<bool> lvaluemap;
+
+    // Pattern of parameters. A string that consists of: N, n, S, s, V, A, L
     std::string pattern;
+
+    // C++ function formula to use. May include $1 to denote param #0, $* to denote all params in sequence.
+    std::string namepattern;
+
+    // Pointer to the macro code that is to be used in compiling this. null is okay, too.
+    const struct LibraryItem* model = nullptr;
+
 public:
     expr_builtin_function(const LexLocation& l, QBtoken tok, const std::string& p="")
         : lexloc(l), token(tok), params(), lvaluemap(), pattern(p) { }
@@ -269,6 +279,9 @@ public:
     void set_params(std::vector<exprp>&& p) { params=std::move(p); }
     void set_lvalue_map(const std::vector<bool>& l) { lvaluemap=l; }
     void set_pattern(const std::string& p) { pattern=p; }
+    void set_namepattern(const std::string& p) { namepattern=p; }
+    void set_model(const struct LibraryItem* m) { model = m; }
+
     exprp&  GetParam(std::size_t n)            { return params[n]; }
     const exprp& GetParam(std::size_t n) const { return params[n]; }
     std::size_t GetNumParams() const { return params.size(); }

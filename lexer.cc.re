@@ -9,240 +9,77 @@
 #include "binding.hh"
 #include "util.hh"
 
-static const struct
+static const std::unordered_map<std::string, QBtoken> ReservedWords /* Does not need to be sorted */
 {
-    const char* string;
-    QBtoken     token;
-} ReservedWords_Const[] =
-{
-    { "ABS"        ,  ABS },
     { "ACCESS"     ,  ACCESS },
     { "ALIAS"      ,  ALIAS },
-    { "AND"        ,  AND },
     { "ANY"        ,  ANY },
     { "APPEND"     ,  APPEND },
-    { "AS"         ,  AS },
-    { "ASC"        ,  ASC },
-    { "ATN"        ,  ATN },
-    { "BASE"       ,  BASE },
-    { "BEEP"       ,  BEEP },
-    { "BINARY"     ,  BINARY },
-    { "BYVAL"      ,  BYVAL },
     { "CALL"       ,  CALL },
     { "CASE"       ,  CASE },
-    { "CDBL"       ,  CDBL },
     { "CDECL"      ,  CDECL },
-    { "CHDIR"      ,  CHDIR },
-    { "CHR$"       ,  CHR_S },
-    { "CINT"       ,  CINT },
-    { "CIRCLE"     ,  CIRCLE },
-    { "CLEAR"      ,  CLEAR },
-    { "CLNG"       ,  CLNG },
-    { "CLOSE"      ,  CLOSE },
-    { "CLS"        ,  CLS },
-    { "COLOR"      ,  COLOR },
-    { "COMMAND$"   ,  COMMAND_S },
     { "COMMON"     ,  COMMON },
     { "CONST"      ,  CONST },
-    { "COS"        ,  COS },
-    { "CSNG"       ,  CSNG },
-    { "CSRLIN"     ,  CSRLIN },
-    { "CVD"        ,  CVD },
-    { "CVI"        ,  CVI },
-    { "CVL"        ,  CVL },
-    { "CVS"        ,  CVS },
-    { "DATE$"      ,  DATE_S },
+    { "DATA"       ,  DATA },
     { "DECLARE"    ,  DECLARE },
-    { "DEF"        ,  DEF },
+    { "DEFDBL"     ,  DEFDBL },
+    { "DEFINT"     ,  DEFINT },
+    { "DEFLNG"     ,  DEFLNG },
+    { "DEFSNG"     ,  DEFSNG },
+    { "DEFSTR"     ,  DEFSTR },
     { "DIM"        ,  DIM },
     { "DO"         ,  DO },
     { "DOUBLE"     ,  DOUBLE },
-    { "DRAW"       ,  DRAW },
     { "ELSE"       ,  ELSE },
     { "ELSEIF"     ,  ELSEIF },
-    { "END"        ,  END },
-    { "ENVIRON$"   ,  ENVIRON_S /* also takes strings */ },
     { "EQV"        ,  EQV },
     { "ERASE"      ,  ERASE },
-    { "ERL"        ,  ERL },
-    { "ERR"        ,  ERR },
-    { "ERROR"      ,  ERROR },
-    { "EXIT"       ,  EXIT },
-    { "EXP"        ,  EXP },
-    { "FIELD"      ,  FIELD },
-    { "FILEATTR"   ,  FILEATTR /* two args */ },
-    { "FILES"      ,  FILES },
-    { "FIX"        ,  FIX },
     { "FOR"        ,  FOR },
-    { "FRE"        ,  FRE       /* also takes strings */ },
-    { "FREEFILE"   ,  FREEFILE },
     { "FUNCTION"   ,  FUNCTION },
-    { "GET"        ,  GET },
-    { "GOSUB"      ,  GOSUB },
-    { "GOTO"       ,  GOTO },
-    { "HEX$"       ,  HEX_S },
     { "IF"         ,  IF },
     { "IMP"        ,  IMP },
-    { "INKEY$"     ,  INKEY_S },
-    { "INP"        ,  INP },
-    { "INPUT"      ,  INPUT },
-    { "INPUT$"     ,  INPUT_S },
-    { "INSTR"      ,  INSTR },
-    { "INT"        ,  INT },
-    { "INTEGER"    ,  INTEGER },
     { "IS"         ,  IS },
-    { "KEY"        ,  KEY },
-    { "KILL"       ,  KILL },
-    { "LBOUND"     ,  LBOUND /* array */ },
-    { "LCASE$"     ,  LCASE_S },
-    { "LEFT$"      ,  LEFT_S },
-    { "LEN"        ,  LEN },
     { "LET"        ,  LET },
-    { "LINE"       ,  LINE },
-    { "LIST"       ,  LIST },
-    { "LOC"        ,  LOC },
-    { "LOCATE"     ,  LOCATE },
     { "LOCK"       ,  LOCK },
-    { "LOF"        ,  LOF },
-    { "LOG"        ,  LOG },
     { "LONG"       ,  LONG },
     { "LOOP"       ,  LOOP },
-    { "LPOS"       ,  LPOS },
-    { "LPRINT"     ,  LPRINT },
-    { "LSET"       ,  LSET },
-    { "LTRIM$"     ,  LTRIM_S },
-    { "MID$"       ,  MID_S },
-    { "MKD$"       ,  MKD_S },
-    { "MKDIR"      ,  MKDIR },
-    { "MKI$"       ,  MKI_S },
-    { "MKL$"       ,  MKL_S },
-    { "MKS$"       ,  MKS_S },
     { "MOD"        ,  MOD },
-    { "NEXT"       ,  NEXT },
-    { "NOISE"      ,  NOISE },
     { "NOT"        ,  NOT },
-    { "OCT$"       ,  OCT_S },
-    { "OFF"        ,  OFF },
-    { "ON"         ,  ON },
-    { "OPEN"       ,  OPEN },
     { "OPTION"     ,  OPTION },
-    { "OR"         ,  OR },
-    { "OUT"        ,  OUT },
-    { "OUTPUT"     ,  OUTPUT },
-    { "PAINT"      ,  PAINT },
-    { "PALETTE"    ,  PALETTE },
-    { "PEEK"       ,  PEEK },
-    { "PLAY"       ,  PLAY },
-    { "PMAP"       ,  PMAP },
-    { "POINT"      ,  POINT /* gfx */ },
-    { "POKE"       ,  POKE },
-    { "POS"        ,  POS },
-    { "PRESET"     ,  PRESET },
-    { "PRINT"      ,  PRINT },
-    { "PSET"       ,  PSET },
-    { "PUT"        ,  PUT },
-    { "RANDOM"     ,  RANDOM },
-    { "RANDOMIZE"  ,  RANDOMIZE },
-    { "READ"       ,  READ },
-    { "REDIM"      ,  REDIM },
-    { "RESTORE"    ,  RESTORE },
-    { "RESUME"     ,  RESUME },
-    { "RETURN"     ,  RETURN },
-    { "RIGHT$"     ,  RIGHT_S },
-    { "RMDIR"      ,  RMDIR },
-    { "RND"        ,  RND },
-    { "RSET"       ,  RSET },
-    { "RTRIM$"     ,  RTRIM_S },
-    { "SCREEN"     ,  SCREEN },
-    { "SEEK"       ,  SEEK },
-    { "SEG"        ,  SEG },
     { "SELECT"     ,  SELECT },
-    { "SGN"        ,  SGN },
     { "SHARED"     ,  SHARED },
-    { "SHELL"      ,  SHELL },
-    { "SIN"        ,  SIN },
     { "SINGLE"     ,  SINGLE },
-    { "SLEEP"      ,  SLEEP },
-    { "SOUND"      ,  SOUND },
-    { "SPACE$"     ,  SPACE_S },
-    { "SPC"        ,  SPC },
-    { "SQR"        ,  SQR },
     { "STATIC"     ,  STATIC },
-    { "STEP"       ,  STEP },
-    { "STOP"       ,  STOP },
-    { "STR$"       ,  STR_S },
     { "STRING"     ,  STRING },
-    { "STRING$"    ,  STRING_S },
     { "SUB"        ,  SUB },
-    { "SWAP"       ,  SWAP },
-    { "SYSTEM"     ,  SYSTEM },
-    { "TAB"        ,  TAB },
-    { "TAN"        ,  TAN },
     { "THEN"       ,  THEN },
-    { "TIME$"      ,  TIME_S },
-    { "TIMER"      ,  TIMER },
-    { "TO"         ,  TO },
     { "TYPE"       ,  TYPE },
     { "UBOUND"     ,  UBOUND /* array */ },
-    { "UCASE$"     ,  UCASE_S },
     { "UNTIL"      ,  UNTIL },
-    { "USING"      ,  USING },
-    { "VAL"        ,  VAL },
-    { "VARPTR"     ,  VARPTR   /* any */ },
-    { "VARPTR$"    ,  VARPTR_S /* any */ },
-    { "VARSEG"     ,  VARSEG   /* any */ },
-    { "VIEW"       ,  VIEW },
-    { "WAIT"       ,  WAIT },
     { "WEND"       ,  WEND },
     { "WHILE"      ,  WHILE },
-    { "WIDTH"      ,  WIDTH },
-    { "WINDOW"     ,  WINDOW },
     { "WRITE"      ,  WRITE },
-    { "XOR"        ,  XOR },
-    { "_BIN$"      ,  qbcBIN_S },
-    { "_BIT"       ,  qb64BIT },
-    { "_BYTE"      ,  qb64BYTE },
-    { "_FLOAT"     ,  qb64FLOAT },
-    { "_DISPLAY"   ,  qb64DISPLAY },
-    { "_DONTBLEND" ,  qb64DONTBLEND },
-    { "_KEYDOWN"   ,  qb64KEYDOWN },
-    { "_NEWIMAGE"  ,  qb64NEWIMAGE },
-    { "_SNDBAL"    ,  qb64SNDBAL },
-    { "_SNDCLOSE"  ,  qb64SNDCLOSE },
-    { "_SNDCOPY"   ,  qb64SNDCOPY },
-    { "_SNDOPEN"   ,  qb64SNDOPEN },
-    { "_SNDPAUSE"  ,  qb64SNDPAUSE },
-    { "_SNDPAUSED" ,  qb64SNDPAUSED },
-    { "_SNDPLAYCOPY",  qb64SNDPLAYCOPY },
-    { "_SNDPLAYING",  qb64SNDPLAYING },
-    { "_SNDPLAY"   ,  qb64SNDPLAY },
-    { "_SNDRATE"   ,  qb64SNDRATE },
-    { "_SNDRAWDONE",  qb64SNDRAWDONE },
-    { "_SNDRAWLEN" ,  qb64SNDRAWLEN },
-    { "_SNDRAWOPEN",  qb64SNDRAWOPEN },
-    { "_SNDRAW"    ,  qb64SNDRAW },
-    { "_SNDSTOP"   ,  qb64SNDSTOP },
-    { "_SHL"       ,  qbcSHL },
-    { "_SHR"       ,  qbcSHR },
-    { "_ASIN"      ,  qbcASIN },
-    { "_ACOS"      ,  qbcACOS },
-    { "_SINH"      ,  qbcSINH },
-    { "_COSH"      ,  qbcCOSH },
-    { "_TANH"      ,  qbcTANH },
-    { "_ASINH"     ,  qbcASINH },
-    { "_ACOSH"     ,  qbcACOSH },
-    { "_ATANH"     ,  qbcATANH },
-    { "_ATAN2"     ,  qbcATAN2 },
-    { "_OFFSET"    ,  qb64OFFSET },
-    { "_UNSIGNED"  ,  qb64UNSIGNED }
+    { "_DEFINE"    ,  extDEFINE },
+    { "_BYTE"      ,  extBYTE },
+    { "_FLOAT"     ,  extFLOAT },
+    { "_SHL"       ,  extSHL },
+    { "_SHR"       ,  extSHR },
+    { "_OFFSET"    ,  extOFFSET },
+    { "_UNSIGNED"  ,  extUNSIGNED },
+#include "data/lextokens.inc"
 };
+
 static const struct
 {
     QBtoken token1, token2;
     QBtoken result;
-} ComboTokens_Const[] =
+
+    /* The reason why this is not a const-initialized std::unordered_map is
+     * because we may need to insert multiple elements with the same token1 key,
+     * and that would require a particular (inconvenient) structure in the array.
+     */
+} ComboTokens_Const[] = /* Does not need to be sorted */
 {
-    { DEF,SEG,       DEFSEG },
     { END,DEF,       ENDDEF },
     { END,FUNCTION,  ENDFUNCTION },
     { END,IF,        ENDIF },
@@ -255,20 +92,12 @@ static const struct
     { EXIT,FUNCTION, EXITFUNCTION },
     { EXIT,SUB,      EXITSUB },
     { LINE,INPUT,    LINE_INPUT },
-    { ON,ERROR,      ON_ERROR },
-    { ON,KEY,        ON_KEY },
-    { ON,PLAY,       ON_PLAY },
-    { ON,TIMER,      ON_TIMER },
-    { PALETTE,USING, PALETTE_USING },
-    { RESUME,NEXT,   RESUME_NEXT },
-    { VIEW,PRINT,    VIEW_PRINT },
-    { WIDTH,HASHSYM, WIDTH_F },
-    { WIDTH,LPRINT,  WIDTH_LPRINT },
-    { qb64UNSIGNED, INTEGER,    qb64UNSIGNEDINTEGER },
-    { qb64UNSIGNED, LONG,       qb64UNSIGNEDLONG },
-    { qb64UNSIGNED, qb64OFFSET, qb64UNSIGNEDOFFSET },
-    { qb64UNSIGNED, qb64BIT,    qb64UNSIGNEDBIT },
-    { qb64UNSIGNED, qb64BYTE,   qb64UNSIGNEDBYTE },
+    { extUNSIGNED, INTEGER,    extUNSIGNEDINTEGER },
+    { extUNSIGNED, LONG,       extUNSIGNEDLONG },
+    { extUNSIGNED, extOFFSET, extUNSIGNEDOFFSET },
+    { extUNSIGNED, extBIT,    extUNSIGNEDBIT },
+    { extUNSIGNED, extBYTE,   extUNSIGNEDBYTE },
+#include "data/lexpairs.inc"
 };
 
 struct saved_yy_context
@@ -357,16 +186,15 @@ struct saved_yy_context
 #endif
     }
 
-    std::string Get(std::size_t skip_begin=0, std::size_t skip_end=0) const
+    std::string Get(/*std::size_t skip_begin=0, std::size_t skip_end=0*/) const
     {
-        return std::string( buffer_begin+skip_begin, buffer_cursor-skip_end );
+        return std::string( buffer_begin/*+skip_begin*/, buffer_cursor/*-skip_end*/ );
     }
 };
 
 static saved_yy_context ctx;
 static std::list<saved_yy_context> contexts;
 static QBtoken prev_return = CRLF;
-static std::unordered_map<std::string, QBtoken> ReservedWords;
 static std::unordered_map<unsigned, std::unordered_map<unsigned, QBtoken>> ComboTokens;
 
 LexerResult yylval;
@@ -381,13 +209,9 @@ void yyStartFile(std::FILE *fp, const char *name)
     ctx.condition    = -1;
     ctx.InitBuffer();
 
-    if(ReservedWords.empty())
-    {
-        for(const auto& w: ReservedWords_Const)
-            ReservedWords.insert( { w.string, w.token } );
+    if(ComboTokens.empty())
         for(const auto& c: ComboTokens_Const)
             ComboTokens[c.token1].insert( { c.token2, c.result } );
-    }
 
     SetDefVarType("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "!"); // DEFSNG A-Z
 }
@@ -458,7 +282,7 @@ re2c:yych:conversion = 1;
 re2c:indent:string = "    ";
 re2c:define:YYDEBUG  = "ctx.Debug";
 */
-    enum YYCONDTYPE { yycINITIAL, yycDEFCMD, yycDATA, yycCOMMENT, yycCOMMENT_NOTMETA, yycINCLUDE };
+    enum YYCONDTYPE { yycINITIAL=-1, yycDEFCMD, yycDATA, yycCOMMENT/*, yycCOMMENT_NOTMETA, yycINCLUDE*/ };
 
     #define YYGETCONDITION()   ctx.condition
     #define YYSETCONDITION(n)  ctx.condition=(n)
@@ -469,6 +293,7 @@ re2c:define:YYDEBUG  = "ctx.Debug";
 
     static std::pair<LexerResult,QBtoken> pending;
     static bool token_pending = false;
+    unsigned num_base = 10;
 
     #define Return(val)            do { prev_return = QBtoken(val); goto CheckReturn; } while(0)
     #define ReturnAfterBlanks(val) do { prev_return = QBtoken(val); goto EatBlanksAndReturn; } while(0)
@@ -477,81 +302,361 @@ re2c:define:YYDEBUG  = "ctx.Debug";
     {
         yylval = std::move( pending.first );
         token_pending = false;
-        return pending.second;
+        Return(pending.second);
     }
 
 //RESCAN:
     ctx.Catchup();
-/*!re2c
-
-    /* Grammar begins: */
-
-    /* Exception: DEFTYPE commands */
-<INITIAL>'DEFINT'  => DEFCMD   { yylval.numtype = "%"; ctx.Catchup(); yylval.str.clear(); goto yyc_DEFCMD; }
-<INITIAL>'DEFSNG'  => DEFCMD   { yylval.numtype = "!"; ctx.Catchup(); yylval.str.clear(); goto yyc_DEFCMD; }
-<INITIAL>'DEFDBL'  => DEFCMD   { yylval.numtype = "#"; ctx.Catchup(); yylval.str.clear(); goto yyc_DEFCMD; }
-<INITIAL>'DEFSTR'  => DEFCMD   { yylval.numtype = "$"; ctx.Catchup(); yylval.str.clear(); goto yyc_DEFCMD; }
-<INITIAL>'DEFLNG'  => DEFCMD   { yylval.numtype = "&"; ctx.Catchup(); yylval.str.clear(); goto yyc_DEFCMD; }
-<INITIAL>'_DEFINE' => DEFCMD   { yylval.numtype.clear(); ctx.Catchup(); yylval.str.clear(); goto yyc_DEFCMD; }
-
-    /* Exception: DATA */
-<INITIAL>'DATA'  => DATA  { Return(DATA); }
-
-    /* Exception: Comments */
-<INITIAL>'REM'     => COMMENT  {
-                      #ifdef LEXER_DEBUG
-                        dprintf(dp_lexer, "REM acquired. Prev_return = %s\n", GetTokenName(prev_return));
-                      #endif
-                        if(prev_return == THEN || prev_return == ELSE)
-                        {
-                            // If REM follows a THEN or ELSE, it is treated as a statement.
-                            // This means that "IF 0 THEN REM xx" is a shortif, not a longif.
-                            Return(REM);
-                        }
-                        if(prev_return != COLONCHAR
-                        && prev_return != CRLF
-                        && prev_return != NUMBER)
-                        {
-                            dprintf(dp_errors, "Error: Unexpected REM\n");
-                            YYSETCONDITION(yycINITIAL);
-                            Return(REM);
-                        }
-                        /* REM starts a comment only when at statement boundary */
-                        /* REM always ends in a CRLF, so return the CRLF now.   */
-                        return CRLF;
-                      }
-<INITIAL>"'"       => COMMENT { return(CRLF); }
-
-<INITIAL>     [a-zA-Z] [a-z_A-Z0-9]* typesuffix? |
-              "_"      [a-z_A-Z0-9]+ typesuffix?
-
-    { yylval.str = std::move(ctx.Get());
-
-      auto i = ReservedWords.find(UCase(yylval.str));
-      if(i != ReservedWords.end())
-      {
-          Return(i->second);
-      }
-
-      if( UCase(yylval.str.substr(0,2)) == "FN" )
-          Return(FNIDENTIFIER);
-
-      Return(IDENTIFIER);
+    switch(YYGETCONDITION())
+    {
+        case yycINITIAL: goto yyc_INITIAL;
+        case yycDEFCMD: goto yyc_DEFCMD;
+        case yycDATA: goto yyc_DATA;
+        case yycCOMMENT: goto yyc_COMMENT;
+        /*case yycCOMMENT_NOTMETA: goto yyc_COMMENT_NOTMETA;*/
+        /*case yycINCLUDE: goto yyc_INCLUDE;*/
     }
 
-/* Hexadecimal: Always integer type */
-<INITIAL>"+"? '&H' hexdigit+ integertypesuffix? {
-   // wrap scope
-   {
-    //fprintf(stderr, "Hex integer: '%s'\n", yytext);
+gotEOF: //^Z
+    if(yyEndFile()) goto yyc_INCLUDE_RETURN;
+    Return (0);
+gotInvalid:
+    dprintf(dp_errors, "Unknown character: '%c'\n", YYCURSOR[-1]);
+    ctx.Catchup();
+    goto yyc_INITIAL_ENTRY;
+
+yyc_INITIAL_ENTRY:
+    YYSETCONDITION(yycINITIAL);
+yyc_INITIAL:
+/*!re2c
+    /* Grammar begins: */
+
+    /* Comments */
+"'"  { YYSETCONDITION(yycCOMMENT); return(CRLF); }
+
+    /* Identifiers (and reserved words) */
+[a-zA-Z] [a-z_A-Z0-9]* typesuffix? |
+"_"      [a-z_A-Z0-9]+ typesuffix?
+
+    {
+        yylval.str = std::move(ctx.Get());
+        auto ucased = UCase(yylval.str);
+        auto i = ReservedWords.find(ucased);
+        if(i != ReservedWords.end())
+            switch(i->second)
+            {
+                /* Exception: DATA */
+                case DATA:   { YYSETCONDITION(yycDATA); ReturnAfterBlanks(DATA); }
+                /* Exception: DEFTYPE commands */
+                case DEFINT: { yylval.numtype = "%"; ctx.Catchup(); yylval.str.clear(); goto yyc_DEFCMD_ENTRY; }
+                case DEFSNG: { yylval.numtype = "!"; ctx.Catchup(); yylval.str.clear(); goto yyc_DEFCMD_ENTRY; }
+                case DEFDBL: { yylval.numtype = "#"; ctx.Catchup(); yylval.str.clear(); goto yyc_DEFCMD_ENTRY; }
+                case DEFSTR: { yylval.numtype = "$"; ctx.Catchup(); yylval.str.clear(); goto yyc_DEFCMD_ENTRY; }
+                case DEFLNG: { yylval.numtype = "&"; ctx.Catchup(); yylval.str.clear(); goto yyc_DEFCMD_ENTRY; }
+                case extDEFINE: { yylval.numtype.clear(); ctx.Catchup(); yylval.str.clear(); goto yyc_DEFCMD_ENTRY; }
+                /* Exception: REM */
+                case REM:
+                  #ifdef LEXER_DEBUG
+                    dprintf(dp_lexer, "REM acquired. Prev_return = %s\n", GetTokenName(prev_return));
+                  #endif
+                    if(prev_return == THEN || prev_return == ELSE)
+                    {
+                        // If REM follows a THEN or ELSE, it is treated as a statement.
+                        // This means that "IF 0 THEN REM xx" is a shortif, not a longif.
+                        YYSETCONDITION(yycCOMMENT);
+                        Return(REM);
+                    }
+                    if(prev_return != COLONCHAR
+                    && prev_return != CRLF
+                    && prev_return != NUMBER)
+                    {
+                        dprintf(dp_errors, "Error: Unexpected REM\n");
+                        //YYSETCONDITION(yycINITIAL);
+                        Return(REM);
+                    }
+                    /* REM starts a comment only when at statement boundary */
+                    /* REM always ends in a CRLF, so return the CRLF now.   */
+                    YYSETCONDITION(yycCOMMENT);
+                    return CRLF;
+                default:
+                    ReturnAfterBlanks(i->second);
+            }
+        if(ucased.size() >= 2 && ucased[0] == 'F' && ucased[1] == 'N')
+            ReturnAfterBlanks(FNIDENTIFIER);
+        else
+            ReturnAfterBlanks(IDENTIFIER);
+    }
+
+/* Hexadecimal/octal/binary: Always integer type */
+"+"? '&H' { num_base = 16; goto yyc_INTEGER; }
+"+"? '&O' { num_base =  8; goto yyc_INTEGER; }
+"+"? '&B' { num_base =  2; goto yyc_INTEGER; }
+
+/* Integer-like constants without explicit type.
+ * Also float constants without explicit type
+ * Also exponentless numbers with explicit type
+ * Also numbers with an exponent.
+ */
+   sign? (digit+ ("." digit*)?
+        |        ("." digit+))
+         (integertypesuffix
+         | floattypesuffix
+         | [DEde] sign? digit+
+         )?
+  {
+    //fprintf(stderr, "Integer: '%s'\n", yytext);
+    auto s = ctx.Get(); const char* yytext = s.c_str();
+    char exponent = 0;
+    for(char& c: s) if(c=='d' || c=='D') { exponent = c; c = 'e'; } // Change 'd' into 'e' for strtold
+               else if(c=='e' || c=='E') { exponent = c; }
+
+    char *endp;
+    yylval.had_sign = *yytext=='-' || *yytext=='+';
+    if(*yytext=='+') ++yytext;
+
+    errno = 0;
+    if(*yytext == '-')
+      yylval.number  = (std::strtoll(yytext,&endp,10));
+    else
+      yylval.number  = (std::strtoull(yytext,&endp,10));
+    // See if it fits in _some_ integer type
+    if(errno == 0
+    && yylval.number <= 0xFFFFFFFFul && yylval.number >= -0x80000000l)
+    {
+      if(!*endp)
+      {
+        yylval.numtype.clear();
+        goto AutomaticIntegerDeduction;
+      }
+      // Integer type suffix?
+      if(*endp == '%' || *endp == '~' || *endp == '&' || *endp == '`')
+      {
+        yylval.numtype = endp;
+        ReturnAfterBlanks(NUMBER);
+      }
+      // It has a float type suffix, or a decimal point,
+      // or an exponent. Discard the integer result.
+    }
+    else if(errno)
+    {
+      // Integer type suffix?
+      if(*endp == '%' || *endp == '~' || *endp == '&' || *endp == '`')
+      {
+        yylval.numtype = endp;
+        goto float_out_of_range;
+      }
+    }
+
+    if(exponent == 'd') goto explicit_double;
+    errno = 0;
+    yylval.number  = (std::strtof(yytext,&endp));
+    yylval.numtype = "!"; // single
+    if(errno == ERANGE)
+    {
+      if(std::string(endp) == "!") goto float_out_of_range;
+      if(exponent == 'e') goto explicit_float;
+    explicit_double:;
+      errno = 0;
+      yylval.number  = (std::strtod(yytext,&endp));
+      yylval.numtype = "#"; // double
+      if(errno == ERANGE)
+      {
+        if(std::string(endp) == "#") goto float_out_of_range;
+    explicit_float:
+        yylval.number  = (std::strtold(yytext,&endp));
+        yylval.numtype = "##"; // float
+      }
+    }
+    else
+    {
+       if(std::string(endp) == "#") goto explicit_double;
+       if(std::string(endp) == "##") goto explicit_float;
+    }
+    // Integer type suffix?
+    if(*endp == '%' || *endp == '~' || *endp == '&' || *endp == '`')
+    {
+      yyerror("Integer suffix is invalid in a floating point constant " + s);
+    }
+    ReturnAfterBlanks(NUMBER);
+float_out_of_range:
+    yyerror("Out of range error in " + s);
+    ReturnAfterBlanks(NUMBER);
+  }
+
+/* Possible automatic type deduction for base-10 numeric constants:
+ *     Options:
+ *           digits decimalpart exponent suffix  result
+ *           no     no          no       no      invalid
+ *           no     no          no       int     invalid
+ *           no     no          no       flt     invalid
+ *           no     no          d        no      invalid
+ *           no     no          d        int     invalid
+ *           no     no          d        flt     invalid
+ *           no     no          e        no      invalid
+ *           no     no          e        int     invalid
+ *           no     no          e        flt     invalid
+ *           no     yes         no       no      automatic: single, double or float
+ *           no     yes         no       int     invalid
+ *           no     yes         no       flt     explicit, but error if overflow the range (not possible)
+ *           no     yes         d        no      automatic: double/float
+ *           no     yes         d        int     invalid
+ *           no     yes         d        flt     invalid
+ *           no     yes         e        no      automatic: single/float
+ *           no     yes         e        int     invalid
+ *           no     yes         e        flt     invalid
+ *           yes    no          no       no      automatic: integer types if range, single/double/float otherwise
+ *           yes    no          no       int     explicit, but error if overflow the range
+ *           yes    no          no       flt     explicit, but error if overflow the range
+ *           yes    no          d        no      automatic: double/float
+ *           yes    no          d        int     invalid
+ *           yes    no          d        flt     invalid
+ *           yes    no          e        no      automatic: single/float
+ *           yes    no          e        int     invalid
+ *           yes    no          e        flt     invalid
+ *           yes    yes         no       no      automatic: single, double or float
+ *           yes    yes         no       int     invalid
+ *           yes    yes         no       flt     explicit, but error if overflow the range
+ *           yes    yes         d        no      automatic: double/float
+ *           yes    yes         d        int     invalid
+ *           yes    yes         d        flt     invalid
+ *           yes    yes         e        no      automatic: single/float
+ *           yes    yes         e        int     invalid
+ *           yes    yes         e        flt     invalid
+ *
+ * In other words, valid when (digits | decimalpart)
+ *                         & !(int_suffix & decimalpart)
+ *                         & !(int_suffix & exponent)
+ *                         & !(flt_suffix & exponent)
+ * ...todo
+ */
+
+
+"?"      { ReturnAfterBlanks(PRINT); }
+colons   { ReturnAfterBlanks(COLONCHAR); }
+newlines { ReturnAfterBlanks(CRLF); }
+
+"<"   { ReturnAfterBlanks (LESSTHAN); }
+">"   { ReturnAfterBlanks (GREATERTHAN); }
+"<="  { ReturnAfterBlanks (LESSOREQUAL); }
+">="  { ReturnAfterBlanks (GREATEROREQUAL); }
+"<>"  |
+"><"  |
+"!="  { ReturnAfterBlanks (NOTEQUAL); }
+"="   { ReturnAfterBlanks (EQUALS); }
+
+'"'   { goto yyc_STRING; }
+
+"#"   { ReturnAfterBlanks (HASHSYM); }
+"-"   { ReturnAfterBlanks (MINUS); }
+"+"   { ReturnAfterBlanks (PLUS); }
+"*"   { ReturnAfterBlanks (ASTERISK); }
+"/"   { ReturnAfterBlanks (SLASH); }
+"\\"  { ReturnAfterBlanks (BKSLASH); }
+","   { ReturnAfterBlanks (COMMA); }
+";"   { ReturnAfterBlanks (SEMICOLON); }
+"("   { ReturnAfterBlanks (OPENPARENS); }
+")"   { ReturnAfterBlanks (CLOSEPARENS); }
+"."   { ReturnAfterBlanks (PERIOD); }
+"^"   { ReturnAfterBlanks (CIRCUMFLEX); }
+
+blank  { /* blank   */ ctx.Catchup(); goto yyc_INITIAL; }
+"\032" { goto gotEOF; }
+[^ ]   { goto gotInvalid; }
+*/
+
+
+yyc_DEFCMD_ENTRY:
+    YYSETCONDITION(yycDEFCMD);
+yyc_DEFCMD:
+/*!re2c
+    /* Def ranges */
+[a-zA-Z] blank? "-" blank? [a-zA-Z]
+    { auto s = ctx.Get();
+      char first = std::toupper(s.front());
+      char last  = std::toupper(s.back());
+      if(first > last) std::swap(first, last);
+      for(char c=first; c<=last; ++c) yylval.str += c;
+      ctx.Catchup(); goto yyc_DEFCMD;
+    }
+    /* Def single character. */
+[a-zA-Z]
+    { yylval.str += std::toupper(ctx.buffer_begin[0]);
+      ctx.Catchup(); goto yyc_DEFCMD;
+    }
+
+    /* Ignore comma and space */
+[, \t]+ { ctx.Catchup();; goto yyc_DEFCMD; }
+
+    /* Anything else, including two-or-more-character words: Pass control to parser.cc */
+[a-zA-Z] ([a-zA-Z0-9_!%$#&~`]) | [^ ]
+    { YYSETCONDITION(yycINITIAL); YYCURSOR = ctx.buffer_begin; Return (extDEFINE); }
+*/
+
+
+/*yyc_DATA_ENTRY:
+    YYSETCONDITION(yycDATA);*/
+yyc_DATA:
+/*!re2c
+    /* Ignore space in DATA */
+[ \t]+ { ctx.Catchup(); goto yyc_DATA; }
+
+    /* Data string (quoted) */
+'"'    { goto yyc_STRING; }
+
+    /* Data string (unquoted). Don't eat leading spaces or trailing spaces (as per QB behavior) */
+[^":,\n \t\032][^:,\n \t\032]* ([ \t]+ [^:,\n \t\032]+)*
+  {
+    yylval.str = ctx.Get();
+    ReturnAfterBlanks(STRINGCONST);
+  }
+","       { ReturnAfterBlanks(COMMA); }
+""        { ctx.Catchup(); goto yyc_INITIAL_ENTRY; /* end of data */ }
+*/
+
+
+yyc_STRING:
+    ctx.Catchup();
+/*!re2c
+[^"\n\032]*
+  {
+    yylval.str = ctx.Get();
+    if(*YYCURSOR == '"') ++YYCURSOR;
+    return STRINGCONST;
+    // Will return to the previous context (yyc_INITIAL or yyc_DATA).
+  }
+"" { /* This rule is never met. It is here only to inhibit a bug in re2c. */ }
+*/
+
+yyc_INTEGER:
+  {
+    //ctx.Catchup(); - Do Not do this here.
+/*!re2c
+hexdigit+ integertypesuffix? {
     auto s = ctx.Get(); const char* yytext = s.c_str();
     yylval.had_sign = *yytext=='+';
     if(*yytext=='+') ++yytext;
     char*endp;
-    yylval.number  = (strtoull(yytext+2,&endp,16));
+    yylval.number  = (std::strtoull(yytext+2,&endp, num_base));
+    bool warned = false;
+    while((*endp >= '0' && *endp <= '9')
+       || (*endp >= 'A' && *endp <= 'F')
+       || (*endp >= 'a' && *endp <= 'f'))
+    {
+      if(!warned)
+      {
+        yyerror("'%c' is an invalid digit in a base-%u number \"%s\""_f % *endp % num_base % s);
+        warned = true;
+      }
+      ++endp;
+    }
     yylval.numtype = endp;
     goto AutomaticIntegerDeduction;
-   }
+  }
+[%&`~]* { yyerror("Syntax error: &H/&O/&B must be followed by digits"); Return(NUMBER); }
+"" { /* This rule is never met. It is here only to inhibit a bug in re2c. */ }
+*/
+  }
+
 AutomaticIntegerDeduction:
     if(yylval.numtype.empty())
     {
@@ -568,269 +673,95 @@ AutomaticIntegerDeduction:
     }
     //fprintf(stderr, "-> %Lg\n", yylval.number);
     ReturnAfterBlanks(NUMBER);
-  }
 
-/* Octal: Always integer type */
-<INITIAL>"+"? '&O' octdigit+ integertypesuffix? {
-    //fprintf(stderr, "Octal integer: '%s'\n", yytext);
-    auto s = ctx.Get(); const char* yytext = s.c_str();
-    yylval.had_sign = *yytext=='+';
-    if(*yytext=='+') ++yytext;
-    char*endp;
-    yylval.number  = (strtoull(yytext+2,&endp,8));
-    yylval.numtype = endp;
-    goto AutomaticIntegerDeduction;
-  }
-
-/* Binary: Always integer type */
-<INITIAL>"+"? '&B' bindigit+ integertypesuffix? {
-    //fprintf(stderr, "Binary integer: '%s'\n", yytext);
-    auto s = ctx.Get(); const char* yytext = s.c_str();
-    yylval.had_sign = *yytext=='+';
-    if(*yytext=='+') ++yytext;
-    char*endp;
-    yylval.number  = (strtoull(yytext+2,&endp,2));
-    yylval.numtype = endp;
-    goto AutomaticIntegerDeduction;
-  }
-
-/* Explicitly integer constants */
-<INITIAL> sign? digit+ integertypesuffix {
-    //fprintf(stderr, "Integer: '%s'\n", yytext);
-    auto s = ctx.Get(); const char* yytext = s.c_str();
-    char *endp;
-    yylval.had_sign = *yytext=='-' || *yytext=='+';
-    if(*yytext=='+') ++yytext;
-
-    errno = 0;
-    if(*yytext == '-')
-      yylval.number  = (strtoll(yytext,&endp,10));
-    else
-      yylval.number  = (strtoull(yytext,&endp,10));
-    yylval.numtype = endp;
-    if(errno) yyerror("Overflow in integer constant '" + s + "'");
-    Return(NUMBER);
-  }
-
-/* Single constants: Explicitly specified as "single" */
-<INITIAL> sign? digit* ("." digit*)   '!'
-       |  sign? digit+                '!'
-       |  sign? digit+ ("." digit*)? ('e' sign? digit+)
-       |  sign?        ("." digit*)  ('e' sign? digit+)
-  {
-    auto s = ctx.Get(); const char* yytext = s.c_str();
-    char*endp;
-    yylval.had_sign = *yytext=='-' || *yytext=='+';
-    if(*yytext=='+') ++yytext;
-    errno = 0;
-    yylval.numtype  = "!";
-    yylval.number   = (strtof(yytext,&endp));
-    if(errno && *endp != '!')
-    {
-      yylval.numtype  = "##";
-      yylval.number   = (strtold(yytext,&endp));
-    }
-    Return(NUMBER);
-  }
-
-/* Double constants: Explicitly specified as "double" */
-<INITIAL> sign? digit* ("." digit*)   '#'
-       |  sign? digit+                '#'
-       |  sign? digit+ ("." digit*)? ('d' sign? digit+)
-       |  sign?        ("." digit*)  ('d' sign? digit+)
-  {
-    auto s = ctx.Get(); const char* yytext = s.c_str();
-    for(char& c: s) if(c=='d' || c=='D') c = 'e'; // Change 'd' into 'e' for strtold
-
-    char*endp;
-    yylval.had_sign = *yytext=='-' || *yytext=='+';
-    if(*yytext=='+') ++yytext;
-    errno = 0;
-    yylval.numtype  = "#";
-    yylval.number   = (strtod(yytext,&endp));
-    if(errno && *endp != '#')
-    {
-      yylval.numtype  = "##";
-      yylval.number   = (strtold(yytext,&endp));
-    }
-    Return(NUMBER);
-  }
-
-/* Float constants: Explicitly specified as "float" */
-<INITIAL> sign? digit* ("." digit*)   "##"
-       |  sign? digit+                "#"
-  {
-    auto s = ctx.Get(); const char* yytext = s.c_str();
-    for(char& c: s) if(c=='d' || c=='D') c = 'e'; // Change 'd' into 'e' for strtold
-
-    char*endp;
-    yylval.had_sign = *yytext=='-' || *yytext=='+';
-    if(*yytext=='+') ++yytext;
-    yylval.number   = (strtold(yytext,&endp));
-    yylval.numtype  = "##";
-    Return(NUMBER);
-  }
-
-/* Integer-like constants without explicit type */
-/* Also float constants without explicit type */
-<INITIAL> sign? digit+
-        | sign?        ("." digit+)
-        | sign? digit+ ("." digit*) {
-    //fprintf(stderr, "Integer: '%s'\n", yytext);
-    auto s = ctx.Get(); const char* yytext = s.c_str();
-    char *endp;
-    yylval.had_sign = *yytext=='-' || *yytext=='+';
-    if(*yytext=='+') ++yytext;
-
-    errno = 0;
-    if(*yytext == '-')
-      yylval.number  = (strtoll(yytext,&endp,10));
-    else
-      yylval.number  = (strtoull(yytext,&endp,10));
-    // See if it fits in _some_ integer type
-    if(errno == 0
-    && !*endp
-    && yylval.number <= 0xFFFFFFFFul && yylval.number >= -0x80000000l)
-    {
-      yylval.numtype.clear();
-      goto AutomaticIntegerDeduction;
-    }
-    errno = 0;
-    yylval.number  = (strtof(yytext,&endp));
-    yylval.numtype = "!"; // single
-    if(errno == ERANGE)
-    {
-      errno = 0;
-      yylval.number  = (strtod(yytext,&endp));
-      yylval.numtype = "#"; // double
-      if(errno == ERANGE)
-      {
-        yylval.number  = (strtold(yytext,&endp));
-        yylval.numtype = "##"; // float
-      }
-    }
-    Return(NUMBER);
-  }
-
-    /* GO TO is recognized, but GO must not be a token. */
-<INITIAL>'GO' blank 'TO'  { ReturnAfterBlanks(GOTO); }
-/* FIXME: Don't parse GO TOAD   as GOTO AD */
-<INITIAL>"?"              { ReturnAfterBlanks(PRINT); }
-
-<INITIAL> colons          { Return(COLONCHAR); }
-<INITIAL> newlines        { Return(CRLF); }
-
-<INITIAL> "#"    { Return (HASHSYM); }
-<INITIAL> "<="   { Return (LESSOREQUAL); }
-<INITIAL> ">="   { Return (GREATEROREQUAL); }
-<INITIAL> "<>"   |
-          "><"   |
-          "!="   { Return (NOTEQUAL); }
-
-<INITIAL>'"' [^"\n]* ["\n]  {
-    yylval.str = ctx.Get(1,1); // Skip '#' and remove '"'
-    //fprintf(stderr, "String: '%s'\n", yylval.str.c_str());
-    if(YYCURSOR[-1] == '\n') --YYCURSOR; // unput linefeed
-    Return (STRINGCONST);
-  }
-
-<INITIAL>"-"   { Return (MINUS); }
-<INITIAL>"<"   { Return (LESSTHAN); }
-<INITIAL>">"   { Return (GREATERTHAN); }
-<INITIAL>"="   { Return (EQUALS); }
-<INITIAL>"+"   { Return (PLUS); }
-<INITIAL>"*"   { Return (ASTERISK); }
-<INITIAL>"/"   { Return (SLASH); }
-<INITIAL>"\\"  { Return (BKSLASH); }
-<INITIAL>","   { Return (COMMA); }
-<INITIAL>";"   { Return (SEMICOLON); }
-<INITIAL>"("   { Return (OPENPARENS); }
-<INITIAL>")"   { Return (CLOSEPARENS); }
-<INITIAL>"."   { Return (PERIOD); }
-<INITIAL>"^"   { Return (CIRCUMFLEX); }
-
-<INITIAL>blank  { /* blank   */ ctx.Catchup(); goto yyc_INITIAL; }
-
-<DEFCMD>  [a-zA-Z] "-" [a-zA-Z] { char first = std::toupper(ctx.buffer_begin[0]);
-                                  char last  = std::toupper(ctx.buffer_begin[2]);
-                                  if(first > last) std::swap(first, last);
-                                  for(char c=first; c<=last; ++c) yylval.str += c;
-                                  ctx.Catchup(); goto yyc_DEFCMD;
-                                }
-<DEFCMD>  [a-zA-Z][, \t\n':;]   { yylval.str += std::toupper(ctx.buffer_begin[0]);
-                                  --YYCURSOR; // Discard that trailing character
-                                  ctx.Catchup(); goto yyc_DEFCMD;
-                                }
-<DEFCMD>  [, \t]+               { /* Ignore comma and space */ ctx.Catchup();; goto yyc_DEFCMD; }
-<DEFCMD>  .        => INITIAL   { YYCURSOR = ctx.buffer_begin; Return (qb64DEFINE); /* end of def */ }
-
-<DATA>  '"' [^"\n]* ["\n]  {
-    yylval.str = ctx.Get(1,1); // Skip '#' and remove '"'
-    //fprintf(stderr, "Data string (quoted): '%s'\n", yylval.str.c_str());
-    if(YYCURSOR[-1] == '\n') --YYCURSOR; // unput linefeed
-    Return (STRINGCONST);
-  }
-
-<DATA>  [ \t]+      { /* Ignore space in DATA */ ctx.Catchup(); goto yyc_DATA; }
-<DATA>  [^":,\n \t][^:,\n]*  {
-    yylval.str = Trim(ctx.Get(0,0));
-    //fprintf(stderr, "Data string (unquoted): '%s'\n", yylval.str.c_str());
-    /* ltrim and rtrim the string - qb does that too. */
-    Return (STRINGCONST);
-  }
-<DATA>  ","                 { ReturnAfterBlanks (COMMA); }
-<DATA>  .          => INITIAL { YYCURSOR = ctx.buffer_begin; goto yyc_INITIAL; /* end of data */ }
-
+yyc_COMMENT:
+/*!re2c
     /* Note that in QuickBASIC, $DYNAMICabcdef is interpreted as $DYNAMIC.
      * We replicate the same behavior here.
      */
-<COMMENT>  '$DYNAMIC'       { Return (metaDYNAMIC); }
-<COMMENT>  '$STATIC'        { Return (metaSTATIC);  }
-<COMMENT>  '$MAGICAL'       {
-    dprintf(dp_warnings, "There is no $MAGICAL keyword. It is qbc's term for arrays that are passed as function parameters, because they can be of any type and size, only determined at runtime. Any occurrence of $MAGICAL is treated just as a regular comment.\n");
-                              ctx.Catchup();
-                              goto yyc_COMMENT;
-                            }
-<COMMENT>  '$INCLUDE:' blank "'" => INCLUDE { ctx.Catchup(); goto yyc_INCLUDE; }
-<COMMENT>  newlines          => INITIAL { Return (CRLF); }
-<COMMENT>  blank            { /* ignore spaces */ goto yyc_COMMENT; }
-                   /* anything else: meta-statements no longer recognized */
-<COMMENT>  .        :=> COMMENT_NOTMETA
+blank? '$DYNAMIC'       { Return (metaDYNAMIC); }
+blank? '$STATIC'        { Return (metaSTATIC);  }
+blank? '$MAGICAL'       {
+    dprintf(dp_warnings, "There is no $MAGICAL keyword. It is QBC's term for arrays that are passed as function parameters, because they can be of any type and size, only determined at runtime. Any occurrence of $MAGICAL is treated just as a regular comment.\n");
+                   ctx.Catchup();
+                   goto yyc_COMMENT;
+                 }
+blank? '$INCLUDE:' blank? "'" { ctx.Catchup(); goto yyc_INCLUDE_ENTRY; }
+  /* anything else: meta-statements no longer recognized */
+blank? ""               { goto yyc_COMMENT_NOTMETA_ENTRY; }
+"" { /* This rule is never met. It is here only to inhibit a bug in re2c. */ }
+*/
 
-<COMMENT_NOTMETA>  newlines  => INITIAL  { Return (CRLF); }
-<COMMENT_NOTMETA>  [^\n]+    { /* Ignore longest possible blobs until newline */ goto yyc_COMMENT_NOTMETA; }
 
-<INCLUDE>  [^'\n]* => INITIAL {
+yyc_COMMENT_NOTMETA_ENTRY:
+    /*YYSETCONDITION(yycCOMMENT_NOTMETA);*/
+/*yyc_COMMENT_NOTMETA:*/
+
+/*!re2c
+/* Eat the rest of the comment */
+[^\n\032]* newlines? { YYSETCONDITION(yycINITIAL);
+                       Return (CRLF);
+                      /* When initiated by REM, a REM was returned once, so we need to also return CRLF.
+                       * Otherwise this CRLF is redundant. */
+                     }
+"" { /* This rule is never met. It is here only to inhibit a bug in re2c. */ }
+*/
+
+
+yyc_INCLUDE_ENTRY:
+    /*YYSETCONDITION(yycINCLUDE);*/
+/*yyc_INCLUDE:*/
+/*!re2c
+[^'\n\032]+
+  {
+    /* Insert an include file */
     auto s = ctx.Get(); const char* yytext = s.c_str();
     dprintf(dp_lexer, "Meta $INCLUDE: '%s'\n", yytext);
 
+    ctx.Catchup();
     contexts.emplace_back( std::move(ctx) );
 
-    FILE* fp = std::fopen(yytext, "rt");
+    std::FILE* fp = std::fopen(yytext, "rt");
     if(!fp)
     {
         dprintf(dp_errors, "Error: unable to open include file %s\n", yytext);
         ctx.fp = nullptr;
         return static_cast<QBtoken>(0);
     }
-
     yyStartFile(fp, yytext);
+    goto yyc_INITIAL_ENTRY;
   }
-<INCLUDE>  "'"  :=> COMMENT_NOTMETA
-
-<*>      "\032" => INITIAL { // ^Z
-    bool e = yyEndFile();
-    if(!e) { Return (0); }
-    ctx.Catchup(); goto yyc_INITIAL;
-}
-<*> .      => INITIAL { dprintf(dp_errors, "Unknown character: '%c'\n", YYCURSOR[-1]); goto yyc_INITIAL; }
+"" { yyc_INCLUDE_RETURN: goto yyc_COMMENT_NOTMETA_ENTRY; }
 */
 
 EatBlanksAndReturn:
-    //while(*YYCURSOR==' ' || *YYCURSOR=='\t') ++YYCURSOR;
+    for(;;) { if( (YYLIMIT-YYCURSOR) < 1) YYFILL(1);
+              if(*YYCURSOR!=' ' && *YYCURSOR!='\t') break;
+              ++YYCURSOR;
+            }
     goto CheckReturn;
 
 CheckReturn:
+    // Special handling for "GO TO". "GO" must not be made into a token.
+    // Do this here instead of in a grammar rule, to avoid interpreting "GO TOAD" as "GOTO AD".
+    if(prev_return == IDENTIFIER && UCase(yylval.str) == "GO")
+    {
+        LexerResult first_result = std::move(yylval);
+        QBtoken first_token  = prev_return;
+        QBtoken second_token = LexerGetToken();
+        if(second_token == TO)
+            return GOTO;
+
+        // Oops. Wasn't a combo. Now we have two tokens.
+        // Let's put the second one pending, and return the first one.
+        token_pending = true;
+        pending.first  = std::move(yylval);
+        pending.second = second_token;
+
+        yylval = std::move(first_result);
+        return first_token;
+    }
+
     auto i = ComboTokens.find(prev_return);
     if(i == ComboTokens.end())
         return prev_return;

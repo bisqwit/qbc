@@ -1,0 +1,1456 @@
+#include <vector>
+#include <string>
+#include <map>
+#include <set>
+#include <unordered_set>
+#include <unordered_map>
+#include <memory>
+
+#include <cstring>
+#include <cstdio>
+#include <functional>
+#include <cstdlib>
+#include <cerrno>
+#include <sstream>
+#include <algorithm>
+
+#include <assert.h>
+
+#include "printf.hh"
+
+#ifdef __GNUC__
+# define likely(x)       __builtin_expect(!!(x), 1)
+# define unlikely(x)     __builtin_expect(!!(x), 0)
+#else
+# define likely(x)   (x)
+# define unlikely(x) (x)
+#endif
+
+namespace { // begin anonymous namespace
+
+struct PatternElement
+{
+    enum
+    {
+        zero,               // NUMBER; fail if not match; fail if not zero
+        file,               // HASHSYM; expression; fail if not numeric
+        var,                // var_target; fail if not match
+        array_var,          // IDENTIFIER; fail if not match; fail if not array
+        string,             // expression; fail if not match; fail if not string
+        optional_string,    // expression; if not match, generate string(""); else fail if not string
+        numeric,            // expression; fail if not match; fail if not numeric
+        optional_numeric,   // expression; if not match, generate numeric(-1); else fail if not numeric
+        label,              // anylabeltarget; fail if not match
+        datapointer,        // anylabeltarget; fail if not match
+        specific_identifier,// IDENTIFIER; fail if not match; fail if incorrect
+        token,              // (...); fail if not match
+        optional_token,     // (...)
+        loop_tag,           // set loop-begin; at the end of pattern, jumps back N elements
+        optional_tag        // begin alternative; alternative ends at ')' or end of pattern
+     } type;
+    std::string info;
+
+    template<typename T>
+    explicit PatternElement(T ty): type(ty), info{} {}
+    template<typename T>
+    PatternElement(T ty, const std::string& i): type(ty), info{i} {}
+
+    PatternElement() = delete;
+    PatternElement(const PatternElement&) = delete;
+    PatternElement(PatternElement&& ) = default;
+};
+
+struct File
+{
+    // Starting line number in file (begins from 1)
+    unsigned first_line;
+
+    // #include <something> lines
+    std::vector<std::string> system_headers;
+
+    // #include "something" lines
+    std::vector<std::string> inclusions;
+
+    // A possible $TOKEN line:
+    std::vector<std::string> tokens;
+
+    // A possible $STATEMENT or $FUNCTION line:
+    enum { none, statement, function } type;
+    bool string_function = false;
+
+    // A possible name pattern (if explicitly specified):
+    std::string namepattern;
+
+    // The actual macro content
+    std::string content;
+
+    // Content name (assigned by MakeContentList)
+    std::string contentname;
+
+    // Library item name (assigned by BuildInclusions)
+    std::string libraryitemname;
+
+    /* Pattern parsing:
+            Z      = numeric literal "0"
+            S      = string expression  (expr with string typecheck)
+            N      = numeric expression (expr with numeric typecheck)
+            V      = var_target
+            %      = loop: when the end of the next list is reached,
+                     if a comma is encountered, parsing repeats from
+                     right after '%'
+            ?      = if the immediately next token is not matched, parsing
+                     skips successfully to the next closing parenthesis,
+                     or end of pattern and the matching is accepted.
+            F      = numeric expression, optionally prefixed with '#' (autofilenum)
+            n      = numeric expression; if missing, a constant parameter with value -1 is inserted instead
+                                         a string/label expression is not accepted.
+            s      = string expression;  if missing, a constant parameter with value "" is inserted instead
+                                         a numeric/label expression is not accepted.
+            "bf"   = identifier "bf"
+            <AS>   = token "AS"
+            [<AS>] = optionally token "AS". If matched, a constant parameter with value "1" is inserted;
+                                            otherwise a constant parameter with value "0" is inserted.
+
+            #=(,)- = corresponding token
+            A      = array variable (where e.g. "a" is interpreted as referring to "a()" even without the parenthesis)
+            L      = label (0 is not accepted)
+            R      = label, but translated into DATA line counter.
+     */
+    std::vector<PatternElement> pattern;
+};
+
+
+std::string MakeTokenName(const std::string& token_str, const char* ext_prefix = "ext")
+{
+    if(token_str == "#") return "HASHSYM";
+
+    std::size_t n = token_str.size(), m=0;
+    std::string begin, end;
+    if(token_str[n-1] == '$') { end = "_S"; --n; }
+    if(token_str[n-1] == '#') { end = "F"; --n; }
+    if(token_str[0]   == '$') { begin = "meta"; --n; ++m; }
+    if(token_str[0]   == '_') { begin = ext_prefix; --n; ++m; }
+    std::string result = begin + token_str.substr(m, n) + end;
+    for(char& c: result)
+        if(c == ' ') c = '_';
+    return result;
+}
+std::string UnmakeTokenName(const std::string& token_str)
+{
+    if(token_str == "HASHSYM") return "'#'";
+    if(token_str == "OPENPARENS") return "'('";
+    if(token_str == "CLOSEPARENS") return "')'";
+    if(token_str == "MINUS") return "'-'";
+    if(token_str == "EQUALS") return "'='";
+    if(token_str == "COMMA") return "','";
+    return token_str;
+}
+
+
+std::map<std::string/*filename*/, std::vector<File>> files;
+
+std::set<std::string> all_tokens;
+std::map<std::string, std::pair<std::string, std::string>> pair_tokens;
+
+std::vector<std::string> system_includes_list;
+std::vector<std::string> library_pieces_list;
+
+std::map< std::pair<std::pair<std::size_t,std::size_t>/*sys_includes_list offsets*/,
+                    std::pair<std::size_t,std::size_t>/*library_pieces_list offsets*/>,
+          std::string> library_items;
+std::unordered_set<std::string> library_item_names;
+
+namespace PatternElements
+{
+    enum class category { Z,ID,V,A,ThisID,L,RL,TK,XS,XN,GS,GN,Dummy };
+    unsigned counter = 0;
+
+    struct Base
+    {
+        unsigned id {};
+        category type {};
+        std::string extra {};
+        std::string itemdescription {};
+
+        mutable std::size_t hash {};
+        mutable bool        hash_set = false;
+        mutable std::size_t recursive_hash {};
+        mutable bool        recursive_hash_set = false;
+        bool jumps_backwards = false;
+
+        std::vector<std::shared_ptr<Base>> next;
+
+        Base()           : id(counter++) {}
+        Base(unsigned i) : id(i) {}
+        Base(unsigned i, category t) : id(i), type(t) {}
+        Base(unsigned i, category t, const std::string& e) : id(i), type(t), extra(e) {}
+        Base(category t) : id(counter++), type(t) {}
+        Base(category t, const std::string& e) : id(counter++), type(t), extra(e) {}
+
+        bool SelfIdentical(const Base& other) const
+        {
+            assert(this  != nullptr);
+            assert(&other != nullptr);
+
+            if(GetHash() != other.GetHash()) return false;
+            // Don't compare "id"
+            return likely(type == other.type)
+                && likely(extra == other.extra)
+                && likely(jumps_backwards == other.jumps_backwards);
+        }
+        bool TreeIdentical(const Base& other) const
+        {
+            if(next.size() != other.next.size()) return false;
+            if(GetRecursiveHash() != other.GetRecursiveHash()) return false;
+
+            if(unlikely(!SelfIdentical(other))) return false;
+            if(unlikely(itemdescription != other.itemdescription)) return false;
+
+            //if(!jumps_backwards)
+                for(std::size_t a=0; a<next.size(); ++a)
+                    if(!next[a]->TreeIdentical( *other.next[a] ))
+                        return false;
+            //else
+            //    for(std::size_t a=0; a<next.size(); ++a)
+            //        if(!next[a]->SelfIdentical( *other.next[a] ))
+            //            return false;
+            return true;
+        }
+
+        std::size_t GetHash() const
+        {
+            if(likely(hash_set)) return hash;
+            hash_set = true;
+            hash = unsigned(type)*0x51aa2u; // Don't hash "id"
+            if(jumps_backwards) hash = ~hash;
+            hash ^= std::hash<std::string>()(extra);
+            return hash;
+        }
+        std::size_t GetRecursiveHash() const
+        {
+            if(likely(recursive_hash_set)) return recursive_hash;
+            recursive_hash_set = true;
+            recursive_hash = GetHash();
+            recursive_hash ^= std::hash<std::string>()(itemdescription);
+
+            if(!jumps_backwards)
+                for(const auto& p: next)
+                    recursive_hash = recursive_hash * 0x8088401
+                                   + p->GetRecursiveHash();
+            return recursive_hash;
+        }
+
+        bool ReplaceChildrenMatchingWith(const std::shared_ptr<Base>& reference)
+        {
+            /*if(reference->type == category::Dummy)
+            {
+                // Never merge Dummy trees (doesn't hurt, but it's just not helpful)
+                return;
+            }*/
+            bool result = false;
+            for(auto& p: next)
+            {
+                if(&*reference == &*p) continue;
+                if(reference->TreeIdentical(*p))
+                    { p = reference; result = true; }
+                else if(!jumps_backwards)
+                    { result |= p->ReplaceChildrenMatchingWith(reference); }
+            }
+            return result;
+        }
+    };
+
+    bool MergeIdenticalSiblings(std::vector<std::shared_ptr<Base>>& siblings, bool dont_recurse = false)
+    {
+        for(std::size_t a=0; a<siblings.size(); ++a)
+            for(std::size_t b=a+1; b<siblings.size(); )
+            {
+                if(&*siblings[a] == &*siblings[b])
+                {
+                    siblings.erase(siblings.begin() + b);
+                    continue;
+                }
+                if(siblings[b]->SelfIdentical(*siblings[a]))
+                {
+                    // "a" adopts all of "b"'s siblings.
+                    // Then "b" is deleted.
+                    if(siblings[a]->itemdescription != siblings[b]->itemdescription)
+                    {
+                        if(siblings[a]->next.empty() || siblings[b]->next.empty()) goto dont_merge;
+                        if(!siblings[a]->itemdescription.empty())
+                            for(auto& p: siblings[a]->next)
+                            {
+                                if(!p->itemdescription.empty() && p->itemdescription != siblings[a]->itemdescription)
+                                    fprintf(stderr, "Internal ERROR: Replacing LibItem branch %s with %s\n",
+                                        p->itemdescription.c_str(),
+                                        siblings[a]->itemdescription.c_str());
+                                p->itemdescription = siblings[a]->itemdescription;
+                            }
+                        if(!siblings[b]->itemdescription.empty())
+                            for(auto& p: siblings[b]->next)
+                            {
+                                if(!p->itemdescription.empty() && p->itemdescription != siblings[b]->itemdescription)
+                                    fprintf(stderr, "Internal ERROR: Replacing LibItem branch %s with %s\n",
+                                        p->itemdescription.c_str(),
+                                        siblings[b]->itemdescription.c_str());
+                                p->itemdescription = siblings[b]->itemdescription;
+                            }
+
+                        siblings[a]->itemdescription.clear();
+                    }
+
+                    siblings[a]->next.insert(
+                        siblings[a]->next.end(),
+                        siblings[b]->next.begin(),
+                        siblings[b]->next.end());
+
+                    // Do not move b's siblings. There may be other referrers to b!
+
+                    siblings.erase(siblings.begin() + b);
+                }
+                else
+                    dont_merge: ++b;
+            }
+        if(!dont_recurse)
+            for(std::size_t a=0; a<siblings.size(); ++a)
+                MergeIdenticalSiblings(siblings[a]->next, siblings[a]->jumps_backwards);
+
+        return false;
+    }
+
+    bool MergeIdenticalTrees(std::vector<std::shared_ptr<Base>>& siblings,
+                             std::vector<std::shared_ptr<Base>>& roots,
+                             bool dont_recurse = false)
+    {
+        // This O(n^2) algorithm merges identical subtrees.
+        for(std::size_t a=0; a<siblings.size(); ++a)
+        {
+            // Note: Siblings are never be identical (ensured by MergeIdenticalSiblings)
+            for(auto& r: roots)
+                if(r->ReplaceChildrenMatchingWith(siblings[a]))
+                    return true;
+        }
+
+        if(!dont_recurse)
+            for(std::size_t a=0; a<siblings.size(); ++a)
+                if(MergeIdenticalTrees(siblings[a]->next, roots, siblings[a]->jumps_backwards))
+                    return true;
+
+        return false;
+    }
+
+    void CollectUniqueTrees(const std::vector<std::shared_ptr<Base>>& source,
+                            std::map<unsigned, std::shared_ptr<Base>>& target,
+                            std::map<unsigned, unsigned>& num_references)
+    {
+        for(const auto& tree: source)
+        {
+            ++num_references[tree->id];
+
+            if(target.find(tree->id) == target.end())
+            {
+                target[tree->id] = tree;
+                CollectUniqueTrees(tree->next, target, num_references);
+            }
+        }
+    }
+
+    std::string MakeExpectation(const std::vector<std::shared_ptr<Base>>& r)
+    {
+        std::vector<std::string> options;
+        for(const auto& p: r)
+        {
+            switch(p->type)
+            {
+                case category::Z:  options.push_back("0"); break;
+                case category::ID:
+                {
+                    bool found = false;
+                    for(const auto& q: p->next)
+                    {
+                        if(q->type == category::A)      { found = true; options.push_back("array identifier"); }
+                        if(q->type == category::ThisID) { found = true; options.push_back(q->extra); }
+                    }
+                    if(!found) options.push_back("identifier");
+                    break;
+                }
+                case category::V:  options.push_back("variable"); break;
+                case category::L:  options.push_back("label"); break;
+                case category::RL: options.push_back("label"); break;
+                case category::TK: options.push_back(UnmakeTokenName(p->extra)); break;
+                case category::A:
+                    options.push_back("array identifier");
+                    break;
+                case category::ThisID:
+                    options.push_back(p->extra);
+                    break;
+                case category::XS:
+                    options.push_back("string expression");
+                    break;
+                case category::XN:
+                    options.push_back("numeric expression");
+                    break;
+                case category::GN:
+                case category::GS:
+                case category::Dummy:
+                    std::string s = MakeExpectation(p->next);
+                    if(!s.empty()) options.push_back( std::move(s) );
+                    break;
+            }
+        }
+        std::string result;
+        for(std::size_t a=0; a<options.size(); ++a)
+        {
+            if(a) result += " or ";
+            result += std::move(options[a]);
+        }
+        return result;
+    }
+
+    struct Zero       : public Base { Zero():       Base{category::Z} {} };
+    struct Identifier : public Base { Identifier(): Base{category::ID} {} };
+    struct Var        : public Base { Var():        Base{category::V} {} };
+    struct ArrayID    : public Base { ArrayID():    Base{category::A} {} };
+    struct ThisID     : public Base { ThisID(const std::string& txt):
+                                                    Base{category::ThisID, txt} {} };
+    struct Label      : public Base { Label():      Base{category::L} {} };
+    struct RestoreLabel:public Base { RestoreLabel():Base{category::RL} {} };
+    struct Token      : public Base { Token(const std::string& tk):
+                                                    Base{category::TK, tk} {} };
+    struct StringExpr : public Base { StringExpr(): Base{category::XS} {} };
+    struct NumberExpr : public Base { NumberExpr(): Base{category::XN} {} };
+    struct GenString  : public Base { GenString(const std::string& str):
+                                                    Base{category::GS, str} {} };
+    struct GenNumber  : public Base { GenNumber(const std::string& num):
+                                                    Base{category::GN, num} {} };
+    struct Dummy      : public Base { Dummy():      Base{category::Dummy} {} }; // Accept whatever was produced
+    /*
+       zero: fulfilled by Zero
+       file: fulfilled by Token, Expression and NumberType
+       var:  fulfilled by Var
+       array_var: fulfilled by Identifier and ArrayID
+       string: fulfilled by Expression and StringType
+       numeric: fulfilled by Expression and NumberType
+       optional_string: fulfilled by Expression, StringType and GenString
+       optional_number: fulfilled by Expression, NumberType and GenNumber
+       label: fulfilled by Label
+       datapointer: fulfilled by RestoreLabel
+       specific_identifier: fulfilled by Identifier and ThisID
+       token: fulfilled by Token
+       optional_token: fulfilled by Token and GenNumber
+       loop_tag: fulfilled by Token and ...->next
+       optional_tag: fulfilled by ...->next
+    */
+    template<typename T, typename... U>
+    std::shared_ptr<Base> Add(U&&... params)
+    {
+        auto result = std::make_shared<T> ( std::forward<U>(params)... );
+        //all.push_back(result);
+        return result;
+    }
+}
+
+void MakeTokenLexingList(std::FILE *fp)
+{
+    for(const auto& s: all_tokens)
+        if(s != "#" && s[0] != '$')
+            std::fprintf(fp,
+                "    { %-15s %s },\n",
+                Printf("\"%s\",", s).c_str(), MakeTokenName(s).c_str());
+}
+void MakePairTokenLexingList(std::FILE* fp)
+{
+    for(const auto& s: pair_tokens)
+        std::fprintf(fp, "    { %-6s%-8s %s },\n",
+            (MakeTokenName(s.second.first) + ",").c_str(),
+            (MakeTokenName(s.second.second) + ",").c_str(),
+            MakeTokenName(s.first).c_str());
+}
+void MakeTokenEnumList(std::FILE *fp)
+{
+    for(const auto& s: all_tokens)
+        if(s != "#")
+            std::fprintf(fp, "    %s, //%s\n", MakeTokenName(s).c_str(), s.c_str());
+    for(const auto& s: pair_tokens)
+        std::fprintf(fp, "    %s,\n", MakeTokenName(s.first).c_str());
+}
+void MakeTokenNamesList(std::FILE* fp)
+{
+    for(const auto& s: all_tokens)
+        if(s != "#")
+            std::fprintf(fp, "case %-15s return \"%s\";\n", (MakeTokenName(s)+":").c_str(), s.c_str());
+    for(const auto& s: pair_tokens)
+        std::fprintf(fp, "case %-15s return \"%s\";\n", (MakeTokenName(s.first)+":").c_str(), s.first.c_str());
+}
+std::vector<PatternElement> TranslatePattern(const std::string& s)
+{
+    std::vector<PatternElement> result;
+    std::size_t a=0, b=s.size();
+    while(a < b)
+    {
+        switch(s[a])
+        {
+            case '(': ++a; result.emplace_back( PatternElement::token, "OPENPARENS" ); break;
+            case ')': ++a; result.emplace_back( PatternElement::token, "CLOSEPARENS" ); break;
+            case '-': ++a; result.emplace_back( PatternElement::token, "MINUS" ); break;
+            case ',': ++a; result.emplace_back( PatternElement::token, "COMMA" ); break;
+            case '#': ++a; result.emplace_back( PatternElement::token, "HASHSYM" ); break;
+            case '=': ++a; result.emplace_back( PatternElement::token, "EQUALS" ); break;
+
+            case '%': ++a; result.emplace_back( PatternElement::loop_tag ); break;
+            case '?': ++a; result.emplace_back( PatternElement::optional_tag ); break;
+            case ' ': case '\t': ++a; break;
+            case 'N': ++a; result.emplace_back( PatternElement::numeric ); break;
+            case 'S': ++a; result.emplace_back( PatternElement::string ); break;
+            case 'n': ++a; result.emplace_back( PatternElement::optional_numeric ); break;
+            case 's': ++a; result.emplace_back( PatternElement::optional_string ); break;
+            case 'Z': ++a; result.emplace_back( PatternElement::zero ); break;
+            case 'V': ++a; result.emplace_back( PatternElement::var ); break;
+            case 'A': ++a; result.emplace_back( PatternElement::array_var ); break;
+            case 'L': ++a; result.emplace_back( PatternElement::label ); break;
+            case 'R': ++a; result.emplace_back( PatternElement::datapointer ); break;
+            case 'F': ++a; result.emplace_back( PatternElement::file ); break;
+            case '"':
+            {
+                ++a;
+                std::string id;
+                while(a < b && s[a] != '"') id += s[a++];
+                if(a < b) ++a;
+                result.emplace_back( PatternElement::specific_identifier, id);
+                break;
+            }
+            case '<':
+            {
+                ++a;
+                std::string id;
+                while(a < b && s[a] != '>') id += s[a++];
+                if(a < b) ++a;
+                result.emplace_back( PatternElement::token, id);
+                all_tokens.insert(id);
+                break;
+            }
+            case '[':
+            {
+                ++a;
+                if(a >= b || s[a] != '<') fprintf(stderr, "Syntax error in '%s': Expected '<' after '['\n", s.c_str());
+                if(a < b) ++a;
+                std::string id;
+                while(a < b && s[a] != '>') id += s[a++];
+                if(a < b) ++a;
+                if(a >= b || s[a] != ']') fprintf(stderr, "Syntax error in '%s': Expected ']' after '>'\n", s.c_str());
+                if(a < b) ++a;
+                all_tokens.insert(id);
+                result.emplace_back( PatternElement::optional_token, id);
+                break;
+            }
+            default:
+                fprintf(stderr, "Syntax error in '%s': Unrecognized character '%c'\n", s.c_str(), s[a]);
+                ++a;
+        }
+    }
+    return result;
+}
+std::string MakeCString(const std::string& s)
+{
+    std::string result = "\"";
+    for(char c: s)
+        switch(c)
+        {
+            case '\n': result += "\\n"; break;
+            case '\r': result += "\\r"; break;
+            case '\t': result += "\\t"; break;
+            case '\\':
+            case '\"': result += '\\'; // passthru
+            default: result += c; break;
+        }
+    result += '"';
+    return result;
+}
+
+std::pair<std::size_t, std::size_t> AddToList(std::vector<std::string>& list, const std::vector<std::string>& elements)
+{
+    std::pair<std::size_t, std::size_t> result(0, elements.size());
+    for(std::size_t a=0; a<=list.size(); ++a)
+        for(std::size_t b=0; ; ++b)
+        {
+            if(a+b >= list.size() || b >= elements.size())
+            {
+                result.first = a;
+                while(b < elements.size())
+                    list.push_back(elements[b++]);
+                result.second += result.first;
+                return result;
+            }
+            if(list[a+b] != elements[b]) break;
+        }
+    return result;
+}
+
+namespace
+{
+    std::unordered_set<std::string> names;
+    std::unordered_map<std::string/*content*/, std::string/*name*/> contents;
+}
+void MakeContentList(std::FILE* fp)
+{
+    std::fprintf(fp, "#include \"libpieces.hh\"\n");
+    std::fprintf(fp, "namespace content_macro\n{\n");
+    for(auto& files_entry: files)
+        for(auto& file: files_entry.second)
+        {
+            std::string& content = file.content;
+            // Strip trailing linefeeds
+            while(content[content.size()-1] == '\r'
+            ||    content[content.size()-1] == '\n'
+            ||    content[content.size()-1] == ' ')
+            {
+                content.erase(content.size()-1);
+                if(content.empty()) break;
+            }
+
+            auto i = contents.find(content);
+            if(i != contents.end())
+            {
+                file.contentname = i->second;
+                continue;
+            }
+            std::string contentname = files_entry.first;
+            for(;;)
+            {
+                std::size_t p = contentname.find('/');
+                if(p == contentname.npos) break;
+                contentname[p] = '_';
+            }
+            {std::size_t p = contentname.find('.');
+             if(p != contentname.npos) contentname.erase(p, contentname.npos); }
+
+            if(names.find(contentname) != names.end())
+            {
+                char Buf[64];
+                std::sprintf(Buf, "_%u", unsigned(names.size()));
+                contentname += Buf;
+            }
+
+            contents[content] = contentname;
+            names.insert(contentname);
+            file.contentname = contentname;
+
+            if(content.empty())
+                std::fprintf(fp, "const char %s[] { \"\" };\n", contentname.c_str());
+            else
+            {
+                std::fprintf(fp, "const char %s[] { R\"qbc(\n", contentname.c_str());
+                std::fprintf(fp, "#line %u \"%s\"\n", file.first_line, files_entry.first.c_str());
+                std::fprintf(fp, "%s", content.c_str());
+                std::fprintf(fp, ")qbc\" };\n");
+            }
+        }
+
+    std::fprintf(fp, "}\n");
+}
+void MakeContentHeader(std::FILE* fp)
+{
+    std::fprintf(fp,
+std::string("#line %d \"%s\"%s"_f % (__LINE__+1) % __FILE__ % R"(
+#include <utility>
+
+struct LibraryItem
+{
+    std::pair<const char*const* /*begin*/, const char*const* /*end*/ >
+        system_includes,
+        library_pieces;
+};
+#line 12 "data/libpieces.hh"
+)").c_str());
+    for(const auto& item: library_items)
+        std::fprintf(fp, "extern const LibraryItem %s;\n", item.second.c_str());
+}
+
+void SaveStringsList(std::FILE* fp)
+{
+    std::fprintf(fp, "namespace\n{\n");
+    std::fprintf(fp, "    const char* const system_includes[%u] = {\n", unsigned(system_includes_list.size()));
+    for(std::size_t a=0; a<system_includes_list.size(); ++a)
+        std::fprintf(fp, "        %s, // %u\n", MakeCString(system_includes_list[a]).c_str(), (unsigned)a);
+    std::fprintf(fp, "    };\n");
+    std::fprintf(fp, "    const char* const library_pieces[%u] = {\n", unsigned(library_pieces_list.size()));
+    for(std::size_t a=0; a<library_pieces_list.size(); ++a)
+        std::fprintf(fp, "        %s, // %u\n", library_pieces_list[a].c_str(), (unsigned)a);
+    std::fprintf(fp, "    };\n}\n");
+
+    for(const auto& item: library_items)
+        std::fprintf(fp, "const LibraryItem %s { { system_includes+%u, system_includes+%u },\n"
+                         "                          { library_pieces+%u, library_pieces+%u } };\n",
+            item.second.c_str(),
+            (unsigned)item.first.first.first, (unsigned)item.first.first.second,
+            (unsigned)item.first.second.first, (unsigned)item.first.second.second );
+}
+
+template<typename T>
+void BuildInclusions(T type, const std::string& lib_category)
+{
+    for(auto& f: files)
+        for(auto& file: f.second)
+            if(file.type == type && !file.tokens.empty())
+            {
+                std::vector<std::string> syshdr_list, pieces_list;
+                std::set<std::string> syshdrs_included;
+                std::set<std::string> inclusions_included; // contentnames
+                std::set<std::string> includes_included; // filenames
+                auto AddInclusion = [&](const std::string& contentname)
+                {
+                    if(contentname.empty()) return;
+                    if(inclusions_included.insert(contentname).second)
+                        pieces_list.push_back("content_macro::" + contentname);
+                };
+                auto AddSysInclude = [&](const std::string& includename)
+                {
+                    if(includename.empty()) return;
+                    if(syshdrs_included.insert(includename).second)
+                        syshdr_list.push_back(includename);
+                };
+                std::function<void(const std::string&)> AddInclusions = [&](const std::string& filename)
+                {
+                    if(includes_included.find(filename) != includes_included.end()) return;
+                    includes_included.insert(filename);
+                    auto i = files.find(filename);
+                    if(i == files.end())
+                    {
+                        fprintf(stderr, "Error: file %s (included from %s) not found\n",
+                            filename.c_str(), f.first.c_str());
+                        return;
+                    }
+                    for(const auto& file: i->second)
+                    {
+                        for(const auto& s: file.system_headers) AddSysInclude(s);
+                        for(const auto& s: file.inclusions) AddInclusions(s);
+                        AddInclusion(file.contentname);
+                    }
+                };
+                for(const auto& s: file.system_headers) AddSysInclude(s);
+                for(const auto& s: file.inclusions) AddInclusions(s);
+                AddInclusion(file.contentname);
+
+                auto library_item = std::make_pair(AddToList(system_includes_list, syshdr_list),
+                                                   AddToList(library_pieces_list,  pieces_list));
+
+                std::string library_item_name = Printf("%s_%s", lib_category, MakeTokenName(file.tokens[0], "_"));
+                if(library_item_names.find(library_item_name) != library_item_names.end())
+                    library_item_name += Printf("_%u", library_items.size());
+                auto i = library_items.insert( {library_item, library_item_name} );
+                library_item_name = i.first->second;
+                library_item_names.insert(library_item_name);
+                file.libraryitemname = library_item_name;
+            }
+}
+
+void BuildInclusions()
+{
+    BuildInclusions(File::statement, "Stmt");
+    BuildInclusions(File::function, "Func");
+    BuildInclusions(File::none, "Macro");
+}
+
+void MakeNonStatements(std::FILE* out)
+{
+    // Make a list of tokens that may begin a function but never begin a statement
+    std::set<std::string> good_set;
+
+    // Add all function tokens
+    for(const auto& f: files)
+        for(const auto& file: f.second)
+            if(file.type == File::function)
+                for(const auto& s: file.tokens)
+                    good_set.insert(s);
+    // Delete all statement tokens
+    for(const auto& f: files)
+        for(const auto& file: f.second)
+            if(file.type == File::statement)
+                for(const auto& s: file.tokens)
+                    good_set.erase(s);
+    // Output the list
+    for(const auto& s: good_set)
+        std::fprintf(out, "case %s:\n", MakeTokenName(s).c_str());
+}
+
+class AutoGeneratedFile
+{
+public:
+    explicit AutoGeneratedFile(const char* filename)
+    {
+        fp = std::fopen(filename, "wt");
+        if(!fp)
+        {
+            std::perror(filename);
+            std::exit(errno);
+        }
+        std::fprintf(fp, "/* This file is automatically generated. Do not edit. */\n");
+    }
+    ~AutoGeneratedFile()
+    {
+        std::fclose(fp);
+    }
+    AutoGeneratedFile(const AutoGeneratedFile&) = delete;
+    AutoGeneratedFile& operator=(const AutoGeneratedFile&) = delete;
+
+    std::FILE* GetFP() const { return fp; }
+private:
+    FILE* fp;
+};
+
+void BuildStateMachines()
+{
+    using namespace PatternElements;
+
+    std::map< decltype(File().type),
+    std::unordered_map< std::string/*token*/,
+                        std::vector<std::shared_ptr<Base>>
+            >         > roots_per_token;
+
+    std::map< decltype(File().type), std::vector<std::shared_ptr<Base>> > roots_per_type;
+
+    for(const auto& f: files)
+        for(const auto& file: f.second)
+            if(file.type != File::none && /*!file.pattern.empty() &&*/ !file.tokens.empty())
+            {
+                std::vector<std::shared_ptr<Base>> roots, optional_target;
+
+                { auto n = Add<Dummy>(); roots.push_back(std::move(n)); }
+                optional_target = roots;
+
+                auto successful_end = Add<Dummy>(); successful_end->next = roots; roots.clear(); roots.push_back(successful_end);
+
+                for(std::size_t p = file.pattern.size(); p-- > 0; )
+                    switch(file.pattern[p].type)
+                    {
+                        case PatternElement::zero:
+                            { auto n = Add<Zero>(); n->next = std::move(roots); roots.clear(); roots.push_back(std::move(n)); break; }
+                        case PatternElement::file:
+                            { // NumberExpr
+                              { auto n = Add<NumberExpr>(); n->next = std::move(roots); roots.clear(); roots.push_back(std::move(n)); }
+                              auto alt = roots;
+                              auto n = Add<Token>("HASHSYM");
+                              n->next = std::move(roots); roots.clear();
+                              roots.push_back( std::move(n) );
+
+                              for(auto& p: alt) roots.push_back(std::move(p));
+                              break; }
+                        case PatternElement::var:
+                            { auto n = Add<Var>(); n->next = std::move(roots); roots.clear(); roots.push_back(std::move(n)); break; }
+                        case PatternElement::array_var:
+                            { // Identifier followed by ArrayID
+                              { auto n = Add<ArrayID>(); n->next = std::move(roots); roots.clear(); roots.push_back(std::move(n)); }
+                              { auto n = Add<Identifier>(); n->next = std::move(roots); roots.clear(); roots.push_back(std::move(n)); }
+                              break; }
+                        case PatternElement::string :
+                            { auto n = Add<StringExpr>(); n->next = std::move(roots); roots.clear(); roots.push_back(std::move(n)); break; }
+                        case PatternElement::numeric:
+                            { auto n = Add<NumberExpr>(); n->next = std::move(roots); roots.clear(); roots.push_back(std::move(n)); break; }
+                        case PatternElement::label:
+                            { { auto n = Add<Label>();      n->next = std::move(roots); roots.clear(); roots.push_back(std::move(n)); }
+                              break; }
+                        case PatternElement::datapointer:
+                            { auto n = Add<RestoreLabel>(); n->next = std::move(roots); roots.clear(); roots.push_back(std::move(n)); break; }
+                        case PatternElement::token:
+                            { // Token. Additionally, set optional_target when '('
+                              { auto n = Add<Token>(file.pattern[p].info); n->next = std::move(roots); roots.clear(); roots.push_back(std::move(n)); }
+                              if(file.pattern[p].info == "CLOSEPARENS") optional_target = roots;
+                              break; }
+                        case PatternElement::specific_identifier:
+                            { auto n = Add<ThisID>(file.pattern[p].info); n->next = std::move(roots); roots.clear(); roots.push_back(std::move(n)); break; }
+                        case PatternElement::optional_token:
+                            { // Token followed by GenNumber(1)
+                              // or
+                              // GenNumber(0)
+                              auto alternative_target = roots;
+                              // Branch 1
+                              { auto n = Add<GenNumber>("1"); n->next = std::move(roots); roots.clear(); roots.push_back(std::move(n)); }
+                              { auto n = Add<Token>(file.pattern[p].info); n->next = std::move(roots); roots.clear(); roots.push_back(std::move(n)); }
+                              // Branch 2
+                              { auto n = Add<GenNumber>("0"); n->next = std::move(alternative_target); roots.push_back(std::move(n)); }
+                              break; }
+                        case PatternElement::optional_numeric:
+                            { // NumberExpr
+                              // or
+                              // GenNumber(-1)
+                              auto alternative_target = roots;
+                              // Branch 1
+                              { auto n = Add<NumberExpr>(); n->next = std::move(roots); roots.clear(); roots.push_back(std::move(n)); }
+                              // Branch 2
+                              { auto n = Add<GenNumber>("-1"); n->next = std::move(alternative_target); roots.push_back(std::move(n)); }
+                              break; }
+                        case PatternElement::optional_string:
+                            { // Expression followed by StringType
+                              // or
+                              // GenString("")
+                              auto alternative_target = roots;
+                              // Branch 1
+                              { auto n = Add<StringExpr>(); n->next = std::move(roots); roots.clear(); roots.push_back(std::move(n)); }
+                              // Branch 2
+                              { auto n = Add<GenString>(""); n->next = std::move(alternative_target); roots.push_back(std::move(n)); }
+                              break; }
+                        case PatternElement::optional_tag:
+                            for(const auto& o: optional_target) roots.push_back(o);
+                            break;
+                        case PatternElement::loop_tag:
+                            { // Token(',') followed by roots.
+                              // Do not add anything to "roots".
+
+                              auto n = Add<Token>("COMMA");
+                              n->jumps_backwards = true;
+                              n->next = roots; // Do not use std::move here. This is an alternative branch to roots.
+
+                              successful_end->next.insert( successful_end->next.begin(), std::move(n) );
+                              break; }
+                    }
+
+                successful_end->next.push_back(Add<Dummy>());
+
+                // Add a dummy step in the beginning to work as a placeholder for itemdescription,
+                // to improve code-sharing.
+                { auto n = Add<Dummy>(); n->next = std::move(roots); roots.clear(); roots.push_back(std::move(n)); }
+
+                for(auto& r: roots)
+                {
+                    std::string namepattern = file.namepattern;
+                    if(namepattern.empty())
+                    {
+                        std::string Pattern = file.type == File::statement ? "B_Stmt%s($*)" : "B_Func%s($*)";
+                        namepattern = Printf(Pattern, MakeTokenName(file.tokens[0], "_"));
+                    }
+                    r->itemdescription = Printf(
+                        "%s, %s, \"%s\", %d",
+                        MakeTokenName(file.tokens[0]), file.libraryitemname, namepattern,
+                        file.string_function ? 1 : 0);
+                }
+
+                /* Save this root as an alternative way of handling this particular token
+                 * in one of the contexts: statements or functions
+                 */
+                auto& t = roots_per_token[file.type][file.tokens[0]];
+                t.insert(t.end(), std::make_move_iterator(roots.begin()),
+                                  std::make_move_iterator(roots.end()) );
+                roots.clear();
+            }
+
+    for(auto& r: roots_per_token)
+    {
+        std::vector<std::shared_ptr<Base>> roots;
+        for(auto& r2: r.second)
+        {
+            std::shared_ptr<Base> n = Add<Token>( r2.first );
+            n->next = std::move(r2.second);
+            roots.push_back( std::move(n) );
+        }
+        r.second.clear();
+        roots_per_type[r.first] = std::move(roots);
+    }
+    roots_per_token.clear();
+
+    for(auto& r: roots_per_type)
+    {
+        while(MergeIdenticalSiblings(r.second)) {}
+        while(MergeIdenticalTrees(r.second, r.second)) {}
+    }
+
+    std::function<void(const std::vector<std::shared_ptr<Base>>&, unsigned, unsigned)> DebugPrintTree =
+        [&](const std::vector<std::shared_ptr<Base>>& options, unsigned indent, unsigned recursion_level)
+        {
+            for(const auto& o: options)
+            {
+                printf("%*s", indent,"");
+                if(!o->itemdescription.empty())
+                    printf("<%s>", o->itemdescription.c_str());
+
+                switch(o->type)
+                {
+                    case category::Z: printf("0"); break;
+                    case category::ID: printf("Id"); break;
+                    case category::V: printf("Var"); break;
+                    case category::A: printf("Array"); break;
+                    case category::ThisID: printf("ID: %s", o->extra.c_str()); break;
+                    case category::L: printf("Label"); break;
+                    case category::RL: printf("RestoreLabel"); break;
+                    case category::TK: printf("TK: %s", o->extra.c_str()); break;
+                    case category::XS: printf("S_EXPR"); break;
+                    case category::XN: printf("N_EXPR"); break;
+                    case category::GS: printf("GenStr %s", o->extra.c_str()); break;
+                    case category::GN: printf("GenNum %s", o->extra.c_str()); break;
+                    case category::Dummy: printf("Dummy"); break;
+                }
+                printf(" @ %p [%u, hash=%zX,recursive=%zX]\n", &*o, o->id, o->GetHash(),o->GetRecursiveHash());
+                if(!o->jumps_backwards)
+                    DebugPrintTree(o->next, indent+1, recursion_level);
+                else
+                {
+                    printf("%*s<jump back>\n", indent,"");
+                    if(recursion_level < 3)
+                        DebugPrintTree(o->next, indent+1, recursion_level+1);
+                }
+            }
+        };
+
+    for(auto& r: roots_per_type) // r.first = statement or function
+    {
+        std::ostringstream out;
+
+        std::map<unsigned, std::shared_ptr<Base>> trees;
+        std::set<unsigned> done_cases;
+        std::map<unsigned, unsigned> num_references;
+        CollectUniqueTrees(r.second, trees, num_references);
+
+        const char* out_filename = r.first == File::statement ? "data/stmt_parser.hh" : "data/func_parser.hh";
+
+        //DebugPrintTree(r.second, 0, 0); // Dump
+
+        auto LineCount = [&out] ()
+            {
+                const auto s = out.str();
+                return std::count(s.begin(), s.end(), '\n') + 3;
+            };
+
+        std::function<void(const std::shared_ptr<Base>&, bool)> PrintTree =
+            [&out, &num_references, &PrintTree](const std::shared_ptr<Base>& p, bool force)
+            {
+                if(num_references[p->id] > 1 && !force)
+                {
+                    out << "    goto L%u;\n"_f % p->id;
+                    return;
+                }
+
+                switch(p->type)
+                {
+                    case category::Z:
+                        out << "    if(!tk(NUMBER).parse(scan) || scan.GetInfo().number != 0) { goto NextAlternative; }\n";
+                        break;
+                    case category::ID:
+                        out << "    if(!tk(IDENTIFIER).parse(scan)) { goto NextAlternative; }\n";
+                        break;
+                    case category::V:
+                        out << "    if(!var_target.parse(scan)) { goto NextAlternative; }\n"
+                               "    AddParam(std::move(ctx.exp_result), 'V');\n";
+                        break;
+                    case category::A:
+                        out << "  { const auto arrayname = scan.GetInfo().str;\n"
+                               "    VarContext c = FindVariableFromScope(arrayname, true);\n"
+                               "    if(!c.info) { goto NextAlternative; }\n"
+                               "    expr_var* v = new expr_var(lexloc, arrayname);\n"
+                               "    v->set_type(c.info->type);\n"
+                               "    v->set_basetype(c.info->type);\n"
+                               "    v->setwholearray();\n"
+                               "    AddParam(exprp(v), 'A'); }\n";
+                        break;
+                    case category::ThisID:
+                        out << "    if(UCase(scan.GetInfo().str) != \"%s\") { goto NextAlternative; }\n"_f % p->extra;
+                        break;
+                    case category::L:
+                        out << "    if(!anylabeltarget.parse(scan)) { goto NextAlternative; }\n"
+                               "    AddParam(std::move(ctx.exp_result), 'L');\n";
+                        break;
+                    case category::RL:
+                        out << "    if(!anylabeltarget.parse(scan)) { goto NextAlternative; }\n"
+                               "    (dynamic_cast<expr_label*>(&*ctx.exp_result))->set_restore();\n"
+                               "    AddParam(std::move(ctx.exp_result), 'L');\n";
+                        break;
+                    case category::TK:
+                        out << "    if(!tk(%s).parse(scan)) { goto NextAlternative; }\n"_f % p->extra;
+                        break;
+                    case category::XS:
+                        out << "    if(!ParseExpr(scan) || ctx.exp_result->is_string().is_false()) { goto NextAlternative; }\n"
+                               "    AddParam(std::move(ctx.exp_result), 'S');\n";
+                        break;
+                    case category::XN:
+                        out << "    if(!ParseExpr(scan) || ctx.exp_result->is_num().is_false()) { goto NextAlternative; }\n"
+                               "    AddParam(std::move(ctx.exp_result), 'N');\n";
+                        break;
+                    case category::GS:
+                        out << "    AddParam(exprp(new expr_string(\"%s\")), 'S');\n"_f % p->extra;
+                        break;
+                    case category::GN:
+                        out << "    AddParam(exprp(new expr_number(%s)), 'N');\n"_f % p->extra;
+                        break;
+                    case category::Dummy:
+                        break;
+                }
+                if(!p->itemdescription.empty())
+                {
+                    out << "    SetModel(%s);\n"_f % p->itemdescription;
+                }
+                if(p->next.empty())
+                    out << "    goto Accepted;\n";
+
+                bool can_fail = false;
+                for(const auto& r: p->next)
+                    if(r->type != category::Dummy
+                    && r->type != category::GS
+                    && r->type != category::GN)
+                        can_fail = true;
+                if(can_fail)
+                    out << "    SetExpectation(" << MakeCString(MakeExpectation(p->next)) << ");\n";
+
+                for(std::size_t n = p->next.size(); n-- > 0; )
+                {
+                    if(n > 0)
+                    {
+                        out << "    PushAlternative(%u);\n"_f % p->next[n]->id;
+                        num_references[p->next[n]->id] += 2;
+                    }
+                    else
+                    {
+                        PrintTree(p->next[n], false);
+                    }
+                }
+            };
+
+        out <<
+            "#if PARSE_PHASE==1\n"
+            "#line " << (__LINE__+1) << " \"" __FILE__ "\"\n"
+            "struct LibModel\n"
+            "{\n"
+            "    const LibraryItem* libitem;\n"
+            "    const char*        namepattern;\n"
+            "    QBtoken            token;\n";
+        if(r.first == File::function)
+            out
+            << "    bool               strtype;\n";
+        out <<
+            "};\n"
+            "struct LibItemResult\n"
+            "{\n"
+            "    const LibModel*    model = nullptr;\n"
+            "    std::vector<exprp> params;\n"
+            "    std::string        paramtypes;\n"
+            "#if USE_COMPUTED_GOTO!=0\n"
+            "    void*              alternative_num;\n"
+            "#else\n"
+            "    int                alternative_num;\n"
+            "#endif\n"
+            "} libitem;\n"
+            "#define AddParam(e, t) do { libitem.params.push_back(e); libitem.paramtypes += (t); } while(0)\n"
+            "\n"
+            "struct Alternative\n"
+            "{\n"
+            "    iterator_t  it;\n"
+            "    std::size_t params_length;\n"
+            "#if USE_COMPUTED_GOTO!=0\n"
+            "    void*       num;\n"
+            "    Alternative(void* n,std::size_t l, iterator_t i) : it(i),params_length(l),num(n) {}\n"
+            "#else\n"
+            "    int         num;\n"
+            "    Alternative(int n,std::size_t l, iterator_t i) : it(i),params_length(l),num(n) {}\n"
+            "#endif\n"
+            "\n"
+            "    Alternative(const Alternative& ) = delete;\n"
+            "    Alternative(Alternative&& ) = default;\n"
+            "};\n"
+            "struct Expectation\n"
+            "{\n"
+            "    LexLocation lexloc;\n"
+            "    const char* what = nullptr;\n"
+            "} expectation;\n"
+            "\n"
+            "std::vector<Alternative> Alternatives;\n"
+            "#if USE_COMPUTED_GOTO!=0\n"
+            "  #define PushAlternative(n) Alternatives.emplace_back( && L##n, libitem.params.size(), scan.pos() )\n"
+            "#else\n"
+            "  #define PushAlternative(n) do { \\\n"
+            "    Alternatives.emplace_back( n, libitem.params.size(), scan.pos() ); \\\n"
+            "    if(false) goto L##n; \\\n"
+            "  } while(0)\n"
+            "#endif\n";
+        if(r.first == File::function)
+            out <<
+            "#define SetModel(tk, item, np, s) do { static const LibModel m { &item, np, tk, s }; libitem.model = &m; } while(0)\n";
+        else
+            out <<
+            "#define SetModel(tk, item, np, s) do { static const LibModel m { &item, np, tk    }; libitem.model = &m; } while(0)\n";
+
+        out <<
+            "#define SetExpectation(s) do { expectation.lexloc = scan.GetLoc(); expectation.what = s; } while(0)\n"
+            "#endif // PARSE_PHASE==1\n"
+            "\n";
+
+        out << "#if PARSE_PHASE==2\n";
+        out << "#line %u \"%s\"\n"_f % LineCount() % out_filename;
+        for(const auto& p: r.second) // switch(token)
+        {
+            out << "case %s:\n"_f % MakeTokenName(p->extra);
+
+            bool can_fail = false;
+            for(const auto& r: p->next)
+                if(r->type != category::Dummy
+                && r->type != category::GS
+                && r->type != category::GN)
+                    can_fail = true;
+            if(can_fail)
+                out << "    SetExpectation(" << MakeCString(MakeExpectation(p->next)) << ");\n";
+            for(std::size_t n = p->next.size(); n-- > 0; )
+            {
+                if(n > 0)
+                {
+                    out << "    PushAlternative(%u);\n"_f % p->next[n]->id;
+                    num_references[p->next[n]->id] += 2;
+                }
+                else
+                {
+                    PrintTree(p->next[n], false);
+                }
+            }
+
+            trees.erase(p->id);
+        }
+        out << "#endif // PARSE_PHASE==2\n";
+
+        out << "\n"
+            "#if PARSE_PHASE==3\n"
+            "#line " << (__LINE__+1) << " \"" __FILE__ "\"\n"
+            "Accepted:\n"
+            "    assert(libitem.model != nullptr);\n";
+        if(r.first == File::statement)
+        {
+            out <<
+            "#line " << (__LINE__+1) << " \"" __FILE__ "\"\n"
+            "    { auto sls = new stmt_lib_stmt(lexloc, libitem.model->token, libitem.paramtypes);\n"
+            "      sls->set_model( libitem.model->libitem );\n"
+            "      sls->set_params( std::move(libitem.params) );\n"
+            "      sls->set_namepattern( std::move(libitem.model->namepattern) );\n"
+            "      SetStmt( stmtp(sls) ); }\n";
+        }
+        else
+        {
+            out <<
+            "#line " << (__LINE__+1) << " \"" __FILE__ "\"\n"
+            "    if(libitem.model->strtype)\n"
+            "    { auto ebf = new expr_builtin_string(lexloc, libitem.model->token, libitem.paramtypes);\n"
+            "      ebf->set_model( libitem.model->libitem );\n"
+            "      ebf->set_params( std::move(libitem.params) );\n"
+            "      ebf->set_namepattern( std::move(libitem.model->namepattern) );\n"
+            "      SetExpr( exprp(ebf) ); }\n"
+            "    else\n"
+            "    { auto ebf = new expr_builtin_numeric(lexloc, libitem.model->token, libitem.paramtypes);\n"
+            "      ebf->set_model( libitem.model->libitem );\n"
+            "      ebf->set_params( std::move(libitem.params) );\n"
+            "      ebf->set_namepattern( std::move(libitem.model->namepattern) );\n"
+            "      SetExpr( exprp(ebf) ); }\n";
+        }
+        out <<
+            "#line " << (__LINE__+1) << " \"" __FILE__ "\"\n"
+            "    return true;\n"
+            "\n"
+            "NextAlternative:\n"
+            "    if(Alternatives.empty())\n"
+            "    {\n"
+            "        if(!expectation.what) yyerror(\"Expected: %s\"_f % expectation.what, expectation.lexloc);\n"
+            "        else yyerror(\"Parse error in %s\"_f % GetTokenName(tok), lexloc);\n"
+            "        return true;\n"
+            "    }\n"
+            "  { const auto& a = Alternatives.back();\n"
+            "    libitem.alternative_num = a.num;\n"
+            "    libitem.params.resize( a.params_length );\n"
+            "    libitem.paramtypes.resize( a.params_length );\n"
+            "    scan.revert( a.it ); }\n"
+            "    Alternatives.pop_back();\n"
+            "    //goto AltSwitch;\n"
+            "//AltSwitch:\n"
+            "    #if USE_COMPUTED_GOTO!=0\n"
+            "    goto *libitem.alternative_num;\n"
+            "    #else\n"
+            "    switch(libitem.alternative_num)\n"
+            "    #endif\n"
+            "    {\n";
+
+        out << "#line %u \"%s\"\n"_f % LineCount() % out_filename;
+        for(;;)
+        {
+            bool done_something = false;
+            for(const auto& p: trees) // switch(alternative_num)
+                if(num_references[p.first] > 1 && done_cases.find(p.first) == done_cases.end())
+                {
+                    done_cases.insert(p.first);
+                    out << "#if USE_COMPUTED_GOTO==0\n"
+                           "case %u:\n"
+                           "#endif\n"
+                           "L%u:\n"_f % p.first % p.first;
+                    PrintTree(p.second, true);
+                    out << "// break; not necessary\n";
+                    done_something = true;
+                }
+            if(!done_something) break;
+        }
+        out <<
+            "#line " << (__LINE__+1) << " \"" __FILE__ "\"\n"
+            "    }\n"
+            "#undef PushAlternative\n"
+            "#undef SetModel\n"
+            "#undef SetExpectation\n"
+            "#endif // PARSE_PHASE==3\n";
+
+        AutoGeneratedFile f(out_filename);
+        std::string str = out.str();
+        std::fwrite(str.c_str(), 1, str.size(), f.GetFP());
+    }
+}
+
+} // end anonymous namespace
+
+int main(int argc, char** argv)
+{
+    for(int a=1; a<argc; ++a)
+    {
+        std::string filename = argv[a];
+        std::FILE* fp = fopen(filename.c_str(), "rb");
+        if(!fp)
+        {
+            std::perror(filename.c_str());
+            continue;
+        }
+        char Buf[4096];
+
+        File current_file;
+        bool file_blank = true;
+
+        unsigned linenumber = 1;
+        for(; (std::fgets(Buf, sizeof(Buf), fp)); ++linenumber)
+        {
+            if(std::strncmp(Buf, "//$TOKEN", 8) == 0)
+            {
+                if(!file_blank)
+                {
+                    files[filename].push_back( std::move(current_file) );
+                    current_file = File{};
+                }
+                file_blank = false;
+                char* p = Buf+8;
+                while(*p == ' ' || *p == '\t') ++p;
+                char* begin = p;
+                while(*p != '\r' && *p != '\n' && *p)
+                {
+                    if(*p == ' ' || *p == '\t')
+                    {
+                        if(p > begin)
+                        {
+                            current_file.tokens.push_back( std::string(begin,p) );
+                            all_tokens.insert( std::string(begin,p) );
+                        }
+                        begin = p+1;
+                    }
+                    ++p;
+                }
+                if(p > begin)
+                {
+                    current_file.tokens.push_back( std::string(begin,p) );
+                    all_tokens.insert( std::string(begin,p) );
+                }
+                if(current_file.tokens.size() == 2)
+                {
+                    std::string a = current_file.tokens[0], b = current_file.tokens[1];
+                    std::string pair_token = a + " " + b;
+                    current_file.tokens.clear();
+                    current_file.tokens.push_back(pair_token);
+                    pair_tokens[pair_token] = {a, b};
+                }
+                continue;
+            }
+            if(!*Buf || ((*Buf == '\r' || *Buf == '\n') && current_file.content.empty()))
+            {
+                continue;
+            }
+            file_blank = false;
+            if(std::strncmp(Buf, "//$FUNCTION", 11) == 0)
+            {
+                std::fprintf(stderr, "$FUNCTION is obsolete. Use $NUM_FUNCTION or $STR_FUNCTION please!\n");
+                continue;
+            }
+            if(std::strncmp(Buf, "//$NUM_FUNCTION", 15) == 0
+            || std::strncmp(Buf, "//$STR_FUNCTION", 15) == 0)
+            {
+                char* p = Buf+15;
+                while(*p == ' ' || *p == '\t') ++p;
+                char* begin = p;
+                while(*p != '\r' && *p != '\n' && *p) ++p;
+                current_file.type = File::function;
+                current_file.pattern = TranslatePattern(std::string(begin,p));
+                current_file.string_function = Buf[3] == 'S';
+                continue;
+            }
+            if(std::strncmp(Buf, "//$STATEMENT", 12) == 0)
+            {
+                char* p = Buf+12;
+                while(*p == ' ' || *p == '\t') ++p;
+                char* begin = p;
+                while(*p != '\r' && *p != '\n' && *p) ++p;
+                current_file.type = File::statement;
+                current_file.pattern = TranslatePattern(std::string(begin,p));
+                continue;
+            }
+            if(std::strncmp(Buf, "//$NAME", 7) == 0)
+            {
+                char* p = Buf+7;
+                while(*p == ' ' || *p == '\t') ++p;
+                char* begin = p;
+                while(*p != '\r' && *p != '\n' && *p) ++p;
+                current_file.namepattern = std::string(begin,p);
+                continue;
+            }
+            if(std::strncmp(Buf, "#include <", 10) == 0)
+            {
+                char* begin = Buf+10, *p = Buf+10;
+                while(*p != '\r' && *p != '\n' && *p != '>' && *p) ++p;
+                current_file.system_headers.push_back( std::string(begin,p) );
+                continue;
+            }
+            if(std::strncmp(Buf, "#include \"", 10) == 0)
+            {
+                char* p = Buf+10;
+                while(*p == ' ' || *p == '\t') ++p;
+                char* begin = p;
+                while(*p != '\r' && *p != '\n' && *p != '"' && *p) ++p;
+                current_file.inclusions.push_back( std::string(begin,p) );
+                continue;
+            }
+            if(current_file.content.empty())
+                current_file.first_line = linenumber;
+            current_file.content += Buf;
+        }
+        std::fclose(fp);
+
+        if(!file_blank)
+            files[filename].push_back( std::move(current_file) );
+    }
+
+    { AutoGeneratedFile f("data/lextokens.inc"); MakeTokenLexingList(f.GetFP()); }
+    { AutoGeneratedFile f("data/lexpairs.inc"); MakePairTokenLexingList(f.GetFP()); }
+    { AutoGeneratedFile f("data/lexlist.inc"); MakeTokenEnumList(f.GetFP()); }
+    { AutoGeneratedFile f("data/lexnames.inc"); MakeTokenNamesList(f.GetFP()); }
+    { AutoGeneratedFile cf("data/libpieces.cc"); MakeContentList(cf.GetFP()); // Also generates .contentname for each item
+     // Leave cf open, we will add to it after this function call.
+     BuildInclusions();
+     SaveStringsList(cf.GetFP());
+} // close cf
+    { AutoGeneratedFile f("data/libpieces.hh"); MakeContentHeader(f.GetFP()); }
+
+    { AutoGeneratedFile f("data/nonstatements.hh"); MakeNonStatements(f.GetFP()); }
+
+    { AutoGeneratedFile f("data/library.hh"); std::fprintf(f.GetFP(),
+std::string("#line %d \"%s\"%s"_f % (__LINE__+1) % __FILE__ % R"(
+#include <utility>
+#include <unordered_map>
+#include "../tokens.hh"
+#include "libpieces.hh"
+
+struct BuiltInSyntax
+{
+    const char* library_function_name;
+    const char* pattern;
+};
+
+extern const std::unordered_multimap<QBtoken, BuiltInSyntax,
+                                     std::hash<unsigned>
+                                    > BuiltinStatements,
+                                      BuiltinFunctions,
+                                      Macros;
+)").c_str() );
+}
+
+    BuildStateMachines();
+}

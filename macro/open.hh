@@ -1,0 +1,67 @@
+//$TOKEN OPEN
+
+#include <unistd.h>   // open,close
+#include <fcntl.h>    // O_RDONLY
+#include <sys/file.h> // flock
+
+#include "macro/filedescriptor.hh"
+#include "macro/error_from_errno.hh"
+
+    void B_OPEN_Do(const char* filename, BAS_INT filenumber,  unsigned mode_bitmask, BAS_LNG reclen=0)
+    {
+        if(fdmap.find(filenumber) != fdmap.end()) B_ERROR(55); // file already open
+        if(reclen < 0) B_ERROR(63); // bad record length
+
+        unsigned mode    = mode_bitmask >> 4;
+
+        if(mode < 1 || mode > 4 || (mode_bitmask&3) == 0) B_ERROR(54); // bad file mode
+
+        bool access_read  = mode_bitmask&1;
+        bool access_write = mode_bitmask&2;
+        bool lock_read    = mode_bitmask&4;
+        bool lock_write   = mode_bitmask&8;
+
+        // modes:   
+        //   1=RANDOM
+        //   2=INPUT and OUTPUT
+        //   3=BINARY
+        //   4=APPEND
+
+        bool create   = access_write;
+        bool truncate = access_write && !access_read && mode!=4;
+        bool append   = access_write && mode==4;
+
+        unsigned open_flags = access_read ? access_write ? O_RDWR : O_RDONLY : O_WRONLY;
+        if(create)    open_flags |= O_CREAT;
+        if(truncate)  open_flags |= O_TRUNC;
+        if(append)    open_flags |= O_APPEND;
+
+        if(reclen == 0) reclen = mode==2 ? 512 : 128;
+        if(mode == 3) reclen = 1; // For BINARY files, ignore the record length
+
+        int fd = open(filename, open_flags, 0644);
+        if(fd < 0) B_ERROR_Errno();
+
+        int lock_status = flock(fd, (lock_write || lock_read) ? LOCK_EX : LOCK_SH);
+        if((lock_read || lock_write) && lock_status < 0)
+        {
+            close(fd);
+            B_ERROR_Errno();
+        }
+        if(fd >= 0)
+        {
+            fdmap.emplace(filenumber, std::make_shared<FileDescriptor>(fd,reclen, access_read,access_write));
+        }
+    }
+
+    template<typename...T>
+    void B_OPEN(const std::string& filename, T&&... rest)
+    {
+        B_OPEN_Do(filename.c_str(), std::forward<T>(rest)...);
+    }
+
+    template<typename...T>
+    void B_OPEN(const char* filename, T&&... rest)
+    {
+        B_OPEN_Do(filename, std::forward<T>(rest)...);
+    }

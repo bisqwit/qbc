@@ -118,11 +118,8 @@ static bool IsEntirelyStringCase(expr* exp)
 bool stmt_select::IsEntirelyGotoCase() const
 {
     for(const auto& c: cases)
-    {
-        const stmtp& s = c.second;
-        const stmt_labelref* l = dynamic_cast<const stmt_labelref*> (&*s);
-        if(!l || l->token != GOTO) return false;
-    }
+        if(!dynamic_cast<const stmt_goto*> (&*c.second))
+            return false;
     return true;
 }
 
@@ -130,9 +127,8 @@ bool stmt_select::IsEntirelyGosubCase() const
 {
     for(const auto& c: cases)
     {
-        const stmtp& s = c.second;
-        const stmt_labelref* l = dynamic_cast<const stmt_labelref*> (&*s);
-        if(!l || l->token != GOSUB) return false;
+        auto l = dynamic_cast<const stmt_lib_stmt*> (&*c.second);
+        if(!l || l->GetToken() != GOSUB) return false;
     }
     return true;
 }
@@ -265,11 +261,11 @@ void stmt_for::ForEachSubExpr(const expr_visitor& func) const
 }
 
 
-void stmt_labelref::ForEachSubStmt(const std::function<void(const stmt*)>& func) const
+void stmt_goto::ForEachSubStmt(const std::function<void(const stmt*)>& func) const
 {
     stmt::ForEachSubStmt(func);
 }
-void stmt_labelref::ForEachSubExpr(const expr_visitor& func) const
+void stmt_goto::ForEachSubExpr(const expr_visitor& func) const
 {
     func(&*label);
     stmt::ForEachSubExpr(func);
@@ -381,10 +377,6 @@ void stmt_lib_stmt::ForEachSubStmt(const std::function<void(const stmt*)>& func)
 }
 void stmt_lib_stmt::ForEachSubExpr(const expr_visitor& func) const
 {
-    // lvaluemap defines which values may be assigned to.
-    for(std::size_t a=0; a<params.size(); ++a)
-    {
-        func(&*params[a], a < lvaluemap.size() && lvaluemap[a]);
-    }
+    expr_builtin_function::ForEachSubExpr(func);
     stmt::ForEachSubExpr(func);
 }

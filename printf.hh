@@ -81,10 +81,10 @@ public:
 
 
 template<typename... T>
-std::basic_string<char> Printf(PrintfFormatter& fmt, const T&... args)
+std::basic_string<char> Printf(PrintfFormatter& fmt, T&&... args)
 {
     PrintfFormatter::State state;
-    fmt.Execute(state, args...);
+    fmt.Execute(state, std::forward<T>(args)...);
     std::basic_string<char> result( state.result.begin(), state.result.end() );
     return result;
 }
@@ -92,20 +92,20 @@ std::basic_string<char> Printf(PrintfFormatter& fmt, const T&... args)
 
 /* This is the function you would use. */
 template<typename CT, typename... T>
-std::basic_string<char> Printf(const std::basic_string<CT>& format, const T&... args)
+std::basic_string<char> Printf(const std::basic_string<CT>& format, T&&... args)
 {
     PrintfFormatter Formatter;
     Formatter.MakeFrom(format);
-    return Printf(Formatter, args...);
+    return Printf(Formatter, std::forward<T>(args)...);
 }
 
 /* This is the function you would use. */
 template<typename CT, typename... T>
-std::basic_string<char> Printf(const CT* format, const T&... args)
+std::basic_string<char> Printf(const CT* format, T&&... args)
 {
     PrintfFormatter Formatter;
     Formatter.MakeFrom(format);
-    return Printf(Formatter, args...);
+    return Printf(Formatter, std::forward<T>(args)...);
 }
 
 struct PrintfProxy
