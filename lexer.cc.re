@@ -86,11 +86,6 @@ static const struct
     { END,SELECT,    ENDSELECT },
     { END,SUB,       ENDSUB },
     { END,TYPE,      ENDTYPE },
-    { EXIT,DEF,      EXITDEF },
-    { EXIT,DO,       EXITDO },
-    { EXIT,FOR,      EXITFOR },
-    { EXIT,FUNCTION, EXITFUNCTION },
-    { EXIT,SUB,      EXITSUB },
     { LINE,INPUT,    LINE_INPUT },
 #include "data/lexpairs.inc"
 };

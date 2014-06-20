@@ -791,27 +791,39 @@ public:
                 }
 
                 /* CONTROL COMMANDS */
-                case EXITDO:
-                    if(!in_doloop) yyerror("EXIT DO without DO", lexloc);
-                    if(current_exitdo_label.empty()) current_exitdo_label = CreateExitLabel();
-                    SetStmt( stmtp(new stmt_goto(lexloc, exprp(new expr_label(current_exitdo_label)))) );
+                case EXIT:
+                {
+                    LexLocation loc = scan.GetLoc();
+                    auto it = scan.pos();
+                    switch(tok = scan.get())
+                    {
+                        case DO:
+                            if(!in_doloop) yyerror("EXIT DO without DO", lexloc);
+                            if(current_exitdo_label.empty()) current_exitdo_label = CreateExitLabel();
+                            SetStmt( stmtp(new stmt_goto(lexloc, exprp(new expr_label(current_exitdo_label)))) );
+                            return true;
+                        case FOR:
+                            if(!in_fornext) yyerror("EXIT FOR without FOR", lexloc);
+                            if(current_exitfor_label.empty()) current_exitfor_label = CreateExitLabel();
+                            SetStmt( stmtp(new stmt_goto(lexloc, exprp(new expr_label(current_exitfor_label)))) );
+                            return true;
+                        case DEF:
+                        case SUB:
+                        case FUNCTION:
+                            /* TODO: If token is EXITFUNCTION and current context is SUB,
+                             * warn about incompatibility with QuickBASIC's BC */
+                            if(!in_sub)
+                                yyerror("EXIT %s is illegal outside of %s"_f % GetTokenName(tok).substr(5), lexloc);
+                            if(current_exitsub_label.empty()) current_exitsub_label = CreateExitLabel();
+                            SetStmt( stmtp(new stmt_goto(lexloc, exprp(new expr_label(current_exitsub_label)))) );
+                            return true;
+                        default:
+                            yyerror("EXIT what? Expected DO, FOR, DEF, SUB or FUNCTION; got %s"_f
+                                    % GetTokenName(tok), loc);
+                            scan.revert(it);
+                    }
                     return true;
-                case EXITFOR:
-                    if(!in_fornext) yyerror("EXIT FOR without FOR", lexloc);
-                    if(current_exitfor_label.empty()) current_exitfor_label = CreateExitLabel();
-                    SetStmt( stmtp(new stmt_goto(lexloc, exprp(new expr_label(current_exitfor_label)))) );
-                    return true;
-
-                case EXITDEF:
-                case EXITSUB:
-                case EXITFUNCTION:
-                    /* TODO: If token is EXITFUNCTION and current context is SUB,
-                     * warn about incompatibility with QuickBASIC's BC */
-                    if(!in_sub)
-                        yyerror("%s is illegal outside of %s"_f % GetTokenName(tok).substr(5), lexloc);
-                    if(current_exitsub_label.empty()) current_exitsub_label = CreateExitLabel();
-                    SetStmt( stmtp(new stmt_goto(lexloc, exprp(new expr_label(current_exitsub_label)))) );
-                    return true;
+                }
 
                 case GOTO:
                     LambdaExpectSubRule(anylabeltarget, return true);
