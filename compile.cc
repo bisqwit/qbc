@@ -1296,6 +1296,11 @@ std::string stmt_print::Compile() const
 
     std::ostringstream out;
 
+    if(target) AddLibraryCode(Macro_OUTPUT);
+    else if(is_lprint) AddLibraryCode(Macro_LPRINT);
+    else AddLibraryCode(Macro_PRINT);
+    AddLibraryCode(Macro_APPEND); // print_methods
+
     if(using_string)
     {
         AddLibraryCode(Macro_USING);
@@ -1305,21 +1310,9 @@ std::string stmt_print::Compile() const
         out << ").DoParam(";
     }
 
-    if(target)
-    {
-        AddLibraryCode(Macro_OUTPUT);
-        out << "GET_STREAM_OUTPUT(" << CompileExpr(&*target) << ')';
-    }
-    else if(is_lprint)
-    {
-        AddLibraryCode(Macro_LPRINT);
-        out << "GET_PRINTER()";
-    }
-    else
-    {
-        AddLibraryCode(Macro_PRINT);
-        out << "GET_STDOUT()";
-    }
+    if(target)         out << "GET_STREAM_OUTPUT(" << CompileExpr(&*target) << ')';
+    else if(is_lprint) out << "GET_PRINTER()";
+    else               out << "GET_STDOUT()";
 
     enum { nothing, push, param } mode = using_string?param:push;
 
@@ -1394,6 +1387,7 @@ std::string stmt_input::Compile() const
     std::ostringstream out;
 
     AddLibraryCode(Macro_INPUT);
+
     out << "{ InputStreamBase& " << InTempName << " = ";
     if(source)
     {
@@ -1432,6 +1426,7 @@ std::string stmt_input::Compile() const
         else
         {
             AddLibraryCode(Macro_PRINT);
+            AddLibraryCode(Macro_APPEND); // print_methods
             out << "GET_STDOUT() << ";
             out << CompileExpr(prompt.get(), exprdef_may_produce_char_from_string);
             out << " << \"? \";\n";
@@ -1441,6 +1436,7 @@ std::string stmt_input::Compile() const
         if(!blank_prompt)
         {
             AddLibraryCode(Macro_PRINT);
+            AddLibraryCode(Macro_APPEND); // print_methods
             out << "GET_STDOUT() << ";
             out << CompileExpr(prompt_expr, exprdef_may_produce_char_from_string);
             out << ";\n";
@@ -1449,7 +1445,10 @@ std::string stmt_input::Compile() const
     }
 
     if(!is_linput)
+    {
         out << InTempName << ".BeginInput();\n";
+        AddLibraryCode(Macro_IMP); // For InputTo
+    }
 
     for(const auto& p: params)
     {
@@ -1464,6 +1463,7 @@ std::string stmt_input::Compile() const
     if(!source && !is_linput)
     {
         AddLibraryCode(Macro_PRINT);
+        AddLibraryCode(Macro_APPEND); // print_methods
         out << "if(" << InTempName << ".EndInputOkp()) break; \n"
             << "GET_STDOUT() << " << InTempName << ".GetRedoMsg(); }\n";
     }
@@ -1473,6 +1473,7 @@ std::string stmt_input::Compile() const
     if(!source && !keep_cursor)
     {
         AddLibraryCode(Macro_PRINT);
+        AddLibraryCode(Macro_APPEND); // print_methods
         out << "GET_STDOUT().DoCRLF();\n";
     }
 

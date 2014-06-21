@@ -1,8 +1,11 @@
-#include "macro/inputimplement.hh"
+#include <vector>
+#include <cstdio>
+
+#include "macro/inputstreambase.hh"
 #include "macro/error_from_errno.hh"
 
     /* File input */
-    class QbFIstream: public InputImplement
+    class QbFIstream: public InputStreamBase
     {
     public:
         FILE* fp;
@@ -35,21 +38,13 @@
             //   Do nothing. InputTo reads file.
         }
 
-        virtual bool EndInputOkp()
-        {
-            // File:
-            //   Return false if InputTo failed, true otherwise.
-            if(InputError) return false;
-            return !FinishInput();
-        }
-
         virtual std::string Input_N(size_t n)
         {
             std::string buf(n, '\0');
-            size_t res = fread(&buf[0], 1, n, fp);
+            size_t res = std::fread(&buf[0], 1, n, fp);
             if(res == 0)
             {
-                if(ferror(fp)) { clearerr(fp); B_ERROR_Errno(); }
+                if(std::ferror(fp)) { std::clearerr(fp); B_ERROR_Errno(); }
             }
             buf.erase(buf.begin() + res, buf.end());
             return buf;
@@ -58,7 +53,7 @@
         virtual int InputChar()
         {
          retry:;
-            int res = fgetc(fp);
+            int res = std::fgetc(fp);
             if(res == '\r') goto retry;
             if(res == EOF || res == '\n') { GotEOL = true; return -1; }
             return res;
@@ -66,7 +61,7 @@
 
         virtual void GotOverflow()
         {
-            B_ERROR(6); // overflow
             InputError = true;
+            B_ERROR(6); // overflow
         }
     };

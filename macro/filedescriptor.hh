@@ -34,4 +34,8 @@
         {
         }
     };
+
+    // fdmap is std::map rather than std::unordered_map,
+    // because we need numeric ordering for FREEFILE to work.
+    //
     std::map<int/*qbasic filenum*/, std::shared_ptr<FileDescriptor>> fdmap;

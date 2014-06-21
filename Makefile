@@ -60,6 +60,8 @@ ARCHFILES=\
 	doc/Error.txt \
 	doc/Parser.txt \
 	doc/VarNames.txt \
+	doc/Streams.txt \
+	doc/Consoles.txt \
 	obsolete/parser-spirit.cc \
 	obsolete/parser-custom.cc \
 	obsolete/qb.y \

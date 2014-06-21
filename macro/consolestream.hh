@@ -1,22 +1,15 @@
-#include <unistd.h> // isatty
 #include "macro/printstreambase.hh"
-#include "macro/inputimplement.hh"
+#include "macro/inputstreambase.hh"
 #include "macro/screen_base.hh"
-#include "language/inkeys.hh"
-#include "language/locate.hh"
-
-    void GFX_OutS(const char* buffer, size_t nbytes)
-    {
-        CurScreen->OutS(buffer, nbytes);
-    }
+#include "macro/inkeys.hh"
 
     /* Console I/O */
-    class QbConsoleStream: public PrintStreamBase, public InputImplement
+    class QbConsoleStream: public PrintStreamBase, public InputStreamBase
     {
         std::string InputLineBuffer;
         unsigned InputLineBufferPos;
     public:
-        QbConsoleStream() : PrintStreamBase(), InputImplement() { }
+        QbConsoleStream() : PrintStreamBase(), InputStreamBase() { }
 
         virtual unsigned GetXpos() const
         {
@@ -32,7 +25,7 @@
         {
             GFX_OutS("\r", 1);
         }
-        virtual void Write(const void* buf, size_t n)
+        virtual void Write(const void* buf, std::size_t n)
         {
             GFX_OutS( (const char*) buf, n);
         }
@@ -70,7 +63,7 @@
                         case 8: // backspace
                             if(strpos > 0)
                                 { target.erase(--strpos, 1); --curspos;
-                                  B_StmtLOCATE(-1, curspos);
+                                  SetXpos(curspos);
                                   GFX_OutS(&target[strpos], target.size()-strpos);
                                   GFX_OutS(" ", 1);
                                   goto relocate;
@@ -90,14 +83,14 @@
                 else
                     target.erase(strpos + inkey.size(), inkey.size());
             relocate:
-                B_StmtLOCATE(-1, curspos);
+                SetXpos(curspos);
             }
 
             if(strpos != target.size())
             {
                 curspos += target.size() - strpos;
                 strpos = target.size();
-                B_StmtLOCATE(-1, curspos);
+                SetXpos(curspos);
             }
             // note: does not go to next line.
         }
@@ -112,18 +105,7 @@
             InputLineBufferPos=0;
         }
 
-        virtual bool EndInputOkp()
-        {
-            // Console:
-            //   Return false if InputTo failed.
-            //   Return false if buffer is not empty.
-            //   Return true otherwise.
-
-            if(InputError) return false;
-            return !FinishInput();
-        }
-
-        virtual std::string Input_N(size_t n)
+        virtual std::string Input_N(std::size_t n)
         {
             // No echoing
             // FIXME: Don't take control chars.
@@ -146,5 +128,16 @@
         {
             InputError = true;
             *this << "Overflow\n";
+        }
+    private:
+        void GFX_OutS(const char* buffer, std::size_t nbytes)
+        {
+            CurScreen->OutS(buffer, nbytes);
+        }
+        void SetXpos(unsigned xpos)
+        {
+            auto pos = CurScreen->GetCursorPos();
+            pos.first = xpos;
+            CurScreen->SetCursorPos(pos);
         }
     } cons;

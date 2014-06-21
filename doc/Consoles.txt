@@ -1,0 +1,54 @@
+CONSOLE AND GRAPHICS STUFF
+
+The absolute minimum that is required:
+
+TEXT     = text & I/O
+GRAPHICS = graphics
+OPTIONAL = technically not required
+
+	SetForegroundColor()	TEXT	GRAPHICS			COLOR
+	SetBackgroundColor()	TEXT	GRAPHICS			COLOR
+	SetBorderColor()	TEXT	GRAPHICS	OPTIONAL	COLOR
+	GetCursorPos()		TEXT					CSRLIN,POS,I/O
+	SetCursorPos()		TEXT					LOCATE,I/O
+	SetCursorVisibility()	TEXT					LOCATE
+	SetCursorSize()      	TEXT			OPTIONAL	LOCATE
+	OutS()			TEXT					PRINT/WRITE/etc
+	ReadScreen()		TEXT					PEEK, SCREEN
+	ScreenPOKE()		TEXT	GRAPHICS			POKE		Function depends on mode!
+	Inkeys()		TEXT					INKEY$
+	RawInput()		TEXT					INP(&H60)
+	SetViewPrint()		TEXT					VIEW PRINT (limits cursor range, incurs no translation)
+	ClearScreen()           TEXT    GRAPHICS                        CLS 0
+	ClearViewPrint()        TEXT    GRAPHICS                        CLS 2
+
+	SetGFXview()			GRAPHICS			VIEW, VIEW SCREEN
+	SetGFXwindow()			GRAPHICS			WINDOW, WINDOW SCREEN
+
+	GetGFXview()			GRAPHICS			
+	GetForegroundColor()		GRAPHICS
+	GetBackgroundColor()		GRAPHICS
+	Hline()				GRAPHICS	OPTIONAL	everything	(Makes some graphics operations faster)
+	Vline()				GRAPHICS	OPTIONAL	everything	(Makes some graphics operations faster)
+	SetPixel()			GRAPHICS			everything
+	GetPixel()			GRAPHICS			everything
+	TranslateCoord(step,x,y)	GRAPHICS			everything
+
+
+
+CLS -1:
+  IN TEXT MODES:     AS CLS 2
+  IN GRAPHICS MODES: AS CLS 1
+
+CLS  0:
+  Clears the entire screen, and sets cursor in the top of VIEW PRINT.
+
+CLS  1:
+  IN TEXT MODES:
+    Does nothing (does not even change the cursor)
+  IN GRAPHICS MODES:
+    Clears the VIEW region (*NOT* VIEW PRINT).
+        Does NOT clear the VIEW PRINT region. Does not touch cursor location.
+
+CLS  2:
+  Clears the VIEW PRINT region, and sets cursor in the top of VIEW PRINT.

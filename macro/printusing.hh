@@ -1,5 +1,8 @@
 //$TOKEN    USING
 #include <cmath> /* For log10 and fabs */
+#include <vector>
+
+#include "macro/printstreambase.hh"
 
 /*
                      Characters that format a numeric expression
@@ -108,7 +111,7 @@ private:
         };
     };
     std::vector<FormatItem> format;
-    size_t pos;
+    std::size_t pos;
 public:
     explicit UsingFormatter(const std::string& f) : format(), pos(0) { CreateFormat(f); }
     ~UsingFormatter() {}
@@ -153,8 +156,8 @@ private:
             out << v;
         else
         {
-            size_t n_eat    = format.length;
-            size_t n_spaces = 0;
+            std::size_t n_eat    = format.length;
+            std::size_t n_spaces = 0;
 
             if(n_eat > v.size())
             {
@@ -249,7 +252,7 @@ private:
             out << expo;
 
             if(format.sign_type == FormatItem::NegativeSignRight) out << (v < 0 ? '-' : ' ');
-            if(format.sign_type == FormatItem::AlwaysSignRight) out << (v < 0 ? '-' : '+');
+            if(format.sign_type == FormatItem::AlwaysSignRight)   out << (v < 0 ? '-' : '+');
         }
         else
         {
@@ -283,7 +286,7 @@ private:
 
         if(!allow_wrap && pos == 0) return;
 
-        size_t origpos = pos;
+        std::size_t origpos = pos;
         while(format[pos].type == FormatItem::Literal)
         {
             out << format[pos].literal;
@@ -305,7 +308,7 @@ private:
 
         std::string literal;
         const char* const s = f.c_str();
-        size_t spos = 0, slen = f.size();
+        std::size_t spos = 0, slen = f.size();
 
         #define FlushLiteral() do { \
             if(!literal.empty()) \
@@ -349,7 +352,7 @@ private:
             if(c == '\\' && remain >= 2)
             {
                 int strlen = 2;
-                for(size_t p=spos+1; p<slen; ++p)
+                for(std::size_t p=spos+1; p<slen; ++p)
                 {
                     if(s[p] == '\\') break;
                     if(s[p] != ' ') goto not_valid_backslash_thing;
@@ -368,7 +371,7 @@ private:
 
             if(1) // numeric processing
             {
-                size_t saved_spos = spos;
+                std::size_t saved_spos = spos;
 
                 #define RequireNextC(n) \
                     do { spos += n; if(spos >= slen) goto IllCall; \
@@ -489,7 +492,7 @@ private:
         FlushLiteral();
       #if 0
         std::fprintf(stderr, "%u format items\n",(unsigned)format.size());
-        for(size_t n=0; n<format.size(); ++n)
+        for(std::size_t n=0; n<format.size(); ++n)
         {
             FormatItem& fmt = format[n];
             switch(fmt.type)

@@ -36,7 +36,6 @@ case HASHSYM:
 case ACCESS: return "ACCESS";
 case ALIAS: return "ALIAS";
 case ANY: return "ANY";
-case APPEND: return "APPEND";
 case CALL: return "CALL";
 case CASE: return "CASE";
 case CDECL: return "CDECL";
@@ -69,7 +68,6 @@ case FUNCTION: return "FUNCTION";
 case GREATEROREQUAL: return ">=";
 case IDENTIFIER: return "identifier";
 case IF: return "IF";
-case IMP: return "IMP";
 case IS: return "IS";
 case LESSOREQUAL: return "<=";
 case LET: return "LET";

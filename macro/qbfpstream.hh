@@ -9,10 +9,9 @@
     {
     public:
         FILE* fp;
-        int xpos;
         std::vector<char> buffer;
     public:
-        QbFPstream(int fd, unsigned reclen=0) : fp(fd < 0 ? nullptr : fdopen(fd, "w")), xpos(0)
+        QbFPstream(int fd, unsigned reclen=0) : fp(fd < 0 ? nullptr : fdopen(fd, "w"))
         {
             if(fd < 0) return;
             if(!fp) std::perror("fdopen(\"w\"\051"); // \051 codes for ')'
@@ -21,7 +20,7 @@
 
         virtual unsigned GetXpos() const
         {
-            return xpos;
+            return 0;
         }
         virtual unsigned GetXsize() const
         {
@@ -29,13 +28,13 @@
         }
         virtual void DoCRLF()
         {
-            fputc('\n', fp);
-            fflush(fp);
+            std::fputc('\n', fp);
+            std::fflush(fp);
         }
         virtual void Write(const void* buf, size_t n)
         {
-            size_t res = fwrite(buf, 1, n, fp);
+            std::size_t res = std::fwrite(buf, 1, n, fp);
             if(!res) B_ERROR_Errno();
-            fflush(fp);
+            std::fflush(fp);
         }
     };

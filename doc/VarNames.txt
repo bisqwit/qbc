@@ -1,22 +1,37 @@
 QBC encodes BASIC symbols into C++ names the following way:
 
-	INTEGERs:
-		{name}_i
 	SINGLEs:
 		{name}_z
 	DOUBLEs:
 		{name}_d
-	LONGs:
-		{name}_l
+	_FLOATs:
+		{name}_F
 	STRINGs:
 		{name}_s
+	_BYTEs:
+		{name}_y
+	INTEGERs:
+		{name}_i
+	LONGs:
+		{name}_l
+	_OFFSETs:
+		{name}_o
+	_UNSIGNED _BYTEs:
+		{name}_Y
+	_UNSIGNED INTEGERs:
+		{name}_I
+	_UNSIGNED LONGs:
+		{name}_L
+	_UNSIGNED _OFFSETs:
+		{name}_O
+
 	ARRAYs:
 		{name}{typesuffix}_a
 		i.e. an array of integers is {name}_i_a
 	
 	SUBs and FUNCTIONs:
 		{name}_f
-	
+
 	TYPE members:
 		{name}
 	TYPE names:

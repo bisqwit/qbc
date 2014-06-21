@@ -66,7 +66,11 @@
     #define B_ERROR(code) do { B_ERR_VALUE = (code); throw B_ErrorEv{}; } while(0)
 
     #define ON_ERROR_GOTO(label)    B_ErrorHandler = &&label
-    #define ON_ERROR_GOTO_NOWHERE() B_ErrorHandler = nullptr
+    #define ON_ERROR_GOTO_NOWHERE() do { \
+        B_ErrorHandler = nullptr; \
+        if(unlikely(B_ResumeRepeat)) B_ERROR(B_ERR_VALUE); \
+    } while(0)
+    /* Note: ON_ERROR_GOTO_NOWHERE() triggered within an error handler should immediately refire the error */
 
     void* B_RESUME_Execute(int mode)
     {

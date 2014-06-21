@@ -26,6 +26,6 @@
 
         ON_ERROR_GOTO_NOWHERE();
 
-        /* This clears possible active error. */
-        if(B_ERR_VALUE) B_Resume_Execute(2);
+        /* If within an error handler right now, do "resume next". */
+        if(B_ERR_VALUE) B_Resume_Execute(0);
     }
