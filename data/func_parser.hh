@@ -323,7 +323,7 @@ case CVI:
     SetExpectation("'('");
     goto L1773;
 case ERL:
-    SetModel(ERL, Func_ERL, "B_ERL_VALUE", 0);
+    SetModel(ERL, Stmt_ERROR, "B_ERL_VALUE", 0);
     goto L1784;
 case EXP:
     SetModel(EXP, Func__ACOS, "std::exp($1)", 0);
@@ -344,7 +344,7 @@ case ENVIRON_S:
     SetExpectation("')'");
     goto L1785;
 case ERR:
-    SetModel(ERR, Func_ERR, "B_ERR_VALUE", 0);
+    SetModel(ERR, Stmt_ERROR, "B_ERR_VALUE", 0);
     goto L1784;
 case ABS:
     SetModel(ABS, Func_ABS, "B_FuncABS($*)", 0);
@@ -568,7 +568,7 @@ case 426:
 L426:
     if(!ParseExpr(scan) || ctx.exp_result->is_num().is_false()) { goto NextAlternative; }
     AddParam(std::move(ctx.exp_result), 'N');
-    SetModel(FRE, Func_FRE_140, "B_FuncFRE($*)", 0);
+    SetModel(FRE, Func_FRE_138, "B_FuncFRE($*)", 0);
     SetExpectation("')'");
     goto L1785;
 // break; not necessary
@@ -577,7 +577,7 @@ case 504:
 #endif
 L504:
     if(!tk(CLOSEPARENS).parse(scan)) { goto NextAlternative; }
-    SetModel(INPUT_S, Func_INPUT_S_146, "B_FuncINPUT_S($*)", 1);
+    SetModel(INPUT_S, Func_INPUT_S_144, "B_FuncINPUT_S($*)", 1);
     goto L1784;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
@@ -594,7 +594,7 @@ case 525:
 L525:
     if(!ParseExpr(scan) || ctx.exp_result->is_string().is_false()) { goto NextAlternative; }
     AddParam(std::move(ctx.exp_result), 'S');
-    SetModel(INSTR, Func_INSTR_148, "B_FuncINSTR($*)", 0);
+    SetModel(INSTR, Func_INSTR_146, "B_FuncINSTR($*)", 0);
     SetExpectation("','");
     goto L513;
 // break; not necessary
@@ -604,7 +604,7 @@ case 638:
 L638:
     if(!var_target.parse(scan)) { goto NextAlternative; }
     AddParam(std::move(ctx.exp_result), 'V');
-    SetModel(LEN, Func_LEN_153, "B_FuncLEN($*)", 0);
+    SetModel(LEN, Func_LEN_151, "B_FuncLEN($*)", 0);
     SetExpectation("')'");
     goto L1785;
 // break; not necessary
@@ -621,7 +621,7 @@ case 896:
 #endif
 L896:
     if(!tk(CLOSEPARENS).parse(scan)) { goto NextAlternative; }
-    SetModel(MID_S, Func_MID_S_159, "B_FuncMID_S($*)", 1);
+    SetModel(MID_S, Func_MID_S_157, "B_FuncMID_S($*)", 1);
     goto L1784;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
@@ -629,7 +629,7 @@ case 1136:
 #endif
 L1136:
     if(!tk(CLOSEPARENS).parse(scan)) { goto NextAlternative; }
-    SetModel(POINT, Func_POINT_171, "B_FuncPOINT($*)", 0);
+    SetModel(POINT, Func_POINT_169, "B_FuncPOINT($*)", 0);
     goto L1784;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
@@ -682,7 +682,7 @@ case 1683:
 L1683:
     if(!ParseExpr(scan) || ctx.exp_result->is_string().is_false()) { goto NextAlternative; }
     AddParam(std::move(ctx.exp_result), 'S');
-    SetModel(STRING_S, Func_STRING_S_186, "B_FuncSTRING_S($*)", 1);
+    SetModel(STRING_S, Func_STRING_S_184, "B_FuncSTRING_S($*)", 1);
     SetExpectation("')'");
     goto L1785;
 // break; not necessary

@@ -5858,14 +5858,275 @@ R"qbc(#line 3 "macro/dynarray.hh"
         int         begin[numdims];
         std::vector<T> container;
     };)qbc" };
-const char macro_erl[] {
-R"qbc(#line 1 "macro/erl.hh"
-    int B_ERL_VALUE;)qbc" };
-const char macro_err[] {
-R"qbc(#line 1 "macro/err.hh"
-    int B_ERR_VALUE;)qbc" };
 const char macro_error_core[] {
-R"qbc(#line 4 "macro/error_core.hh"
+R"qbc(#line 3 "macro/error_core.hh"
+#if defined(__GLIBC__)
+# include <execinfo.h> /* GNU libc backtrace support */
+#endif
+
+    extern "C"
+    {
+    int B_ERL_VALUE;
+    int B_ERR_VALUE;
+
+    void B_LibDone();
+
+    void B_Error_Terminate() __attribute__((noreturn));
+    void B_Error_Terminate()
+    {
+        B_LibDone();
+
+        #if defined(__GLIBC__)
+        const unsigned max_trace = 64;
+        void* backtraces[max_trace];
+        int n_trace    = backtrace(backtraces, max_trace);
+        char** symbols = backtrace_symbols(backtraces, n_trace);
+
+        if(n_trace > 0)
+        {
+            std::fprintf(stderr, "Backtrace:\n");
+            for(int n=0; n<n_trace; ++n)
+                std::fprintf(stderr, "%4d -- %p (%s)\n", n, backtraces[n], symbols[n]);
+        }
+        #endif
+
+        std::abort();
+    }
+    })qbc" };
+const char macro_error_framework_brief[] {
+R"qbc(#line 5 "macro/error_framework_brief.hh"
+    /* ONE OF THE THREE MANDATORY ERROR FRAMEWORKS: When ERL is not filled with proper information */
+    void* B_ErrorHandler = nullptr; // Where "ON ERROR" has been set
+    void* B_ResumeRepeat = nullptr; // Where "RESUME" will take
+    void* B_ResumeIgnore = nullptr; // Where "RESUME NEXT" will take
+
+    struct B_ErrorEv { };
+    struct B_ErrorPacket_Brief { void *repeat, *ignore; };
+
+    extern "C" { void* B_Error_Init(const B_ErrorPacket_Brief& err);
+                 void* B_RESUME_Execute(int mode); }
+    void* B_Error_Init(const B_ErrorPacket_Brief& err)
+    {
+        B_ERL_VALUE = -1;
+        if(!B_ErrorHandler)
+        {
+            std::fprintf(stderr, "%s\n", B_Error_Msg(B_ERR_VALUE));
+
+            //B_StmtSYSTEM(code);
+            B_Error_Terminate();
+        }
+        B_ResumeRepeat = err.repeat;
+        B_ResumeIgnore = err.ignore;
+        return B_ErrorHandler;
+    }
+
+    #define B_ERR_STMT_BEGIN(Repeat_Label) \
+        Repeat_Label: \
+        try {
+
+    #define B_ERR_STMT_END(Repeat_Label,Ignore_Label) \
+        } \
+        catch(const B_ErrorEv&) \
+        { \
+            static const B_ErrorPacket_Brief err { &&Repeat_Label,&&Ignore_Label }; \
+            ErrorPacket = &err; \
+            goto B_Error_Dispatch; \
+        } Ignore_Label:;
+
+    #define B_ERR_FRAME_SUB_BEGIN() \
+            void* EventReturn = nullptr; const B_ErrorPacket_Brief *ErrorPacket = nullptr; \
+            if(false) { B_Event_Dispatch: goto *B_GetEvent(EventReturn);   EventReturn = &&B_Event_Dispatch; \
+                        B_Error_Dispatch: goto *B_Error_Init(*ErrorPacket); EventReturn = &&B_Error_Dispatch; \
+                        B_Return_Dispatch: goto *EventReturn; EventReturn = &&B_Return_Dispatch;  }
+
+    #define B_ERR_FRAME_SUB_END()   /*nothing to do */
+
+    #define B_ERR_FRAME_MAIN_BEGIN() \
+            void* EventReturn = nullptr; const B_ErrorPacket_Brief *ErrorPacket = nullptr; \
+            if(false) { B_Event_Dispatch: goto *B_GetEvent(EventReturn);   EventReturn = &&B_Event_Dispatch; \
+                        B_Error_Dispatch: goto *B_Error_Init(*ErrorPacket); EventReturn = &&B_Error_Dispatch; \
+                        B_Return_Dispatch: goto *EventReturn; EventReturn = &&B_Return_Dispatch;  }
+
+    #define B_ERR_FRAME_MAIN_END()   /*nothing to do */
+
+    #define B_ERROR(code) do { B_ERR_VALUE = (code); throw B_ErrorEv{}; } while(0)
+
+    #define ON_ERROR_GOTO(label)    B_ErrorHandler = &&label
+    #define ON_ERROR_GOTO_NOWHERE() B_ErrorHandler = nullptr
+
+    void* B_RESUME_Execute(int mode)
+    {
+        if(!B_ResumeIgnore) B_ERROR(20);/* RESUME WITHOUT ERROR*/
+        void* result = nullptr;
+        switch(mode)
+        {
+            case 0: result = B_ResumeIgnore; break;
+            case 1: result = B_ResumeRepeat; break;
+        }
+        B_ResumeIgnore = nullptr;
+        B_ResumeRepeat = nullptr;
+        B_ERR_VALUE = 0;
+        B_ERL_VALUE = 0;
+        return result;
+    })qbc" };
+const char macro_error_framework_full[] {
+R"qbc(#line 5 "macro/error_framework_full.hh"
+    /* ONE OF THE THREE MANDATORY ERROR FRAMEWORKS: When full information is submitted to ERL */
+    void* B_ErrorHandler = nullptr; // Where "ON ERROR" has been set
+    void* B_ResumeRepeat = nullptr; // Where "RESUME" will take
+    void* B_ResumeIgnore = nullptr; // Where "RESUME NEXT" will take
+
+    struct B_ErrorEv { };
+    struct B_ErrorPacket_Full  { void *repeat, *ignore; const char* filename; unsigned line, column; };
+
+    extern "C" { void* B_Error_Init(const B_ErrorPacket_Full& err);
+                 void* B_RESUME_Execute(int mode); }
+    void* B_Error_Init(const B_ErrorPacket_Full& err)
+    {
+        B_ERL_VALUE = err.line;
+        if(!B_ErrorHandler)
+        {
+            std::fprintf(stderr, "%s at %s:%d:%d\n", B_Error_Msg(B_ERR_VALUE),
+                err.filename ? err.filename : "(unknown)", (int)B_ERL_VALUE, err.column);
+
+            //B_StmtSYSTEM(code);
+            B_Error_Terminate();
+        }
+        B_ResumeRepeat = err.repeat;
+        B_ResumeIgnore = err.ignore;
+        return B_ErrorHandler;
+    }
+
+    #define B_ERR_STMT_BEGIN(Repeat_Label) \
+        Repeat_Label: \
+        try {
+
+    #define B_ERR_STMT_END(Repeat_Label,Ignore_Label, line, col, filename) \
+        } \
+        catch(const B_ErrorEv&) \
+        { \
+            /* FIXME: ERL should contain BASIC linenumber, not file linenumber */ \
+            static const B_ErrorPacket_Full err {&&Repeat_Label,&&Ignore_Label, filename,line,col }; \
+            ErrorPacket = &err; \
+            goto B_Error_Dispatch; \
+        } Ignore_Label:;
+
+    #define B_ERR_FRAME_SUB_BEGIN() \
+            void* EventReturn = nullptr; const B_ErrorPacket_Full *ErrorPacket = nullptr; \
+            if(false) { B_Event_Dispatch: goto *B_GetEvent(EventReturn);    EventReturn = &&B_Event_Dispatch; \
+                        B_Error_Dispatch: goto *B_Error_Init(*ErrorPacket); EventReturn = &&B_Error_Dispatch; \
+                        B_Return_Dispatch: goto *EventReturn; EventReturn = &&B_Return_Dispatch;  }
+
+    #define B_ERR_FRAME_SUB_END()   /*nothing to do */
+
+    #define B_ERR_FRAME_MAIN_BEGIN() \
+            void* EventReturn = nullptr; const B_ErrorPacket_Full *ErrorPacket = nullptr; \
+            if(false) { B_Event_Dispatch: goto *B_GetEvent(EventReturn);    EventReturn = &&B_Event_Dispatch; \
+                        B_Error_Dispatch: goto *B_Error_Init(*ErrorPacket); EventReturn = &&B_Error_Dispatch; \
+                        B_Return_Dispatch: goto *EventReturn; EventReturn = &&B_Return_Dispatch;  }
+            /* The dummy unreachable assigns to EventReturn = &&B_Event_Dispatch; solve two issues:
+             *  in GCC, it makes sure that B_Event_Dispatch will not be an _unused_ label
+             *  in Clang++, it makes sure that the "goto *" will have at least one accompanying
+             *  &&label expression in the same function, because Clang++ requires at least one.
+             */
+
+    #define B_ERR_FRAME_MAIN_END()   /*nothing to do */
+
+    #define B_ERROR(code) do { B_ERR_VALUE = (code); throw B_ErrorEv{}; } while(0)
+
+    #define ON_ERROR_GOTO(label)    B_ErrorHandler = &&label
+    #define ON_ERROR_GOTO_NOWHERE() B_ErrorHandler = nullptr
+
+    void* B_RESUME_Execute(int mode)
+    {
+        if(!B_ResumeIgnore) B_ERROR(20);/* RESUME WITHOUT ERROR*/
+        void* result = nullptr;
+        switch(mode)
+        {
+            case 0: result = B_ResumeIgnore; break;
+            case 1: result = B_ResumeRepeat; break;
+        }
+        B_ResumeIgnore = nullptr;
+        B_ResumeRepeat = nullptr;
+        B_ERR_VALUE = 0;
+        B_ERL_VALUE = 0;
+        return result;
+    })qbc" };
+const char macro_error_framework_none[] {
+R"qbc(#line 5 "macro/error_framework_none.hh"
+    /* ONE OF THE THREE MANDATORY ERROR FRAMEWORKS: When RESUME is NOT supported */
+
+    // In this version, there is no error handler.
+
+    extern "C" { void B_Error_Init() __attribute__((noreturn));
+                 void B_ERROR(int code) __attribute__((noreturn)); }
+    void B_Error_Init()
+    {
+        std::fprintf(stderr, "%s\n", B_Error_Msg(B_ERR_VALUE));
+
+        //B_StmtSYSTEM(code);
+        B_Error_Terminate();
+    }
+
+    #define B_ERR_FRAME_SUB_BEGIN() \
+            void* EventReturn = nullptr; \
+            if(false) { B_Event_Dispatch: goto *B_GetEvent(EventReturn);   EventReturn = &&B_Event_Dispatch; \
+                        B_Return_Dispatch: goto *EventReturn; EventReturn = &&B_Return_Dispatch; }
+
+    #define B_ERR_FRAME_SUB_END()   /*nothing to do */
+
+    #define B_ERR_FRAME_MAIN_BEGIN() \
+            void* EventReturn = nullptr; \
+            if(false) { B_Event_Dispatch: goto *B_GetEvent(EventReturn); EventReturn = &&B_Event_Dispatch; \
+                        B_Return_Dispatch: goto *EventReturn; EventReturn = &&B_Return_Dispatch;  }
+
+    #define B_ERR_FRAME_MAIN_END()  /*nothing to do */
+
+    void B_ERROR(int code)
+    {
+        B_ERR_VALUE = code;
+        B_Error_Init();
+        // should not reach here!
+        std::abort();
+    }
+
+    #define ON_ERROR_GOTO(label)    B_ERROR(73) /* Advanced feature unavailable */
+    #define ON_ERROR_GOTO_NOWHERE()
+
+    #define B_RESUME_Execute(n)     (B_ERROR(20),nullptr) /* Resume without error */)qbc" };
+const char macro_error_from_errno[] {
+R"qbc(#line 3 "macro/error_from_errno.hh"
+    int B_ERROR_TranslateErrno()
+    {
+        switch(errno)
+        {
+            case EPERM:  return(70);  // permission denied
+            case EACCES: return(75);  // path/file access error
+            case EEXIST: return(58);  // file already exists
+            case EFAULT: return(57);  // seg fault? FIXME ("Device I/O error")
+            case ENAMETOOLONG:
+            case EFBIG:  return(15);  // string too long
+            case EISDIR: return(75);  // path/file access error
+            case ELOOP:  return(16);  // too many loops (string formula too complex)
+            case ENFILE:
+            case EMFILE: return(78);  // too many open files
+            case ENODEV: return(71);  // disk not ready? no device
+            case ENXIO:  return(71);  // disk not ready? no device
+            case ENOENT: return(53);  // file not found
+            case ENOSPC: return(61);  // disk full
+            case ENOTDIR: return(75);  // path/file access error
+            case EROFS:  return(75);  // -"- (read only filesystem)
+            case ETXTBSY: return(55);  // file already open
+            case EIO: return(57);  // device I/O error
+            case ENOMEM: return(7); // Out of memory
+            default:  break;
+        }
+        return(21); // unprintable
+    }
+
+    #define B_ERROR_Errno() B_ERROR(B_ERROR_TranslateErrno()))qbc" };
+const char macro_error_messages_normal[] {
+R"qbc(#line 3 "macro/error_messages_normal.hh"
     /* This table of error messages comes almost directly
      * from QuickBASIC. Most of the messages are obsolete,
      * but they're maintained for compatibility with older
@@ -5951,302 +6212,22 @@ R"qbc(#line 4 "macro/error_core.hh"
         "STOP" // 80 (QBC)
     };
 
-    void B_Error_Terminate() __attribute__((noreturn));
-    void B_Error_Terminate()
+    char* B_Error_Msg(int err)
     {
-        const unsigned max_trace = 64;
-        void* backtraces[max_trace];
-        int n_trace    = backtrace(backtraces, max_trace);
-        char** symbols = backtrace_symbols(backtraces, n_trace);
-
-        if(n_trace > 0)
-        {
-            std::fprintf(stderr, "Backtrace:\n");
-            for(int n=0; n<n_trace; ++n)
-                std::fprintf(stderr, "%4d -- %p (%s)\n", n, backtraces[n], symbols[n]);
-        }
-        std::abort();
+        constexpr unsigned NumMessages = sizeof(ErrorMessages) / sizeof(*ErrorMessages);
+        static char errorbuf[64];
+        if(err < 1 || err > NumMessages || !ErrorMessages[err-1]) err = 21; // Unprintable error
+        std::sprintf(errorbuf, "%s (error %d)", ErrorMessages[err-1], err);
+        return errorbuf;
     })qbc" };
-const char macro_error_framework_brief[] {
-R"qbc(#line 7 "macro/error_framework_brief.hh"
-    /* ONE OF THE THREE MANDATORY ERROR FRAMEWORKS: When ERL is not filled with proper information */
-    void B_LibDone();
-
-    void* B_ErrorHandler = nullptr; // Where "ON ERROR" has been set
-    void* B_ResumeRepeat = nullptr; // Where "RESUME" will take
-    void* B_ResumeIgnore = nullptr; // Where "RESUME NEXT" will take
-
-    struct B_ErrorEv { };
-    struct B_ErrorPacket_Brief { void *repeat, *ignore; };
-
-    void* B_ERROR_Init(const B_ErrorPacket_Brief& err)
+const char macro_error_messages_tiny[] {
+R"qbc(#line 3 "macro/error_messages_tiny.hh"
+    char* B_Error_Msg(int err)
     {
-        B_ERL_VALUE = -1;
-        if(!B_ErrorHandler)
-        {
-            constexpr BAS_INT NumMessages = sizeof(ErrorMessages) / sizeof(*ErrorMessages);
-            int code = B_ERR_VALUE;
-            if(code < 1
-            || code > NumMessages
-            || !ErrorMessages[code-1]) code = 21; // Unprintable error
-
-            std::fprintf(stderr, "%s (error %d)\n", ErrorMessages[code-1], (int)B_ERR_VALUE);
-
-            //B_StmtSYSTEM(code);
-            B_LibDone();
-
-            B_Error_Terminate();
-        }
-        B_ResumeRepeat = err.repeat;
-        B_ResumeIgnore = err.ignore;
-        return B_ErrorHandler;
-    }
-
-    #define B_ERR_STMT_BEGIN(Repeat_Label) \
-        Repeat_Label: \
-        try {
-
-    #define B_ERR_STMT_END(Repeat_Label,Ignore_Label) \
-        } \
-        catch(const B_ErrorEv&) \
-        { \
-            static const B_ErrorPacket_Brief err { &&Repeat_Label,&&Ignore_Label }; \
-            ErrorPacket = &err; \
-            goto B_Error_Dispatch; \
-        } Ignore_Label:;
-
-    #define B_ERR_FRAME_SUB_BEGIN() \
-            void* EventReturn = nullptr; const B_ErrorPacket_Brief *ErrorPacket = nullptr; \
-            if(false) { B_Event_Dispatch: goto *B_GetEvent(EventReturn);   EventReturn = &&B_Event_Dispatch; \
-                        B_Error_Dispatch: goto *B_ERROR_Init(*ErrorPacket); EventReturn = &&B_Error_Dispatch; \
-                        B_Return_Dispatch: goto *EventReturn; EventReturn = &&B_Return_Dispatch;  }
-
-    #define B_ERR_FRAME_SUB_END()   /*nothing to do */
-
-    #define B_ERR_FRAME_MAIN_BEGIN() \
-            void* EventReturn = nullptr; const B_ErrorPacket_Brief *ErrorPacket = nullptr; \
-            if(false) { B_Event_Dispatch: goto *B_GetEvent(EventReturn);   EventReturn = &&B_Event_Dispatch; \
-                        B_Error_Dispatch: goto *B_ERROR_Init(*ErrorPacket); EventReturn = &&B_Error_Dispatch; \
-                        B_Return_Dispatch: goto *EventReturn; EventReturn = &&B_Return_Dispatch;  }
-
-    #define B_ERR_FRAME_MAIN_END()   /*nothing to do */
-
-    void B_ERROR(int code) __attribute__((noreturn));
-    void B_ERROR(int code)
-    {
-        B_ERR_VALUE = code;
-        throw B_ErrorEv{};
-    }
-
-    #define B_StmtERROR(code) do { B_ERR_VALUE = (code); throw B_ErrorEv{}; } while(0)
-
-    #define ON_ERROR_GOTO(label)    B_ErrorHandler = &&label
-    #define ON_ERROR_GOTO_NOWHERE() B_ErrorHandler = nullptr
-
-    void* B_RESUME_Execute(int mode) __attribute__((regparm(1)));
-    void* B_RESUME_Execute(int mode)
-    {
-        if(!B_ResumeIgnore) B_ERROR(20);/* RESUME WITHOUT ERROR*/
-        void* result = nullptr;
-        switch(mode)
-        {
-            case 0: result = B_ResumeIgnore; break;
-            case 1: result = B_ResumeRepeat; break;
-        }
-        B_ResumeIgnore = nullptr;
-        B_ResumeRepeat = nullptr;
-        B_ERR_VALUE = 0;
-        B_ERL_VALUE = 0;
-        return result;
+        static char errorbuf[28];
+        std::sprintf(errorbuf, "ERROR %d", err);
+        return errorbuf;
     })qbc" };
-const char macro_error_framework_full[] {
-R"qbc(#line 7 "macro/error_framework_full.hh"
-    /* ONE OF THE THREE MANDATORY ERROR FRAMEWORKS: When full information is submitted to ERL */
-    void B_LibDone();
-
-    void* B_ErrorHandler = nullptr; // Where "ON ERROR" has been set
-    void* B_ResumeRepeat = nullptr; // Where "RESUME" will take
-    void* B_ResumeIgnore = nullptr; // Where "RESUME NEXT" will take
-
-    struct B_ErrorEv { };
-    struct B_ErrorPacket_Full  { void *repeat, *ignore; const char* filename; unsigned line, column; };
-
-    void* B_ERROR_Init(const B_ErrorPacket_Full& err)
-    {
-        B_ERL_VALUE = err.line;
-        if(!B_ErrorHandler)
-        {
-            constexpr BAS_INT NumMessages = sizeof(ErrorMessages) / sizeof(*ErrorMessages);
-            int code = B_ERR_VALUE;
-            if(code < 1
-            || code > NumMessages
-            || !ErrorMessages[code-1]) code = 21; // Unprintable error
-
-            std::fprintf(stderr, "%s (error %d) at %s:%d:%d\n",
-                ErrorMessages[code-1], (int)B_ERR_VALUE,
-                err.filename ? err.filename : "(unknown)", (int)B_ERL_VALUE, err.column);
-
-            //B_StmtSYSTEM(code);
-            B_LibDone();
-
-            B_Error_Terminate();
-        }
-        B_ResumeRepeat = err.repeat;
-        B_ResumeIgnore = err.ignore;
-        return B_ErrorHandler;
-    }
-
-    #define B_ERR_STMT_BEGIN(Repeat_Label) \
-        Repeat_Label: \
-        try {
-
-    #define B_ERR_STMT_END(Repeat_Label,Ignore_Label, line, col, filename) \
-        } \
-        catch(const B_ErrorEv&) \
-        { \
-            /* FIXME: ERL should contain BASIC linenumber, not file linenumber */ \
-            static const B_ErrorPacket_Full err {&&Repeat_Label,&&Ignore_Label, filename,line,col }; \
-            ErrorPacket = &err; \
-            goto B_Error_Dispatch; \
-        } Ignore_Label:;
-
-    #define B_ERR_FRAME_SUB_BEGIN() \
-            void* EventReturn = nullptr; const B_ErrorPacket_Full *ErrorPacket = nullptr; \
-            if(false) { B_Event_Dispatch: goto *B_GetEvent(EventReturn);    EventReturn = &&B_Event_Dispatch; \
-                        B_Error_Dispatch: goto *B_ERROR_Init(*ErrorPacket); EventReturn = &&B_Error_Dispatch; \
-                        B_Return_Dispatch: goto *EventReturn; EventReturn = &&B_Return_Dispatch;  }
-
-    #define B_ERR_FRAME_SUB_END()   /*nothing to do */
-
-    #define B_ERR_FRAME_MAIN_BEGIN() \
-            void* EventReturn = nullptr; const B_ErrorPacket_Full *ErrorPacket = nullptr; \
-            if(false) { B_Event_Dispatch: goto *B_GetEvent(EventReturn);    EventReturn = &&B_Event_Dispatch; \
-                        B_Error_Dispatch: goto *B_ERROR_Init(*ErrorPacket); EventReturn = &&B_Error_Dispatch; \
-                        B_Return_Dispatch: goto *EventReturn; EventReturn = &&B_Return_Dispatch;  }
-            /* The dummy unreachable assigns to EventReturn = &&B_Event_Dispatch; solve two issues:
-             *  in GCC, it makes sure that B_Event_Dispatch will not be an _unused_ label
-             *  in Clang++, it makes sure that the "goto *" will have at least one accompanying
-             *  &&label expression in the same function, because Clang++ requires at least one.
-             */
-
-    #define B_ERR_FRAME_MAIN_END()   /*nothing to do */
-
-    void B_ERROR(int code) __attribute__((noreturn));
-    void B_ERROR(int code)
-    {
-        B_ERR_VALUE = code;
-        throw B_ErrorEv{};
-    }
-
-    #define B_StmtERROR(code) do { B_ERR_VALUE = (code); throw B_ErrorEv{}; } while(0)
-
-    #define ON_ERROR_GOTO(label)    B_ErrorHandler = &&label
-    #define ON_ERROR_GOTO_NOWHERE() B_ErrorHandler = nullptr
-
-    void* B_RESUME_Execute(int mode) __attribute__((regparm(1)));
-    void* B_RESUME_Execute(int mode)
-    {
-        if(!B_ResumeIgnore) B_ERROR(20);/* RESUME WITHOUT ERROR*/
-        void* result = nullptr;
-        switch(mode)
-        {
-            case 0: result = B_ResumeIgnore; break;
-            case 1: result = B_ResumeRepeat; break;
-        }
-        B_ResumeIgnore = nullptr;
-        B_ResumeRepeat = nullptr;
-        B_ERR_VALUE = 0;
-        B_ERL_VALUE = 0;
-        return result;
-    })qbc" };
-const char macro_error_framework_none[] {
-R"qbc(#line 7 "macro/error_framework_none.hh"
-    /* ONE OF THE THREE MANDATORY ERROR FRAMEWORKS: When RESUME is NOT supported */
-    void B_LibDone();
-
-    // In this version, there is no error handler.
-
-    void B_ERROR_Init() __attribute__((noreturn));
-    void B_ERROR_Init()
-    {
-        B_ERL_VALUE = -1;
-
-        constexpr BAS_INT NumMessages = sizeof(ErrorMessages) / sizeof(*ErrorMessages);
-        int code = B_ERR_VALUE;
-        if(code < 1
-        || code > NumMessages
-        || !ErrorMessages[code-1]) code = 21; // Unprintable error
-
-        std::fprintf(stderr, "%s (error %d)\n", ErrorMessages[code-1], (int)B_ERR_VALUE);
-
-        //B_StmtSYSTEM(code);
-        B_LibDone();
-
-        B_Error_Terminate();
-    }
-
-    #define B_ERR_FRAME_SUB_BEGIN() \
-            void* EventReturn = nullptr; \
-            if(false) { B_Event_Dispatch: goto *B_GetEvent(EventReturn);   EventReturn = &&B_Event_Dispatch; \
-                        B_Return_Dispatch: goto *EventReturn; EventReturn = &&B_Return_Dispatch; }
-
-    #define B_ERR_FRAME_SUB_END()   /*nothing to do */
-
-    #define B_ERR_FRAME_MAIN_BEGIN() \
-            void* EventReturn = nullptr; \
-            if(false) { B_Event_Dispatch: goto *B_GetEvent(EventReturn); EventReturn = &&B_Event_Dispatch; \
-                        B_Return_Dispatch: goto *EventReturn; EventReturn = &&B_Return_Dispatch;  }
-
-    #define B_ERR_FRAME_MAIN_END()  /*nothing to do */
-
-    void B_ERROR(int code) __attribute__((noreturn));
-    void B_ERROR(int code)
-    {
-        B_ERR_VALUE = code;
-        B_ERROR_Init();
-        // should not reach here!
-        std::abort();
-    }
-
-    /* This function (B_StmtERROR() is only invoked when B_NO_ERROR_HANDLING is in effect). */
-    /* Normally, B_StmtERROR is a macro that sets B_ERR_VALUE and throws. */
-    #define B_StmtERROR B_ERROR
-
-    #define ON_ERROR_GOTO(label)    B_ERROR(73) /* Advanced feature unavailable */
-    #define ON_ERROR_GOTO_NOWHERE()
-
-    #define B_RESUME_Execute(n)     (B_ERROR(20),nullptr) /* Resume without error */)qbc" };
-const char macro_error_from_errno[] {
-R"qbc(#line 3 "macro/error_from_errno.hh"
-    int B_ERROR_TranslateErrno()
-    {
-        switch(errno)
-        {
-            case EPERM:  return(70);  // permission denied
-            case EACCES: return(75);  // path/file access error
-            case EEXIST: return(58);  // file already exists
-            case EFAULT: return(57);  // seg fault? FIXME ("Device I/O error")
-            case ENAMETOOLONG:
-            case EFBIG:  return(15);  // string too long
-            case EISDIR: return(75);  // path/file access error
-            case ELOOP:  return(16);  // too many loops (string formula too complex)
-            case ENFILE:
-            case EMFILE: return(78);  // too many open files
-            case ENODEV: return(71);  // disk not ready? no device
-            case ENXIO:  return(71);  // disk not ready? no device
-            case ENOENT: return(53);  // file not found
-            case ENOSPC: return(61);  // disk full
-            case ENOTDIR: return(75);  // path/file access error
-            case EROFS:  return(75);  // -"- (read only filesystem)
-            case ETXTBSY: return(55);  // file already open
-            case EIO: return(57);  // device I/O error
-            case ENOMEM: return(7); // Out of memory
-            default:  break;
-        }
-        return(21); // unprintable
-    }
-
-    #define B_ERROR_Errno() B_ERROR(B_ERROR_TranslateErrno()))qbc" };
 const char macro_event[] {
 R"qbc(#line 6 "macro/event.hh"
     void* EventPointer   = nullptr;
@@ -6261,13 +6242,10 @@ R"qbc(#line 6 "macro/event.hh"
     void* B_GetEvent(void* gosub_push) __attribute__((regparm(1)));
     void* B_GetEvent(void* gosub_push)
     {
-        if(likely(gosub_push))
-            B_GOSUB_Push(gosub_push);
+        if(likely(gosub_push)) B_GOSUB_Push(gosub_push);
 
         void* result = EventPointer;
-
         EventTriggered = false;
-
         return result;
     }
 
@@ -10733,7 +10711,7 @@ namespace
         "memory", // 133
         "stdint.h", // 134
         "cstdio", // 135
-        "execinfo.h", // 136
+        "cstdlib", // 136
         "vector", // 137
         "unistd.h", // 138
         "fcntl.h", // 139
@@ -10764,7 +10742,7 @@ namespace
         "limits", // 164
         "string", // 165
     };
-    const char* const library_pieces[556] = {
+    const char* const library_pieces[547] = {
         content_macro::language_asc, // 0
         content_macro::macro_likely, // 1
         content_macro::macro_mixer, // 2
@@ -10791,536 +10769,527 @@ namespace
         content_macro::macro_qbfistream, // 23
         content_macro::macro_filedescriptor, // 24
         content_macro::language_close, // 25
-        content_macro::macro_err, // 26
-        content_macro::language_clear, // 27
-        content_macro::language_cls, // 28
-        content_macro::language_color, // 29
-        content_macro::language_com, // 30
-        content_macro::language_com_13, // 31
-        content_macro::language_com_14, // 32
-        content_macro::language_com_15, // 33
-        content_macro::macro_error_from_errno, // 34
-        content_macro::macro_times_dates, // 35
-        content_macro::macro_times, // 36
-        content_macro::language_dates, // 37
-        content_macro::macro_defseg, // 38
-        content_macro::language_acos, // 39
-        content_macro::macro_likely, // 40
-        content_macro::macro_screen_graphics, // 41
-        content_macro::language_acos, // 42
-        content_macro::language_dontblend, // 43
-        content_macro::macro_varptr_tags, // 44
-        content_macro::macro_varptr_readnum, // 45
-        content_macro::macro_varptr_readstr, // 46
-        content_macro::macro_screen_base, // 47
-        content_macro::language_draw, // 48
-        content_macro::language_end, // 49
-        content_macro::macro_printstreambase, // 50
-        content_macro::macro_error_from_errno, // 51
-        content_macro::macro_qbfpstream, // 52
-        content_macro::macro_inputstreambase, // 53
-        content_macro::macro_inputimplement, // 54
-        content_macro::macro_qbfistream, // 55
-        content_macro::macro_filedescriptor, // 56
-        content_macro::language_field, // 57
-        content_macro::language_files, // 58
-        content_macro::language_get, // 59
-        content_macro::macro_printstreambase, // 60
-        content_macro::macro_error_from_errno, // 61
-        content_macro::macro_qbfpstream, // 62
-        content_macro::macro_inputstreambase, // 63
-        content_macro::macro_inputimplement, // 64
-        content_macro::macro_qbfistream, // 65
-        content_macro::macro_filedescriptor, // 66
-        content_macro::language_get_35, // 67
-        content_macro::macro_gosubstack, // 68
-        content_macro::macro_gosubpush, // 69
-        content_macro::macro_gosub, // 70
-        content_macro::language_acos, // 71
-        content_macro::language_key, // 72
-        content_macro::language_key_43, // 73
-        content_macro::language_key_44, // 74
-        content_macro::language_key_45, // 75
-        content_macro::language_key_46, // 76
-        content_macro::language_key_47, // 77
-        content_macro::language_key_48, // 78
-        content_macro::language_key_49, // 79
-        content_macro::language_kill, // 80
-        content_macro::macro_screen_base, // 81
-        content_macro::macro_line, // 82
-        content_macro::language_line, // 83
-        content_macro::macro_screen_base, // 84
-        content_macro::macro_line, // 85
-        content_macro::language_line_57, // 86
-        content_macro::macro_screen_base, // 87
-        content_macro::macro_rectangle, // 88
-        content_macro::language_line_58, // 89
-        content_macro::macro_screen_base, // 90
-        content_macro::macro_rectangle, // 91
-        content_macro::language_line_59, // 92
-        content_macro::macro_screen_base, // 93
-        content_macro::language_line_60, // 94
-        content_macro::macro_screen_base, // 95
-        content_macro::language_line_61, // 96
-        content_macro::language_locate, // 97
-        content_macro::language_lset, // 98
-        content_macro::language_mids, // 99
-        content_macro::language_mids_69, // 100
-        content_macro::language_mkdir, // 101
-        content_macro::macro_likely, // 102
-        content_macro::macro_mixer, // 103
-        content_macro::macro_sn76496, // 104
-        content_macro::language_noise, // 105
-        content_macro::macro_likely, // 106
-        content_macro::macro_mixer, // 107
-        content_macro::macro_dbopl, // 108
-        content_macro::macro_adlib_emu, // 109
-        content_macro::macro_screen_base, // 110
-        content_macro::macro_error_from_errno, // 111
-        content_macro::macro_ioperm, // 112
-        content_macro::macro_tweakmode, // 113
-        content_macro::macro_screen_graphics, // 114
-        content_macro::language_newimage, // 115
-        content_macro::language_screen, // 116
-        content_macro::language_screen_125, // 117
-        content_macro::language_out, // 118
-        content_macro::macro_screen_base, // 119
-        content_macro::macro_paint, // 120
-        content_macro::language_paint, // 121
-        content_macro::macro_screen_base, // 122
-        content_macro::macro_paint, // 123
-        content_macro::language_paint_83, // 124
-        content_macro::language_palette, // 125
-        content_macro::language_palette_85, // 126
-        content_macro::language_palette_86, // 127
-        content_macro::language_pen, // 128
-        content_macro::language_pen_89, // 129
-        content_macro::language_pen_90, // 130
-        content_macro::language_pen_91, // 131
-        content_macro::macro_likely, // 132
-        content_macro::macro_mixer, // 133
-        content_macro::macro_Blip_Buffer, // 134
-        content_macro::macro_squarewave, // 135
-        content_macro::macro_gosubstack, // 136
-        content_macro::macro_gosubpush, // 137
-        content_macro::macro_event, // 138
-        content_macro::macro_varptr_tags, // 139
-        content_macro::macro_varptr_readnum, // 140
-        content_macro::macro_varptr_readstr, // 141
-        content_macro::macro_play, // 142
-        content_macro::language_play_94, // 143
-        content_macro::macro_likely, // 144
-        content_macro::macro_mixer, // 145
-        content_macro::macro_Blip_Buffer, // 146
-        content_macro::macro_squarewave, // 147
-        content_macro::macro_gosubstack, // 148
-        content_macro::macro_gosubpush, // 149
-        content_macro::macro_event, // 150
-        content_macro::macro_varptr_tags, // 151
-        content_macro::macro_varptr_readnum, // 152
-        content_macro::macro_varptr_readstr, // 153
-        content_macro::macro_play, // 154
-        content_macro::language_play_95, // 155
-        content_macro::macro_likely, // 156
-        content_macro::macro_mixer, // 157
-        content_macro::macro_Blip_Buffer, // 158
-        content_macro::macro_squarewave, // 159
-        content_macro::macro_gosubstack, // 160
-        content_macro::macro_gosubpush, // 161
-        content_macro::macro_event, // 162
-        content_macro::macro_varptr_tags, // 163
-        content_macro::macro_varptr_readnum, // 164
-        content_macro::macro_varptr_readstr, // 165
-        content_macro::macro_play, // 166
-        content_macro::language_play_96, // 167
-        content_macro::macro_likely, // 168
-        content_macro::macro_mixer, // 169
-        content_macro::macro_Blip_Buffer, // 170
-        content_macro::macro_squarewave, // 171
-        content_macro::macro_gosubstack, // 172
-        content_macro::macro_gosubpush, // 173
-        content_macro::macro_event, // 174
-        content_macro::macro_varptr_tags, // 175
-        content_macro::macro_varptr_readnum, // 176
-        content_macro::macro_varptr_readstr, // 177
-        content_macro::macro_play, // 178
-        content_macro::language_play_97, // 179
-        content_macro::macro_likely, // 180
-        content_macro::macro_mixer, // 181
-        content_macro::macro_Blip_Buffer, // 182
-        content_macro::macro_squarewave, // 183
-        content_macro::macro_gosubstack, // 184
-        content_macro::macro_gosubpush, // 185
-        content_macro::macro_event, // 186
-        content_macro::macro_varptr_tags, // 187
-        content_macro::macro_varptr_readnum, // 188
-        content_macro::macro_varptr_readstr, // 189
-        content_macro::macro_play, // 190
-        content_macro::language_play_98, // 191
-        content_macro::macro_likely, // 192
-        content_macro::macro_mixer, // 193
-        content_macro::macro_Blip_Buffer, // 194
-        content_macro::macro_squarewave, // 195
-        content_macro::macro_gosubstack, // 196
-        content_macro::macro_gosubpush, // 197
-        content_macro::macro_event, // 198
-        content_macro::macro_varptr_tags, // 199
-        content_macro::macro_varptr_readnum, // 200
-        content_macro::macro_varptr_readstr, // 201
-        content_macro::macro_play, // 202
-        content_macro::language_play_99, // 203
-        content_macro::macro_defseg, // 204
-        content_macro::macro_screen_base, // 205
-        content_macro::macro_tweakmode, // 206
-        content_macro::language_poke, // 207
-        content_macro::macro_screen_base, // 208
-        content_macro::language_preset, // 209
-        content_macro::macro_screen_base, // 210
-        content_macro::language_preset_106, // 211
-        content_macro::macro_screen_base, // 212
-        content_macro::language_pset, // 213
-        content_macro::macro_screen_base, // 214
-        content_macro::language_pset_108, // 215
-        content_macro::language_put, // 216
-        content_macro::language_put_110, // 217
-        content_macro::language_put_111, // 218
-        content_macro::language_put_112, // 219
-        content_macro::language_put_113, // 220
-        content_macro::language_put_114, // 221
-        content_macro::macro_printstreambase, // 222
-        content_macro::macro_error_from_errno, // 223
-        content_macro::macro_qbfpstream, // 224
-        content_macro::macro_inputstreambase, // 225
-        content_macro::macro_inputimplement, // 226
-        content_macro::macro_qbfistream, // 227
-        content_macro::macro_filedescriptor, // 228
-        content_macro::language_put_115, // 229
-        content_macro::macro_randseed, // 230
-        content_macro::macro_randomize, // 231
-        content_macro::language_randomize, // 232
-        content_macro::macro_randseed, // 233
-        content_macro::macro_randomize, // 234
-        content_macro::macro_inputstreambase, // 235
-        content_macro::macro_inputimplement, // 236
-        content_macro::macro_error_from_errno, // 237
-        content_macro::macro_qbfistream, // 238
-        content_macro::macro_printstreambase, // 239
-        content_macro::macro_screen_base, // 240
-        content_macro::macro_likely, // 241
-        content_macro::macro_screen_graphics, // 242
-        content_macro::macro_console_input_graphics, // 243
-        content_macro::macro_screen_terminal, // 244
-        content_macro::language_inkeys, // 245
-        content_macro::language_locate, // 246
-        content_macro::macro_consolestream, // 247
-        content_macro::macro_stdin, // 248
-        content_macro::macro_qbfpstream, // 249
-        content_macro::macro_stdout, // 250
-        content_macro::language_randomize_117, // 251
-        content_macro::macro_data, // 252
-        content_macro::macro_likely, // 253
-        content_macro::macro_readfrom, // 254
-        content_macro::language_read, // 255
-        content_macro::macro_data, // 256
-        content_macro::language_acos, // 257
-        content_macro::macro_gosubstack, // 258
-        content_macro::macro_gosubpop, // 259
-        content_macro::language_acos, // 260
-        content_macro::macro_gosubstack, // 261
-        content_macro::macro_gosubpop, // 262
-        content_macro::language_return, // 263
-        content_macro::language_rmdir, // 264
-        content_macro::language_rset, // 265
-        content_macro::macro_screen_base, // 266
-        content_macro::language_screen_125, // 267
-        content_macro::language_seek, // 268
-        content_macro::language_shell, // 269
-        content_macro::macro_screen_base, // 270
-        content_macro::macro_screen_terminal, // 271
-        content_macro::language_sleep, // 272
-        content_macro::language_sndbal, // 273
-        content_macro::language_sndclose, // 274
-        content_macro::language_sndpause, // 275
-        content_macro::language_sndplay, // 276
-        content_macro::language_sndplaycopy, // 277
-        content_macro::macro_likely, // 278
-        content_macro::macro_mixer, // 279
-        content_macro::macro_rawaudio, // 280
-        content_macro::language_sndrawopen, // 281
-        content_macro::language_sndraw, // 282
-        content_macro::macro_likely, // 283
-        content_macro::macro_mixer, // 284
-        content_macro::macro_rawaudio, // 285
-        content_macro::language_sndrawopen, // 286
-        content_macro::language_sndraw_140, // 287
-        content_macro::macro_likely, // 288
-        content_macro::macro_mixer, // 289
-        content_macro::macro_rawaudio, // 290
-        content_macro::language_sndrawopen, // 291
-        content_macro::language_sndraw_141, // 292
-        content_macro::macro_likely, // 293
-        content_macro::macro_mixer, // 294
-        content_macro::macro_rawaudio, // 295
-        content_macro::language_sndrawopen, // 296
-        content_macro::language_sndraw_142, // 297
-        content_macro::language_sndrawdone, // 298
-        content_macro::language_sndstop, // 299
-        content_macro::language_stop, // 300
-        content_macro::language_strig, // 301
-        content_macro::language_strig_150, // 302
-        content_macro::language_strig_151, // 303
-        content_macro::language_strig_152, // 304
-        content_macro::language_system, // 305
-        content_macro::language_timer_159, // 306
-        content_macro::language_timer_160, // 307
-        content_macro::language_timer_161, // 308
-        content_macro::language_timer_162, // 309
-        content_macro::macro_error_from_errno, // 310
-        content_macro::macro_times_dates, // 311
-        content_macro::macro_dates, // 312
-        content_macro::language_times, // 313
-        content_macro::macro_screen_base, // 314
-        content_macro::language_acos, // 315
-        content_macro::language_view, // 316
-        content_macro::language_view_170, // 317
-        content_macro::macro_likely, // 318
-        content_macro::macro_mixer, // 319
-        content_macro::macro_dbopl, // 320
-        content_macro::macro_adlib_emu, // 321
-        content_macro::macro_screen_base, // 322
-        content_macro::macro_error_from_errno, // 323
-        content_macro::macro_ioperm, // 324
-        content_macro::macro_screen_graphics, // 325
-        content_macro::macro_console_input_graphics, // 326
-        content_macro::language_inp, // 327
-        content_macro::language_wait, // 328
-        content_macro::language_width, // 329
-        content_macro::language_width_173, // 330
-        content_macro::macro_screen_base, // 331
-        content_macro::language_width_174, // 332
-        content_macro::language_width_175, // 333
-        content_macro::language_window, // 334
-        content_macro::language_window_177, // 335
-        content_macro::language_window_178, // 336
-        content_macro::language_abs, // 337
-        content_macro::language_asc_3, // 338
-        content_macro::language_bins, // 339
-        content_macro::language_chrs, // 340
-        content_macro::macro_spc_tab, // 341
-        content_macro::language_acos, // 342
-        content_macro::language_commands, // 343
-        content_macro::macro_screen_base, // 344
-        content_macro::language_csrlin, // 345
-        content_macro::language_cvd, // 346
-        content_macro::language_cvi, // 347
-        content_macro::language_cvl, // 348
-        content_macro::language_cvs, // 349
-        content_macro::macro_error_from_errno, // 350
-        content_macro::macro_times_dates, // 351
-        content_macro::macro_dates, // 352
-        content_macro::language_acos, // 353
-        content_macro::language_environs, // 354
-        content_macro::language_environs_27, // 355
-        content_macro::macro_erl, // 356
-        content_macro::language_acos, // 357
-        content_macro::macro_err, // 358
-        content_macro::language_acos, // 359
-        content_macro::language_fileattr, // 360
-        content_macro::language_fre, // 361
-        content_macro::language_fre_32, // 362
-        content_macro::macro_printstreambase, // 363
-        content_macro::macro_error_from_errno, // 364
-        content_macro::macro_qbfpstream, // 365
-        content_macro::macro_inputstreambase, // 366
-        content_macro::macro_inputimplement, // 367
-        content_macro::macro_qbfistream, // 368
-        content_macro::macro_filedescriptor, // 369
-        content_macro::language_freefile, // 370
-        content_macro::language_hexs, // 371
-        content_macro::macro_printstreambase, // 372
-        content_macro::macro_error_from_errno, // 373
-        content_macro::macro_qbfpstream, // 374
-        content_macro::macro_inputstreambase, // 375
-        content_macro::macro_inputimplement, // 376
-        content_macro::macro_qbfistream, // 377
-        content_macro::macro_filedescriptor, // 378
-        content_macro::macro_stream_input, // 379
-        content_macro::language_inputs, // 380
-        content_macro::macro_inputstreambase, // 381
-        content_macro::macro_inputimplement, // 382
-        content_macro::macro_error_from_errno, // 383
-        content_macro::macro_qbfistream, // 384
-        content_macro::macro_printstreambase, // 385
-        content_macro::macro_screen_base, // 386
-        content_macro::macro_likely, // 387
-        content_macro::macro_screen_graphics, // 388
-        content_macro::macro_console_input_graphics, // 389
-        content_macro::macro_screen_terminal, // 390
-        content_macro::language_inkeys, // 391
-        content_macro::language_locate, // 392
-        content_macro::macro_consolestream, // 393
-        content_macro::macro_stdin, // 394
-        content_macro::language_inputs_40, // 395
-        content_macro::macro_likely, // 396
-        content_macro::macro_instr, // 397
-        content_macro::language_acos, // 398
-        content_macro::macro_likely, // 399
-        content_macro::macro_instr, // 400
-        content_macro::language_instr, // 401
-        content_macro::language_keydown, // 402
-        content_macro::language_lcases, // 403
-        content_macro::language_lefts, // 404
-        content_macro::language_len, // 405
-        content_macro::language_len_55, // 406
-        content_macro::language_loc, // 407
-        content_macro::language_lof, // 408
-        content_macro::language_lpos, // 409
-        content_macro::language_ltrims, // 410
-        content_macro::language_mids_70, // 411
-        content_macro::language_mids_71, // 412
-        content_macro::language_mkds, // 413
-        content_macro::language_mkis, // 414
-        content_macro::language_mkls, // 415
-        content_macro::language_mkss, // 416
-        content_macro::macro_likely, // 417
-        content_macro::macro_screen_graphics, // 418
-        content_macro::language_newimage, // 419
-        content_macro::language_octs, // 420
-        content_macro::macro_defseg, // 421
-        content_macro::macro_screen_base, // 422
-        content_macro::macro_tweakmode, // 423
-        content_macro::language_peek, // 424
-        content_macro::language_pen_92, // 425
-        content_macro::macro_likely, // 426
-        content_macro::macro_mixer, // 427
-        content_macro::macro_Blip_Buffer, // 428
-        content_macro::macro_squarewave, // 429
-        content_macro::macro_gosubstack, // 430
-        content_macro::macro_gosubpush, // 431
-        content_macro::macro_event, // 432
-        content_macro::macro_varptr_tags, // 433
-        content_macro::macro_varptr_readnum, // 434
-        content_macro::macro_varptr_readstr, // 435
-        content_macro::macro_play, // 436
-        content_macro::language_play, // 437
-        content_macro::language_pmap, // 438
-        content_macro::language_point, // 439
-        content_macro::language_point_102, // 440
-        content_macro::macro_screen_base, // 441
-        content_macro::language_pos, // 442
-        content_macro::language_rights, // 443
-        content_macro::macro_randseed, // 444
-        content_macro::macro_rndfunc, // 445
-        content_macro::language_acos, // 446
-        content_macro::language_rtrims, // 447
-        content_macro::macro_screen_base, // 448
-        content_macro::language_screen, // 449
-        content_macro::language_sgn, // 450
-        content_macro::language_sndcopy, // 451
-        content_macro::language_sndopen, // 452
-        content_macro::language_sndpaused, // 453
-        content_macro::language_sndplaying, // 454
-        content_macro::macro_likely, // 455
-        content_macro::macro_mixer, // 456
-        content_macro::language_acos, // 457
-        content_macro::macro_likely, // 458
-        content_macro::language_spaces, // 459
-        content_macro::language_strig_153, // 460
-        content_macro::language_strings, // 461
-        content_macro::language_strings_155, // 462
-        content_macro::language_strs, // 463
-        content_macro::macro_screen_base, // 464
-        content_macro::macro_screen_terminal, // 465
-        content_macro::language_timer, // 466
-        content_macro::macro_error_from_errno, // 467
-        content_macro::macro_times_dates, // 468
-        content_macro::macro_times, // 469
-        content_macro::language_acos, // 470
-        content_macro::language_ucases, // 471
-        content_macro::macro_likely, // 472
-        content_macro::macro_readfrom, // 473
-        content_macro::language_val, // 474
-        content_macro::language_varptr, // 475
-        content_macro::macro_varptr_tags, // 476
-        content_macro::language_varptrs, // 477
-        content_macro::language_varseg, // 478
-        content_macro::macro_likely, // 479
-        content_macro::macro_ascmid, // 480
-        content_macro::macro_bittypes, // 481
-        content_macro::macro_likely, // 482
-        content_macro::macro_dynarray, // 483
-        content_macro::macro_error_core, // 484
-        content_macro::macro_likely, // 485
-        content_macro::macro_gosubstack, // 486
-        content_macro::macro_gosubpush, // 487
-        content_macro::macro_event, // 488
-        content_macro::macro_erl, // 489
-        content_macro::macro_err, // 490
-        content_macro::macro_error_framework_brief, // 491
-        content_macro::macro_error_core, // 492
-        content_macro::macro_likely, // 493
-        content_macro::macro_gosubstack, // 494
-        content_macro::macro_gosubpush, // 495
-        content_macro::macro_event, // 496
-        content_macro::macro_erl, // 497
-        content_macro::macro_err, // 498
-        content_macro::macro_error_framework_full, // 499
-        content_macro::macro_error_core, // 500
+        content_macro::language_clear, // 26
+        content_macro::language_cls, // 27
+        content_macro::language_color, // 28
+        content_macro::language_com, // 29
+        content_macro::language_com_13, // 30
+        content_macro::language_com_14, // 31
+        content_macro::language_com_15, // 32
+        content_macro::macro_error_from_errno, // 33
+        content_macro::macro_times_dates, // 34
+        content_macro::macro_times, // 35
+        content_macro::language_dates, // 36
+        content_macro::macro_defseg, // 37
+        content_macro::language_acos, // 38
+        content_macro::macro_likely, // 39
+        content_macro::macro_screen_graphics, // 40
+        content_macro::language_acos, // 41
+        content_macro::language_dontblend, // 42
+        content_macro::macro_varptr_tags, // 43
+        content_macro::macro_varptr_readnum, // 44
+        content_macro::macro_varptr_readstr, // 45
+        content_macro::macro_screen_base, // 46
+        content_macro::language_draw, // 47
+        content_macro::language_end, // 48
+        content_macro::macro_printstreambase, // 49
+        content_macro::macro_error_from_errno, // 50
+        content_macro::macro_qbfpstream, // 51
+        content_macro::macro_inputstreambase, // 52
+        content_macro::macro_inputimplement, // 53
+        content_macro::macro_qbfistream, // 54
+        content_macro::macro_filedescriptor, // 55
+        content_macro::language_field, // 56
+        content_macro::language_files, // 57
+        content_macro::language_get, // 58
+        content_macro::macro_printstreambase, // 59
+        content_macro::macro_error_from_errno, // 60
+        content_macro::macro_qbfpstream, // 61
+        content_macro::macro_inputstreambase, // 62
+        content_macro::macro_inputimplement, // 63
+        content_macro::macro_qbfistream, // 64
+        content_macro::macro_filedescriptor, // 65
+        content_macro::language_get_35, // 66
+        content_macro::macro_gosubstack, // 67
+        content_macro::macro_gosubpush, // 68
+        content_macro::macro_gosub, // 69
+        content_macro::language_acos, // 70
+        content_macro::language_key, // 71
+        content_macro::language_key_43, // 72
+        content_macro::language_key_44, // 73
+        content_macro::language_key_45, // 74
+        content_macro::language_key_46, // 75
+        content_macro::language_key_47, // 76
+        content_macro::language_key_48, // 77
+        content_macro::language_key_49, // 78
+        content_macro::language_kill, // 79
+        content_macro::macro_screen_base, // 80
+        content_macro::macro_line, // 81
+        content_macro::language_line, // 82
+        content_macro::macro_screen_base, // 83
+        content_macro::macro_line, // 84
+        content_macro::language_line_57, // 85
+        content_macro::macro_screen_base, // 86
+        content_macro::macro_rectangle, // 87
+        content_macro::language_line_58, // 88
+        content_macro::macro_screen_base, // 89
+        content_macro::macro_rectangle, // 90
+        content_macro::language_line_59, // 91
+        content_macro::macro_screen_base, // 92
+        content_macro::language_line_60, // 93
+        content_macro::macro_screen_base, // 94
+        content_macro::language_line_61, // 95
+        content_macro::language_locate, // 96
+        content_macro::language_lset, // 97
+        content_macro::language_mids, // 98
+        content_macro::language_mids_69, // 99
+        content_macro::language_mkdir, // 100
+        content_macro::macro_likely, // 101
+        content_macro::macro_mixer, // 102
+        content_macro::macro_sn76496, // 103
+        content_macro::language_noise, // 104
+        content_macro::macro_likely, // 105
+        content_macro::macro_mixer, // 106
+        content_macro::macro_dbopl, // 107
+        content_macro::macro_adlib_emu, // 108
+        content_macro::macro_screen_base, // 109
+        content_macro::macro_error_from_errno, // 110
+        content_macro::macro_ioperm, // 111
+        content_macro::macro_tweakmode, // 112
+        content_macro::macro_screen_graphics, // 113
+        content_macro::language_newimage, // 114
+        content_macro::language_screen, // 115
+        content_macro::language_screen_125, // 116
+        content_macro::language_out, // 117
+        content_macro::macro_screen_base, // 118
+        content_macro::macro_paint, // 119
+        content_macro::language_paint, // 120
+        content_macro::macro_screen_base, // 121
+        content_macro::macro_paint, // 122
+        content_macro::language_paint_83, // 123
+        content_macro::language_palette, // 124
+        content_macro::language_palette_85, // 125
+        content_macro::language_palette_86, // 126
+        content_macro::language_pen, // 127
+        content_macro::language_pen_89, // 128
+        content_macro::language_pen_90, // 129
+        content_macro::language_pen_91, // 130
+        content_macro::macro_likely, // 131
+        content_macro::macro_mixer, // 132
+        content_macro::macro_Blip_Buffer, // 133
+        content_macro::macro_squarewave, // 134
+        content_macro::macro_gosubstack, // 135
+        content_macro::macro_gosubpush, // 136
+        content_macro::macro_event, // 137
+        content_macro::macro_varptr_tags, // 138
+        content_macro::macro_varptr_readnum, // 139
+        content_macro::macro_varptr_readstr, // 140
+        content_macro::macro_play, // 141
+        content_macro::language_play_94, // 142
+        content_macro::macro_likely, // 143
+        content_macro::macro_mixer, // 144
+        content_macro::macro_Blip_Buffer, // 145
+        content_macro::macro_squarewave, // 146
+        content_macro::macro_gosubstack, // 147
+        content_macro::macro_gosubpush, // 148
+        content_macro::macro_event, // 149
+        content_macro::macro_varptr_tags, // 150
+        content_macro::macro_varptr_readnum, // 151
+        content_macro::macro_varptr_readstr, // 152
+        content_macro::macro_play, // 153
+        content_macro::language_play_95, // 154
+        content_macro::macro_likely, // 155
+        content_macro::macro_mixer, // 156
+        content_macro::macro_Blip_Buffer, // 157
+        content_macro::macro_squarewave, // 158
+        content_macro::macro_gosubstack, // 159
+        content_macro::macro_gosubpush, // 160
+        content_macro::macro_event, // 161
+        content_macro::macro_varptr_tags, // 162
+        content_macro::macro_varptr_readnum, // 163
+        content_macro::macro_varptr_readstr, // 164
+        content_macro::macro_play, // 165
+        content_macro::language_play_96, // 166
+        content_macro::macro_likely, // 167
+        content_macro::macro_mixer, // 168
+        content_macro::macro_Blip_Buffer, // 169
+        content_macro::macro_squarewave, // 170
+        content_macro::macro_gosubstack, // 171
+        content_macro::macro_gosubpush, // 172
+        content_macro::macro_event, // 173
+        content_macro::macro_varptr_tags, // 174
+        content_macro::macro_varptr_readnum, // 175
+        content_macro::macro_varptr_readstr, // 176
+        content_macro::macro_play, // 177
+        content_macro::language_play_97, // 178
+        content_macro::macro_likely, // 179
+        content_macro::macro_mixer, // 180
+        content_macro::macro_Blip_Buffer, // 181
+        content_macro::macro_squarewave, // 182
+        content_macro::macro_gosubstack, // 183
+        content_macro::macro_gosubpush, // 184
+        content_macro::macro_event, // 185
+        content_macro::macro_varptr_tags, // 186
+        content_macro::macro_varptr_readnum, // 187
+        content_macro::macro_varptr_readstr, // 188
+        content_macro::macro_play, // 189
+        content_macro::language_play_98, // 190
+        content_macro::macro_likely, // 191
+        content_macro::macro_mixer, // 192
+        content_macro::macro_Blip_Buffer, // 193
+        content_macro::macro_squarewave, // 194
+        content_macro::macro_gosubstack, // 195
+        content_macro::macro_gosubpush, // 196
+        content_macro::macro_event, // 197
+        content_macro::macro_varptr_tags, // 198
+        content_macro::macro_varptr_readnum, // 199
+        content_macro::macro_varptr_readstr, // 200
+        content_macro::macro_play, // 201
+        content_macro::language_play_99, // 202
+        content_macro::macro_defseg, // 203
+        content_macro::macro_screen_base, // 204
+        content_macro::macro_tweakmode, // 205
+        content_macro::language_poke, // 206
+        content_macro::macro_screen_base, // 207
+        content_macro::language_preset, // 208
+        content_macro::macro_screen_base, // 209
+        content_macro::language_preset_106, // 210
+        content_macro::macro_screen_base, // 211
+        content_macro::language_pset, // 212
+        content_macro::macro_screen_base, // 213
+        content_macro::language_pset_108, // 214
+        content_macro::language_put, // 215
+        content_macro::language_put_110, // 216
+        content_macro::language_put_111, // 217
+        content_macro::language_put_112, // 218
+        content_macro::language_put_113, // 219
+        content_macro::language_put_114, // 220
+        content_macro::macro_printstreambase, // 221
+        content_macro::macro_error_from_errno, // 222
+        content_macro::macro_qbfpstream, // 223
+        content_macro::macro_inputstreambase, // 224
+        content_macro::macro_inputimplement, // 225
+        content_macro::macro_qbfistream, // 226
+        content_macro::macro_filedescriptor, // 227
+        content_macro::language_put_115, // 228
+        content_macro::macro_randseed, // 229
+        content_macro::macro_randomize, // 230
+        content_macro::language_randomize, // 231
+        content_macro::macro_randseed, // 232
+        content_macro::macro_randomize, // 233
+        content_macro::macro_inputstreambase, // 234
+        content_macro::macro_inputimplement, // 235
+        content_macro::macro_error_from_errno, // 236
+        content_macro::macro_qbfistream, // 237
+        content_macro::macro_printstreambase, // 238
+        content_macro::macro_screen_base, // 239
+        content_macro::macro_likely, // 240
+        content_macro::macro_screen_graphics, // 241
+        content_macro::macro_console_input_graphics, // 242
+        content_macro::macro_screen_terminal, // 243
+        content_macro::language_inkeys, // 244
+        content_macro::language_locate, // 245
+        content_macro::macro_consolestream, // 246
+        content_macro::macro_stdin, // 247
+        content_macro::macro_qbfpstream, // 248
+        content_macro::macro_stdout, // 249
+        content_macro::language_randomize_117, // 250
+        content_macro::macro_data, // 251
+        content_macro::macro_likely, // 252
+        content_macro::macro_readfrom, // 253
+        content_macro::language_read, // 254
+        content_macro::macro_data, // 255
+        content_macro::language_acos, // 256
+        content_macro::macro_gosubstack, // 257
+        content_macro::macro_gosubpop, // 258
+        content_macro::language_acos, // 259
+        content_macro::macro_gosubstack, // 260
+        content_macro::macro_gosubpop, // 261
+        content_macro::language_return, // 262
+        content_macro::language_rmdir, // 263
+        content_macro::language_rset, // 264
+        content_macro::macro_screen_base, // 265
+        content_macro::language_screen_125, // 266
+        content_macro::language_seek, // 267
+        content_macro::language_shell, // 268
+        content_macro::macro_screen_base, // 269
+        content_macro::macro_screen_terminal, // 270
+        content_macro::language_sleep, // 271
+        content_macro::language_sndbal, // 272
+        content_macro::language_sndclose, // 273
+        content_macro::language_sndpause, // 274
+        content_macro::language_sndplay, // 275
+        content_macro::language_sndplaycopy, // 276
+        content_macro::macro_likely, // 277
+        content_macro::macro_mixer, // 278
+        content_macro::macro_rawaudio, // 279
+        content_macro::language_sndrawopen, // 280
+        content_macro::language_sndraw, // 281
+        content_macro::macro_likely, // 282
+        content_macro::macro_mixer, // 283
+        content_macro::macro_rawaudio, // 284
+        content_macro::language_sndrawopen, // 285
+        content_macro::language_sndraw_140, // 286
+        content_macro::macro_likely, // 287
+        content_macro::macro_mixer, // 288
+        content_macro::macro_rawaudio, // 289
+        content_macro::language_sndrawopen, // 290
+        content_macro::language_sndraw_141, // 291
+        content_macro::macro_likely, // 292
+        content_macro::macro_mixer, // 293
+        content_macro::macro_rawaudio, // 294
+        content_macro::language_sndrawopen, // 295
+        content_macro::language_sndraw_142, // 296
+        content_macro::language_sndrawdone, // 297
+        content_macro::language_sndstop, // 298
+        content_macro::language_stop, // 299
+        content_macro::language_strig, // 300
+        content_macro::language_strig_150, // 301
+        content_macro::language_strig_151, // 302
+        content_macro::language_strig_152, // 303
+        content_macro::language_system, // 304
+        content_macro::language_timer_159, // 305
+        content_macro::language_timer_160, // 306
+        content_macro::language_timer_161, // 307
+        content_macro::language_timer_162, // 308
+        content_macro::macro_error_from_errno, // 309
+        content_macro::macro_times_dates, // 310
+        content_macro::macro_dates, // 311
+        content_macro::language_times, // 312
+        content_macro::macro_screen_base, // 313
+        content_macro::language_acos, // 314
+        content_macro::language_view, // 315
+        content_macro::language_view_170, // 316
+        content_macro::macro_likely, // 317
+        content_macro::macro_mixer, // 318
+        content_macro::macro_dbopl, // 319
+        content_macro::macro_adlib_emu, // 320
+        content_macro::macro_screen_base, // 321
+        content_macro::macro_error_from_errno, // 322
+        content_macro::macro_ioperm, // 323
+        content_macro::macro_screen_graphics, // 324
+        content_macro::macro_console_input_graphics, // 325
+        content_macro::language_inp, // 326
+        content_macro::language_wait, // 327
+        content_macro::language_width, // 328
+        content_macro::language_width_173, // 329
+        content_macro::macro_screen_base, // 330
+        content_macro::language_width_174, // 331
+        content_macro::language_width_175, // 332
+        content_macro::language_window, // 333
+        content_macro::language_window_177, // 334
+        content_macro::language_window_178, // 335
+        content_macro::language_abs, // 336
+        content_macro::language_asc_3, // 337
+        content_macro::language_bins, // 338
+        content_macro::language_chrs, // 339
+        content_macro::macro_spc_tab, // 340
+        content_macro::language_acos, // 341
+        content_macro::language_commands, // 342
+        content_macro::macro_screen_base, // 343
+        content_macro::language_csrlin, // 344
+        content_macro::language_cvd, // 345
+        content_macro::language_cvi, // 346
+        content_macro::language_cvl, // 347
+        content_macro::language_cvs, // 348
+        content_macro::macro_error_from_errno, // 349
+        content_macro::macro_times_dates, // 350
+        content_macro::macro_dates, // 351
+        content_macro::language_acos, // 352
+        content_macro::language_environs, // 353
+        content_macro::language_environs_27, // 354
+        content_macro::language_fileattr, // 355
+        content_macro::language_fre, // 356
+        content_macro::language_fre_32, // 357
+        content_macro::macro_printstreambase, // 358
+        content_macro::macro_error_from_errno, // 359
+        content_macro::macro_qbfpstream, // 360
+        content_macro::macro_inputstreambase, // 361
+        content_macro::macro_inputimplement, // 362
+        content_macro::macro_qbfistream, // 363
+        content_macro::macro_filedescriptor, // 364
+        content_macro::language_freefile, // 365
+        content_macro::language_hexs, // 366
+        content_macro::macro_printstreambase, // 367
+        content_macro::macro_error_from_errno, // 368
+        content_macro::macro_qbfpstream, // 369
+        content_macro::macro_inputstreambase, // 370
+        content_macro::macro_inputimplement, // 371
+        content_macro::macro_qbfistream, // 372
+        content_macro::macro_filedescriptor, // 373
+        content_macro::macro_stream_input, // 374
+        content_macro::language_inputs, // 375
+        content_macro::macro_inputstreambase, // 376
+        content_macro::macro_inputimplement, // 377
+        content_macro::macro_error_from_errno, // 378
+        content_macro::macro_qbfistream, // 379
+        content_macro::macro_printstreambase, // 380
+        content_macro::macro_screen_base, // 381
+        content_macro::macro_likely, // 382
+        content_macro::macro_screen_graphics, // 383
+        content_macro::macro_console_input_graphics, // 384
+        content_macro::macro_screen_terminal, // 385
+        content_macro::language_inkeys, // 386
+        content_macro::language_locate, // 387
+        content_macro::macro_consolestream, // 388
+        content_macro::macro_stdin, // 389
+        content_macro::language_inputs_40, // 390
+        content_macro::macro_likely, // 391
+        content_macro::macro_instr, // 392
+        content_macro::language_acos, // 393
+        content_macro::macro_likely, // 394
+        content_macro::macro_instr, // 395
+        content_macro::language_instr, // 396
+        content_macro::language_keydown, // 397
+        content_macro::language_lcases, // 398
+        content_macro::language_lefts, // 399
+        content_macro::language_len, // 400
+        content_macro::language_len_55, // 401
+        content_macro::language_loc, // 402
+        content_macro::language_lof, // 403
+        content_macro::language_lpos, // 404
+        content_macro::language_ltrims, // 405
+        content_macro::language_mids_70, // 406
+        content_macro::language_mids_71, // 407
+        content_macro::language_mkds, // 408
+        content_macro::language_mkis, // 409
+        content_macro::language_mkls, // 410
+        content_macro::language_mkss, // 411
+        content_macro::macro_likely, // 412
+        content_macro::macro_screen_graphics, // 413
+        content_macro::language_newimage, // 414
+        content_macro::language_octs, // 415
+        content_macro::macro_defseg, // 416
+        content_macro::macro_screen_base, // 417
+        content_macro::macro_tweakmode, // 418
+        content_macro::language_peek, // 419
+        content_macro::language_pen_92, // 420
+        content_macro::macro_likely, // 421
+        content_macro::macro_mixer, // 422
+        content_macro::macro_Blip_Buffer, // 423
+        content_macro::macro_squarewave, // 424
+        content_macro::macro_gosubstack, // 425
+        content_macro::macro_gosubpush, // 426
+        content_macro::macro_event, // 427
+        content_macro::macro_varptr_tags, // 428
+        content_macro::macro_varptr_readnum, // 429
+        content_macro::macro_varptr_readstr, // 430
+        content_macro::macro_play, // 431
+        content_macro::language_play, // 432
+        content_macro::language_pmap, // 433
+        content_macro::language_point, // 434
+        content_macro::language_point_102, // 435
+        content_macro::macro_screen_base, // 436
+        content_macro::language_pos, // 437
+        content_macro::language_rights, // 438
+        content_macro::macro_randseed, // 439
+        content_macro::macro_rndfunc, // 440
+        content_macro::language_acos, // 441
+        content_macro::language_rtrims, // 442
+        content_macro::macro_screen_base, // 443
+        content_macro::language_screen, // 444
+        content_macro::language_sgn, // 445
+        content_macro::language_sndcopy, // 446
+        content_macro::language_sndopen, // 447
+        content_macro::language_sndpaused, // 448
+        content_macro::language_sndplaying, // 449
+        content_macro::macro_likely, // 450
+        content_macro::macro_mixer, // 451
+        content_macro::language_acos, // 452
+        content_macro::macro_likely, // 453
+        content_macro::language_spaces, // 454
+        content_macro::language_strig_153, // 455
+        content_macro::language_strings, // 456
+        content_macro::language_strings_155, // 457
+        content_macro::language_strs, // 458
+        content_macro::macro_screen_base, // 459
+        content_macro::macro_screen_terminal, // 460
+        content_macro::language_timer, // 461
+        content_macro::macro_error_from_errno, // 462
+        content_macro::macro_times_dates, // 463
+        content_macro::macro_times, // 464
+        content_macro::language_acos, // 465
+        content_macro::language_ucases, // 466
+        content_macro::macro_likely, // 467
+        content_macro::macro_readfrom, // 468
+        content_macro::language_val, // 469
+        content_macro::language_varptr, // 470
+        content_macro::macro_varptr_tags, // 471
+        content_macro::language_varptrs, // 472
+        content_macro::language_varseg, // 473
+        content_macro::macro_likely, // 474
+        content_macro::macro_ascmid, // 475
+        content_macro::macro_bittypes, // 476
+        content_macro::macro_likely, // 477
+        content_macro::macro_dynarray, // 478
+        content_macro::macro_error_core, // 479
+        content_macro::macro_likely, // 480
+        content_macro::macro_gosubstack, // 481
+        content_macro::macro_gosubpush, // 482
+        content_macro::macro_event, // 483
+        content_macro::macro_error_framework_brief, // 484
+        content_macro::macro_error_core, // 485
+        content_macro::macro_likely, // 486
+        content_macro::macro_gosubstack, // 487
+        content_macro::macro_gosubpush, // 488
+        content_macro::macro_event, // 489
+        content_macro::macro_error_framework_full, // 490
+        content_macro::macro_error_core, // 491
+        content_macro::macro_likely, // 492
+        content_macro::macro_gosubstack, // 493
+        content_macro::macro_gosubpush, // 494
+        content_macro::macro_event, // 495
+        content_macro::macro_error_framework_none, // 496
+        content_macro::macro_error_messages_normal, // 497
+        content_macro::macro_error_messages_tiny, // 498
+        content_macro::macro_init_exit, // 499
+        content_macro::macro_magicarray, // 500
         content_macro::macro_likely, // 501
-        content_macro::macro_gosubstack, // 502
-        content_macro::macro_gosubpush, // 503
-        content_macro::macro_event, // 504
-        content_macro::macro_erl, // 505
-        content_macro::macro_err, // 506
-        content_macro::macro_error_framework_none, // 507
-        content_macro::macro_init_exit, // 508
-        content_macro::macro_magicarray, // 509
-        content_macro::macro_likely, // 510
-        content_macro::macro_dynarray, // 511
-        content_macro::macro_magicarray, // 512
-        content_macro::macro_magicarray_dynamic, // 513
-        content_macro::macro_magicarray, // 514
-        content_macro::macro_likely, // 515
-        content_macro::macro_magicarray_static, // 516
-        content_macro::macro_printstreambase, // 517
-        content_macro::macro_error_from_errno, // 518
-        content_macro::macro_qbfpstream, // 519
-        content_macro::macro_inputstreambase, // 520
-        content_macro::macro_inputimplement, // 521
-        content_macro::macro_qbfistream, // 522
-        content_macro::macro_filedescriptor, // 523
-        content_macro::macro_open, // 524
-        content_macro::macro_open_old, // 525
-        content_macro::macro_printusing, // 526
-        content_macro::macro_likely, // 527
-        content_macro::macro_staticbound, // 528
-        content_macro::macro_likely, // 529
-        content_macro::macro_staticboundcheck, // 530
-        content_macro::macro_printstreambase, // 531
-        content_macro::macro_error_from_errno, // 532
-        content_macro::macro_qbfpstream, // 533
-        content_macro::macro_inputstreambase, // 534
-        content_macro::macro_inputimplement, // 535
-        content_macro::macro_screen_base, // 536
-        content_macro::macro_likely, // 537
-        content_macro::macro_screen_graphics, // 538
-        content_macro::macro_console_input_graphics, // 539
-        content_macro::macro_screen_terminal, // 540
-        content_macro::language_inkeys, // 541
-        content_macro::language_locate, // 542
-        content_macro::macro_consolestream, // 543
-        content_macro::macro_stdout, // 544
-        content_macro::macro_printstreambase, // 545
-        content_macro::macro_error_from_errno, // 546
-        content_macro::macro_qbfpstream, // 547
-        content_macro::macro_inputstreambase, // 548
-        content_macro::macro_inputimplement, // 549
-        content_macro::macro_qbfistream, // 550
-        content_macro::macro_filedescriptor, // 551
-        content_macro::macro_stream_output, // 552
-        content_macro::macro_printstreambase, // 553
-        content_macro::macro_stream_printer, // 554
-        content_macro::macro_types, // 555
+        content_macro::macro_dynarray, // 502
+        content_macro::macro_magicarray, // 503
+        content_macro::macro_magicarray_dynamic, // 504
+        content_macro::macro_magicarray, // 505
+        content_macro::macro_likely, // 506
+        content_macro::macro_magicarray_static, // 507
+        content_macro::macro_printstreambase, // 508
+        content_macro::macro_error_from_errno, // 509
+        content_macro::macro_qbfpstream, // 510
+        content_macro::macro_inputstreambase, // 511
+        content_macro::macro_inputimplement, // 512
+        content_macro::macro_qbfistream, // 513
+        content_macro::macro_filedescriptor, // 514
+        content_macro::macro_open, // 515
+        content_macro::macro_open_old, // 516
+        content_macro::macro_printusing, // 517
+        content_macro::macro_likely, // 518
+        content_macro::macro_staticbound, // 519
+        content_macro::macro_likely, // 520
+        content_macro::macro_staticboundcheck, // 521
+        content_macro::macro_printstreambase, // 522
+        content_macro::macro_error_from_errno, // 523
+        content_macro::macro_qbfpstream, // 524
+        content_macro::macro_inputstreambase, // 525
+        content_macro::macro_inputimplement, // 526
+        content_macro::macro_screen_base, // 527
+        content_macro::macro_likely, // 528
+        content_macro::macro_screen_graphics, // 529
+        content_macro::macro_console_input_graphics, // 530
+        content_macro::macro_screen_terminal, // 531
+        content_macro::language_inkeys, // 532
+        content_macro::language_locate, // 533
+        content_macro::macro_consolestream, // 534
+        content_macro::macro_stdout, // 535
+        content_macro::macro_printstreambase, // 536
+        content_macro::macro_error_from_errno, // 537
+        content_macro::macro_qbfpstream, // 538
+        content_macro::macro_inputstreambase, // 539
+        content_macro::macro_inputimplement, // 540
+        content_macro::macro_qbfistream, // 541
+        content_macro::macro_filedescriptor, // 542
+        content_macro::macro_stream_output, // 543
+        content_macro::macro_printstreambase, // 544
+        content_macro::macro_stream_printer, // 545
+        content_macro::macro_types, // 546
     };
 }
 const LibraryItem Stmt_ASC { { system_includes+0, system_includes+0 },
@@ -11332,432 +11301,432 @@ const LibraryItem Stmt_CIRCLE { { system_includes+0, system_includes+0 },
 const LibraryItem Stmt_ERROR { { system_includes+0, system_includes+0 },
                           { library_pieces+16, library_pieces+17 } };
 const LibraryItem Stmt_CLS { { system_includes+0, system_includes+0 },
-                          { library_pieces+28, library_pieces+29 } };
+                          { library_pieces+27, library_pieces+28 } };
 const LibraryItem Stmt_COLOR { { system_includes+0, system_includes+0 },
-                          { library_pieces+29, library_pieces+30 } };
+                          { library_pieces+28, library_pieces+29 } };
 const LibraryItem Stmt_COM { { system_includes+0, system_includes+0 },
-                          { library_pieces+30, library_pieces+31 } };
+                          { library_pieces+29, library_pieces+30 } };
 const LibraryItem Stmt_COM_9 { { system_includes+0, system_includes+0 },
-                          { library_pieces+31, library_pieces+32 } };
+                          { library_pieces+30, library_pieces+31 } };
 const LibraryItem Stmt_COM_10 { { system_includes+0, system_includes+0 },
-                          { library_pieces+32, library_pieces+33 } };
+                          { library_pieces+31, library_pieces+32 } };
 const LibraryItem Stmt_ON_COM { { system_includes+0, system_includes+0 },
-                          { library_pieces+33, library_pieces+34 } };
+                          { library_pieces+32, library_pieces+33 } };
 const LibraryItem Stmt_DEF_SEG { { system_includes+0, system_includes+0 },
-                          { library_pieces+38, library_pieces+40 } };
+                          { library_pieces+37, library_pieces+39 } };
 const LibraryItem Stmt__DONTBLEND { { system_includes+0, system_includes+0 },
-                          { library_pieces+43, library_pieces+44 } };
+                          { library_pieces+42, library_pieces+43 } };
 const LibraryItem Stmt_END { { system_includes+0, system_includes+0 },
-                          { library_pieces+49, library_pieces+50 } };
+                          { library_pieces+48, library_pieces+49 } };
 const LibraryItem Stmt_FILES { { system_includes+0, system_includes+0 },
-                          { library_pieces+58, library_pieces+59 } };
+                          { library_pieces+57, library_pieces+58 } };
 const LibraryItem Stmt_GET { { system_includes+0, system_includes+0 },
-                          { library_pieces+59, library_pieces+60 } };
+                          { library_pieces+58, library_pieces+59 } };
 const LibraryItem Stmt_KEY { { system_includes+0, system_includes+0 },
-                          { library_pieces+72, library_pieces+73 } };
+                          { library_pieces+71, library_pieces+72 } };
 const LibraryItem Stmt_KEY_25 { { system_includes+0, system_includes+0 },
-                          { library_pieces+73, library_pieces+74 } };
+                          { library_pieces+72, library_pieces+73 } };
 const LibraryItem Stmt_KEY_26 { { system_includes+0, system_includes+0 },
-                          { library_pieces+74, library_pieces+75 } };
+                          { library_pieces+73, library_pieces+74 } };
 const LibraryItem Stmt_KEY_27 { { system_includes+0, system_includes+0 },
-                          { library_pieces+75, library_pieces+76 } };
+                          { library_pieces+74, library_pieces+75 } };
 const LibraryItem Stmt_KEY_28 { { system_includes+0, system_includes+0 },
-                          { library_pieces+76, library_pieces+77 } };
+                          { library_pieces+75, library_pieces+76 } };
 const LibraryItem Stmt_KEY_29 { { system_includes+0, system_includes+0 },
-                          { library_pieces+77, library_pieces+78 } };
+                          { library_pieces+76, library_pieces+77 } };
 const LibraryItem Stmt_KEY_30 { { system_includes+0, system_includes+0 },
-                          { library_pieces+78, library_pieces+79 } };
+                          { library_pieces+77, library_pieces+78 } };
 const LibraryItem Stmt_ON_KEY { { system_includes+0, system_includes+0 },
-                          { library_pieces+79, library_pieces+80 } };
+                          { library_pieces+78, library_pieces+79 } };
 const LibraryItem Stmt_KILL { { system_includes+0, system_includes+0 },
-                          { library_pieces+80, library_pieces+81 } };
+                          { library_pieces+79, library_pieces+80 } };
 const LibraryItem Stmt_LOCATE { { system_includes+0, system_includes+0 },
-                          { library_pieces+97, library_pieces+98 } };
+                          { library_pieces+96, library_pieces+97 } };
 const LibraryItem Stmt_LSET { { system_includes+0, system_includes+0 },
-                          { library_pieces+98, library_pieces+99 } };
+                          { library_pieces+97, library_pieces+98 } };
 const LibraryItem Stmt_MID_S { { system_includes+0, system_includes+0 },
-                          { library_pieces+99, library_pieces+100 } };
+                          { library_pieces+98, library_pieces+99 } };
 const LibraryItem Stmt_MID_S_42 { { system_includes+0, system_includes+0 },
-                          { library_pieces+100, library_pieces+101 } };
+                          { library_pieces+99, library_pieces+100 } };
 const LibraryItem Stmt_MKDIR { { system_includes+0, system_includes+0 },
-                          { library_pieces+101, library_pieces+102 } };
+                          { library_pieces+100, library_pieces+101 } };
 const LibraryItem Stmt_PALETTE { { system_includes+0, system_includes+0 },
-                          { library_pieces+125, library_pieces+126 } };
+                          { library_pieces+124, library_pieces+125 } };
 const LibraryItem Stmt_PALETTE_49 { { system_includes+0, system_includes+0 },
-                          { library_pieces+126, library_pieces+127 } };
+                          { library_pieces+125, library_pieces+126 } };
 const LibraryItem Stmt_PALETTE_50 { { system_includes+0, system_includes+0 },
-                          { library_pieces+127, library_pieces+128 } };
+                          { library_pieces+126, library_pieces+127 } };
 const LibraryItem Stmt_PEN { { system_includes+0, system_includes+0 },
-                          { library_pieces+128, library_pieces+129 } };
+                          { library_pieces+127, library_pieces+128 } };
 const LibraryItem Stmt_PEN_52 { { system_includes+0, system_includes+0 },
-                          { library_pieces+129, library_pieces+130 } };
+                          { library_pieces+128, library_pieces+129 } };
 const LibraryItem Stmt_PEN_53 { { system_includes+0, system_includes+0 },
-                          { library_pieces+130, library_pieces+131 } };
+                          { library_pieces+129, library_pieces+130 } };
 const LibraryItem Stmt_ON_PEN { { system_includes+0, system_includes+0 },
-                          { library_pieces+131, library_pieces+132 } };
+                          { library_pieces+130, library_pieces+131 } };
 const LibraryItem Stmt_PUT { { system_includes+0, system_includes+0 },
-                          { library_pieces+216, library_pieces+217 } };
+                          { library_pieces+215, library_pieces+216 } };
 const LibraryItem Stmt_PUT_67 { { system_includes+0, system_includes+0 },
-                          { library_pieces+217, library_pieces+218 } };
+                          { library_pieces+216, library_pieces+217 } };
 const LibraryItem Stmt_PUT_68 { { system_includes+0, system_includes+0 },
-                          { library_pieces+218, library_pieces+219 } };
+                          { library_pieces+217, library_pieces+218 } };
 const LibraryItem Stmt_PUT_69 { { system_includes+0, system_includes+0 },
-                          { library_pieces+219, library_pieces+220 } };
+                          { library_pieces+218, library_pieces+219 } };
 const LibraryItem Stmt_PUT_70 { { system_includes+0, system_includes+0 },
-                          { library_pieces+220, library_pieces+221 } };
+                          { library_pieces+219, library_pieces+220 } };
 const LibraryItem Stmt_PUT_71 { { system_includes+0, system_includes+0 },
-                          { library_pieces+221, library_pieces+222 } };
+                          { library_pieces+220, library_pieces+221 } };
 const LibraryItem Stmt_RANDOMIZE { { system_includes+0, system_includes+0 },
-                          { library_pieces+230, library_pieces+233 } };
+                          { library_pieces+229, library_pieces+232 } };
 const LibraryItem Stmt_READ { { system_includes+0, system_includes+0 },
-                          { library_pieces+252, library_pieces+256 } };
+                          { library_pieces+251, library_pieces+255 } };
 const LibraryItem Stmt_RESTORE { { system_includes+0, system_includes+0 },
-                          { library_pieces+256, library_pieces+258 } };
+                          { library_pieces+255, library_pieces+257 } };
 const LibraryItem Stmt_RMDIR { { system_includes+0, system_includes+0 },
-                          { library_pieces+264, library_pieces+265 } };
+                          { library_pieces+263, library_pieces+264 } };
 const LibraryItem Stmt_RSET { { system_includes+0, system_includes+0 },
-                          { library_pieces+265, library_pieces+266 } };
+                          { library_pieces+264, library_pieces+265 } };
 const LibraryItem Stmt_SEEK { { system_includes+0, system_includes+0 },
-                          { library_pieces+268, library_pieces+269 } };
+                          { library_pieces+267, library_pieces+268 } };
 const LibraryItem Stmt_SHELL { { system_includes+0, system_includes+0 },
-                          { library_pieces+269, library_pieces+270 } };
+                          { library_pieces+268, library_pieces+269 } };
 const LibraryItem Stmt__SNDBAL { { system_includes+0, system_includes+0 },
-                          { library_pieces+273, library_pieces+274 } };
+                          { library_pieces+272, library_pieces+273 } };
 const LibraryItem Stmt__SNDCLOSE { { system_includes+0, system_includes+0 },
-                          { library_pieces+274, library_pieces+275 } };
+                          { library_pieces+273, library_pieces+274 } };
 const LibraryItem Stmt__SNDPAUSE { { system_includes+0, system_includes+0 },
-                          { library_pieces+275, library_pieces+276 } };
+                          { library_pieces+274, library_pieces+275 } };
 const LibraryItem Stmt__SNDPLAY { { system_includes+0, system_includes+0 },
-                          { library_pieces+276, library_pieces+277 } };
+                          { library_pieces+275, library_pieces+276 } };
 const LibraryItem Stmt__SNDPLAYCOPY { { system_includes+0, system_includes+0 },
-                          { library_pieces+277, library_pieces+278 } };
+                          { library_pieces+276, library_pieces+277 } };
 const LibraryItem Stmt__SNDRAWDONE { { system_includes+0, system_includes+0 },
-                          { library_pieces+298, library_pieces+299 } };
+                          { library_pieces+297, library_pieces+298 } };
 const LibraryItem Stmt__SNDSTOP { { system_includes+0, system_includes+0 },
-                          { library_pieces+299, library_pieces+300 } };
+                          { library_pieces+298, library_pieces+299 } };
 const LibraryItem Stmt_STOP { { system_includes+0, system_includes+0 },
-                          { library_pieces+300, library_pieces+301 } };
+                          { library_pieces+299, library_pieces+300 } };
 const LibraryItem Stmt_STRIG { { system_includes+0, system_includes+0 },
-                          { library_pieces+301, library_pieces+302 } };
+                          { library_pieces+300, library_pieces+301 } };
 const LibraryItem Stmt_STRIG_100 { { system_includes+0, system_includes+0 },
-                          { library_pieces+302, library_pieces+303 } };
+                          { library_pieces+301, library_pieces+302 } };
 const LibraryItem Stmt_STRIG_101 { { system_includes+0, system_includes+0 },
-                          { library_pieces+303, library_pieces+304 } };
+                          { library_pieces+302, library_pieces+303 } };
 const LibraryItem Stmt_ON_STRIG { { system_includes+0, system_includes+0 },
-                          { library_pieces+304, library_pieces+305 } };
+                          { library_pieces+303, library_pieces+304 } };
 const LibraryItem Stmt_SYSTEM { { system_includes+0, system_includes+0 },
-                          { library_pieces+305, library_pieces+306 } };
+                          { library_pieces+304, library_pieces+305 } };
 const LibraryItem Stmt_TIMER { { system_includes+0, system_includes+0 },
-                          { library_pieces+306, library_pieces+307 } };
+                          { library_pieces+305, library_pieces+306 } };
 const LibraryItem Stmt_TIMER_106 { { system_includes+0, system_includes+0 },
-                          { library_pieces+307, library_pieces+308 } };
+                          { library_pieces+306, library_pieces+307 } };
 const LibraryItem Stmt_TIMER_107 { { system_includes+0, system_includes+0 },
-                          { library_pieces+308, library_pieces+309 } };
+                          { library_pieces+307, library_pieces+308 } };
 const LibraryItem Stmt_ON_TIMER { { system_includes+0, system_includes+0 },
-                          { library_pieces+309, library_pieces+310 } };
+                          { library_pieces+308, library_pieces+309 } };
 const LibraryItem Stmt_VIEW_111 { { system_includes+0, system_includes+0 },
-                          { library_pieces+316, library_pieces+317 } };
+                          { library_pieces+315, library_pieces+316 } };
 const LibraryItem Stmt_VIEW_112 { { system_includes+0, system_includes+0 },
-                          { library_pieces+317, library_pieces+318 } };
+                          { library_pieces+316, library_pieces+317 } };
 const LibraryItem Stmt_WIDTH { { system_includes+0, system_includes+0 },
-                          { library_pieces+329, library_pieces+330 } };
+                          { library_pieces+328, library_pieces+329 } };
 const LibraryItem Stmt_WIDTH_115 { { system_includes+0, system_includes+0 },
-                          { library_pieces+330, library_pieces+331 } };
+                          { library_pieces+329, library_pieces+330 } };
 const LibraryItem Stmt_WIDTH_117 { { system_includes+0, system_includes+0 },
-                          { library_pieces+333, library_pieces+334 } };
+                          { library_pieces+332, library_pieces+333 } };
 const LibraryItem Stmt_WINDOW { { system_includes+0, system_includes+0 },
-                          { library_pieces+334, library_pieces+335 } };
+                          { library_pieces+333, library_pieces+334 } };
 const LibraryItem Stmt_WINDOW_119 { { system_includes+0, system_includes+0 },
-                          { library_pieces+335, library_pieces+336 } };
+                          { library_pieces+334, library_pieces+335 } };
 const LibraryItem Stmt_WINDOW_120 { { system_includes+0, system_includes+0 },
-                          { library_pieces+336, library_pieces+337 } };
+                          { library_pieces+335, library_pieces+336 } };
 const LibraryItem Func_ASC { { system_includes+0, system_includes+0 },
-                          { library_pieces+338, library_pieces+339 } };
+                          { library_pieces+337, library_pieces+338 } };
 const LibraryItem Func__BIN_S { { system_includes+0, system_includes+0 },
-                          { library_pieces+339, library_pieces+340 } };
+                          { library_pieces+338, library_pieces+339 } };
 const LibraryItem Func_CHR_S { { system_includes+0, system_includes+0 },
-                          { library_pieces+340, library_pieces+341 } };
+                          { library_pieces+339, library_pieces+340 } };
 const LibraryItem Func_SPC { { system_includes+0, system_includes+0 },
-                          { library_pieces+341, library_pieces+343 } };
+                          { library_pieces+340, library_pieces+342 } };
 const LibraryItem Func_COMMAND_S { { system_includes+0, system_includes+0 },
-                          { library_pieces+343, library_pieces+344 } };
+                          { library_pieces+342, library_pieces+343 } };
 const LibraryItem Func_CVD { { system_includes+0, system_includes+0 },
-                          { library_pieces+346, library_pieces+347 } };
+                          { library_pieces+345, library_pieces+346 } };
 const LibraryItem Func_CVI { { system_includes+0, system_includes+0 },
-                          { library_pieces+347, library_pieces+348 } };
+                          { library_pieces+346, library_pieces+347 } };
 const LibraryItem Func_CVL { { system_includes+0, system_includes+0 },
-                          { library_pieces+348, library_pieces+349 } };
+                          { library_pieces+347, library_pieces+348 } };
 const LibraryItem Func_CVS { { system_includes+0, system_includes+0 },
-                          { library_pieces+349, library_pieces+350 } };
-const LibraryItem Func_ERL { { system_includes+0, system_includes+0 },
-                          { library_pieces+356, library_pieces+358 } };
-const LibraryItem Func_ERR { { system_includes+0, system_includes+0 },
-                          { library_pieces+358, library_pieces+360 } };
+                          { library_pieces+348, library_pieces+349 } };
 const LibraryItem Func_FILEATTR { { system_includes+0, system_includes+0 },
-                          { library_pieces+360, library_pieces+361 } };
+                          { library_pieces+355, library_pieces+356 } };
 const LibraryItem Func_FRE { { system_includes+0, system_includes+0 },
-                          { library_pieces+361, library_pieces+362 } };
-const LibraryItem Func_FRE_140 { { system_includes+0, system_includes+0 },
-                          { library_pieces+362, library_pieces+363 } };
+                          { library_pieces+356, library_pieces+357 } };
+const LibraryItem Func_FRE_138 { { system_includes+0, system_includes+0 },
+                          { library_pieces+357, library_pieces+358 } };
 const LibraryItem Func_INSTR { { system_includes+0, system_includes+0 },
-                          { library_pieces+396, library_pieces+399 } };
-const LibraryItem Func_INSTR_148 { { system_includes+0, system_includes+0 },
-                          { library_pieces+399, library_pieces+402 } };
+                          { library_pieces+391, library_pieces+394 } };
+const LibraryItem Func_INSTR_146 { { system_includes+0, system_includes+0 },
+                          { library_pieces+394, library_pieces+397 } };
 const LibraryItem Func__KEYDOWN { { system_includes+0, system_includes+0 },
-                          { library_pieces+402, library_pieces+403 } };
+                          { library_pieces+397, library_pieces+398 } };
 const LibraryItem Func_LEFT_S { { system_includes+0, system_includes+0 },
-                          { library_pieces+404, library_pieces+405 } };
+                          { library_pieces+399, library_pieces+400 } };
 const LibraryItem Func_LEN { { system_includes+0, system_includes+0 },
-                          { library_pieces+405, library_pieces+406 } };
-const LibraryItem Func_LEN_153 { { system_includes+0, system_includes+0 },
-                          { library_pieces+406, library_pieces+407 } };
+                          { library_pieces+400, library_pieces+401 } };
+const LibraryItem Func_LEN_151 { { system_includes+0, system_includes+0 },
+                          { library_pieces+401, library_pieces+402 } };
 const LibraryItem Func_LOC { { system_includes+0, system_includes+0 },
-                          { library_pieces+407, library_pieces+408 } };
+                          { library_pieces+402, library_pieces+403 } };
 const LibraryItem Func_LOF { { system_includes+0, system_includes+0 },
-                          { library_pieces+408, library_pieces+409 } };
+                          { library_pieces+403, library_pieces+404 } };
 const LibraryItem Func_LPOS { { system_includes+0, system_includes+0 },
-                          { library_pieces+409, library_pieces+410 } };
+                          { library_pieces+404, library_pieces+405 } };
 const LibraryItem Func_LTRIM_S { { system_includes+0, system_includes+0 },
-                          { library_pieces+410, library_pieces+411 } };
+                          { library_pieces+405, library_pieces+406 } };
 const LibraryItem Func_MID_S { { system_includes+0, system_includes+0 },
-                          { library_pieces+411, library_pieces+412 } };
-const LibraryItem Func_MID_S_159 { { system_includes+0, system_includes+0 },
-                          { library_pieces+412, library_pieces+413 } };
+                          { library_pieces+406, library_pieces+407 } };
+const LibraryItem Func_MID_S_157 { { system_includes+0, system_includes+0 },
+                          { library_pieces+407, library_pieces+408 } };
 const LibraryItem Func_MKD_S { { system_includes+0, system_includes+0 },
-                          { library_pieces+413, library_pieces+414 } };
+                          { library_pieces+408, library_pieces+409 } };
 const LibraryItem Func_MKI_S { { system_includes+0, system_includes+0 },
-                          { library_pieces+414, library_pieces+415 } };
+                          { library_pieces+409, library_pieces+410 } };
 const LibraryItem Func_MKL_S { { system_includes+0, system_includes+0 },
-                          { library_pieces+415, library_pieces+416 } };
+                          { library_pieces+410, library_pieces+411 } };
 const LibraryItem Func_MKS_S { { system_includes+0, system_includes+0 },
-                          { library_pieces+416, library_pieces+417 } };
+                          { library_pieces+411, library_pieces+412 } };
 const LibraryItem Func_PEN { { system_includes+0, system_includes+0 },
-                          { library_pieces+425, library_pieces+426 } };
+                          { library_pieces+420, library_pieces+421 } };
 const LibraryItem Func_PMAP { { system_includes+0, system_includes+0 },
-                          { library_pieces+438, library_pieces+439 } };
+                          { library_pieces+433, library_pieces+434 } };
 const LibraryItem Func_POINT { { system_includes+0, system_includes+0 },
-                          { library_pieces+439, library_pieces+440 } };
-const LibraryItem Func_POINT_171 { { system_includes+0, system_includes+0 },
-                          { library_pieces+440, library_pieces+441 } };
+                          { library_pieces+434, library_pieces+435 } };
+const LibraryItem Func_POINT_169 { { system_includes+0, system_includes+0 },
+                          { library_pieces+435, library_pieces+436 } };
 const LibraryItem Func_RIGHT_S { { system_includes+0, system_includes+0 },
-                          { library_pieces+443, library_pieces+444 } };
+                          { library_pieces+438, library_pieces+439 } };
 const LibraryItem Func_RND { { system_includes+0, system_includes+0 },
-                          { library_pieces+444, library_pieces+447 } };
+                          { library_pieces+439, library_pieces+442 } };
 const LibraryItem Func_RTRIM_S { { system_includes+0, system_includes+0 },
-                          { library_pieces+447, library_pieces+448 } };
+                          { library_pieces+442, library_pieces+443 } };
 const LibraryItem Func__SNDCOPY { { system_includes+0, system_includes+0 },
-                          { library_pieces+451, library_pieces+452 } };
+                          { library_pieces+446, library_pieces+447 } };
 const LibraryItem Func__SNDOPEN { { system_includes+0, system_includes+0 },
-                          { library_pieces+452, library_pieces+453 } };
+                          { library_pieces+447, library_pieces+448 } };
 const LibraryItem Func__SNDPAUSED { { system_includes+0, system_includes+0 },
-                          { library_pieces+453, library_pieces+454 } };
+                          { library_pieces+448, library_pieces+449 } };
 const LibraryItem Func__SNDPLAYING { { system_includes+0, system_includes+0 },
-                          { library_pieces+454, library_pieces+455 } };
+                          { library_pieces+449, library_pieces+450 } };
 const LibraryItem Func_SPACE_S { { system_includes+0, system_includes+0 },
-                          { library_pieces+458, library_pieces+460 } };
+                          { library_pieces+453, library_pieces+455 } };
 const LibraryItem Func_STRIG { { system_includes+0, system_includes+0 },
-                          { library_pieces+460, library_pieces+461 } };
+                          { library_pieces+455, library_pieces+456 } };
 const LibraryItem Func_STRING_S { { system_includes+0, system_includes+0 },
-                          { library_pieces+461, library_pieces+462 } };
-const LibraryItem Func_STRING_S_186 { { system_includes+0, system_includes+0 },
-                          { library_pieces+462, library_pieces+463 } };
+                          { library_pieces+456, library_pieces+457 } };
+const LibraryItem Func_STRING_S_184 { { system_includes+0, system_includes+0 },
+                          { library_pieces+457, library_pieces+458 } };
 const LibraryItem Func_VAL { { system_includes+0, system_includes+0 },
-                          { library_pieces+472, library_pieces+475 } };
+                          { library_pieces+467, library_pieces+470 } };
 const LibraryItem Func_VARPTR { { system_includes+0, system_includes+0 },
-                          { library_pieces+475, library_pieces+476 } };
+                          { library_pieces+470, library_pieces+471 } };
 const LibraryItem Func_VARPTR_S { { system_includes+0, system_includes+0 },
-                          { library_pieces+476, library_pieces+478 } };
+                          { library_pieces+471, library_pieces+473 } };
 const LibraryItem Func_VARSEG { { system_includes+0, system_includes+0 },
-                          { library_pieces+478, library_pieces+479 } };
+                          { library_pieces+473, library_pieces+474 } };
 const LibraryItem Macro_BINARY { { system_includes+0, system_includes+0 },
-                          { library_pieces+479, library_pieces+481 } };
+                          { library_pieces+474, library_pieces+476 } };
 const LibraryItem Macro_REDIM { { system_includes+0, system_includes+0 },
-                          { library_pieces+482, library_pieces+484 } };
+                          { library_pieces+477, library_pieces+479 } };
 const LibraryItem Macro_EXIT { { system_includes+0, system_includes+0 },
-                          { library_pieces+508, library_pieces+509 } };
+                          { library_pieces+499, library_pieces+500 } };
 const LibraryItem Macro_LBOUND { { system_includes+0, system_includes+0 },
-                          { library_pieces+527, library_pieces+529 } };
+                          { library_pieces+518, library_pieces+520 } };
 const LibraryItem Macro_BASE { { system_includes+0, system_includes+0 },
-                          { library_pieces+529, library_pieces+531 } };
+                          { library_pieces+520, library_pieces+522 } };
 const LibraryItem Macro_LPRINT { { system_includes+0, system_includes+0 },
-                          { library_pieces+553, library_pieces+555 } };
+                          { library_pieces+544, library_pieces+546 } };
 const LibraryItem Stmt_SOUND { { system_includes+0, system_includes+13 },
                           { library_pieces+1, library_pieces+13 } };
 const LibraryItem Stmt_BEEP { { system_includes+0, system_includes+13 },
                           { library_pieces+1, library_pieces+14 } };
 const LibraryItem Stmt_PLAY { { system_includes+0, system_includes+13 },
-                          { library_pieces+132, library_pieces+144 } };
+                          { library_pieces+131, library_pieces+143 } };
 const LibraryItem Stmt_PLAY_56 { { system_includes+0, system_includes+13 },
-                          { library_pieces+144, library_pieces+156 } };
+                          { library_pieces+143, library_pieces+155 } };
 const LibraryItem Stmt_PLAY_57 { { system_includes+0, system_includes+13 },
-                          { library_pieces+156, library_pieces+168 } };
+                          { library_pieces+155, library_pieces+167 } };
 const LibraryItem Stmt_PLAY_58 { { system_includes+0, system_includes+13 },
-                          { library_pieces+168, library_pieces+180 } };
+                          { library_pieces+167, library_pieces+179 } };
 const LibraryItem Stmt_ON_PLAY { { system_includes+0, system_includes+13 },
-                          { library_pieces+180, library_pieces+192 } };
+                          { library_pieces+179, library_pieces+191 } };
 const LibraryItem Stmt_ON_PLAY_60 { { system_includes+0, system_includes+13 },
-                          { library_pieces+192, library_pieces+204 } };
+                          { library_pieces+191, library_pieces+203 } };
 const LibraryItem Func_PLAY { { system_includes+0, system_includes+13 },
-                          { library_pieces+426, library_pieces+438 } };
+                          { library_pieces+421, library_pieces+433 } };
 const LibraryItem Stmt_NOISE { { system_includes+2, system_includes+7 },
-                          { library_pieces+102, library_pieces+106 } };
+                          { library_pieces+101, library_pieces+105 } };
 const LibraryItem Func__SNDRATE { { system_includes+2, system_includes+7 },
-                          { library_pieces+455, library_pieces+458 } };
+                          { library_pieces+450, library_pieces+453 } };
 const LibraryItem Stmt_SWAP { { system_includes+5, system_includes+6 },
                           { library_pieces+16, library_pieces+17 } };
 const LibraryItem Func_ENVIRON_S { { system_includes+9, system_includes+10 },
-                          { library_pieces+354, library_pieces+355 } };
+                          { library_pieces+353, library_pieces+354 } };
 const LibraryItem Func__ACOS { { system_includes+10, system_includes+11 },
                           { library_pieces+16, library_pieces+17 } };
 const LibraryItem Macro_USING { { system_includes+10, system_includes+11 },
-                          { library_pieces+526, library_pieces+527 } };
+                          { library_pieces+517, library_pieces+518 } };
+const LibraryItem Macro_DATA { { system_includes+11, system_includes+12 },
+                          { library_pieces+497, library_pieces+498 } };
+const LibraryItem Macro_OPTION { { system_includes+11, system_includes+12 },
+                          { library_pieces+498, library_pieces+499 } };
 const LibraryItem Macro_GOSUB { { system_includes+12, system_includes+13 },
-                          { library_pieces+68, library_pieces+71 } };
+                          { library_pieces+67, library_pieces+70 } };
 const LibraryItem Stmt_GOSUB { { system_includes+12, system_includes+13 },
-                          { library_pieces+68, library_pieces+72 } };
+                          { library_pieces+67, library_pieces+71 } };
 const LibraryItem Macro_RETURN { { system_includes+12, system_includes+13 },
-                          { library_pieces+258, library_pieces+260 } };
+                          { library_pieces+257, library_pieces+259 } };
 const LibraryItem Stmt_RETURN { { system_includes+12, system_includes+13 },
-                          { library_pieces+258, library_pieces+261 } };
+                          { library_pieces+257, library_pieces+260 } };
 const LibraryItem Stmt_RETURN_78 { { system_includes+12, system_includes+13 },
-                          { library_pieces+261, library_pieces+264 } };
+                          { library_pieces+260, library_pieces+263 } };
 const LibraryItem Macro_ON { { system_includes+12, system_includes+13 },
-                          { library_pieces+485, library_pieces+489 } };
+                          { library_pieces+480, library_pieces+484 } };
 const LibraryItem Stmt_CLEAR { { system_includes+12, system_includes+19 },
-                          { library_pieces+17, library_pieces+28 } };
+                          { library_pieces+17, library_pieces+27 } };
 const LibraryItem Func_ENVIRON_S_135 { { system_includes+13, system_includes+14 },
-                          { library_pieces+355, library_pieces+356 } };
+                          { library_pieces+354, library_pieces+355 } };
 const LibraryItem Macro_BYVAL { { system_includes+15, system_includes+16 },
-                          { library_pieces+509, library_pieces+510 } };
+                          { library_pieces+500, library_pieces+501 } };
 const LibraryItem Macro_metaDYNAMIC { { system_includes+15, system_includes+16 },
-                          { library_pieces+510, library_pieces+514 } };
+                          { library_pieces+501, library_pieces+505 } };
 const LibraryItem Macro_metaSTATIC { { system_includes+15, system_includes+16 },
-                          { library_pieces+514, library_pieces+517 } };
+                          { library_pieces+505, library_pieces+508 } };
 const LibraryItem Func_STR_S { { system_includes+18, system_includes+19 },
-                          { library_pieces+463, library_pieces+464 } };
+                          { library_pieces+458, library_pieces+459 } };
 const LibraryItem Stmt_CLOSE { { system_includes+19, system_includes+26 },
                           { library_pieces+18, library_pieces+26 } };
 const LibraryItem Stmt_FIELD { { system_includes+20, system_includes+26 },
-                          { library_pieces+50, library_pieces+58 } };
+                          { library_pieces+49, library_pieces+57 } };
 const LibraryItem Func_FREEFILE { { system_includes+20, system_includes+26 },
-                          { library_pieces+363, library_pieces+371 } };
+                          { library_pieces+358, library_pieces+366 } };
 const LibraryItem Macro_INPUT { { system_includes+20, system_includes+26 },
-                          { library_pieces+372, library_pieces+380 } };
+                          { library_pieces+367, library_pieces+375 } };
 const LibraryItem Func_INPUT_S { { system_includes+20, system_includes+26 },
-                          { library_pieces+372, library_pieces+381 } };
+                          { library_pieces+367, library_pieces+376 } };
 const LibraryItem Macro_OUTPUT { { system_includes+20, system_includes+26 },
-                          { library_pieces+545, library_pieces+553 } };
+                          { library_pieces+536, library_pieces+544 } };
 const LibraryItem Stmt_DATE_S { { system_includes+26, system_includes+30 },
-                          { library_pieces+34, library_pieces+38 } };
+                          { library_pieces+33, library_pieces+37 } };
 const LibraryItem Stmt_TIME_S { { system_includes+26, system_includes+30 },
-                          { library_pieces+310, library_pieces+314 } };
+                          { library_pieces+309, library_pieces+313 } };
 const LibraryItem Func_DATE_S { { system_includes+26, system_includes+30 },
-                          { library_pieces+350, library_pieces+354 } };
+                          { library_pieces+349, library_pieces+353 } };
 const LibraryItem Func_TIME_S { { system_includes+26, system_includes+30 },
-                          { library_pieces+467, library_pieces+471 } };
+                          { library_pieces+462, library_pieces+466 } };
 const LibraryItem Stmt__DISPLAY { { system_includes+30, system_includes+36 },
-                          { library_pieces+40, library_pieces+43 } };
+                          { library_pieces+39, library_pieces+42 } };
 const LibraryItem Func__NEWIMAGE { { system_includes+30, system_includes+36 },
-                          { library_pieces+417, library_pieces+420 } };
+                          { library_pieces+412, library_pieces+415 } };
 const LibraryItem Func_LCASE_S { { system_includes+36, system_includes+37 },
-                          { library_pieces+403, library_pieces+404 } };
+                          { library_pieces+398, library_pieces+399 } };
 const LibraryItem Func_UCASE_S { { system_includes+36, system_includes+37 },
-                          { library_pieces+471, library_pieces+472 } };
+                          { library_pieces+466, library_pieces+467 } };
 const LibraryItem Stmt_DRAW { { system_includes+36, system_includes+43 },
-                          { library_pieces+44, library_pieces+49 } };
+                          { library_pieces+43, library_pieces+48 } };
 const LibraryItem Stmt_LINE { { system_includes+38, system_includes+43 },
-                          { library_pieces+81, library_pieces+84 } };
+                          { library_pieces+80, library_pieces+83 } };
 const LibraryItem Stmt_LINE_34 { { system_includes+38, system_includes+43 },
-                          { library_pieces+84, library_pieces+87 } };
+                          { library_pieces+83, library_pieces+86 } };
 const LibraryItem Stmt_LINE_35 { { system_includes+38, system_includes+43 },
-                          { library_pieces+87, library_pieces+90 } };
+                          { library_pieces+86, library_pieces+89 } };
 const LibraryItem Stmt_LINE_36 { { system_includes+38, system_includes+43 },
-                          { library_pieces+90, library_pieces+93 } };
+                          { library_pieces+89, library_pieces+92 } };
 const LibraryItem Stmt_LINE_37 { { system_includes+38, system_includes+43 },
-                          { library_pieces+93, library_pieces+95 } };
+                          { library_pieces+92, library_pieces+94 } };
 const LibraryItem Stmt_LINE_38 { { system_includes+38, system_includes+43 },
-                          { library_pieces+95, library_pieces+97 } };
+                          { library_pieces+94, library_pieces+96 } };
 const LibraryItem Stmt_PAINT { { system_includes+38, system_includes+43 },
-                          { library_pieces+119, library_pieces+122 } };
+                          { library_pieces+118, library_pieces+121 } };
 const LibraryItem Stmt_PAINT_47 { { system_includes+38, system_includes+43 },
-                          { library_pieces+122, library_pieces+125 } };
+                          { library_pieces+121, library_pieces+124 } };
 const LibraryItem Stmt_POKE { { system_includes+38, system_includes+43 },
-                          { library_pieces+204, library_pieces+208 } };
+                          { library_pieces+203, library_pieces+207 } };
 const LibraryItem Stmt_PRESET { { system_includes+38, system_includes+43 },
-                          { library_pieces+208, library_pieces+210 } };
+                          { library_pieces+207, library_pieces+209 } };
 const LibraryItem Stmt_PRESET_63 { { system_includes+38, system_includes+43 },
-                          { library_pieces+210, library_pieces+212 } };
+                          { library_pieces+209, library_pieces+211 } };
 const LibraryItem Stmt_PSET { { system_includes+38, system_includes+43 },
-                          { library_pieces+212, library_pieces+214 } };
+                          { library_pieces+211, library_pieces+213 } };
 const LibraryItem Stmt_PSET_65 { { system_includes+38, system_includes+43 },
-                          { library_pieces+214, library_pieces+216 } };
+                          { library_pieces+213, library_pieces+215 } };
 const LibraryItem Stmt_SCREEN { { system_includes+38, system_includes+43 },
-                          { library_pieces+266, library_pieces+268 } };
+                          { library_pieces+265, library_pieces+267 } };
 const LibraryItem Stmt_VIEW { { system_includes+38, system_includes+43 },
-                          { library_pieces+314, library_pieces+316 } };
+                          { library_pieces+313, library_pieces+315 } };
 const LibraryItem Stmt_WIDTH_116 { { system_includes+38, system_includes+43 },
-                          { library_pieces+331, library_pieces+333 } };
+                          { library_pieces+330, library_pieces+332 } };
 const LibraryItem Func_CSRLIN { { system_includes+38, system_includes+43 },
-                          { library_pieces+344, library_pieces+346 } };
+                          { library_pieces+343, library_pieces+345 } };
 const LibraryItem Func_PEEK { { system_includes+38, system_includes+43 },
-                          { library_pieces+421, library_pieces+425 } };
+                          { library_pieces+416, library_pieces+420 } };
 const LibraryItem Func_POS { { system_includes+38, system_includes+43 },
-                          { library_pieces+441, library_pieces+443 } };
+                          { library_pieces+436, library_pieces+438 } };
 const LibraryItem Func_SCREEN { { system_includes+38, system_includes+43 },
-                          { library_pieces+448, library_pieces+450 } };
+                          { library_pieces+443, library_pieces+445 } };
 const LibraryItem Stmt_GET_22 { { system_includes+43, system_includes+50 },
-                          { library_pieces+60, library_pieces+68 } };
+                          { library_pieces+59, library_pieces+67 } };
 const LibraryItem Stmt_PUT_72 { { system_includes+43, system_includes+50 },
-                          { library_pieces+222, library_pieces+230 } };
+                          { library_pieces+221, library_pieces+229 } };
 const LibraryItem Func_HEX_S { { system_includes+49, system_includes+51 },
-                          { library_pieces+371, library_pieces+372 } };
+                          { library_pieces+366, library_pieces+367 } };
 const LibraryItem Func_OCT_S { { system_includes+49, system_includes+51 },
-                          { library_pieces+420, library_pieces+421 } };
+                          { library_pieces+415, library_pieces+416 } };
 const LibraryItem Stmt_OUT { { system_includes+50, system_includes+65 },
-                          { library_pieces+106, library_pieces+119 } };
+                          { library_pieces+105, library_pieces+118 } };
 const LibraryItem Func_INP { { system_includes+50, system_includes+65 },
-                          { library_pieces+318, library_pieces+328 } };
+                          { library_pieces+317, library_pieces+327 } };
 const LibraryItem Stmt_RANDOMIZE_74 { { system_includes+65, system_includes+80 },
-                          { library_pieces+233, library_pieces+252 } };
+                          { library_pieces+232, library_pieces+251 } };
 const LibraryItem Macro_INPUT_S { { system_includes+65, system_includes+80 },
-                          { library_pieces+235, library_pieces+249 } };
-const LibraryItem Func_INPUT_S_146 { { system_includes+65, system_includes+80 },
-                          { library_pieces+381, library_pieces+396 } };
+                          { library_pieces+234, library_pieces+248 } };
+const LibraryItem Func_INPUT_S_144 { { system_includes+65, system_includes+80 },
+                          { library_pieces+376, library_pieces+391 } };
 const LibraryItem Stmt_SLEEP { { system_includes+80, system_includes+89 },
-                          { library_pieces+270, library_pieces+273 } };
+                          { library_pieces+269, library_pieces+272 } };
 const LibraryItem Stmt__SNDRAWOPEN { { system_includes+89, system_includes+94 },
-                          { library_pieces+278, library_pieces+282 } };
+                          { library_pieces+277, library_pieces+281 } };
 const LibraryItem Stmt__SNDRAW { { system_includes+89, system_includes+94 },
-                          { library_pieces+278, library_pieces+283 } };
+                          { library_pieces+277, library_pieces+282 } };
 const LibraryItem Stmt__SNDRAW_91 { { system_includes+89, system_includes+94 },
-                          { library_pieces+283, library_pieces+288 } };
+                          { library_pieces+282, library_pieces+287 } };
 const LibraryItem Stmt__SNDRAW_92 { { system_includes+89, system_includes+94 },
-                          { library_pieces+288, library_pieces+293 } };
+                          { library_pieces+287, library_pieces+292 } };
 const LibraryItem Stmt__SNDRAW_93 { { system_includes+89, system_includes+94 },
-                          { library_pieces+293, library_pieces+298 } };
+                          { library_pieces+292, library_pieces+297 } };
 const LibraryItem Stmt_WAIT { { system_includes+94, system_includes+110 },
-                          { library_pieces+318, library_pieces+329 } };
+                          { library_pieces+317, library_pieces+328 } };
 const LibraryItem Func_SGN { { system_includes+110, system_includes+111 },
-                          { library_pieces+450, library_pieces+451 } };
+                          { library_pieces+445, library_pieces+446 } };
 const LibraryItem Func_ABS { { system_includes+110, system_includes+112 },
-                          { library_pieces+337, library_pieces+338 } };
+                          { library_pieces+336, library_pieces+337 } };
 const LibraryItem Func_INKEY_S { { system_includes+112, system_includes+124 },
-                          { library_pieces+240, library_pieces+246 } };
+                          { library_pieces+239, library_pieces+245 } };
 const LibraryItem Func_TIMER { { system_includes+124, system_includes+134 },
-                          { library_pieces+464, library_pieces+467 } };
+                          { library_pieces+459, library_pieces+462 } };
 const LibraryItem Macro__BIT { { system_includes+134, system_includes+135 },
-                          { library_pieces+481, library_pieces+482 } };
+                          { library_pieces+476, library_pieces+477 } };
 const LibraryItem Macro_ERR { { system_includes+135, system_includes+138 },
-                          { library_pieces+484, library_pieces+492 } };
+                          { library_pieces+479, library_pieces+485 } };
 const LibraryItem Macro_ERL { { system_includes+135, system_includes+138 },
-                          { library_pieces+492, library_pieces+500 } };
+                          { library_pieces+485, library_pieces+491 } };
 const LibraryItem Macro_REM { { system_includes+135, system_includes+138 },
-                          { library_pieces+500, library_pieces+508 } };
+                          { library_pieces+491, library_pieces+497 } };
 const LibraryItem Macro_OPEN { { system_includes+138, system_includes+147 },
-                          { library_pieces+517, library_pieces+525 } };
+                          { library_pieces+508, library_pieces+516 } };
 const LibraryItem Macro_RANDOM { { system_includes+138, system_includes+147 },
-                          { library_pieces+517, library_pieces+526 } };
+                          { library_pieces+508, library_pieces+517 } };
 const LibraryItem Macro_PRINT { { system_includes+147, system_includes+162 },
-                          { library_pieces+531, library_pieces+545 } };
+                          { library_pieces+522, library_pieces+536 } };
 const LibraryItem Macro_INTEGER { { system_includes+162, system_includes+166 },
-                          { library_pieces+555, library_pieces+556 } };
+                          { library_pieces+546, library_pieces+547 } };

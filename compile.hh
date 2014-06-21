@@ -22,6 +22,7 @@ extern bool CheckStaticSubscripts;
 extern bool MakeLineLines;
 
 extern bool MakeFunctionsStatic;
+extern bool TinyErrorMessages;
 
 extern std::vector<std::string> global_data;
 

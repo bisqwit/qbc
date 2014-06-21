@@ -193,7 +193,7 @@ case SHELL:
     PushAlternative(976);
     goto L1761;
 case ERROR:
-    SetModel(ERROR, Stmt_ERROR, "B_StmtERROR($*)", 0);
+    SetModel(ERROR, Stmt_ERROR, "B_ERROR($1)", 0);
     SetExpectation("numeric expression");
     goto L1857;
 case DATE_S:

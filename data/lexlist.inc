@@ -29,6 +29,7 @@
     CVI, //CVI
     CVL, //CVL
     CVS, //CVS
+    DATA, //DATA
     DATE_S, //DATE$
     DEF, //DEF
     DRAW, //DRAW
@@ -84,6 +85,7 @@
     OFF, //OFF
     ON, //ON
     OPEN, //OPEN
+    OPTION, //OPTION
     OR, //OR
     OUT, //OUT
     OUTPUT, //OUTPUT

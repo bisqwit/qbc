@@ -1,5 +1,6 @@
 //$TOKEN        ERROR
 //$STATEMENT    N
+//$NAME         B_ERROR($1)
 
 //$TOKEN        ON ERROR
 //$STATEMENT    <GOTO> Z

@@ -15,13 +15,10 @@
     void* B_GetEvent(void* gosub_push) __attribute__((regparm(1)));
     void* B_GetEvent(void* gosub_push)
     {
-        if(likely(gosub_push))
-            B_GOSUB_Push(gosub_push);
+        if(likely(gosub_push)) B_GOSUB_Push(gosub_push);
 
         void* result = EventPointer;
-
         EventTriggered = false;
-
         return result;
     }
 

@@ -148,6 +148,8 @@ int main(int argc, char** argv)
                 "  -fevents, -fno-events       Enables/disables support for event checking\n"
                 "                              Default: enabled only if ON KEY/ON TIMER/ON PLAY\n"
                 "                                       are used\n"
+                "  -ferror-messages/-fno-error-messages Enable/disable the table of built-in\n"
+                "                                       error messages\n"
                 "  -fdiagnostics-color=[never|always|auto] Colorize diagnostics\n"
                 "  -fcheck-subscripts          Check static array subscripts\n"
                 "  -fstatic-functions          Generate 'static' C++ functions (produces faster code)\n"
@@ -187,6 +189,8 @@ int main(int argc, char** argv)
         if(s == "-fno-lines")  { MakeLineLines = false; continue; }
         if(s == "-fcheck-subscripts")    { CheckStaticSubscripts = true; continue;  }
         if(s == "-fno-check-subscripts") { CheckStaticSubscripts = false; continue; }
+        if(s == "-ferror-messages")      { TinyErrorMessages = false; continue;  }
+        if(s == "-fno-error-messages")   { TinyErrorMessages = true; continue; }
         if(s == "-fstatic-functions")    { MakeFunctionsStatic = true; continue;  }
         if(s == "-fno-static-functions") { MakeFunctionsStatic = false; continue; }
         if(s == "-fno-diagnostics-color" || s == "-fdiagnostics-color=never") AllowColors=false;

@@ -38,6 +38,7 @@ tristate DoEventChecks    = maybe;  // Option -fevents/-fno-events
 bool CheckStaticSubscripts = false; // Option -fcheck-subscripts/-fno-check-subscripts
 bool MakeLineLines = true;          // Option -flines/-fno-lines
 bool MakeFunctionsStatic = false;   // Optimization option -fstatic-functions
+bool TinyErrorMessages = false;     // Option -ferror-messages/-fno-error-messages
 
 bool sdl_was_used = false;
 bool slang_was_used = false;
@@ -2712,6 +2713,13 @@ void Compile(
     VerifyProgramOptions(main_codep);
 
     AddLibraryCode(Macro_INTEGER); // Always add macro/types.hh
+
+    // Select the error messages
+    if(TinyErrorMessages)
+        AddLibraryCode(Macro_OPTION); // Tiny error messages
+    else
+        AddLibraryCode(Macro_DATA); // Normal error messages
+
     // Select one of the three error handler frameworks:
     if(!DoResumeHandling.is_true())
         AddLibraryCode(Macro_REM); // No error handling
