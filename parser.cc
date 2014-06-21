@@ -2386,6 +2386,8 @@ no_params:;
 
         doloop_stmt->bodyp = std::move(ctx.stm_result);
 
+        doloop_stmt->SetPostLoc(scan.GetLoc());
+
         if(tok==WHILE)
         {
             LexLocation lexloc = scan.GetLoc();

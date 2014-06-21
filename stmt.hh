@@ -77,11 +77,14 @@ public:
     exprp postcondition;
     stmtp bodyp;
     bool is_while;
+    LexLocation postloc; // Location of the WEND/LOOP statement
 public:
     stmt_doloop(const LexLocation& ll): stmt(ll), is_while(false) { }
 
     virtual std::string Compile() const;
     virtual bool MayErr() const { return false; } // Structural statement: Errors are handled separately 
+
+    void SetPostLoc(const LexLocation& ll) { postloc = ll; }
 
     virtual void ForEachSubStmt(const std::function<void(const stmt*)>& func) const;
     virtual void ForEachSubExpr(const expr_visitor& func) const;

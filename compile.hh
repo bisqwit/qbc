@@ -21,6 +21,8 @@ extern tristate DoEventChecks;
 extern bool CheckStaticSubscripts;
 extern bool MakeLineLines;
 
+extern bool MakeFunctionsStatic;
+
 extern std::vector<std::string> global_data;
 
 extern void Compile(

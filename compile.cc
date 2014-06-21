@@ -32,14 +32,15 @@
 #define CPP_ULONG_NAME(x)  (std::string(x)+"_U")
 #define CPP_BIT_NAME(x)   (std::string(x)+"_b")
 
-tristate DoResumeHandling = maybe;
-tristate DoERLhandling    = true;
-tristate DoEventChecks    = maybe;
-bool CheckStaticSubscripts = false;
-bool MakeLineLines = true;
-bool MakeFunctionsStatic = false; // TODO: Make this a commandline option. true = optimizes.
+tristate DoResumeHandling = maybe;  // Option -fresume/-fno-resume
+tristate DoERLhandling    = true;   // Option -ferl/-fno-erl
+tristate DoEventChecks    = maybe;  // Option -fevents/-fno-events
+bool CheckStaticSubscripts = false; // Option -fcheck-subscripts/-fno-check-subscripts
+bool MakeLineLines = true;          // Option -flines/-fno-lines
+bool MakeFunctionsStatic = false;   // Optimization option -fstatic-functions
 
-bool sdl_was_used = false, slang_was_used = false;
+bool sdl_was_used = false;
+bool slang_was_used = false;
 
 std::vector<std::string> global_data;
 
@@ -744,18 +745,14 @@ std::string stmt_doloop::Compile() const
 
     if(do_while)
     {
-        // TODO: Get a #line statement for the post-condition line separately
-        out << GetLoc().make_cpp_line();
-
+        out << postloc.make_cpp_line();
         out << "} while(" << CompileExpr(&*postcondition, exprdef_pure_condition) << ");";
     }
     else
     {
         if(postcondition)
         {
-            // TODO: Get a #line statement for the post-condition line separately
-            out << GetLoc().make_cpp_line();
-
+            out << postloc.make_cpp_line();
             out << postcondition_error_handler.GetBegin(GetLoc(), postcondition->MayErr());
             out << "if(!(" << CompileExpr(&*postcondition, exprdef_pure_condition) << ")) break; ";
             out << postcondition_error_handler.GetEnd();

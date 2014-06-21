@@ -333,6 +333,13 @@ yyc_INITIAL:
         auto ucased = UCase(yylval.str);
         auto i = ReservedWords.find(ucased);
         if(i != ReservedWords.end())
+        {
+            // These special commands, including REM, can only be recognized
+            // at statement boundaries. Otherwise send the tokens verbatim,
+            // and let parser.cc deal with the problem.
+            if(prev_return != THEN      && prev_return != ELSE
+            && prev_return != COLONCHAR && prev_return != CRLF
+            && prev_return != NUMBER) goto default_branch;
             switch(i->second)
             {
                 /* Exception: DATA */
@@ -356,21 +363,15 @@ yyc_INITIAL:
                         YYSETCONDITION(yycCOMMENT);
                         Return(REM);
                     }
-                    if(prev_return != COLONCHAR
-                    && prev_return != CRLF
-                    && prev_return != NUMBER)
-                    {
-                        dprintf(dp_errors, "Error: Unexpected REM\n");
-                        //YYSETCONDITION(yycINITIAL);
-                        Return(REM);
-                    }
                     /* REM starts a comment only when at statement boundary */
                     /* REM always ends in a CRLF, so return the CRLF now.   */
                     YYSETCONDITION(yycCOMMENT);
                     return CRLF;
                 default:
+                default_branch:
                     ReturnAfterBlanks(i->second);
             }
+        }
         if(ucased.size() >= 2 && ucased[0] == 'F' && ucased[1] == 'N')
             ReturnAfterBlanks(FNIDENTIFIER);
         else
