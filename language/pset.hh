@@ -1,22 +1,11 @@
 //$TOKEN        PSET
 //$STATEMENT    [<STEP>] (N,N),N
+//$NAME         B_StmtPSET($1,$2,$3, $4)
 
-#include "macro/screen_base.hh"
-
-    void B_StmtPSET(bool step, double x,double y, int color)
-    {
-        std::pair<int,int> coord = CurScreen->TranslateCoord(step,x,y);
-        CurScreen->SetPixel(coord.first,coord.second, color);
-    }
-
+#include "macro/screen_pset.hh"
 
 //$TOKEN        PSET
 //$STATEMENT    [<STEP>] (N,N)
+//$NAME         B_StmtPSET($1,$2,$3, CurScreen->GetForegroundColor())
 
-#include "macro/screen_base.hh"
-
-    void B_StmtPSET(bool step, double x,double y)
-    {
-        std::pair<int,int> coord = CurScreen->TranslateCoord(step,x,y);
-        CurScreen->SetPixel(coord.first,coord.second, CurScreen->GetFGC());
-    }
+#include "macro/screen_pset.hh"

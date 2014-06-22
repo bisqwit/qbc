@@ -32,20 +32,20 @@
             SetAspect( s->GetAspect() );
         }
 
-        void SetBeginAngle(double start)
+        void SetBeginAngle(float start)
         {
             angles_specified = true;
             endcount = 65535; // infinite end count
             startcount = AngleCalc(start, centerline_from_start);
             plot_when_between = true; // polarity counterclockwise
         }
-        void SetEndAngle(double end)
+        void SetEndAngle(float end)
         {
             angles_specified = true;
             endcount = AngleCalc(end, centerline_from_end);
             plot_when_between = true; // polarity counterclockwise
         }
-        void SetAspect(double aspect)
+        void SetAspect(float aspect)
         {
             scaling_x = aspect > 1.0;
             if(scaling_x) aspect = 1.0 / aspect;
@@ -193,11 +193,11 @@
              */
         }
 
-        int AngleCalc(double angle, int& centerline)
+        int AngleCalc(float angle, int& centerline)
         {
-            const double pi    = M_PI;
-            const double pi2   = 2*pi;
-            const double pirp4 = 4/pi;
+            const float pi    = 3.141592653f;
+            const float pi2   = 2*pi;
+            const float pirp4 = 4/pi;
 
             if(angle < 0) { centerline=1; angle=-angle; }
             if(angle > pi2) B_ERROR(5);
@@ -206,12 +206,12 @@
 
             int scaledcountbase = (octant &~ 1) * num_points;
 
-            double angle_val = fabs((octant & 2) ? cos(angle) : cos(angle));
+            float angle_val = std::fabs((octant & 2) ? cos(angle) : cos(angle));
             return (int)(0.5 + radius*angle_val + scaledcountbase);
         }
     };
 
-    void B_CIRCLE(std::pair<int,int> coord, double radius, int color, double start,double end,double aspect)
+    void B_CIRCLE(std::pair<int,int> coord, float radius, int color, float start,float end,float aspect)
     {
         int scaled_radius = radius;
         Screen::CircleRenderer r(coord.first,coord.second, scaled_radius, &*CurScreen);

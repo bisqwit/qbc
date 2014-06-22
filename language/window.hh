@@ -1,24 +1,18 @@
 //$TOKEN        WINDOW
 //$STATEMENT    <SCREEN> (N,N)-(N,N)
-//$NAME         B_StmtWINDOW_SCREEN($1,$2,$3,$4)
-
-    void B_StmtWINDOW_SCREEN(double x1,double y1, double x2,double y2)
-    {
-        #warning "FIXME: WINDOW SCREEN is unimplemented"
-    }
+//$NAME         B_StmtWINDOW($1,$4,$3,$2)
+#include "macro/screen_window.hh"
 
 //$TOKEN        WINDOW
 //$STATEMENT    (N,N)-(N,N)
-
-    void B_StmtWINDOW(double x1,double y1, double x2,double y2)
-    {
-        #warning "FIXME: WINDOW is unimplemented"
-    }
+#include "macro/screen_window.hh"
 
 //$TOKEN        WINDOW
 //$STATEMENT    
+#include "macro/screen_view_and_window.hh"
 
     void B_StmtWINDOW()
     {
-        #warning "FIXME: WINDOW is unimplemented"
+        CurScreen->gfx_window_set = false;
+        CurScreen->UpdateViewAndWindow();
     }
