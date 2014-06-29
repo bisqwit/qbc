@@ -1,21 +1,22 @@
 #include "macro/randseed.hh"
 
-    BAS_SNG  B_FuncRND(int n = 1)
+    BAS_SNG  B_RND_current()
+                                      {
+        // QB45 compatibility: Divide by 1<<24, thereby making SINGLE
+        return B_RandomSeed / (float)(1u << 24u);
+    }
+
+    BAS_SNG  B_FuncRND()
     {
-        // n < 0     : generates a number corresponding that value
-        // n > 0 or
-        // n omitted : next number in sequence
-        // n = 0     : returns last number generated
-        if(n > 0)
-        {
-            // generate new
-            B_RandomSeed = (B_RandomSeed * 214013 + 2531011) & 0x00FFFFFF;
-        }
-        else if(n < 0)
-        {
-            // reseed for n
-            n += (n >> 24);
-            B_RandomSeed = n & 0x00FFFFFF;
-        }
-        return B_RandomSeed / (float)(1 << 24);
+        // generate new number in sequence
+
+        // This is what QB45 authors tried to do:
+        //B_RandomSeed = (B_RandomSeed * 0x343FD + 0x269EC3u) & 0x00FFFFFF;
+
+        // However, this is what they ended up doing because of a bug in their code:
+        //B_RandomSeed = (B_RandomSeed * 0x43FD43FDu + 0xC39EC3u) & 0x00FFFFFF;
+        // Which can be simplified down to this:
+        B_RandomSeed = (B_RandomSeed * 0xFD43FDu + 0xC39EC3u) & 0x00FFFFFF;
+
+        return B_RND_current();
     }

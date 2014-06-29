@@ -34,7 +34,7 @@
     #warning "FIXME: KEY(N) STOP unimplemented"
 
 //$TOKEN        ON KEY
-//$STATEMENT    (N) <GOSUB> Z
+//$STATEMENT    (N) <GOSUB> 0
 
     #warning "FIXME: ON KEY(N) unimplemented"
 

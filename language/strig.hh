@@ -14,7 +14,7 @@
     #warning "FIXME: STRIG STOP unimplemented"
 
 //$TOKEN        ON STRIG
-//$STATEMENT    (N) <GOSUB> Z
+//$STATEMENT    (N) <GOSUB> 0
 
     #warning "FIXME: ON STRIG unimplemented"
 

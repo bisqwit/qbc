@@ -14,7 +14,7 @@
     #warning "FIXME: PEN STOP unimplemented"
 
 //$TOKEN        ON PEN
-//$STATEMENT    <GOSUB> Z
+//$STATEMENT    <GOSUB> 0
 
     #warning "FIXME: ON PEN unimplemented"
 

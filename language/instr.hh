@@ -5,10 +5,6 @@
 
 //$TOKEN        INSTR
 //$NUM_FUNCTION (S,S)
+//$NAME         B_FuncINSTR(1, $1, $2)
 
 #include "macro/instr.hh"
-
-    int B_FuncINSTR(         const std::string& haystack, const std::string& needle)
-    {
-        return B_FuncINSTR(1, haystack, needle);
-    }

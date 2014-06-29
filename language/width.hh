@@ -15,6 +15,15 @@
 
 
 //$TOKEN        WIDTH
+//$STATEMENT    S,N
+//$NAME         B_StmtWIDTH_device($1,$2)
+
+    void B_StmtWIDTH_device(const std::string& devname, int width)
+    {
+        #warning "FIXME: WIDTH_device is unimplemented"
+    }
+
+//$TOKEN        WIDTH
 //$STATEMENT    n?,n
 
 #include "macro/screen_base.hh"
@@ -22,13 +31,4 @@
     void B_StmtWIDTH(int w,int h)
     {
         CurScreen->SetWinSize(std::pair<int,int>(w,h), false);
-    }
-
-//$TOKEN        WIDTH
-//$STATEMENT    S,N
-//$NAME         B_StmtWIDTH_device($1,$2)
-
-    void B_StmtWIDTH_device(const std::string& devname, int width)
-    {
-        #warning "FIXME: WIDTH_device is unimplemented"
     }

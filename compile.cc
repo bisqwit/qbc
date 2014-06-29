@@ -493,6 +493,20 @@ static void CompileSubFunc(std::ostream& out, const std::string& name, const Sub
     LexLocation loc = decl_only ? sub.declared_at : sub.defined_at;
     out << loc.make_cpp_line();
 
+    std::size_t num_untyped_params = 0;
+    for(std::size_t a=0; a<sub.params.size(); ++a)
+        if(!sub.params[a].type)
+        {
+            if(!num_untyped_params)
+                out << "template<";
+            else
+                out << ", ";
+            out << "typename T" << a;
+            ++num_untyped_params;
+        }
+    if(num_untyped_params)
+        out << ">\n";
+
     if(MakeFunctionsStatic)
         out << "static ";
 
@@ -511,15 +525,29 @@ static void CompileSubFunc(std::ostream& out, const std::string& name, const Sub
     {
         const SubRoutine::ParamSpec& param = sub.params[a];
         if(a) out << ", ";
-        CompileVarDeclaration(out,
-                              param.name,
-                              param.type,
-                              param.was_modified
-                               ? param.passconvention ==
-                                   SubRoutine::ParamSpec::ByVal
-                                       ? Param_Copy
-                                       : Param_Ref
-                               : Param_Const);
+
+        auto decl_type = param.was_modified
+                         ? param.passconvention ==
+                             SubRoutine::ParamSpec::ByVal
+                             ? Param_Copy
+                             : Param_Ref
+                         : Param_Const;
+        if(!param.type)
+        {
+            switch(decl_type)
+            {
+                case Param_Copy:  out << "T%d %s"_f % a % param.name; break;
+                case Param_Ref:   out << "T%d& %s"_f % a % param.name; break;
+                case Param_Const: out << "const T%d& %s"_f % a % param.name; break;
+            }
+        }
+        else
+        {
+            CompileVarDeclaration(out,
+                                  param.name,
+                                  param.type,
+                                  decl_type);
+        }
     }
 
     out << ')';
@@ -1576,6 +1604,7 @@ std::string stmt_erase::Compile() const
 
 static std::string CompileFunctionCall
     (const LexLocation& lexloc,
+     const std::string& subname,
      const std::string& namepattern,
      const std::vector<std::pair<bool/*potential lvalue*/,exprp>>& params,
      const std::vector<SubRoutine::ParamSpec>& paramdefs
@@ -1589,7 +1618,7 @@ static std::string CompileFunctionCall
 {
     std::ostringstream out;
 
-    auto DoParam = [&out,&namepattern,&lexloc](
+    auto DoParam = [&out,&subname,&lexloc](
         const std::pair<bool,exprp>& param,
         const SubRoutine::ParamSpec& paramdefs,
         unsigned index)
@@ -1597,7 +1626,9 @@ static std::string CompileFunctionCall
         if(!paramdefs.type)
         {
             if(!dynamic_cast<const expr_label*> (&*param.second))
-                yyerror("Type of parameter %u of function %s is undefined"_f % index % namepattern, lexloc);
+            {
+                yyerror("Type of parameter %u of function %s is undefined"_f % index % subname, lexloc);
+            }
             out << CompileExpr(&*param.second, exprdef_nothingparticular);
             return;
         }
@@ -1814,26 +1845,6 @@ static std::vector<SubRoutine::ParamSpec>
 std::string stmt_lib_stmt::Compile() const
 {
     return expr_builtin_function::Compile(exprdef_nothingparticular) + ";";
-/*
-    std::string result;
-
-    if(model)
-        AddLibraryCode(*model);
-
-    // Temporary sharing of unique_ptr
-    std::vector<std::pair<bool,exprp>> plist;
-    for(std::size_t a=0; a<params.size(); ++a) plist.emplace_back(true, exprp(params[a].get()));
-
-    std::vector<SubRoutine::ParamSpec> paramdefs = CreateParamDefsFromPattern(pattern, plist);
-
-    result += CompileFunctionCall(GetLoc(), namepattern, plist, paramdefs);
-    result += ";";
-
-    // Only release those arguments that we did have. (CreateParamDefsFromPattern may add more pointers into the array.)
-    for(std::size_t a=0; a<params.size(); ++a) if(params[a]) plist[a].second.release();
-
-    return result;
-*/
 }
 
 std::string expr_string::Compile(ExprCompileDefs defs) const
@@ -2213,6 +2224,7 @@ std::string expr_userfun::Compile(ExprCompileDefs defs, bool is_statement) const
 
     return CompileFunctionCall(
         lexloc,
+        basename,
         CPP_SUBFUNC_NAME(basename) + "($*)",
         params,
         paramdefs
@@ -2272,6 +2284,7 @@ std::string expr_builtin_function::Compile(ExprCompileDefs defs) const
                         std::vector<SubRoutine::ParamSpec> paramdefs = CreateParamDefsFromPattern("SN", plist);
                         std::string result = CompileFunctionCall(
                             lexloc,
+                            "B_ASC_MID",
                             "B_ASC_MID($*)",
                             plist,
                             paramdefs
@@ -2290,7 +2303,7 @@ std::string expr_builtin_function::Compile(ExprCompileDefs defs) const
 
     std::vector<SubRoutine::ParamSpec> paramdefs = CreateParamDefsFromPattern(pattern, plist);
 
-    result += CompileFunctionCall(lexloc, namepattern, plist, paramdefs);
+    result += CompileFunctionCall(lexloc, GetTokenName(token), namepattern, plist, paramdefs);
 
     // Only release those arguments that we did have. (CreateParamDefsFromPattern may add more pointers into the array.)
     for(std::size_t a=0; a<params.size(); ++a) if(params[a]) plist[a].second.release();

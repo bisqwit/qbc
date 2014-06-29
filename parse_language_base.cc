@@ -32,7 +32,7 @@ struct PatternElement
 {
     enum
     {
-        zero,               // NUMBER; fail if not match; fail if not zero
+        this_integer,       // NUMBER; fail if not match; fail if not same as info
         file,               // HASHSYM; expression; fail if not numeric
         var,                // var_target; fail if not match
         array_var,          // IDENTIFIER; fail if not match; fail if not array
@@ -95,7 +95,7 @@ struct File
     std::string libraryitemname;
 
     /* Pattern parsing:
-            Z      = numeric literal "0"
+            0-9    = the given numeric literal
             S      = string expression  (expr with string typecheck)
             P      = string expression that also must be a constant (used in INPUT)
             N      = numeric expression (expr with numeric typecheck)
@@ -172,7 +172,7 @@ std::unordered_set<std::string> library_item_names;
 
 namespace PatternElements
 {
-    enum class category { Z,ID,V,A,ThisID,L,RL,TK,XS,XN,GS,GN,SC,CPC,Lock,Dummy };
+    enum class category { Int,ID,V,A,ThisID,L,RL,TK,XS,XN,GS,GN,SC,CPC,Lock,Dummy };
     unsigned counter = 0;
 
     struct Base
@@ -286,7 +286,7 @@ namespace PatternElements
 
             switch(o->type)
             {
-                case category::Z: std::printf("0"); break;
+                case category::Int: std::printf("%s", o->extra.c_str()); break;
                 case category::ID: std::printf("Id"); break;
                 case category::V: std::printf("Var"); break;
                 case category::A: std::printf("Array"); break;
@@ -430,7 +430,7 @@ namespace PatternElements
         {
             switch(p->type)
             {
-                case category::Z:  options.push_back("0"); break;
+                case category::Int: options.push_back(p->extra); break;
                 case category::ID:
                 {
                     bool found = false;
@@ -470,7 +470,8 @@ namespace PatternElements
         return result;
     }
 
-    struct Zero       : public Base { Zero():       Base{category::Z} {} };
+    struct ThisInt    : public Base { ThisInt(const std::string& v):
+                                                    Base{category::Int, v} {} };
     struct Identifier : public Base { Identifier(): Base{category::ID} {} };
     struct Var        : public Base { Var():        Base{category::V} {} };
     struct ArrayID    : public Base { ArrayID():    Base{category::A} {} };
@@ -491,7 +492,7 @@ namespace PatternElements
     struct Lock       : public Base { Lock():       Base{category::Lock} {} };
     struct Dummy      : public Base { Dummy():      Base{category::Dummy} {} }; // Accept whatever was produced
     /*
-       zero: fulfilled by Zero
+       thisinteger: fulfilled by ThisInt
        file: fulfilled by Token, Expression and NumberType
        var:  fulfilled by Var
        array_var: fulfilled by Identifier and ArrayID
@@ -579,7 +580,6 @@ std::vector<PatternElement> TranslatePattern(const std::string& s)
             case 'n': ++a; result.emplace_back( PatternElement::optional_numeric ); break;
             case 's': ++a; result.emplace_back( PatternElement::optional_string ); break;
             case 'P': ++a; result.emplace_back( PatternElement::string_constant ); break;
-            case 'Z': ++a; result.emplace_back( PatternElement::zero ); break;
             case 'V': ++a; result.emplace_back( PatternElement::var ); break;
             case 'A': ++a; result.emplace_back( PatternElement::array_var ); break;
             case 'L': ++a; result.emplace_back( PatternElement::label ); break;
@@ -602,6 +602,14 @@ std::vector<PatternElement> TranslatePattern(const std::string& s)
                 while(a < b && s[a] != '\'') id += s[a++];
                 if(a < b) ++a;
                 result.emplace_back( PatternElement::automatic_string, id);
+                break;
+            }
+            case '0': case '1': case '2': case '3': case '4':
+            case '5': case '6': case '7': case '8': case '9':
+            {
+                std::string id;
+                while(a < b && s[a] >= '0' && s[a] <= '9') id += s[a++];
+                result.emplace_back( PatternElement::this_integer, id );
                 break;
             }
             case '<':
@@ -914,8 +922,8 @@ void BuildStateMachines()
                 for(std::size_t p = file.pattern.size(); p-- > 0; )
                     switch(file.pattern[p].type)
                     {
-                        case PatternElement::zero:
-                            { auto n = Add<Zero>(); n->next = std::move(roots); roots.clear(); roots.push_back(std::move(n)); break; }
+                        case PatternElement::this_integer:
+                            { auto n = Add<ThisInt>(file.pattern[p].info); n->next = std::move(roots); roots.clear(); roots.push_back(std::move(n)); break; }
                         case PatternElement::file:
                             { // NumberExpr
                               { auto n = Add<NumberExpr>(); n->next = std::move(roots); roots.clear(); roots.push_back(std::move(n)); }
@@ -1089,9 +1097,9 @@ void BuildStateMachines()
 
                 switch(p->type)
                 {
-                    case category::Z:
+                    case category::Int:
                         out << "    if(!tk(NUMBER).parse(scan)) { goto NextAlternative; }\n";
-                        out << "    if(scan.GetInfo().number != 0) { realization = \"non-zero number\"; goto NextAlternativeWithRealization; }\n";
+                        out << "    if(scan.GetInfo().number != %s) { realization = Printf(\"\\045g\", scan.GetInfo().number); goto NextAlternativeWithRealization; }\n"_f % p->extra;
                         break;
                     case category::ID:
                         out << "    if(!tk(IDENTIFIER).parse(scan)) { goto NextAlternative; }\n";

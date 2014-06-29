@@ -74,7 +74,7 @@
     }
 
 //$TOKEN        ON PLAY
-//$STATEMENT    (N) <GOSUB> Z
+//$STATEMENT    (N) <GOSUB> 0
 //$NAME         ON_PLAY_GOSUB_NOWHERE()
 
 #include "macro/play.hh"

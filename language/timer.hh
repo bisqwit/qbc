@@ -49,7 +49,7 @@
     #warning "FIXME: TIMER STOP unimplemented"
 
 //$TOKEN        ON TIMER
-//$STATEMENT    (N) <GOSUB> Z
+//$STATEMENT    (N) <GOSUB> 0
 
     #warning "FIXME: ON TIMER unimplemented"
 

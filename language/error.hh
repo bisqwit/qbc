@@ -3,7 +3,7 @@
 //$NAME         B_ERROR($1)
 
 //$TOKEN        ON ERROR
-//$STATEMENT    <GOTO> Z
+//$STATEMENT    <GOTO> 0
 //$NAME         ON_ERROR_GOTO_NOWHERE()
 
 //$TOKEN        ON ERROR

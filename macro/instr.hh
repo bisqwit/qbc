@@ -1,4 +1,5 @@
 #include "macro/likely.hh"
+
     int B_FuncINSTR(int pos, const std::string& haystack, const std::string& needle)
     {
         if(unlikely(pos < 0)) B_ERROR(5);

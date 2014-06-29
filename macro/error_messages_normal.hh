@@ -85,9 +85,9 @@
         "STOP" // 80 (QBC)
     };
 
-    char* B_Error_Msg(int err)
+    const char* B_Error_Msg(int err)
     {
-        constexpr unsigned NumMessages = sizeof(ErrorMessages) / sizeof(*ErrorMessages);
+        constexpr int NumMessages = sizeof(ErrorMessages) / sizeof(*ErrorMessages);
         static char errorbuf[64];
         if(err < 1 || err > NumMessages || !ErrorMessages[err-1]) err = 21; // Unprintable error
         std::sprintf(errorbuf, "%s (error %d)", ErrorMessages[err-1], err);

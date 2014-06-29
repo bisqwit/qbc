@@ -446,6 +446,7 @@ template void PrintfFormatter::ExecutePart(PrintfFormatter::State&, unsigned lon
 template void PrintfFormatter::ExecutePart(PrintfFormatter::State&, bool);
 template void PrintfFormatter::ExecutePart(PrintfFormatter::State&, float);
 template void PrintfFormatter::ExecutePart(PrintfFormatter::State&, double);
+template void PrintfFormatter::ExecutePart(PrintfFormatter::State&, long double);
 template void PrintfFormatter::ExecutePart(PrintfFormatter::State&, const char*);
 template void PrintfFormatter::ExecutePart(PrintfFormatter::State&, const std::string&);
 template void PrintfFormatter::ExecutePart(PrintfFormatter::State&, const std::basic_string<char32_t>&);

@@ -12,6 +12,18 @@
     }
 
 //$TOKEN        VIEW
+//$STATEMENT    <PRINT>
+//$NAME         B_StmtVIEW_PRINT()
+
+#include "macro/screen.hh"
+
+    void B_StmtVIEW_PRINT()
+    {
+        CurScreen->view_print = {1, CurScreen->TextDimensions.second};
+        CurScreen->SetCursorPos(1, y1);
+    }
+
+//$TOKEN        VIEW
 //$STATEMENT    <SCREEN> (N,N)-(N,N)?,n?,n
 //$NAME         B_StmtVIEW(true, $1,$2, $3,$4, $5,$6)
 

@@ -89,7 +89,7 @@ const std::string TypeInfo::Dump() const
     {
         case TypeInfo::DynamicArray: res = "$DYNAMIC " + res; goto DoArray;
         case TypeInfo::StaticArray: res = "$STATIC " + res; goto DoArray;
-        case TypeInfo::ParamArray: res = "$MAGICAL " + res; goto DoArray;
+        case TypeInfo::ParamArray: /*res = "$MAGICAL " + res;*/ goto DoArray;
         DoArray:
             res += "(";
             for(unsigned a=0; a<dimensions.size(); ++a)

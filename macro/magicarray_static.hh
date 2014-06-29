@@ -92,6 +92,6 @@
     template<typename T, typename... U>
     inline std::unique_ptr<MagicBase<T>> B_StaticMagic(T* data, U&&... dimensions)
     {
-        return new Magic_StaticWrapper<T, sizeof...(dimensions) / 2>
-                   (data, std::forward<U>(dimensions)...);
+        return std::unique_ptr<MagicBase<T>> ( new Magic_StaticWrapper<T, sizeof...(dimensions) / 2>
+                   (data, std::forward<U>(dimensions)...) );
     }

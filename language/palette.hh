@@ -7,15 +7,6 @@
     }
 
 //$TOKEN        PALETTE
-//$STATEMENT    
-
-    void B_StmtPALETTE()
-    {
-        #warning "FIXME: PALETTE without params is unimplemented"
-        // TODO: Restore default palette
-    }
-
-//$TOKEN        PALETTE
 //$STATEMENT    <USING> A
 
     template<typename Data>
@@ -23,4 +14,13 @@
     {
         #warning "FIXME: PALETTE USING is unimplemented"
         // FIXME: Allow an array index
+    }
+
+//$TOKEN        PALETTE
+//$STATEMENT    
+
+    void B_StmtPALETTE()
+    {
+        #warning "FIXME: PALETTE without params is unimplemented"
+        // TODO: Restore default palette
     }

@@ -122,7 +122,6 @@ namespace
     void DoNumericLabelRef(scanner_t& scan)
     {
         long number = (scan.GetInfo().number);
-        if(!number) { SetExpr(exprp(nullptr)); return; }
         SetExpr( exprp(new expr_label( std::to_string( number ) )) );
     }
     void DoIdLabelRef(scanner_t& scan)
@@ -393,7 +392,7 @@ public:
         while(!scan.eof())
         {
             lexloc = scan.GetLoc();
-            iterator_t it = scan.pos();
+            auto it = scan.pos();
             QBtoken tok = scan.get();
 #ifdef PARSER_DEBUG
             dprintf(dp_rulematch, "ParseStatements: Token=%s, got_begin=%d,got_end=%d,got_statement=%d,needs_delim=%d\n",
@@ -474,15 +473,22 @@ public:
     {
     scan_more:;
         if(scan.eof()) return false;
-        iterator_t it = scan.pos();
+        const LexLocation loc = scan.GetLoc();
+        auto it = scan.pos();
         switch(scan.get())
         {
             /* a label statement */
             case NUMBER:
             {
+                auto num = scan.GetInfo().number;
+                if(num < 0 || (int)num != num)
+                {
+                    yyerror("Not a valid label: A numeric label must be a positive integer", loc);
+                    return true;
+                }
                 std::string name = std::to_string( (long) (scan.GetInfo().number) );
                 if(!AnchorLabelHere(name))
-                    yyerror("Duplicate label");
+                    yyerror("Duplicate label", loc);
                 else
                     SetStmt( stmtp(new stmt_label(scan.GetLoc(), name)) );
                 return true;
@@ -496,13 +502,33 @@ public:
 
                 if(!tk(COLONCHAR).parse(scan)) break;
 
-                if(HasTypeSuffix(id)) { yyerror("Not a valid label"); break; }
+                if(HasTypeSuffix(id))
+                {
+                    yyerror("Not a valid label: Identifier may not have a type suffix", loc);
+                    break;
+                }
+
+                auto s = FindSubFunc(id);
+                if(s)
+                {
+                    if(s->returntype)
+                    {
+                        yywarning("This syntax defines %s as a label. You also have a FUNCTION by that name."_f % id, loc);
+                    }
+                    else
+                    {
+                        if(s->params.empty())
+                            yywarning("This syntax defines %s as a label. If you want to call the SUB, use \"CALL %s\", or do not put ':' after the SUB name, or add another statement before the sub call on this line."_f % id % id, loc);
+                        else
+                            yywarning("This syntax defines %s as a label. You also have a SUB by that name."_f % id, loc);
+                    }
+                }
 
                 std::string name = DeclareAsLabelInCurrentScope(id, true);
-                if(name.empty()) { yyerror("Duplicate label"); break; }
+                if(name.empty()) { yyerror("Duplicate label", loc); break; }
 
                 if(!AnchorLabelHere(name))
-                    yyerror("Duplicate label");
+                    yyerror("Duplicate label", loc);
                 else
                     SetStmt( stmtp(new stmt_label(scan.GetLoc(), name)) );
                 return true;
@@ -519,7 +545,7 @@ public:
     rule_t type = LambdaTokParser([] (QBtoken tok, scanner_t& scan) -> bool
         {
             TypeP t;
-            iterator_t it = scan.pos();
+            auto it = scan.pos();
             LexLocation loc = scan.GetLoc();
             switch(tok)
             {
@@ -637,7 +663,7 @@ public:
                 {
                     bool invert = false;
                     QBtoken comptok = QBtoken();
-                    for(iterator_t it = scan.pos(); !scan.eof(); it = scan.pos())
+                    for(auto it = scan.pos(); !scan.eof(); it = scan.pos())
                     {
                         QBtoken tok = scan.get();
                         switch(tok)
@@ -1141,7 +1167,7 @@ public:
                             locking=0; goto OpenLoop;
                         case LOCK:
                         {
-                            iterator_t it = scan.pos();
+                            auto it = scan.pos();
                             if(locking_defined) throw InvalidateAction("Duplicate LOCK or SHARED clause");
                             if(scan.get() == READ) locking|=1; else scan.revert(it);
                             it = scan.pos();
@@ -1462,7 +1488,7 @@ public:
                     // It may also be a SUB call without "CALL".
                     scan.unget_one();
 
-                    iterator_t it = scan.pos();
+                    auto it = scan.pos();
 
                     /* Note: Implicit "LET" statements must be evaluated first.
                      *       Otherwise we will interpret  "test(a)=4" as a subcall with a=4 as parameter.
@@ -1533,7 +1559,7 @@ public:
     rule_t var_target = LambdaParser([this] (scanner_t& scan) -> bool
         {
             LexLocation lexloc = scan.GetLoc();
-            iterator_t it = scan.pos();
+            auto it = scan.pos();
 
             ctx.exp_lvalue = true;
 
@@ -1589,7 +1615,7 @@ public:
             LexLocation loc;
         };
 
-        iterator_t it = scan.pos();
+        auto it = scan.pos();
 
         /* PRIORITY LEVELS:
          *
@@ -1775,7 +1801,7 @@ public:
      */
     rule_t func_param = LambdaParser([this] (scanner_t& scan) -> bool
         {
-            iterator_t it = scan.pos();
+            auto it = scan.pos();
             LexLocation lexloc = scan.GetLoc();
             if(tk(IDENTIFIER).parse(scan))
             {
@@ -1933,6 +1959,12 @@ public:
                     lexloc);
         for(std::size_t a=0; a<num_params; ++a)
         {
+            if(!s.params[a].type)
+            {
+                yywarning("Parameter %s type is not yet known, not verifying type"_f % s.params[a].name, lexloc);
+                continue;
+            }
+
             if(s.params[a].type->is_num()   != params[a].second->GetType()->is_num()
             || s.params[a].type->is_array() != params[a].second->GetType()->is_array())
             {
@@ -1944,6 +1976,7 @@ public:
                         lexloc);
                 continue;
             }
+
             if(s.params[a].passconvention == SubRoutine::ParamSpec::ByRef)
                 if(params[a].first /* is potential lvalue */
                 && *s.params[a].type != *params[a].second->GetType())
@@ -1960,6 +1993,9 @@ public:
 
     void parse_subcall(const LexLocation& lexloc, scanner_t& scan, const std::string& subname, bool is_explicit) const
     {
+        if(HasTypeSuffix(subname))
+            yyerror("SUB names may not have a type suffix. If you meant to call a FUNCTION, you must use the function call as part of an expression.", lexloc);
+
         // TODO: check namespace of "subname"
         std::vector<std::pair<bool,exprp>> params;
 
@@ -2031,7 +2067,7 @@ no_params:;
         bool is_shortif = false;
         // Now test what kind of IF statement we have.
         // If we get a GOTO, it's a shortif.
-        iterator_t it = scan.pos();
+        auto it = scan.pos();
         if(tk(GOTO).parse(scan))
         {
             is_shortif = true;
@@ -2344,7 +2380,7 @@ no_params:;
             }
             else
             {
-                iterator_t it = scan.pos();
+                auto it = scan.pos();
                 if(!tk(WEND).parse(scan))
                 {
                     yyerror("WHILE without WEND; got %s"_f % GetTokenName(scan.get()), lexloc);
@@ -2387,6 +2423,38 @@ no_params:;
         return;
     }
 
+    void parse_subfunctiondefdeclare_attributes(scanner_t& scan,QBtoken tok,bool is_declare,
+                                                bool& is_cdecl, bool& is_static, std::string& alias)
+    {
+        for(;;)
+        {
+            LexLocation loc = scan.GetLoc();
+            auto it = scan.pos();
+            switch(scan.get())
+            {
+                case STATIC:
+                    if(is_declare) yyerror("'STATIC' is invalid in a 'DECLARE'", loc);
+                    if(tok == DEF) yyerror("DEFs cannot be 'STATIC'", loc);
+                    if(is_static)  yyerror("Duplicate 'STATIC' clause", loc);
+                    is_static = true;
+                    continue;
+                case CDECL:
+                    if(!is_declare) yyerror("'CDECL' is invalid outside 'DECLARE'", loc);
+                    if(is_cdecl)    yyerror("Duplicate 'CDECL' clause", loc);
+                    is_cdecl = true;
+                    continue;
+                case ALIAS:
+                    if(!is_declare) yyerror("'ALIAS' is invalid outside 'DECLARE'", loc);
+                    if(!alias.empty()) yyerror("Duplicate 'ALIAS' clause", loc);
+                    if(tq(STRINGCONST).parse(scan)) alias = scan.GetInfo().str;
+                    continue;
+                default: ;
+            }
+            scan.revert(it);
+            break;
+        }
+    }
+
     void parse_subfunctiondefdeclare(scanner_t& scan, QBtoken tok)
     {
         /* Note: SUBs cannot exist in SUBs. */
@@ -2395,7 +2463,7 @@ no_params:;
         if(tok == DECLARE)
         {
             is_declare = true;
-            iterator_t it = scan.pos();
+            auto it = scan.pos();
             tok = tk(SUB).parse(scan) ? SUB : FUNCTION;
             scan.revert(it);
             if(!(tk(SUB) | tk(FUNCTION)).expected().parse(scan)) return;
@@ -2405,7 +2473,9 @@ no_params:;
         dprintf(dp_declare, "Declare sub/func/def...\n");
 #endif
         if(in_sub || in_block)
-            throw InvalidateAction("SUB/FUNCTION/DEF/DECLARE not allowed in control statements");
+        {
+            yyerror("SUB/FUNCTION/DEF/DECLARE not allowed in control statements", scan.GetLoc());
+        }
 
         QBtoken endtoken = tok==SUB ? ENDSUB : ENDFUNCTION;
 
@@ -2428,6 +2498,9 @@ no_params:;
 
         if((tok == SUB) && HasTypeSuffix(subname))
             throw InvalidateAction("Invalid SUB name");
+
+        // CDECL and ALIAS must be accepted before the parameter list.
+        parse_subfunctiondefdeclare_attributes(scan,tok, is_declare, is_cdecl,is_static,alias);
 
         LexLocation lexloc = scan.GetLoc();
         if(is_declare ? tq(OPENPARENS).parse(scan)
@@ -2458,11 +2531,8 @@ no_params:;
                 sub_param_identifier_missing:;
                     param.is_array = false;
                     param.was_modified = true; // assume worst
-                    if(tk(OPENPARENS).parse(scan))
-                    {
-                        LambdaExpectToken(CLOSEPARENS, );
+                    if(tk(OPENPARENS).parse(scan) && tq(CLOSEPARENS).parse(scan))
                         param.is_array = true;
-                    }
 
                     lexloc = scan.GetLoc();
                     param.type = CreateTypeTemplate(param.name);
@@ -2474,7 +2544,8 @@ no_params:;
                         {
                             if(!is_declare || !param.is_array)
                                 yywarning("AS ANY is only valid with arrays in DECLARE", lexloc);
-                            param.type = nullptr;
+                            if(is_declare)
+                                param.type = nullptr;
                         }
                         else
                         {
@@ -2494,121 +2565,138 @@ no_params:;
             }
         }
 
-        if(!is_declare && tk(STATIC).parse(scan)) // optional
-        {
-            if(tok == DEF)
-                yyerror("DEFs cannot be 'STATIC'");
-            else
-                is_static = true;
-        }
-
-        if(is_declare)
-        {
-            if(tk(CDECL).parse(scan)) { is_cdecl = true;  }
-            if(tk(ALIAS).parse(scan))
-            {
-                LambdaExpectToken(STRINGCONST, goto sub_alias_missing);
-                alias = scan.GetInfo().str;
-            sub_alias_missing:;
-            }
-        }
-
-        iterator_t it = scan.pos();
-
-        if(tok == DEF)
-        {
-            // Is it a multiline DEF?
-            if(tk(CRLF).parse(scan))
-            {
-                // Yes!
-            }
-            else
-            {
-                // Nope. Short-form?
-                if((tk(EQUALS) | tk(CRLF)).expected().parse(scan))
-                {
-                    // Yep! (CRLF was included to give a proper "expected" message).
-                    TypeP returntype = CreateTypeTemplate(subname);
-
-                    const SubRoutine* sub = DefineSubFunc(false, subname, returntype, params);
-                    if(!sub) throw InvalidateAction("Duplicate definition of "+subname);
-
-                    /* For DEFs, ALL variables are SHARED even if not declared SHARED */
-                    EnterSubFuncScope(subname, true);
-
-                    const block_setting<const SubRoutine*> block_marker(in_sub, sub);
-
-                    if(!ParseExpr(scan)) { yyerror("Expected: expression"); return; }
-
-                    // The sub contains just one statement.
-                    ExitSubFuncScope(subname,
-                                     stmtp(new stmt_let(lexloc, exprp(new expr_returnvalueholder(lexloc, subname)),
-                                                       std::move(ctx.exp_result)) ) );
-
-                    // We did not change ctx.stm_result.
-                    return;
-                }
-            }
-        }
-        else
-        {
-            tq(CRLF).parse(scan); // Expect CRLF here.
-        }
-
-        // Revert the CRLF so that the subrule for statements will parse it.
-        scan.revert(it);
+        // STATIC must be accepted after the parameter list.
+        parse_subfunctiondefdeclare_attributes(scan,tok, is_declare, is_cdecl,is_static,alias);
 
         TypeP returntype;
-        if(tok == FUNCTION || tok == DEF)
+        if(tok != SUB)
             returntype = CreateTypeTemplate(subname);
+
+        if(tok == FUNCTION || tok == SUB)
+        {
+            auto scalar = FindVariableFromScope(subname, false);
+            auto array  = FindVariableFromScope(subname, true);
+            if(scalar || array)
+            {
+                std::string token = GetTokenName(tok);
+                std::string declaration = "DECLARE %s %s"_f % token % subname;
+                if(!params.empty())
+                {
+                    declaration += "(";
+                    for(std::size_t a=0; a<params.size(); ++a)
+                    {
+                        const auto& param = params[a];
+                        if(a) declaration += ", ";
+                        declaration += param.name;
+                        if(param.is_array) declaration += "()";
+                        if(!HasTypeSuffix(param.name))
+                        {
+                            if(param.type) declaration += " AS " + param.type->Dump();
+                            else if(param.is_array) declaration += " AS ANY";
+                        }
+                    }
+                    declaration += ")";
+                }
+                yywarning("Defining %s '%s', but '%s' was already used as a variable. From this point onwards, the variable becomes unaccessible. If you did not want the variable in the first place, add this line to the program before the first use of %s: %s"_f
+                          % token % subname % subname % subname % declaration,
+                          lexloc);
+            }
+        }
 
         auto sub = DefineSubFunc(is_declare, subname, returntype, params, is_static, is_cdecl, alias);
         if(!sub)
-            throw InvalidateAction("Duplicate definition of "+subname);
+            yyerror("Duplicate definition of %s"_f % subname, lexloc);
 
         if(is_declare)
             (const_cast<SubRoutine*>(sub))->declared_at = identifier_lexlocation;
         else
             (const_cast<SubRoutine*>(sub))->defined_at = identifier_lexlocation;
 
-        if(!is_declare)
+        lexloc = scan.GetLoc();
+        auto it = scan.pos();
+        bool short_form = false;
+        switch(QBtoken tok2 = scan.get())
+        {
+            case CRLF:
+                // CRLF is always ok!
+                break;
+            case EQUALS:
+                short_form = true;
+                // Short-form DEF
+                if(tok != DEF)
+                {
+                    yyerror("Only DEFs can be defined in short form", lexloc);
+                    // Parse it anyway, to avoid a cascade of syntax errors.
+                }
+                break;
+            default:
+                yyerror("Expected: %s; got %s"_f
+                        % (tok == DEF ? "end of line or '='" : "end of line")
+                        % GetTokenName(tok2), lexloc);
+        }
+
+        // Revert the CRLF (or any invalid token) so that the subrule for statements will parse it instead.
+        if(!short_form)
+            scan.revert(it);
+
+        if(!is_declare || short_form)
         {
             /* For DEFs, ALL variables are SHARED even if not declared SHARED */
             EnterSubFuncScope(subname, tok == DEF);
 
             const block_setting<const SubRoutine*> block_marker(in_sub, sub);
-            const block_setting<std::string> exitsub_marker(current_exitsub_label, "");
 
-            stmtp prev = std::move(ctx.stm_result); // Save the end of statements chain
-
-            SetStmt(nullptr); // begin a new chain of statements
-
-            auto firstdelim = delimiter_requirement::CRLF;
-        recover_sub:
-            if(!ParseStatements(scan, firstdelim, false, delimiter_requirement::CRLF))
-                {}
-            if(DontExpectTokens(scan,{UNTIL,THEN,ELSE,ELSEIF,ENDIF,CASE,ENDSELECT,LOOP,WEND,NEXT,ENDTYPE},{endtoken}))
-                { firstdelim = delimiter_requirement::optional; goto recover_sub; }
-
-            if(!current_exitsub_label.empty())
+            if(short_form)
             {
-                AnchorLabelHere(current_exitsub_label);
-                SetStmt( stmtp(new stmt_label(scan.GetLoc(), current_exitsub_label)));
+                if(!ParseExpr(scan)) { yyerror("Expected: expression"); return; }
+
+                // The sub contains just one statement.
+                if(returntype)
+                {
+                    auto e = new expr_returnvalueholder(lexloc, subname);
+                    e->set_type(returntype);
+                    ExitSubFuncScope(subname, stmtp(new stmt_let(lexloc, exprp(e), std::move(ctx.exp_result)) ) );
+                }
+                else
+                {
+                    // Even the nonsensical "SUB x = 5" can be compiled.
+                    ExitSubFuncScope(subname, stmtp(new stmt_if(lexloc, std::move(ctx.exp_result)) ) );
+                }
             }
-
-            ExitSubFuncScope(subname, std::move(ctx.stm_result));
-
-            LexLocation lexloc = scan.GetLoc();
-            if(!tk(endtoken).parse(scan))
+            else
             {
-                // Check if there is another type of end-token instead.
-                if((tk(ENDSUB) | tk(ENDFUNCTION) | tk(ENDDEF)).expected().parse(scan))
-                    yywarning("Expected: " + GetTokenName(endtoken), lexloc);
-            }
+                const block_setting<std::string> exitsub_marker(current_exitsub_label, "");
 
-            // Reset the statement context from earlier.
-            // Note that we did not add any new statements to the chain.
-            SetStmt( std::move(prev), nullptr );
+                stmtp prev = std::move(ctx.stm_result); // Save the end of statements chain
+                SetStmt(nullptr); // begin a new chain of statements
+
+                auto firstdelim = delimiter_requirement::CRLF;
+            recover_sub:
+                if(!ParseStatements(scan, firstdelim, false, delimiter_requirement::CRLF))
+                    {}
+                if(DontExpectTokens(scan,{UNTIL,THEN,ELSE,ELSEIF,ENDIF,CASE,ENDSELECT,LOOP,WEND,NEXT,ENDTYPE},{endtoken}))
+                    { firstdelim = delimiter_requirement::optional; goto recover_sub; }
+
+                if(!current_exitsub_label.empty())
+                {
+                    AnchorLabelHere(current_exitsub_label);
+                    SetStmt( stmtp(new stmt_label(scan.GetLoc(), current_exitsub_label)));
+                }
+
+                ExitSubFuncScope(subname, std::move(ctx.stm_result));
+
+                LexLocation lexloc = scan.GetLoc();
+                if(!tk(endtoken).parse(scan))
+                {
+                    // Check if there is another type of end-token instead.
+                    if((tk(ENDSUB) | tk(ENDFUNCTION) | tk(ENDDEF)).expected().parse(scan))
+                        yywarning("Expected: " + GetTokenName(endtoken), lexloc);
+                }
+
+                // Reset the statement context from earlier.
+                // Note that we did not add any new statements to the chain.
+                SetStmt( std::move(prev), nullptr );
+            }
         }
     }
 
@@ -2638,7 +2726,7 @@ no_params:;
         if(true) // scope for ambiguous id parsing
         {
             /* Parse a potential variable reference */
-            iterator_t it = scan.pos();
+            auto it = scan.pos();
 
             if(false)
             {
@@ -2891,7 +2979,7 @@ no_params:;
     {
         bool something_unaccepted = false;
 
-        iterator_t it = scan.pos();
+        auto it = scan.pos();
         for(; !scan.eof(); it = scan.pos())
         {
             LexLocation lexloc = scan.GetLoc();

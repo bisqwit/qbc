@@ -1,5 +1,5 @@
 //$TOKEN        RESTORE
-//$STATEMENT    Z
+//$STATEMENT    0
 //$NAME         B_DataPtr = 0
 
 #include "macro/data.hh"

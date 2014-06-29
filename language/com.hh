@@ -14,7 +14,7 @@
     #warning "FIXME: COM STOP unimplemented"
 
 //$TOKEN        ON COM
-//$STATEMENT    (N) <GOSUB> Z
+//$STATEMENT    (N) <GOSUB> 0
 
     #warning "FIXME: ON COM unimplemented"
 

@@ -1,1 +1,2 @@
-    unsigned long B_RandomSeed = 0x00050000;
+    // Initial seed = 5<<6 for QB45 compatibility.
+    unsigned B_RandomSeed = 5<<16;
