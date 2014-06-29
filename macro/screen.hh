@@ -71,7 +71,7 @@
         int GetPixel(int /*x*/,int /*y*/);
         void GraphicsQueueFlush();
 
-        void SetGFXview(const std::pair<std::pair<int,int>, std::pair<int,int> >&)
+        void SetGFXview(const std::pair<std::pair<int,int>, std::pair<int,int> >&);
 
         std::pair<int,int> GetViewPrint() const { return view_print; }
         const std::pair<std::pair<int,int>, std::pair<int,int> >& GetGFXview() const { return gfx_view; }

@@ -30,5 +30,5 @@
         void Write(const std::string& s) { Write(s.data(), s.size()); }
 
     private:
-        bool CheckFit(int n_columns) // no const, it may print CRLF
+        bool CheckFit(int n_columns); // no const, it may print CRLF
     };

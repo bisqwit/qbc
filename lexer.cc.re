@@ -710,7 +710,7 @@ yyc_INCLUDE_ENTRY:
 */
 
 EatBlanksAndReturn:
-    while(!yyEndFile())
+    for(;;)
     {
         if( (YYLIMIT-YYCURSOR) < 1) YYFILL(1);
         if(*YYCURSOR!=' ' && *YYCURSOR!='\t') break;

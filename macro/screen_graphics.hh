@@ -49,7 +49,7 @@
         {
             #define V(n) ((0x##n & 0xF) * 0x11 + (0x##n & 0xF0) * 0x110 + (0x##n & 0xF00) * 0x1100)
             case ColorMode::mono: Palette = { V(000),V(FFF) }; fgc = 1; break;
-            case ColorMode::CGA:  Palette = { V(000),V(0AA),V(A0A),V(AAA); } fgc = 3; break;
+            case ColorMode::CGA:  Palette = { V(000),V(0AA),V(A0A),V(AAA)} ; fgc = 3; break;
             case ColorMode::EGA:  Palette = { V(000),V(00A),V(0A0),V(0AA),V(A00),V(A0A),V(A5A),V(AAA),
                                               V(555),V(55F),V(5F5),V(5FF),V(F55),V(F5F),V(F5F),V(FFF) }; break;
             case ColorMode::S10:  Palette = { V(000),V(CCC),V(CCC),V(FFF) }; fgc = 1; break;

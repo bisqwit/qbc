@@ -211,13 +211,13 @@
         }
     };
 
-    void B_CIRCLE(std::pair<int,int> coord, float radius, int color, float start,float end,float aspect)
+    void B_CIRCLE(std::pair<int,int> coord, float radius, int color=-1, float start=-1.f,float end=-1.f,float aspect=-1.f)
     {
         int scaled_radius = radius;
         Screen::CircleRenderer r(coord.first,coord.second, scaled_radius, &*CurScreen);
-        if(start  != -1) r.SetBeginAngle(start);
-        if(end    != -1) r.SetEndAngle(end);
-        if(aspect != -1) r.SetAspect(aspect);
+        if(start  != -1.f) r.SetBeginAngle(start);
+        if(end    != -1.f) r.SetEndAngle(end);
+        if(aspect != -1.f) r.SetAspect(aspect);
         if(color==-1) color=CurScreen->GetFGC();
         r.Render(color);
     }
