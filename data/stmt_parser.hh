@@ -257,7 +257,7 @@ case ON_ERROR:
     SetExpectation("0 or label");
     PushAlternative(377);
     if(!tk(NUMBER).parse(scan)) { goto NextAlternative; }
-    if(scan.GetInfo().number != 0) { realization = Printf("\045g", scan.GetInfo().number); goto NextAlternativeWithRealization; }
+    if(scan.GetInfo().number != 0) { realization = Printf("%g", scan.GetInfo().number); goto NextAlternativeWithRealization; }
     SetModel(ON_ERROR, Stmt_ERROR, "ON_ERROR_GOTO_NOWHERE()", 0);
     goto L2044;
 case ASC:
@@ -641,7 +641,7 @@ case ON_PLAY:
     SetExpectation("0 or label");
     PushAlternative(1241);
     if(!tk(NUMBER).parse(scan)) { goto NextAlternative; }
-    if(scan.GetInfo().number != 0) { realization = Printf("\045g", scan.GetInfo().number); goto NextAlternativeWithRealization; }
+    if(scan.GetInfo().number != 0) { realization = Printf("%g", scan.GetInfo().number); goto NextAlternativeWithRealization; }
     SetModel(ON_PLAY, Stmt_ON_PLAY, "ON_PLAY_GOSUB_NOWHERE()", 0);
     goto L2044;
 case PUT:
@@ -667,7 +667,7 @@ case RESTORE:
     PushAlternative(1476);
     PushAlternative(1472);
     if(!tk(NUMBER).parse(scan)) { goto NextAlternative; }
-    if(scan.GetInfo().number != 0) { realization = Printf("\045g", scan.GetInfo().number); goto NextAlternativeWithRealization; }
+    if(scan.GetInfo().number != 0) { realization = Printf("%g", scan.GetInfo().number); goto NextAlternativeWithRealization; }
     SetModel(RESTORE, Stmt_RESTORE, "B_DataPtr = 0", 0);
     goto L2044;
 #endif // PARSE_PHASE==2
@@ -2003,7 +2003,7 @@ case 1486:
 #endif
 L1486:
     if(!tk(NUMBER).parse(scan)) { goto NextAlternative; }
-    if(scan.GetInfo().number != 0) { realization = Printf("\045g", scan.GetInfo().number); goto NextAlternativeWithRealization; }
+    if(scan.GetInfo().number != 0) { realization = Printf("%g", scan.GetInfo().number); goto NextAlternativeWithRealization; }
     SetModel(RESUME, Stmt_ERROR, "goto* B_RESUME_Execute(1)", 0);
     goto L2044;
 // break; not necessary
@@ -2200,7 +2200,7 @@ L1883:
     SetExpectation("0 or label");
     PushAlternative(1891);
     if(!tk(NUMBER).parse(scan)) { goto NextAlternative; }
-    if(scan.GetInfo().number != 0) { realization = Printf("\045g", scan.GetInfo().number); goto NextAlternativeWithRealization; }
+    if(scan.GetInfo().number != 0) { realization = Printf("%g", scan.GetInfo().number); goto NextAlternativeWithRealization; }
     goto L2044;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0

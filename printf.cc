@@ -15,6 +15,12 @@ void PrintfFormatter::MakeFrom(const std::basic_string<CT>& format)
         if(c == '%')
         {
             std::size_t percent_begin = a++;
+            if(a < format.size() && format[a] == '%')
+            {
+                trail += c;
+                ++a;
+                continue;
+            }
 
             arg argument;
 

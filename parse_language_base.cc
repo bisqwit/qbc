@@ -1099,7 +1099,7 @@ void BuildStateMachines()
                 {
                     case category::Int:
                         out << "    if(!tk(NUMBER).parse(scan)) { goto NextAlternative; }\n";
-                        out << "    if(scan.GetInfo().number != %s) { realization = Printf(\"\\045g\", scan.GetInfo().number); goto NextAlternativeWithRealization; }\n"_f % p->extra;
+                        out << "    if(scan.GetInfo().number != %s) { realization = Printf(\"%%g\", scan.GetInfo().number); goto NextAlternativeWithRealization; }\n"_f % p->extra;
                         break;
                     case category::ID:
                         out << "    if(!tk(IDENTIFIER).parse(scan)) { goto NextAlternative; }\n";

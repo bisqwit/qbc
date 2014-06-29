@@ -127,7 +127,7 @@ case RND:
     SetExpectation("1 or numeric expression");
     PushAlternative(1531);
     if(!tk(NUMBER).parse(scan)) { goto NextAlternative; }
-    if(scan.GetInfo().number != 1) { realization = Printf("\045g", scan.GetInfo().number); goto NextAlternativeWithRealization; }
+    if(scan.GetInfo().number != 1) { realization = Printf("%g", scan.GetInfo().number); goto NextAlternativeWithRealization; }
     SetModel(RND, Func_RND, "B_FuncRND()", 0);
     SetExpectation("')'");
     goto L1924;
