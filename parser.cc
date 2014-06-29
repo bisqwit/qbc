@@ -437,9 +437,8 @@ public:
 
                     if(needs_delimiter)
                     {
-                        if(tok == ELSE)
-                            goto exitloop;
-                        yyerror("Expected: %s; got %s"_f % "end of line or ':'" % GetTokenName(tok).c_str(), lexloc);
+                        if(tok == ELSE) goto exitloop;
+                        yyerror("Expected: %s; got %s"_f % "end of line or ':'" % GetTokenName(tok), lexloc);
                     }
                     if(!onestatement.parse(scan)) goto exitloop;
 
@@ -1587,6 +1586,7 @@ public:
             exprp    exp;
             QBtoken  tok;
             unsigned prio;
+            LexLocation loc;
         };
 
         iterator_t it = scan.pos();
@@ -1610,11 +1610,11 @@ public:
         unsigned prio = 0;
         std::vector<ExprPrioItem> priostack;
 
-        #define BINARY_OP(level, op) \
+        #define BINARY_OP(level, op, loc) \
             while(prio >= level) PRIO_RETURN(); \
-            PRIO_ENTER_OP(level, op)
+            PRIO_ENTER_OP(level, op, loc)
 
-        auto PRIO_ENTER_OP = [&prio,&priostack] (int level, QBtoken op)
+        auto PRIO_ENTER_OP = [&prio,&priostack] (int level, QBtoken op, const LexLocation& loc)
         {
             /*
             fprintf(stderr, "prio=%u, enter %u(%s)\n",
@@ -1625,6 +1625,7 @@ public:
             tmp.prio = (prio);
             tmp.tok = op;
             tmp.exp = std::move(ctx.exp_result);
+            tmp.loc = loc;
             prio = level;
             priostack.emplace_back( std::move(tmp) );
         };
@@ -1639,12 +1640,12 @@ public:
             switch(top.tok)
             {
                 case NOT:
-                    if(!ctx.exp_result->is_num()) goto TypeMismatch;
+                    if(!ctx.exp_result->is_num()) yyerror("Type mismatch", top.loc);
                     ctx.exp_lvalue = false;
                     SetExpr(exprp(new expr_unary(NOT, std::move(ctx.exp_result))));
                     break;
                 case IF: // unary minus
-                    if(!ctx.exp_result->is_num()) goto TypeMismatch;
+                    if(!ctx.exp_result->is_num()) yyerror("Type mismatch", top.loc);
                     ctx.exp_lvalue = false;
                     SetExpr(exprp(new expr_unary(MINUS, std::move(ctx.exp_result))));
                     break;
@@ -1664,15 +1665,12 @@ public:
                             string_ok = true;
                         default: break;
                     }
-                    if(string_ok)
+                    if(string_ok
+                    ? (ctx.exp_result->is_num() != top.exp->is_num()).is_true()
+                    : (ctx.exp_result->is_num().is_false() || top.exp->is_num().is_false())
+                      )
                     {
-                        if(ctx.exp_result->is_num()
-                        != top.exp->is_num()) goto TypeMismatch;
-                    }
-                    else
-                    {
-                        if(top.exp->is_num().is_false()) goto TypeMismatch;
-                        if(ctx.exp_result->is_num().is_false()) goto TypeMismatch;
+                        yyerror("Type mismatch", top.loc);
                     }
                     switch(top.tok)
                     {
@@ -1696,19 +1694,18 @@ public:
             prio = top.prio;
             priostack.pop_back();
             return;
-        TypeMismatch:
-            throw InvalidateAction("Type mismatch\n");
         };
 
         bool first = true;
     Continues:
         if(!scan.eof()) /* check unary */
         {
+            LexLocation loc = scan.GetLoc();
             iterator_t unary_it = scan.pos();
             switch(scan.get())
             {
-                case NOT:   PRIO_ENTER_OP(6, NOT); goto Continues;
-                case MINUS: PRIO_ENTER_OP(6, IF); goto Continues;
+                case NOT:   PRIO_ENTER_OP(6, NOT, loc); goto Continues;
+                case MINUS: PRIO_ENTER_OP(6, IF, loc); goto Continues;
                 default: scan.revert(unary_it);
             }
         }
@@ -1719,31 +1716,32 @@ public:
     Continued:
         if(!scan.eof()) /* check binary */
         {
+            LexLocation loc = scan.GetLoc();
             iterator_t opr_it = scan.pos();
             auto opr = scan.get();
             switch(opr)
             {
-                case IMP: BINARY_OP(1, opr); goto Continues;
-                case EQV: BINARY_OP(2, opr); goto Continues;
-                case XOR: BINARY_OP(3, opr); goto Continues;
-                case OR:  BINARY_OP(4, opr); goto Continues;
-                case AND: BINARY_OP(5, opr); goto Continues;
+                case IMP: BINARY_OP(1, opr, loc); goto Continues;
+                case EQV: BINARY_OP(2, opr, loc); goto Continues;
+                case XOR: BINARY_OP(3, opr, loc); goto Continues;
+                case OR:  BINARY_OP(4, opr, loc); goto Continues;
+                case AND: BINARY_OP(5, opr, loc); goto Continues;
                 // unary NOT
                 case EQUALS:
                     if(stop_at_equals_sign) break;
                     // passthru
                 case NOTEQUAL: case LESSOREQUAL: case GREATEROREQUAL:
                 case GREATERTHAN: case LESSTHAN:
-                          BINARY_OP(7, opr); goto Continues;
+                          BINARY_OP(7, opr, loc); goto Continues;
                 case PLUS: case MINUS:
-                          BINARY_OP(8, opr); goto Continues;
+                          BINARY_OP(8, opr, loc); goto Continues;
                 case MOD: case extSHL: case extSHR:
-                          BINARY_OP(9, opr); goto Continues;
-                case BKSLASH: BINARY_OP(10, opr); goto Continues;
+                          BINARY_OP(9, opr, loc); goto Continues;
+                case BKSLASH: BINARY_OP(10, opr, loc); goto Continues;
                 case ASTERISK: case SLASH:
-                          BINARY_OP(11, opr); goto Continues;
+                          BINARY_OP(11, opr, loc); goto Continues;
                 // unary -
-                case CIRCUMFLEX: BINARY_OP(13, opr); goto Continues;
+                case CIRCUMFLEX: BINARY_OP(13, opr, loc); goto Continues;
 
                 case NUMBER:
                     // Handle x = x-3 where -3 is a NUMBER token
@@ -1754,7 +1752,7 @@ public:
                         DoNumber(scan);
                         exprp e = std::move(ctx.exp_result);
                         SetExpr( std::move(tmp) );
-                        BINARY_OP(8, PLUS);
+                        BINARY_OP(8, PLUS, loc);
                         SetExpr( std::move(e) );
                         goto Continued;
                     }
