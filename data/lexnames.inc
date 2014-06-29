@@ -51,7 +51,6 @@ case GET:            return "GET";
 case GOSUB:          return "GOSUB";
 case GOTO:           return "GOTO";
 case HEX_S:          return "HEX$";
-case IMP:            return "IMP";
 case INKEY_S:        return "INKEY$";
 case INP:            return "INP";
 case INPUT:          return "INPUT";

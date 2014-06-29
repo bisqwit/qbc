@@ -1,4 +1,3 @@
-//$TOKEN INPUT
 #include "macro/filedescriptor.hh"
 
     InputStreamBase& GET_STREAM_INPUT(int filenumber)

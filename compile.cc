@@ -1380,108 +1380,6 @@ std::string stmt_print::Compile() const
     return out.str();
 }
 
-std::string stmt_input::Compile() const
-{
-    static unsigned UsingCounter=0;
-    std::string InTempName   = "I_" + std::to_string(UsingCounter++);
-    std::ostringstream out;
-
-    AddLibraryCode(Macro_INPUT);
-
-    out << "{ InputStreamBase& " << InTempName << " = ";
-    if(source)
-    {
-        out << "GET_STREAM_INPUT(" << CompileExpr(&*source);
-        out << ')';
-    }
-    else
-    {
-        AddLibraryCode(Macro_INPUT_S);
-        out << "GET_STDIN()";
-    }
-    out << ";\n";
-
-    if(!source && !is_linput)  out << "for(;;) {";
-
-    if(!source)
-    {
-        /* INPUT: Will display prompt string, and "? " is always appended.
-         *        If no input string is provided, simply "? " is shown.
-         * LINE INPUT: Will display prompt string verbatim if given.
-         */
-
-        expr* prompt_expr = nullptr;
-        bool allocated = false;
-
-        bool blank_prompt = !prompt.get()
-        || ( dynamic_cast<const expr_string*>(prompt.get())
-          && dynamic_cast<const expr_string*>(prompt.get())->get().empty());
-
-        if(is_linput)
-            { if(!blank_prompt) prompt_expr = prompt.get(); }
-        else if(blank_prompt)
-            { allocated=true; prompt_expr = new expr_string("? "); }
-        else if(const expr_string* e = dynamic_cast<const expr_string*> (prompt.get()))
-            { allocated=true; prompt_expr = new expr_string( e->get() + "? " ); }
-        else
-        {
-            AddLibraryCode(Macro_PRINT);
-            AddLibraryCode(Macro_APPEND); // print_methods
-            out << "GET_STDOUT() << ";
-            out << CompileExpr(prompt.get(), exprdef_may_produce_char_from_string);
-            out << " << \"? \";\n";
-            blank_prompt = true;
-        }
-
-        if(!blank_prompt)
-        {
-            AddLibraryCode(Macro_PRINT);
-            AddLibraryCode(Macro_APPEND); // print_methods
-            out << "GET_STDOUT() << ";
-            out << CompileExpr(prompt_expr, exprdef_may_produce_char_from_string);
-            out << ";\n";
-        }
-        if(allocated) delete prompt_expr;
-    }
-
-    if(!is_linput)
-    {
-        out << InTempName << ".BeginInput();\n";
-        AddLibraryCode(Macro_IMP); // For InputTo
-    }
-
-    for(const auto& p: params)
-    {
-        std::string method = is_linput ? "ReadLine" : "InputTo";
-        out << InTempName << '.' << method
-            << '(' << CompileExpr(&*p) << ");\n";
-    }
-
-    /* Input error from console results in "?Redo from start"
-     * Input error from file results in error 62 */
-
-    if(!source && !is_linput)
-    {
-        AddLibraryCode(Macro_PRINT);
-        AddLibraryCode(Macro_APPEND); // print_methods
-        out << "if(" << InTempName << ".EndInputOkp()) break; \n"
-            << "GET_STDOUT() << " << InTempName << ".GetRedoMsg(); }\n";
-    }
-    else
-        out << "if(!" << InTempName << ".EndInputOkp()) B_ERROR(62);\n";
-
-    if(!source && !keep_cursor)
-    {
-        AddLibraryCode(Macro_PRINT);
-        AddLibraryCode(Macro_APPEND); // print_methods
-        out << "GET_STDOUT().DoCRLF();\n";
-    }
-
-    out << "}";
-    return out.str();
-}
-
-
 std::string stmt_goto::Compile() const
 {
     std::ostringstream out;
@@ -1795,6 +1693,7 @@ static std::string CompileFunctionCall
     }
 
     bool used_counter = false;
+    std::vector<bool> explicitly_done(params.size(), false);
     for(std::size_t a=0; a<s.size(); ++a)
         switch(s[a])
         {
@@ -1804,12 +1703,21 @@ static std::string CompileFunctionCall
                 if(s[a] >= '1' && s[a] <= '9')
                 {
                     unsigned n = s[a] - '1';
-                    DoParam(params[n], paramdefs[n], n);
+                    if(n >= params.size())
+                    {
+                        std::fprintf(stderr, "Unsupported parameter index: $%c\n", s[a]);
+                    }
+                    else
+                    {
+                        explicitly_done[n] = true;
+                        DoParam(params[n], paramdefs[n], n);
+                    }
                 }
                 else if(s[a] == '*')
-                    for(std::size_t n=0; n<params.size(); ++n)
+                    for(std::size_t m=0,n=0; n<params.size(); ++n)
                     {
-                        if(n) out << ',';
+                        if(explicitly_done[n]) continue;
+                        if(m++) out << ',';
                         DoParam(params[n], paramdefs[n], n);
                     }
                 else if(s[a] == '+')

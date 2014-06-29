@@ -51,7 +51,6 @@
     GOSUB, //GOSUB
     GOTO, //GOTO
     HEX_S, //HEX$
-    IMP, //IMP
     INKEY_S, //INKEY$
     INP, //INP
     INPUT, //INPUT

@@ -1,5 +1,4 @@
 #include <unistd.h> // isatty
-//$TOKEN INPUT$
 
 #include "macro/qbfistream.hh"
 #include "macro/consolestream.hh"

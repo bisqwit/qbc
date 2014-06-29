@@ -1,4 +1,3 @@
-//$TOKEN        IMP
 #include "macro/inputstreambase.hh"
 
     void InputStreamBase::InputTo(std::string& target)

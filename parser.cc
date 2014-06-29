@@ -1389,58 +1389,6 @@ public:
                     return true;
                 }
 
-                case INPUT:
-                case LINE_INPUT:
-                {
-                    std::unique_ptr<stmt_input> input_stmt(new stmt_input(lexloc));
-
-                    bool is_file = tk(HASHSYM).parse(scan);
-                    bool is_line = tok == LINE_INPUT;
-
-                    if(is_line) input_stmt->SetLINEINPUT();
-                    if(is_file)
-                    {
-                        ctx.exp_result.reset( nullptr );
-                        LambdaExpectSubRule((autofilenum), );
-                        LambdaExpectToken(COMMA, );
-                        input_stmt->SetFile( std::move(ctx.exp_result) );
-                    }
-                    else
-                    {
-                        if(tk(SEMICOLON).parse(scan))
-                        {
-                            input_stmt->SetKeepCursor();
-                        }
-                        if(tk(STRINGCONST).parse(scan))
-                        {
-                            DoString(scan);
-                            input_stmt->SetPrompt( std::move(ctx.exp_result) );
-                            (tk(SEMICOLON) | tk(COMMA)).expected().parse(scan);
-                        }
-                    }
-                    if(is_line)
-                    {
-                        ctx.exp_result.reset( nullptr );
-                        LambdaExpectSubRule((var_target), return true);
-                        if(ctx.exp_result)
-                        {
-                            if(ctx.exp_result->is_string().is_false()) yyerror("Expected: string expression");
-                            input_stmt->AppendTarget( std::move(ctx.exp_result) );
-                        }
-                    }
-                    else
-                    {
-                        do {
-                            ctx.exp_result.reset( nullptr );
-                            LambdaExpectSubRule((var_target), );
-                            if(ctx.exp_result)
-                                input_stmt->AppendTarget( std::move(ctx.exp_result) );
-                        } while(tk(COMMA).parse(scan));
-                    }
-                    SetStmt( std::move(input_stmt) );
-                    return true;
-                }
-
                 case ON:
                 {
                     if(!ParseExpr(scan) || ctx.exp_result->is_num().is_false()) { yyerror("Expected: numeric expression"); return true; }

@@ -40,6 +40,7 @@ struct PatternElement
         optional_string,    // expression; if not match, generate string(""); else fail if not string
         numeric,            // expression; fail if not match; fail if not numeric
         optional_numeric,   // expression; if not match, generate numeric(-1); else fail if not numeric
+        string_constant,    // string constant
         label,              // anylabeltarget; fail if not match
         datapointer,        // anylabeltarget; fail if not match
         specific_identifier,// IDENTIFIER; fail if not match; fail if incorrect
@@ -93,6 +94,7 @@ struct File
     /* Pattern parsing:
             Z      = numeric literal "0"
             S      = string expression  (expr with string typecheck)
+            P      = string constant (used in INPUT)
             N      = numeric expression (expr with numeric typecheck)
             V      = var_target
             %      = loop: when the end of the next list is reached,
@@ -111,7 +113,7 @@ struct File
             [<AS>] = optionally token "AS". If matched, a constant parameter with value "1" is inserted;
                                             otherwise a constant parameter with value "0" is inserted.
 
-            #=(,)- = corresponding token
+            #=(,;)- = corresponding token
             A      = array variable (where e.g. "a" is interpreted as referring to "a()" even without the parenthesis)
             L      = label (0 is not accepted)
             R      = label, but translated into DATA line counter.
@@ -141,6 +143,7 @@ std::string UnmakeTokenName(const std::string& token_str)
     if(token_str == "OPENPARENS") return "'('";
     if(token_str == "CLOSEPARENS") return "')'";
     if(token_str == "MINUS") return "'-'";
+    if(token_str == "SEMICOLON") return "';'";
     if(token_str == "EQUALS") return "'='";
     if(token_str == "COMMA") return "','";
     return token_str;
@@ -162,7 +165,7 @@ std::unordered_set<std::string> library_item_names;
 
 namespace PatternElements
 {
-    enum class category { Z,ID,V,A,ThisID,L,RL,TK,XS,XN,GS,GN,Dummy };
+    enum class category { Z,ID,V,A,ThisID,L,RL,TK,XS,XN,GS,GN,SC,Dummy };
     unsigned counter = 0;
 
     struct Base
@@ -206,14 +209,14 @@ namespace PatternElements
             if(unlikely(!SelfIdentical(other))) return false;
             if(unlikely(itemdescription != other.itemdescription)) return false;
 
-            //if(!jumps_backwards)
+            if(!jumps_backwards)
                 for(std::size_t a=0; a<next.size(); ++a)
                     if(!next[a]->TreeIdentical( *other.next[a] ))
                         return false;
-            //else
-            //    for(std::size_t a=0; a<next.size(); ++a)
-            //        if(!next[a]->SelfIdentical( *other.next[a] ))
-            //            return false;
+            else
+                for(std::size_t a=0; a<next.size(); ++a)
+                    if(!next[a]->SelfIdentical( *other.next[a] ))
+                        return false;
             return true;
         }
 
@@ -259,6 +262,44 @@ namespace PatternElements
             return result;
         }
     };
+
+    void DebugPrintTree(const std::vector<std::shared_ptr<Base>>& options, unsigned indent, unsigned recursion_level)
+    {
+        for(const auto& o: options)
+        {
+            std::printf("%*s", indent,"");
+            if(!o->itemdescription.empty())
+                std::printf("<%s>", o->itemdescription.c_str());
+
+            switch(o->type)
+            {
+                case category::Z: std::printf("0"); break;
+                case category::ID: std::printf("Id"); break;
+                case category::V: std::printf("Var"); break;
+                case category::A: std::printf("Array"); break;
+                case category::ThisID: std::printf("ID: %s", o->extra.c_str()); break;
+                case category::L: std::printf("Label"); break;
+                case category::RL: std::printf("RestoreLabel"); break;
+                case category::TK: std::printf("TK: %s", o->extra.c_str()); break;
+                case category::XS: std::printf("S_EXPR"); break;
+                case category::XN: std::printf("N_EXPR"); break;
+                case category::SC: std::printf("Str"); break;
+                case category::GS: std::printf("GenStr %s", o->extra.c_str()); break;
+                case category::GN: std::printf("GenNum %s", o->extra.c_str()); break;
+                case category::Dummy: std::printf("Dummy"); break;
+            }
+            std::printf(" @ %p [%u, hash=%zX,recursive=%zX]\n", &*o, o->id, o->GetHash(),o->GetRecursiveHash());
+            if(!o->jumps_backwards)
+                DebugPrintTree(o->next, indent+1, recursion_level);
+            else
+            {
+                std::printf("%*s<jump back>\n\033[34m", indent,"");
+                if(recursion_level < 3)
+                    DebugPrintTree(o->next, indent+1, recursion_level+1);
+                std::printf("\033[0m");
+            }
+        }
+    }
 
     bool MergeIdenticalSiblings(std::vector<std::shared_ptr<Base>>& siblings, bool dont_recurse = false)
     {
@@ -318,22 +359,28 @@ namespace PatternElements
         return false;
     }
 
-    bool MergeIdenticalTrees(std::vector<std::shared_ptr<Base>>& siblings,
+    bool MergeIdenticalTrees(std::vector<std::shared_ptr<Base>>& models,
                              std::vector<std::shared_ptr<Base>>& roots,
                              bool dont_recurse = false)
     {
-        // This O(n^2) algorithm merges identical subtrees.
-        for(std::size_t a=0; a<siblings.size(); ++a)
+
+        // For each of these roots, replace any subtree
+        // that matches some "model", with the model.
+        for(std::size_t a=0; a<models.size(); ++a)
         {
+            //std::printf("Before merge:\n"); DebugPrintTree(roots,0,0);
+
             // Note: Siblings are never be identical (ensured by MergeIdenticalSiblings)
             for(auto& r: roots)
-                if(r->ReplaceChildrenMatchingWith(siblings[a]))
+                if(r->ReplaceChildrenMatchingWith(models[a]))
                     return true;
+
+            //std::printf("After merge:\n"); DebugPrintTree(roots,0,0);
         }
 
         if(!dont_recurse)
-            for(std::size_t a=0; a<siblings.size(); ++a)
-                if(MergeIdenticalTrees(siblings[a]->next, roots, siblings[a]->jumps_backwards))
+            for(std::size_t a=0; a<models.size(); ++a)
+                if(MergeIdenticalTrees(models[a]->next, roots, models[a]->jumps_backwards))
                     return true;
 
         return false;
@@ -390,6 +437,9 @@ namespace PatternElements
                 case category::XN:
                     options.push_back("numeric expression");
                     break;
+                case category::SC:
+                    options.push_back("string constant");
+                    break;
                 case category::GN:
                 case category::GS:
                 case category::Dummy:
@@ -419,6 +469,7 @@ namespace PatternElements
                                                     Base{category::TK, tk} {} };
     struct StringExpr : public Base { StringExpr(): Base{category::XS} {} };
     struct NumberExpr : public Base { NumberExpr(): Base{category::XN} {} };
+    struct StringConst: public Base { StringConst(): Base{category::SC} {} };
     struct GenString  : public Base { GenString(const std::string& str):
                                                     Base{category::GS, str} {} };
     struct GenNumber  : public Base { GenNumber(const std::string& num):
@@ -429,10 +480,11 @@ namespace PatternElements
        file: fulfilled by Token, Expression and NumberType
        var:  fulfilled by Var
        array_var: fulfilled by Identifier and ArrayID
-       string: fulfilled by Expression and StringType
-       numeric: fulfilled by Expression and NumberType
-       optional_string: fulfilled by Expression, StringType and GenString
-       optional_number: fulfilled by Expression, NumberType and GenNumber
+       string: fulfilled by StringExpr
+       numeric: fulfilled by NumberExpr
+       optional_string: fulfilled by StringExpr and GenString
+       optional_number: fulfilled by NumberExpr and GenNumber
+       string_constant: fulfilled by StringConst
        label: fulfilled by Label
        datapointer: fulfilled by RestoreLabel
        specific_identifier: fulfilled by Identifier and ThisID
@@ -499,6 +551,7 @@ std::vector<PatternElement> TranslatePattern(const std::string& s)
             case '(': ++a; result.emplace_back( PatternElement::token, "OPENPARENS" ); break;
             case ')': ++a; result.emplace_back( PatternElement::token, "CLOSEPARENS" ); break;
             case '-': ++a; result.emplace_back( PatternElement::token, "MINUS" ); break;
+            case ';': ++a; result.emplace_back( PatternElement::token, "SEMICOLON" ); break;
             case ',': ++a; result.emplace_back( PatternElement::token, "COMMA" ); break;
             case '#': ++a; result.emplace_back( PatternElement::token, "HASHSYM" ); break;
             case '=': ++a; result.emplace_back( PatternElement::token, "EQUALS" ); break;
@@ -510,6 +563,7 @@ std::vector<PatternElement> TranslatePattern(const std::string& s)
             case 'S': ++a; result.emplace_back( PatternElement::string ); break;
             case 'n': ++a; result.emplace_back( PatternElement::optional_numeric ); break;
             case 's': ++a; result.emplace_back( PatternElement::optional_string ); break;
+            case 'P': ++a; result.emplace_back( PatternElement::string_constant ); break;
             case 'Z': ++a; result.emplace_back( PatternElement::zero ); break;
             case 'V': ++a; result.emplace_back( PatternElement::var ); break;
             case 'A': ++a; result.emplace_back( PatternElement::array_var ); break;
@@ -852,6 +906,8 @@ void BuildStateMachines()
                             { auto n = Add<StringExpr>(); n->next = std::move(roots); roots.clear(); roots.push_back(std::move(n)); break; }
                         case PatternElement::numeric:
                             { auto n = Add<NumberExpr>(); n->next = std::move(roots); roots.clear(); roots.push_back(std::move(n)); break; }
+                        case PatternElement::string_constant:
+                            { auto n = Add<StringConst>(); n->next = std::move(roots); roots.clear(); roots.push_back(std::move(n)); break; }
                         case PatternElement::label:
                             { { auto n = Add<Label>();      n->next = std::move(roots); roots.clear(); roots.push_back(std::move(n)); }
                               break; }
@@ -925,8 +981,8 @@ void BuildStateMachines()
                         namepattern = Printf(Pattern, MakeTokenName(file.tokens[0], "_"));
                     }
                     r->itemdescription = Printf(
-                        "%s, %s, \"%s\", %d",
-                        MakeTokenName(file.tokens[0]), file.libraryitemname, namepattern,
+                        "%s, %s, %s, %d",
+                        MakeTokenName(file.tokens[0]), file.libraryitemname, MakeCString(namepattern),
                         file.string_function ? 1 : 0);
                 }
 
@@ -955,46 +1011,18 @@ void BuildStateMachines()
 
     for(auto& r: roots_per_type)
     {
+        //std::printf("Before optimization:\n");
+        //DebugPrintTree(r.second, 0, 0); // Dump
+
         while(MergeIdenticalSiblings(r.second)) {}
         while(MergeIdenticalTrees(r.second, r.second)) {}
+
+        //std::printf("After optimization:\n");
+        //DebugPrintTree(r.second, 0, 0); // Dump
     }
 
-    std::function<void(const std::vector<std::shared_ptr<Base>>&, unsigned, unsigned)> DebugPrintTree =
-        [&](const std::vector<std::shared_ptr<Base>>& options, unsigned indent, unsigned recursion_level)
-        {
-            for(const auto& o: options)
-            {
-                printf("%*s", indent,"");
-                if(!o->itemdescription.empty())
-                    printf("<%s>", o->itemdescription.c_str());
-
-                switch(o->type)
-                {
-                    case category::Z: printf("0"); break;
-                    case category::ID: printf("Id"); break;
-                    case category::V: printf("Var"); break;
-                    case category::A: printf("Array"); break;
-                    case category::ThisID: printf("ID: %s", o->extra.c_str()); break;
-                    case category::L: printf("Label"); break;
-                    case category::RL: printf("RestoreLabel"); break;
-                    case category::TK: printf("TK: %s", o->extra.c_str()); break;
-                    case category::XS: printf("S_EXPR"); break;
-                    case category::XN: printf("N_EXPR"); break;
-                    case category::GS: printf("GenStr %s", o->extra.c_str()); break;
-                    case category::GN: printf("GenNum %s", o->extra.c_str()); break;
-                    case category::Dummy: printf("Dummy"); break;
-                }
-                printf(" @ %p [%u, hash=%zX,recursive=%zX]\n", &*o, o->id, o->GetHash(),o->GetRecursiveHash());
-                if(!o->jumps_backwards)
-                    DebugPrintTree(o->next, indent+1, recursion_level);
-                else
-                {
-                    printf("%*s<jump back>\n", indent,"");
-                    if(recursion_level < 3)
-                        DebugPrintTree(o->next, indent+1, recursion_level+1);
-                }
-            }
-        };
+    //std::printf("After optimization:\n");
+    //DebugPrintTree(r.second, 0, 0); // Dump
 
     for(auto& r: roots_per_type) // r.first = statement or function
     {
@@ -1006,8 +1034,6 @@ void BuildStateMachines()
         CollectUniqueTrees(r.second, trees, num_references);
 
         const char* out_filename = r.first == File::statement ? "data/stmt_parser.hh" : "data/func_parser.hh";
-
-        //DebugPrintTree(r.second, 0, 0); // Dump
 
         auto LineCount = [&out] ()
             {
@@ -1068,6 +1094,10 @@ void BuildStateMachines()
                     case category::XN:
                         out << "    if(!ParseExpr(scan) || ctx.exp_result->is_num().is_false()) { goto NextAlternative; }\n"
                                "    AddParam(std::move(ctx.exp_result), 'N');\n";
+                        break;
+                    case category::SC:
+                        out << "    if(!ParseExpr(scan) || ctx.exp_result->is_string().is_false() || !ctx.exp_result->is_const()) { goto NextAlternative; }\n"
+                               "    AddParam(std::move(ctx.exp_result), 'S');\n";
                         break;
                     case category::GS:
                         out << "    AddParam(exprp(new expr_string(\"%s\")), 'S');\n"_f % p->extra;
@@ -1396,6 +1426,11 @@ int main(int argc, char** argv)
                 char* begin = p;
                 while(*p != '\r' && *p != '\n' && *p) ++p;
                 current_file.namepattern = std::string(begin,p);
+                continue;
+            }
+            if(std::strncmp(Buf, "// ", 3) == 0)
+            {
+                // Ignore comment lines
                 continue;
             }
             if(std::strncmp(Buf, "#include <", 10) == 0)

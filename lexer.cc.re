@@ -35,6 +35,7 @@ static const std::unordered_map<std::string, QBtoken> ReservedWords /* Does not 
     { "FOR"        ,  FOR },
     { "FUNCTION"   ,  FUNCTION },
     { "IF"         ,  IF },
+    { "IMP"        ,  IMP },
     { "IS"         ,  IS },
     { "LET"        ,  LET },
     { "LOCK"       ,  LOCK },
@@ -82,7 +83,6 @@ static const struct
     { END,SELECT,    ENDSELECT },
     { END,SUB,       ENDSUB },
     { END,TYPE,      ENDTYPE },
-    { LINE,INPUT,    LINE_INPUT },
 #include "data/lexpairs.inc"
 };
 

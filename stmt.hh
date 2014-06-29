@@ -201,29 +201,6 @@ public:
     virtual void ForEachSubExpr(const expr_visitor& func) const;
 };
 
-class stmt_input: public stmt // INPUT, INPUT #, LINE INPUT, LINE INPUT #
-{
-public:
-    exprp source;
-    bool is_linput; // Line input? Line input has no prompt.
-    exprp prompt;   // Default prompt is "?". Not used for LINEINPUT.
-    bool keep_cursor;
-    std::list<exprp> params;
-public:
-    stmt_input(const LexLocation& ll) : stmt(ll), is_linput(false), keep_cursor(false) { }
-
-    void SetFile(exprp&& p)      { source = std::move(p); }
-    void SetLINEINPUT()          { is_linput = true; }
-    void SetPrompt(exprp&& p)    { prompt = std::move(p); }
-    void SetKeepCursor()         { keep_cursor=true; }
-    void AppendTarget(exprp&& p) { params.emplace_back(std::move(p)); }
-public:
-    virtual std::string Compile() const;
-
-    virtual void ForEachSubStmt(const std::function<void(const stmt*)>& func) const;
-    virtual void ForEachSubExpr(const expr_visitor& func) const;
-};
-
 class stmt_fileopen: public stmt
 {
     exprp filename;

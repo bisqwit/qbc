@@ -42,8 +42,6 @@
              only if an InputTo was unsatisfied.
          */
 
-        static inline const char* GetRedoMsg() { return "\n?Redo from start\n"; }
-
     public:
         // Float types
         template<typename T>

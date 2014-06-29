@@ -49,7 +49,6 @@
     { "GOSUB",        GOSUB },
     { "GOTO",         GOTO },
     { "HEX$",         HEX_S },
-    { "IMP",          IMP },
     { "INKEY$",       INKEY_S },
     { "INP",          INP },
     { "INPUT",        INPUT },
