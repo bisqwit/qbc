@@ -10,7 +10,8 @@
 #include "tristate"
 #include "dprintf.hh"
 #include "util.hh"
-#include "data/library.hh"
+
+#include "data/libpieces.hh"
 
 #define CPP_SUBFUNC_NAME(x) (std::string(x)+"_f")
 #define CPP_MEMBER_NAME(x) (std::string(x))
@@ -539,6 +540,7 @@ static void CompileSubFunc(std::ostream& out, const std::string& name, const Sub
                 case Param_Copy:  out << "T%d %s"_f % a % param.name; break;
                 case Param_Ref:   out << "T%d& %s"_f % a % param.name; break;
                 case Param_Const: out << "const T%d& %s"_f % a % param.name; break;
+                default: ;
             }
         }
         else
