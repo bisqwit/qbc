@@ -3,6 +3,7 @@
     metaSTATIC, //$STATIC
     ABS, //ABS
     AND, //AND
+    APPEND, //APPEND
     AS, //AS
     ASC, //ASC
     ATN, //ATN
@@ -50,6 +51,7 @@
     GOSUB, //GOSUB
     GOTO, //GOTO
     HEX_S, //HEX$
+    IMP, //IMP
     INKEY_S, //INKEY$
     INP, //INP
     INPUT, //INPUT

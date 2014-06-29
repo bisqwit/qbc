@@ -4,7 +4,6 @@
 
 #include "macro/gosubstack.hh"
 #include "language/close.hh"
-#include "macro/err.hh"
 
     template<bool insub>
     static void B_StmtCLEAR(int,int,int);

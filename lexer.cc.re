@@ -249,12 +249,6 @@ hexdigit = [0-9A-Fa-f];
 blank = [ \t]+;
 sign  = [-+];
 
-/* Newlines also yank spaces, so we can get more relevant lex-locations for statements */
-newlines = "\n" [ \t\n]* ;
-
-/* Colon characters do the same. */
-colons   = ":"  [: \t]*  ;
-
 typelengthsuffix  = ([1-9] [0-9]*)?;
 stringtypesuffix  = "$" typelengthsuffix?;
 floattypesuffix   = "!" | "#" | "##";
@@ -308,17 +302,14 @@ gotEOF: //^Z
     Return (0);
 gotInvalid:
     dprintf(dp_errors, "Unknown character: '%c'\n", YYCURSOR[-1]);
-    ctx.Catchup();
     goto yyc_INITIAL_ENTRY;
 
 yyc_INITIAL_ENTRY:
+    ctx.Catchup();
     YYSETCONDITION(yycINITIAL);
 yyc_INITIAL:
 /*!re2c
     /* Grammar begins: */
-
-    /* Comments */
-"'"  { YYSETCONDITION(yycCOMMENT); return(CRLF); }
 
     /* Identifiers (and reserved words) */
 [a-zA-Z] [a-z_A-Z0-9]* typesuffix? |
@@ -339,29 +330,28 @@ yyc_INITIAL:
             switch(i->second)
             {
                 /* Exception: DATA */
-                case DATA:   { YYSETCONDITION(yycDATA); ReturnAfterBlanks(DATA); }
+                case DATA:      { YYSETCONDITION(yycDATA); ReturnAfterBlanks(DATA); }
                 /* Exception: DEFTYPE commands */
-                case DEFINT: { yylval.numtype = "%"; ctx.Catchup(); yylval.str.clear(); goto yyc_DEFCMD_ENTRY; }
-                case DEFSNG: { yylval.numtype = "!"; ctx.Catchup(); yylval.str.clear(); goto yyc_DEFCMD_ENTRY; }
-                case DEFDBL: { yylval.numtype = "#"; ctx.Catchup(); yylval.str.clear(); goto yyc_DEFCMD_ENTRY; }
-                case DEFSTR: { yylval.numtype = "$"; ctx.Catchup(); yylval.str.clear(); goto yyc_DEFCMD_ENTRY; }
-                case DEFLNG: { yylval.numtype = "&"; ctx.Catchup(); yylval.str.clear(); goto yyc_DEFCMD_ENTRY; }
-                case extDEFINE: { yylval.numtype.clear(); ctx.Catchup(); yylval.str.clear(); goto yyc_DEFCMD_ENTRY; }
+                case DEFINT:    { yylval.numtype = "%"; goto yyc_DEFCMD_ENTRY; }
+                case DEFSNG:    { yylval.numtype = "!"; goto yyc_DEFCMD_ENTRY; }
+                case DEFDBL:    { yylval.numtype = "#"; goto yyc_DEFCMD_ENTRY; }
+                case DEFSTR:    { yylval.numtype = "$"; goto yyc_DEFCMD_ENTRY; }
+                case DEFLNG:    { yylval.numtype = "&"; goto yyc_DEFCMD_ENTRY; }
+                case extDEFINE: { yylval.numtype.clear(); goto yyc_DEFCMD_ENTRY; }
                 /* Exception: REM */
                 case REM:
                   #ifdef LEXER_DEBUG
                     dprintf(dp_lexer, "REM acquired. Prev_return = %s\n", GetTokenName(prev_return));
                   #endif
+                    YYSETCONDITION(yycCOMMENT);
                     if(prev_return == THEN || prev_return == ELSE)
                     {
                         // If REM follows a THEN or ELSE, it is treated as a statement.
                         // This means that "IF 0 THEN REM xx" is a shortif, not a longif.
-                        YYSETCONDITION(yycCOMMENT);
                         Return(REM);
                     }
                     /* REM starts a comment only when at statement boundary */
                     /* REM always ends in a CRLF, so return the CRLF now.   */
-                    YYSETCONDITION(yycCOMMENT);
                     return CRLF;
                 default:
                 default_branch:
@@ -379,6 +369,46 @@ yyc_INITIAL:
 "+"? '&O' { num_base =  8; goto yyc_INTEGER; }
 "+"? '&B' { num_base =  2; goto yyc_INTEGER; }
 
+/* Automatic type deduction for base-10 numeric constants:
+ *     Options:
+ *           digits decimalpart exponent suffix  result
+ *           no     no          no       no      invalid
+ *           no     no          no       int     invalid
+ *           no     no          no       flt     invalid
+ *           no     no          d        no      invalid
+ *           no     no          d        int     invalid
+ *           no     no          d        flt     invalid
+ *           no     no          e        no      invalid
+ *           no     no          e        int     invalid
+ *           no     no          e        flt     invalid
+ *           no     yes         no       no      automatic: single, double or float
+ *           no     yes         no       int     invalid
+ *           no     yes         no       flt     explicit, but error if overflow the range (not possible)
+ *           no     yes         d        no      automatic: double/float
+ *           no     yes         d        int     invalid
+ *           no     yes         d        flt     invalid
+ *           no     yes         e        no      automatic: single/float
+ *           no     yes         e        int     invalid
+ *           no     yes         e        flt     invalid
+ *           yes    no          no       no      automatic: integer types if range, single/double/float otherwise
+ *           yes    no          no       int     explicit, but error if overflow the range
+ *           yes    no          no       flt     explicit, but error if overflow the range
+ *           yes    no          d        no      automatic: double/float
+ *           yes    no          d        int     invalid
+ *           yes    no          d        flt     invalid
+ *           yes    no          e        no      automatic: single/float
+ *           yes    no          e        int     invalid
+ *           yes    no          e        flt     invalid
+ *           yes    yes         no       no      automatic: single, double or float
+ *           yes    yes         no       int     invalid
+ *           yes    yes         no       flt     explicit, but error if overflow the range
+ *           yes    yes         d        no      automatic: double/float
+ *           yes    yes         d        int     invalid
+ *           yes    yes         d        flt     invalid
+ *           yes    yes         e        no      automatic: single/float
+ *           yes    yes         e        int     invalid
+ *           yes    yes         e        flt     invalid
+ */
 /* Integer-like constants without explicit type.
  * Also float constants without explicit type
  * Also exponentless numbers with explicit type
@@ -470,57 +500,9 @@ float_out_of_range:
     ReturnAfterBlanks(NUMBER);
   }
 
-/* Possible automatic type deduction for base-10 numeric constants:
- *     Options:
- *           digits decimalpart exponent suffix  result
- *           no     no          no       no      invalid
- *           no     no          no       int     invalid
- *           no     no          no       flt     invalid
- *           no     no          d        no      invalid
- *           no     no          d        int     invalid
- *           no     no          d        flt     invalid
- *           no     no          e        no      invalid
- *           no     no          e        int     invalid
- *           no     no          e        flt     invalid
- *           no     yes         no       no      automatic: single, double or float
- *           no     yes         no       int     invalid
- *           no     yes         no       flt     explicit, but error if overflow the range (not possible)
- *           no     yes         d        no      automatic: double/float
- *           no     yes         d        int     invalid
- *           no     yes         d        flt     invalid
- *           no     yes         e        no      automatic: single/float
- *           no     yes         e        int     invalid
- *           no     yes         e        flt     invalid
- *           yes    no          no       no      automatic: integer types if range, single/double/float otherwise
- *           yes    no          no       int     explicit, but error if overflow the range
- *           yes    no          no       flt     explicit, but error if overflow the range
- *           yes    no          d        no      automatic: double/float
- *           yes    no          d        int     invalid
- *           yes    no          d        flt     invalid
- *           yes    no          e        no      automatic: single/float
- *           yes    no          e        int     invalid
- *           yes    no          e        flt     invalid
- *           yes    yes         no       no      automatic: single, double or float
- *           yes    yes         no       int     invalid
- *           yes    yes         no       flt     explicit, but error if overflow the range
- *           yes    yes         d        no      automatic: double/float
- *           yes    yes         d        int     invalid
- *           yes    yes         d        flt     invalid
- *           yes    yes         e        no      automatic: single/float
- *           yes    yes         e        int     invalid
- *           yes    yes         e        flt     invalid
- *
- * In other words, valid when (digits | decimalpart)
- *                         & !(int_suffix & decimalpart)
- *                         & !(int_suffix & exponent)
- *                         & !(flt_suffix & exponent)
- * ...todo
- */
-
-
 "?"      { ReturnAfterBlanks(PRINT); }
-colons   { ReturnAfterBlanks(COLONCHAR); }
-newlines { ReturnAfterBlanks(CRLF); }
+":"      { ReturnAfterBlanks(COLONCHAR); }
+"\n"     { ReturnAfterBlanks(CRLF); }
 
 "<"   { ReturnAfterBlanks (LESSTHAN); }
 ">"   { ReturnAfterBlanks (GREATERTHAN); }
@@ -546,13 +528,18 @@ newlines { ReturnAfterBlanks(CRLF); }
 "."   { ReturnAfterBlanks (PERIOD); }
 "^"   { ReturnAfterBlanks (CIRCUMFLEX); }
 
-blank  { /* blank   */ ctx.Catchup(); goto yyc_INITIAL; }
+    /* Comments */
+"'"  { YYSETCONDITION(yycCOMMENT); return(CRLF); }
+
+    /* Blank */
+[ \t]  { ctx.Catchup(); goto yyc_INITIAL; }
 "\032" { goto gotEOF; }
 [^ ]   { goto gotInvalid; }
 */
 
 
 yyc_DEFCMD_ENTRY:
+    ctx.Catchup(); yylval.str.clear();
     YYSETCONDITION(yycDEFCMD);
 yyc_DEFCMD:
 /*!re2c
@@ -572,7 +559,7 @@ yyc_DEFCMD:
     }
 
     /* Ignore comma and space */
-[, \t]+ { ctx.Catchup();; goto yyc_DEFCMD; }
+[, \t] { ctx.Catchup(); goto yyc_DEFCMD; }
 
     /* Anything else, including two-or-more-character words: Pass control to parser.cc */
 [a-zA-Z] ([a-zA-Z0-9_!%$#&~`]) | [^ ]
@@ -585,7 +572,7 @@ yyc_DEFCMD:
 yyc_DATA:
 /*!re2c
     /* Ignore space in DATA */
-[ \t]+ { ctx.Catchup(); goto yyc_DATA; }
+[ \t] { ctx.Catchup(); goto yyc_DATA; }
 
     /* Data string (quoted) */
 '"'    { goto yyc_STRING; }
@@ -597,7 +584,7 @@ yyc_DATA:
     ReturnAfterBlanks(STRINGCONST);
   }
 ","       { ReturnAfterBlanks(COMMA); }
-""        { ctx.Catchup(); goto yyc_INITIAL_ENTRY; /* end of data */ }
+""        { goto yyc_INITIAL_ENTRY; /* end of data */ }
 */
 
 
@@ -673,7 +660,7 @@ blank? '$MAGICAL'       {
                    ctx.Catchup();
                    goto yyc_COMMENT;
                  }
-blank? '$INCLUDE:' blank? "'" { ctx.Catchup(); goto yyc_INCLUDE_ENTRY; }
+blank? '$INCLUDE:' blank? "'" { goto yyc_INCLUDE_ENTRY; }
   /* anything else: meta-statements no longer recognized */
 blank? ""               { goto yyc_COMMENT_NOTMETA_ENTRY; }
 "" { /* This rule is never met. It is here only to inhibit a bug in re2c. */ }
@@ -686,16 +673,17 @@ yyc_COMMENT_NOTMETA_ENTRY:
 
 /*!re2c
 /* Eat the rest of the comment */
-[^\n\032]* newlines? { YYSETCONDITION(yycINITIAL);
-                       Return (CRLF);
-                      /* When initiated by REM, a REM was returned once, so we need to also return CRLF.
-                       * Otherwise this CRLF is redundant. */
-                     }
+[^\n\032]* "\n"?   { YYSETCONDITION(yycINITIAL);
+                     ReturnAfterBlanks (CRLF);
+                     /* When initiated by REM, a REM was returned once, so we need to also return CRLF.
+                      * Otherwise this CRLF is redundant. */
+                   }
 "" { /* This rule is never met. It is here only to inhibit a bug in re2c. */ }
 */
 
 
 yyc_INCLUDE_ENTRY:
+    ctx.Catchup();
     /*YYSETCONDITION(yycINCLUDE);*/
 /*yyc_INCLUDE:*/
 /*!re2c
@@ -722,10 +710,12 @@ yyc_INCLUDE_ENTRY:
 */
 
 EatBlanksAndReturn:
-    for(;;) { if( (YYLIMIT-YYCURSOR) < 1) YYFILL(1);
-              if(*YYCURSOR!=' ' && *YYCURSOR!='\t') break;
-              ++YYCURSOR;
-            }
+    while(!yyEndFile())
+    {
+        if( (YYLIMIT-YYCURSOR) < 1) YYFILL(1);
+        if(*YYCURSOR!=' ' && *YYCURSOR!='\t') break;
+        ++YYCURSOR;
+    }
     goto CheckReturn;
 
 CheckReturn:
