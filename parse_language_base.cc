@@ -1105,69 +1105,68 @@ void BuildStateMachines()
                 switch(p->type)
                 {
                     case category::Int:
-                        out << "    if(!tk(NUMBER).parse(scan)) { goto NextAlternative; }\n";
-                        out << "    if(scan.GetInfo().number != %s) { goto %s; }\n"_f % p->extra % RealizationGoto("Printf(\"%g\", scan.GetInfo().number)");
+                        out << "    if(scan.get()!=NUMBER) { scan.unget_one(); goto NextAlternative; }\n";
+                        out << "    if(scan.GetInfo().number != %s) { goto %s; }\n"_f % p->extra % RealizationGoto("scan.GetInfo().str");
                         break;
                     case category::ID:
-                        out << "    if(!tk(IDENTIFIER).parse(scan)) { goto NextAlternative; }\n";
+                        out << "    if(scan.get()!=IDENTIFIER) { scan.unget_one(); goto NextAlternative; }\n";
                         break;
                     case category::V:
                         out << "    if(!var_target.parse(scan)) { goto NextAlternative; }\n"
-                               "    AddParam(std::move(ctx.exp_result), 'V');\n";
+                               "    libitem.AddCurrentVarParam();\n";
                         break;
                     case category::A:
                         out << "  { const auto arrayname = scan.GetInfo().str;\n"
                                "    VarContext c = FindVariableFromScope(arrayname, true);\n"
                                "    if(!c.info) { goto NextAlternative; }\n"
-                               "    expr_var* v = new expr_var(lexloc, arrayname);\n"
-                               "    v->set_type(c.info->type);\n"
-                               "    v->set_basetype(c.info->type);\n"
-                               "    v->setwholearray();\n"
-                               "    AddParam(exprp(v), 'A'); }\n";
+                               "    libitem.AddArrayParam(lexloc, arrayname, c.info->type); }\n";
                         break;
                     case category::ThisID:
-                        out << "    if(!tk(IDENTIFIER).parse(scan)) { goto NextAlternative; }\n";
+                        out << "    if(scan.get()!=IDENTIFIER) { scan.unget_one(); goto NextAlternative; }\n";
                         out << "    if(UCase(scan.GetInfo().str) != %s) { goto %s; }\n"_f % MakeCString(p->extra) % RealizationGoto("scan.GetInfo().str");
                         break;
                     case category::L:
                         out << "    if(!anylabeltarget.parse(scan)) { goto NextAlternative; }\n"
-                               "    AddParam(std::move(ctx.exp_result), 'L');\n";
+                               "    libitem.AddCurrentLblParam();\n";
                         break;
                     case category::RL:
                         out << "    if(!anylabeltarget.parse(scan)) { goto NextAlternative; }\n"
                                "    (dynamic_cast<expr_label*>(&*ctx.exp_result))->set_restore();\n"
-                               "    AddParam(std::move(ctx.exp_result), 'L');\n";
+                               "    libitem.AddCurrentLblParam();\n";
                         break;
                     case category::TK:
-                        out << "    if(!tk(%s).parse(scan)) { goto NextAlternative; }\n"_f % p->extra;
+                        out << "    if(scan.get()!=%s) { scan.unget_one(); goto NextAlternative; }\n"_f % p->extra;
                         //break; // passthru
                     case category::Lock:
                         out << "    Alternatives.clear();\n";
                         break;
                     case category::XS:
                         out << "    if(!ParseExpr(scan)) { goto NextAlternative; }\n"
-                               "    if(ctx.exp_result->is_string().is_false()) { goto %s; }\n"_f % RealizationGoto("\"non-string expression\"")
-                            << "    AddParam(std::move(ctx.exp_result), 'S');\n";
+                               "    if(libitem.IsCurrentNum())    { goto %s; }\n"_f % RealizationGoto("\"numeric expression\"")
+                            << "    if(libitem.IsCurrentNotStr()) { goto %s; }\n"_f % RealizationGoto("\"non-string expression\"")
+                            << "    libitem.AddCurrentStrParam();\n";
                         break;
                     case category::XN:
                         out << "    if(!ParseExpr(scan)) { goto NextAlternative; }\n"
-                               "    if(ctx.exp_result->is_num().is_false()) { goto %s; }\n"_f % RealizationGoto("\"non-numeric expression\"")
-                            << "    AddParam(std::move(ctx.exp_result), 'N');\n";
+                               "    if(libitem.IsCurrentStr())    { goto %s; }\n"_f % RealizationGoto("\"string expression\"")
+                            << "    if(libitem.IsCurrentNotNum()) { goto %s; }\n"_f % RealizationGoto("\"non-numeric expression\"")
+                            << "    libitem.AddCurrentNumParam();\n";
                         break;
                     case category::SC:
                         out << "    if(!ParseExpr(scan)) { goto NextAlternative; }\n"
-                               "    if(ctx.exp_result->is_string().is_false()) { goto %s; }\n"_f % RealizationGoto("\"non-string expression\"")
+                               "    if(libitem.IsCurrentNum())      { goto %s; }\n"_f % RealizationGoto("\"numeric expression\"")
+                            << "    if(libitem.IsCurrentNotStr())   { goto %s; }\n"_f % RealizationGoto("\"non-string expression\"")
                             << "    if(!ctx.exp_result->is_const()) { goto %s; }\n"_f % RealizationGoto("\"non-constant string expression\"")
-                            << "    AddParam(std::move(ctx.exp_result), 'S');\n";
+                            << "    libitem.AddCurrentStrParam();\n";
                         break;
                     case category::GS:
-                        out << "    AddParam(exprp(new expr_string(%s)), 'S');\n"_f % MakeCString(p->extra);
+                        out << "    libitem.AddStrParam(%s);\n"_f % MakeCString(p->extra);
                         break;
                     case category::CPC:
                         out << "    CompactStringConstants(libitem.params, libitem.paramtypes);\n";
                         break;
                     case category::GN:
-                        out << "    AddParam(exprp(new expr_number(%s)), 'N');\n"_f % p->extra;
+                        out << "    libitem.AddIntParam(%s);\n"_f % p->extra;
                         break;
                     case category::Dummy:
                         break;
@@ -1186,7 +1185,7 @@ void BuildStateMachines()
                     && r->type != category::GN)
                         can_fail = true;
                 if(can_fail)
-                    out << "    SetExpectation(" << MakeCString(MakeExpectation(p->next)) << ");\n";
+                    out << "    expectation.Set(scan, " << MakeCString(MakeExpectation(p->next)) << ");\n";
 
                 for(std::size_t n = p->next.size(); n-- > 0; )
                 {
@@ -1225,13 +1224,54 @@ struct LibItemResult
 #else
     int                alternative_num;
 #endif
+
+    void AddCurrentParam(char type)
+    {
+        params.push_back(std::move(ctx.exp_result));
+        paramtypes += type;
+    }
+    void AddCurrentLblParam() { AddCurrentParam('L'); }
+    void AddCurrentNumParam() { AddCurrentParam('N'); }
+    void AddCurrentStrParam() { AddCurrentParam('S'); }
+    void AddCurrentVarParam() { AddCurrentParam('V'); }
+
+    void AddIntParam(int e)
+    {
+        params.push_back(exprp(new expr_number(e)));
+        paramtypes += 'N';
+    }
+    void AddStrParam(const char* str)
+    {
+        params.push_back(exprp(new expr_string(str)));
+        paramtypes += 'S';
+    }
+
+    void AddArrayParam(const LexLocation& lexloc, const std::string& arrayname, TypeP type)
+    {
+        expr_var* v = new expr_var(lexloc, arrayname);
+        v->set_type(type);
+        v->set_basetype(type);
+        v->setwholearray();
+        params.push_back(exprp(v));
+        paramtypes += 'A';
+    }
+
+    static bool IsCurrentStr() { return ctx.exp_result->is_string().is_true(); }
+    static bool IsCurrentNum() { return ctx.exp_result->is_num().is_true(); }
+    static bool IsCurrentNotStr() { return ctx.exp_result->is_string().is_false(); }
+    static bool IsCurrentNotNum() { return ctx.exp_result->is_num().is_false(); }
 } libitem;
-#define AddParam(e, t) do { libitem.params.push_back(e); libitem.paramtypes += (t); } while(0)
 
 struct Expectation
 {
     LexLocation lexloc;
     const char* what = nullptr;
+
+    void Set(const scanner_t& scan, const char* s)
+    {
+        lexloc = scan.GetLoc();
+        what   = s;
+    }
 } expectation;
 std::string realization;
 struct Alternative
@@ -1261,7 +1301,6 @@ std::vector<Alternative> Alternatives;
   } while(0)
 #endif
 
-#define SetExpectation(s) do { expectation.lexloc = scan.GetLoc(); expectation.what = s; } while(0)
 #define CompactStringConstants(params, paramtypes) \
     for(std::size_t a=0; a+1<params.size(); ) \
     { \
@@ -1299,7 +1338,7 @@ std::vector<Alternative> Alternatives;
                 && r->type != category::GN)
                     can_fail = true;
             if(can_fail)
-                out << "    SetExpectation(" << MakeCString(MakeExpectation(p->next)) << ");\n";
+                out << "    expectation.Set(scan, " << MakeCString(MakeExpectation(p->next)) << ");\n";
             for(std::size_t n = p->next.size(); n-- > 0; )
             {
                 if(n > 0)
@@ -1418,8 +1457,9 @@ NextAlternativeWithRealization:
             "    }\n"
             "#undef PushAlternative\n"
             "#undef CompactStringConstants\n"
-            "#undef SetModel\n"
-            "#undef SetExpectation\n";
+            "#undef SetModel\n";
+
+        out << "#line %u \"%s\"\n"_f % LineCount() % out_filename;
 
         for(const auto& real: realizations)
             out << real.second << ":\n    realization = " << real.first << ";\n    goto NextAlternativeWithRealization;\n";

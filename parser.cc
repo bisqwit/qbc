@@ -1,8 +1,8 @@
 #ifdef __GNUC__
- //#define USE_COMPUTED_GOTO 1
- #define USE_COMPUTED_GOTO 0
- /* clang++: 34 seconds without computed goto, 49 seconds with it */
- /* g++:     36 seconds without computed goto, 40 seconds with it */
+ #define USE_COMPUTED_GOTO 1
+ //#define USE_COMPUTED_GOTO 0
+ /* clang++: 48 seconds without computed goto, 42 seconds with it */
+ /* g++:     45 seconds without computed goto, 48 seconds with it */
 #else
  #define USE_COMPUTED_GOTO 0
 #endif
@@ -127,7 +127,7 @@ namespace
     void DoIdLabelRef(scanner_t& scan)
     {
         std::string id = scan.GetInfo().str;
-        if(HasTypeSuffix(id)) throw InvalidateAction("Not a label");
+        if(HasTypeSuffix(id)) yyerror("Not a valid label: Identifier may not have a type suffix");
         SetExpr( exprp(new expr_label( DeclareAsLabelInCurrentScope(id, false) )) );
     }
 
@@ -407,6 +407,7 @@ public:
                     {
                         // Don't eat a CRLF if we are in a short-if.
                         scan.revert(it);
+                        got_end_delimiter = true;
                         goto exitloop;
                     }
                     got_begin_delimiter = true;
@@ -451,13 +452,13 @@ public:
         bool fail = false;
         if(begin_delimiter != delimiter_requirement::optional && !got_begin_delimiter)
         {
-            yyerror("Expected: %s; got %s"_f % (begin_delimiter==delimiter_requirement::CRLF ? "end of line" : "end of line or ':'")
+            yyerror("Expected: begin delimiter (%s); got %s"_f % (begin_delimiter==delimiter_requirement::CRLF ? "end of line" : "end of line or ':'")
                                              % GetTokenName(offending_token), lexloc);
             fail = true;
         }
         if(end_delimiter != delimiter_requirement::optional && !got_end_delimiter && !fail)
         {
-            yyerror("Expected: %s; got %s"_f % (end_delimiter==delimiter_requirement::CRLF ? "end of line" : "end of line or ':'")
+            yyerror("Expected: end delimiter (%s); got %s"_f % (end_delimiter==delimiter_requirement::CRLF ? "end of line" : "end of line or ':'")
                                              % GetTokenName(offending_token), lexloc);
             fail = true;
         }
@@ -851,7 +852,7 @@ public:
                 }
 
                 case GOTO:
-                    LambdaExpectSubRule(anylabeltarget, return true);
+                    if(!anylabeltarget.expected().parse(scan)) return true;
                     SetStmt( stmtp(new stmt_goto(lexloc, std::move(ctx.exp_result))) );
                     return true;
 
@@ -862,7 +863,7 @@ public:
                 /* More complex statements */
                 case LET:
                 {
-                    LambdaExpectSubRule((var_target), return true);
+                    if(!var_target.expected().parse(scan)) return true;
                     exprp target = std::move(ctx.exp_result);
                     LambdaExpectToken(EQUALS,   return true);
                     if(!ParseExpr(scan)) { yyerror("Expected: expression"); return true; }
@@ -961,143 +962,8 @@ public:
                 case STATIC:
                 case SHARED:
                 case COMMON:
-                {
-                    // Note: If the DIM parameters are not constants, we
-                    //       should probably make the array automatically $DYNAMIC.
-                    enum { regular_dim, dim_shared, dim_static, shared_import } mode = regular_dim;
-                    switch(tok)
-                    {
-                        case DIM:
-                        case REDIM:
-                        default:
-                            mode = regular_dim;
-                            if(tk(SHARED).parse(scan))
-                            {
-                                if(in_sub)
-                                    yyerror("DIM SHARED invalid in SUB/FUNCTION");
-                                // all vars in this definition will be shared
-                                mode = dim_shared;
-                            }
-                            else
-                            {
-                                /* If the SUB is declared STATIC, set is_static */
-                                if(in_sub && in_sub->is_static)
-                                    mode = dim_static;
-                            }
-                            break;
-                        case STATIC:
-                            if(!in_sub)
-                                yyerror("STATIC invalid outside SUB/FUNCTION");
-                            mode = dim_static;
-                            break;
-                        case SHARED:
-                            if(!in_sub)
-                                yyerror("SHARED invalid outside SUB/FUNCTION");
-                            mode = shared_import;
-                            break;
-                        case COMMON:
-                            if(in_sub || in_block)
-                                yyerror("COMMON not allowed in control statements");
-                            yywarning("COMMON not supported yet; treated as regular DIM");
-                            mode = regular_dim;
-                            if(tk(SHARED).parse(scan)) mode = dim_shared;
-                            if(tk(SLASH).parse(scan))
-                            {
-                                LambdaExpectToken(IDENTIFIER, );
-                                std::string common_blockname = scan.GetInfo().str;
-                                LambdaExpectToken(SLASH, );
-                            }
-                            break;
-                    }
-#ifdef BINDING_DEBUG
-                    fprintf(stderr, "DIM: %s, %s, %s\n",
-                        mode==dim_shared ? "Shared" : "Not shared",
-                        mode==dim_static ? "Static" : "Not static",
-                        in_sub ? (in_sub->is_static ? "Static sub" : "Non-static sub")
-                               : "Not sub");
-#endif
-                    /* DIM and REDIM.
-                     * Note: REDIM can only be applied to $DYNAMIC arrays,
-                     *             not scalars, utypes or $STATIC arrays.
-                     *
-                     * Note: If the array has not previously been declared,
-                     *       declare it as $DYNAMIC if REDIM was used even if $STATIC was active.
-                     */
-
-                    do {
-                        std::string varname;
-                        LexLocation lexloc = scan.GetLoc();
-                        LambdaExpectToken(IDENTIFIER, goto dim_fail_ident);
-
-                        varname = scan.GetInfo().str;
-                    dim_fail_ident:;
-                        std::vector<std::pair<exprp,exprp> > dim_exprs;
-                        bool is_array = false;
-
-                        if(tk(OPENPARENS).parse(scan))
-                        {
-                            is_array = true;
-                            /* Should also support mere () for STATIC and SHARED statements */
-                            if(tok == DIM || tok == REDIM || !tk(CLOSEPARENS).parse(scan))
-                            {
-                                do {
-                                    exprp first, second;
-
-                                    if(!ParseExpr(scan) || ctx.exp_result->is_num().is_false()) { yyerror("Expected: numeric expression"); goto dim_fail_second; }
-
-                                    second = std::move(ctx.exp_result);
-                                dim_fail_second:;
-                                    if(tk(TO).parse(scan))
-                                    {
-                                        first = std::move(second);
-                                        if(!ParseExpr(scan) || ctx.exp_result->is_num().is_false()) { yyerror("Expected: numeric expression"); goto dim_fail_second_again; }
-                                        second = std::move(ctx.exp_result);
-                                dim_fail_second_again:;
-                                    }
-                                    if(!first)
-                                        first.reset( new expr_number((long)option_base, TypeInt) );
-
-                                    dim_exprs.emplace_back(std::move(first), std::move(second));
-                                } while(tk(COMMA).parse(scan));
-                                LambdaExpectToken(CLOSEPARENS, );
-                            }
-                        }
-
-                        TypeP type;
-
-                        if(tk(AS).parse(scan))
-                        {
-                            LambdaExpectSubRule((this->type), goto dim_fail_expr);
-                            type = ctx.typ_result;
-#ifdef BINDING_DEBUG
-                            dprintf(dp_declare, "DIM AS type: %s\n", type ? type->Dump() : "NULL");
-#endif
-                        }
-
-                        if(varname.empty()) goto dim_fail_expr;
-
-                        if(mode == shared_import)
-                        {
-                            if(!dim_exprs.empty())
-                                yyerror("Explicit array dimensions are ignored in the SHARED statement", lexloc);
-                            SubScopeImportSharedVariable(UCase(varname), type, is_array);
-                        }
-                        else
-                        {
-                            if(!Do_Dim(lexloc, varname,
-                                       std::move(dim_exprs),
-                                       std::move(type),
-                                       tok == REDIM,
-                                       mode==dim_shared,
-                                       mode==dim_static))
-                            {
-                                yyerror("Failed to dimension "+varname, lexloc);
-                            }
-                        }
-                    dim_fail_expr:;
-                    } while(tk(COMMA).parse(scan));
+                    parse_dimstmt(lexloc, scan, tok);
                     return true;
-                }
 
                 case ERASE:
                 {
@@ -1125,305 +991,26 @@ public:
                 }
 
                 case OPEN:
-                {
-                    if(!ParseExpr(scan) || ctx.exp_result->is_string().is_false()) { yyerror("Expected: string expression"); }
-                    exprp param1 = std::move(ctx.exp_result); /* 1:filename, 2:mode */
-
-                    QBtoken mode = RANDOM;
-                    int access=0;  // 1=read, 2=write
-                    int locking=0; // 0=shared, 1=read, 2=write
-                    bool access_defined=false;
-                    bool locking_defined=false;
-                OpenLoop:
-                    switch(scan.get())
-                    {
-                        case FOR:
-                            switch(mode=scan.get())
-                            {
-                                case RANDOM: access=3; goto OpenLoop;
-                                case OUTPUT: access=2; goto OpenLoop;
-                                case INPUT:  access=1; goto OpenLoop;
-                                case APPEND: access=2; goto OpenLoop;
-                                case BINARY: access=3; goto OpenLoop;
-                                default:
-                                    throw InvalidateAction("Expected RANDOM, OUTPUT, INPUT, APPEND or BINARY");
-                            }
-                        case ACCESS:
-                        {
-                            if(access_defined) throw InvalidateAction("Duplicate ACCESS clause");
-                            int allow_access=0;
-                            iterator_t
-                            it = scan.pos(); if(scan.get() == READ)  allow_access|=1; else scan.revert(it);
-                            it = scan.pos(); if(scan.get() == WRITE) allow_access|=2; else scan.revert(it);
-                            if(!allow_access) throw InvalidateAction("Expected READ or WRITE");
-                            access &= allow_access;
-                            if(!access) throw InvalidateAction("File must be OPENed for a purpose");
-                            access_defined = true;
-                            goto OpenLoop;
-                        }
-                        case SHARED:
-                            if(locking_defined) throw InvalidateAction("Duplicate LOCK or SHARED clause");
-                            locking_defined=true;
-                            locking=0; goto OpenLoop;
-                        case LOCK:
-                        {
-                            auto it = scan.pos();
-                            if(locking_defined) throw InvalidateAction("Duplicate LOCK or SHARED clause");
-                            if(scan.get() == READ) locking|=1; else scan.revert(it);
-                            it = scan.pos();
-                            if(scan.get() == WRITE) locking|=2; else scan.revert(it);
-                            if(!locking) throw InvalidateAction("Expected READ or WRITE");
-                            locking_defined=true;
-                            goto OpenLoop;
-                        }
-                        case AS:  break;  // it's syntax 1
-                        case COMMA: break; // it's syntax 2
-                        default:
-                            throw InvalidateAction("Expected FOR, ACCESS, SHARED, LOCK, AS or ','");
-                    }
-                    bool oldsyntax = access == 0;
-
-                    LambdaExpectSubRule((autofilenum), return true);
-                    exprp filenum = std::move(ctx.exp_result);
-
-                    exprp reclen;
-                    exprp filename;
-                    if(!oldsyntax) filename = std::move(param1);
-                    if(oldsyntax)
-                    {
-                        if(param1->is_const())
-                        {
-                            /* Parse param1, get access mode (O/I/R/B/A) */
-                            std::string m = (dynamic_cast<expr_string*>(&*param1))->get();
-                            /**/ if(m=="O") { mode=OUTPUT; access=2; oldsyntax=false; }
-                            else if(m=="I") { mode=INPUT;  access=1; oldsyntax=false; }
-                            else if(m=="R") { mode=RANDOM; access=3; oldsyntax=false; }
-                            else if(m=="B") { mode=BINARY; access=3; oldsyntax=false; }
-                            else if(m=="A") { mode=APPEND; access=2; oldsyntax=false; }
-                            else throw InvalidateAction("Expected string expression, or \"O\", \"I\", \"R\", \"B\" or \"A\"");
-                        }
-
-                        LambdaExpectToken(COMMA, return true);
-
-                        if(!ParseExpr(scan) || ctx.exp_result->is_string().is_false()) { yyerror("Expected: string expression"); goto open_filename_expr_missing2; }
-                        filename = std::move(ctx.exp_result);
-                    open_filename_expr_missing2:;
-
-                        if(tk(COMMA).parse(scan))
-                        {
-                            if(!ParseExpr(scan) || ctx.exp_result->is_num().is_false()) { yyerror("Expected: numeric expression"); goto open_reclen_expr_missing; }
-                            reclen = std::move(ctx.exp_result);
-                        open_reclen_expr_missing:;
-                        }
-                    }
-                    else if(tk(LEN).parse(scan))
-                    {
-                        LambdaExpectToken(EQUALS, );
-                        if(!ParseExpr(scan) || ctx.exp_result->is_num().is_false()) { yyerror("Expected: numeric expression"); goto open_len_expr_missing; }
-                        reclen = std::move(ctx.exp_result);
-                    open_len_expr_missing:;
-                    }
-
-                    // We now have:
-                    //  mode (token)
-                    //    or param1 (string expr), which should be parsed
-                    //  access (bitmask)
-                    //  locking (bitmask)
-                    //  filename (string expr)
-                    //  reclen (null, or int expr)
-
-                    if(oldsyntax)
-                        SetStmt(stmtp(new stmt_fileopen(lexloc,
-                            std::move(filename),std::move(filenum), std::move(param1), access, locking, std::move(reclen))));
-                    else
-                        SetStmt(stmtp(new stmt_fileopen(lexloc,
-                            std::move(filename),std::move(filenum), mode,  access, locking, std::move(reclen))));
+                    parse_openstmt(lexloc, scan);
                     return true;
-                }
 
                 case LPRINT:
                 case PRINT:
                 case WRITE:
-                {
-                    std::unique_ptr<stmt_print> print_stmt( new stmt_print(lexloc) );
-                    if(tok == LPRINT) print_stmt->SetLPRINT();
-
-                    if(tok != LPRINT && tk(HASHSYM).parse(scan))
-                    {
-                        // A file number is allowed with PRINT and WRITE
-                        ctx.exp_result.reset( nullptr );
-                        LambdaExpectSubRule((autofilenum), );
-                        LambdaExpectToken(COMMA, );
-
-                        print_stmt->SetFile( std::move(ctx.exp_result) );
-                    }
-
-                    bool was_using = false;
-                    if(tok != WRITE && tk(USING).parse(scan))
-                    {
-                        ctx.exp_result.reset( nullptr );
-                        if(!ParseExpr(scan) || ctx.exp_result->is_string().is_false()) { yyerror("Expected: string expression"); }
-                        (tk(SEMICOLON) | tk(COMMA)).expected().parse(scan);
-                        was_using = true;
-
-                        print_stmt->SetFormat( std::move(ctx.exp_result) );
-                    }
-
-                    bool need_delim = false;
-                    bool ends_bare  = true;
-                    for(bool first=true; ; first=false)
-                    {
-                        if(tk(COMMA).parse(scan))
-                        {
-                            if(!was_using && tok != WRITE) // not in USING/WRITE
-                            {
-                                print_stmt->AppendTab();
-                            }
-                            need_delim = false;
-                            ends_bare  = false;
-                            continue;
-                        }
-                        if(tk(SEMICOLON).parse(scan))
-                        {
-                            need_delim = false;
-                            ends_bare  = false;
-                            continue;
-                        }
-                        /* Note: need_delim not actually used here.
-                           PRINT "a"b$"c" is allowed by GW-BASIC, and
-                            this backward compatibility doesn't hurt.. much.
-                         */
-                        if(tok != WRITE)
-                        {
-                            if(tk(SPC).parse(scan))
-                            {
-                                ctx.exp_result.reset( nullptr );
-                                LambdaExpectToken(OPENPARENS, );
-                                if(!ParseExpr(scan) || ctx.exp_result->is_num().is_false()) { yyerror("Expected: numeric expression"); }
-                                LambdaExpectToken(CLOSEPARENS, );
-
-                                if(ctx.exp_result)
-                                    print_stmt->AppendSPCfunc( std::move(ctx.exp_result) );
-
-                                need_delim = true;
-                                ends_bare  = true;
-                                continue;
-                            }
-                            if(tk(TAB).parse(scan))
-                            {
-                                ctx.exp_result.reset( nullptr );
-                                LambdaExpectToken(OPENPARENS, );
-                                if(!ParseExpr(scan) || ctx.exp_result->is_num().is_false()) { yyerror("Expected: numeric expression"); }
-                                LambdaExpectToken(CLOSEPARENS, );
-
-                                if(ctx.exp_result)
-                                    print_stmt->AppendTABfunc( std::move(ctx.exp_result) );
-
-                                need_delim = true;
-                                ends_bare  = true;
-                                continue;
-                            }
-                        }
-
-                        // USING requires at least one arg.
-                        if(!ParseExpr(scan) || !ctx.exp_result)
-                        {
-                            if(was_using && first)
-                                yyerror("Expected: expression");
-                            break;
-                        }
-
-                        if(need_delim)
-                            yywarning("Run-in expression (expected ';' or ',' between expressions)");
-
-                        exprp param = std::move(ctx.exp_result);
-
-                        if(tok == WRITE && !first)
-                        {
-                            print_stmt->AppendCommaCh();
-                        }
-
-                        if(tok == WRITE && param->is_string())
-                        {
-                            print_stmt->AppendQuoteCh();
-                            print_stmt->AppendExpr( std::move(param) );
-                            print_stmt->AppendQuoteCh();
-                        }
-                        else
-                        {
-                            if(tok != WRITE && !was_using && param->is_num())
-                            {
-                                print_stmt->AppendSpace();
-                                print_stmt->AppendExpr( std::move(param) );
-                                print_stmt->AppendSpace();
-                            }
-                            else
-                            {
-                                /* Smart translations for several nn$ builtins */
-                                if(auto s = dynamic_cast<expr_builtin_string*> (param.get()))
-                                {
-                                    if(s->GetToken() == STR_S && !was_using)
-                                    {
-                                        /* STR$(num) prints a space and num */
-                                        print_stmt->AppendSpace();
-                                        param = std::move(s->GetParam(0));
-                                    }
-                                    else if(s->GetToken() == LTRIM_S && !was_using)
-                                    {
-                                        auto s2 = dynamic_cast<expr_builtin_string*> (s->GetParam(0).get());
-                                        if(s2 && s2->GetToken() == STR_S)
-                                        {
-                                            /* LTRIM$(STR$(num)) prints just the num */
-                                            param = std::move(s2->GetParam(0));
-                                        }
-                                    }
-                                    else if(s->GetToken() == MID_S && !was_using)
-                                    {
-                                        auto s2 = dynamic_cast<expr_builtin_string*> (s->GetParam(0).get());
-                                        auto n2 = dynamic_cast<expr_number*> (s->GetParam(0).get());
-                                        if(s2 && n2 && s2->GetToken() == STR_S && n2->is_int() && n2->get_i() == 2
-                                        && s->GetNumParams() == 2)
-                                        {
-                                            /* So does MID$(STR$(num),2). */
-                                            param = std::move(s2->GetParam(0));
-                                        }
-                                    }
-                                    else if(s->GetToken() == CHR_S)
-                                    {
-                                        /* CHR$(numconst) can be translated to a string. */
-                                        if(auto n = dynamic_cast<expr_number*> (s->GetParam(0).get()))
-                                        {
-                                            long long int i = n->get_i();
-                                            if(i < 0 || i > 255)
-                                                yyerror("Illegal function call (CHR$)", scan.GetLoc());
-                                            param.reset( new expr_string( std::string( std::size_t(1), char(i) ) ) );
-                                        }
-                                    }
-                                }
-                                print_stmt->AppendExpr( std::move(param) );
-                            }
-                        }
-
-                        need_delim = true;
-                        ends_bare  = true;
-                    }
-                    if(ends_bare || tok==WRITE)
-                        print_stmt->AppendNewline();
-
-                    SetStmt( std::move(print_stmt) );
+                    parse_printstmt(lexloc, scan, tok);
                     return true;
-                }
 
                 case ON:
                 {
-                    if(!ParseExpr(scan) || ctx.exp_result->is_num().is_false()) { yyerror("Expected: numeric expression"); return true; }
+                    if(!ParseExpr(scan)) { yyerror("Expected: numeric expression"); return true; }
+                    if(ctx.exp_result->is_num().is_false()) { yyerror("Expected: numeric expression"); }
 
                     std::unique_ptr<stmt_select> select_stmt(new stmt_select(lexloc, std::move(ctx.exp_result)));
 
                     bool is_goto = false;
                     if(tk(GOSUB).parse(scan)) is_goto=false;
                     else if(tk(GOTO).parse(scan)) is_goto=true;
-                    else throw InvalidateAction("Expected: GOTO or GOSUB");
+                    else { yyerror("Expected: GOTO or GOSUB"); return true; }
 
                     for(int value=1; ; ++value)
                     {
@@ -1825,9 +1412,7 @@ public:
             return ParseExpr(scan);
         }, "SUB/FUNCTION parameter");
 
-    rule_t expr_meat =
-        LambdaTokParser(
-        [this] (QBtoken tok, scanner_t& scan) -> bool
+    rule_t expr_meat = LambdaTokParser([this] (QBtoken tok, scanner_t& scan) -> bool
         {
             LexLocation lexloc = scan.GetLoc();
 
@@ -1886,6 +1471,301 @@ public:
                 case NUMBER:      { ctx.exp_lvalue = false; DoNumber(scan); return true; }
                 case STRINGCONST: { ctx.exp_lvalue = false; DoString(scan); return true; }
 
+                case IDENTIFIER:
+                case FNIDENTIFIER:
+                {
+                    scan.unget_one();
+                    /**** RVAL */
+                    /* Var or const or function call.
+                     * Collect it into an expr_var first. Then decide if to convert
+                     * it to expr_userfun.
+                     *
+                     * Function calls look just like array variables.
+                     * Only context will tell whether it should be converted into a FUNCTION.
+                     */
+                    lexloc = scan.GetLoc();
+
+                    // Keep the value of "exp_lvalue".
+                    // It may be cleared if the variable is an array reference
+                    // and the array indexes include non-lvalue expressions.
+                    bool lvalue_status = ctx.exp_lvalue;
+
+                    if(true) // scope for ambiguous id parsing
+                    {
+                        /* Parse a potential variable reference */
+                        auto it = scan.pos();
+
+                        if(false)
+                        {
+                        Fail:
+                            // Fail quietly, because this rule is an alternative
+                            scan.revert(it);
+                            return false;
+                        }
+
+                        /* This merely parses stuff, without context or type info */
+                        std::unique_ptr<expr_var> root(nullptr);
+                        expr_var* pivot = nullptr;
+
+                        bool is_fn = false;
+
+                        do {
+                            LexLocation lexloc2 = scan.GetLoc();
+
+                            if(tk(FNIDENTIFIER).parse(scan))
+                            {
+                                if(root)
+                                    throw InvalidateAction("TYPEs cannot contain FN members");
+                                is_fn = true;
+                            }
+                            else
+                            {
+                                if(!tk(IDENTIFIER).parse(scan)) goto Fail;
+                                if(is_fn)
+                                    throw InvalidateAction("FNs cannot contain TYPE elements");
+                            }
+
+                            std::string identifier = scan.GetInfo().str;
+
+                            if(root)
+                            {
+                                if(HasTypeSuffix(identifier))
+                                    throw InvalidateAction("TYPE member cannot have a type suffix");
+                            }
+
+                            std::unique_ptr<expr_var> v(new expr_var(lexloc2, identifier));
+
+                            if(tk(OPENPARENS).parse(scan))
+                            {
+                                /* indexes */
+                                do {
+                                    ctx.exp_lvalue = true;
+                                    LambdaExpectSubRule(func_param, goto Fail);
+                                    v->addindex( ctx.exp_lvalue, std::move(ctx.exp_result) );
+                                } while(tk(COMMA).parse(scan));
+
+                                LambdaExpectToken(CLOSEPARENS, goto Fail);
+                            }
+
+                            if(!pivot)
+                            {
+                                root.reset(pivot = v.release());
+                            }
+                            else
+                            {
+                                /* It's a member. Therefore this whole construct
+                                 * is a user type. User types cannot contain type suffixes.
+                                 */
+                                auto p = v.release();
+                                pivot->addmember(p);
+                                pivot = p;
+                            }
+                        } while(tk(PERIOD).parse(scan));
+
+                        SetExpr( std::move(root) );
+                    }
+
+                    // ctx.exp_result now contains the expr_var.
+
+                    /* If it has indexes, it can be ARRAY/FUNCTION/DEF name.
+                     * If it has no indexes, it can be CONST/SCALAR/FUNCTIONNAME.
+                     * If it has members, it was a user type.
+                     */
+                    expr_var* var = dynamic_cast<expr_var*> (&*ctx.exp_result);
+                    if(!var)
+                    {
+                        throw InvalidateAction("Internal error: Invalid result from ambiguous_id");
+                    }
+
+                    const std::string name = var->getname();
+
+                    bool is_static = in_sub && in_sub->is_static;
+
+                    bool can_be_scalar = true;
+                    bool can_be_array  = true;
+                    bool can_be_funct  = true;
+                    bool can_be_const  = true;
+
+                    if(var->hasmember())
+                    {
+                        // If it has '.', it cannot be a CONST, a FUNCTION or a DEF.
+                        // It can still be an array or a scalar.
+                        can_be_const  = false;
+                        can_be_funct  = false;
+                    }
+
+                    if(var->isarray())
+                    {
+                        // If it has '(', it cannot be a CONST or a scalar.
+                        // It can still be an array, a FUNCTION call, or a DEF call.
+                        can_be_const  = false;
+                        can_be_scalar = false;
+                        for(std::size_t b = var->numindexes(), a=0; a<b; ++a)
+                            if(auto v = dynamic_cast<expr_var*> (&* var->getindex(a)))
+                                if(v->iswholearray())
+                                {
+                                    // "a()" is only valid in a function call.
+                                    // It cannot be an array index.
+                                    can_be_array = false;
+                                }
+                    }
+                    else
+                    {
+                        //can_be_array = false; -- it can still be an array!
+                        // TODO: Explain how. Maybe the GET statement?
+                    }
+
+                    /* Create the relevant type of expression */
+
+            #ifdef BINDING_DEBUG
+                    dprintf(dp_declare, "%s may be: %s %s %s %s\n",
+                        name,
+                        can_be_scalar ? "scalar" : "",
+                        can_be_array  ? "array" : "",
+                        can_be_funct  ? "funct" : "",
+                        can_be_const  ? "const" : "");
+            #endif
+                    if(can_be_const)
+                    {
+                        // true = allocates a new expr.
+                        expr* c = FindConstant(name, true);
+                        if(c)
+                        {
+                            // CONSTs are not lvalues.
+                            SetExpr( std::move(exprp(c)) );
+                            ctx.exp_lvalue = false;
+                            return true;
+                        }
+                    }
+                    if(can_be_funct)
+                    {
+                        const SubRoutine* s = FindSubFunc(name);
+                        if(s)
+                        {
+                            // Function calls are not lvalues.
+                            ctx.exp_lvalue = false;
+                            if(!s->returntype)
+                            {
+                                //throw InvalidateAction("SUB calls cannot be included in expressions");
+
+                                // Be quiet; this is an alternative in a parsing chain.
+                                return false;
+                            }
+                            VerifySubParams(lexloc, var->getname(), *s, var->getindexes());
+                            SetExpr( exprp( std::move(*var).convert_to_functioncall(s->returntype) ) );
+                            ctx.exp_lvalue = false;
+                            return true;
+                        }
+                    }
+                    TypeP got_var;
+                    if(can_be_scalar)
+                    {
+                        VarContext c = FindVariableFromScope(name, false);
+                        if(c.info && c.info->type)
+                        {
+                            got_var = c.info->type;
+                        }
+                        else
+                        {
+                            // Implicitly define. Can however only implicitly define standard types.
+                            if(var->hasmember())
+                                throw InvalidateAction("Not defined as a user type (missing DIM?): " + name);
+                            if(!var->isarray())
+                            {
+                                got_var = ImplicitlyDefineScalar(name, is_static, false, nullptr, lexloc);
+            #ifdef BINDING_DEBUG
+                                dprintf(dp_declare, "Tried to implicitly define scalar %s - %s\n",
+                                    name, got_var?"success":"fail");
+            #endif
+                            }
+                        }
+                    }
+                    if(can_be_array && !got_var)
+                    {
+                        VarContext c = FindVariableFromScope(name, true);
+                        if(c.info && c.info->type)
+                        {
+                            got_var = c.info->type;
+                        }
+                        else
+                        {
+                            // Implicitly define. Can however only implicitly define standard types.
+                            if(var->hasmember())
+                                throw InvalidateAction("Not defined as a user type (missing DIM?): " + name);
+                            if(var->isarray())
+                            {
+                                got_var = ImplicitlyDefineArray(name,
+                                                                var->numindexes(),
+                                                                option_base, 10,
+                                                                is_static,false,nullptr,lexloc);
+            #ifdef BINDING_DEBUG
+                                dprintf(dp_declare, "Tried to implicitly define array %s - %s\n",
+                                    name, got_var?"success":"fail");
+            #endif
+                            }
+                        }
+                    }
+                    if(!got_var)
+                    {
+                        throw InvalidateAction("Duplicate definition?");
+                    }
+
+                    var->set_basetype(got_var);
+
+                    TypeP pivot_found   = std::make_shared<TypeInfo>(*got_var);
+                    expr_var* pivot_var = var;
+
+                    for(;;)
+                    {
+                #ifdef BINDING_DEBUG
+                        dprintf(dp_declare, "DeeperCheck: pivot(%s)=%s\n",
+                            name, pivot_found->Dump());
+                #endif
+                        /* Check the members and number of array dimensions for match */
+                        if(pivot_found->arraytype != TypeInfo::ParamArray)
+                        {
+                            if(pivot_var->numindexes() != pivot_found->dimensions.size())
+                                throw InvalidateAction("Array dimensions do not match");
+
+                            // addressing an element, not the array
+                            pivot_found->dimensions.clear();
+                            pivot_found->arraytype = TypeInfo::NotArray;
+                        }
+                        else
+                        {
+                            // Parameter arrays are more complicated, because their
+                            // dimensions are unknown
+                            // Assume the dimensions were matching. Check runtime!
+                            pivot_found->dimensions.clear();
+                            pivot_found->arraytype = TypeInfo::NotArray;
+                        }
+
+                        if(!pivot_var->hasmember())
+                            break;
+
+                        if(!pivot_found->members)
+                            throw InvalidateAction("Cannot pass a struct as rvalue");
+
+                        expr_var& mem = pivot_var->getmember();
+                        const std::string mem_name = mem.getname();
+
+                        TypeP memtype = pivot_found->members->GetMember(mem_name);
+                        if(!memtype) throw InvalidateAction("No such member variable");
+                        mem.set_type(memtype);
+                        mem.set_basetype(memtype);
+
+                        pivot_found = memtype;
+                        pivot_var   = &mem;
+                    }
+
+                    var->set_type(pivot_found);
+                    // var is typecast pointer from ctx.exp_result.
+                    // The actual pointer in ctx.exp_result is not modified.
+
+                    ctx.exp_lvalue = lvalue_status; // restore the lvalue-ness
+                    return true;
+                }
+
                 default: break;
             }
             return false;
@@ -1894,57 +1774,7 @@ public:
 #include "data/func_parser.hh"
 #undef PARSE_PHASE
             return false;
-        }, "a constant or a built-in function")
-
-    |   /**** RVAL */
-        /* Var or const or function call.
-         * Collect it into an expr_var first. Then decide if to convert
-         * it to expr_userfun.
-         *
-         * Function calls look just like array variables.
-         * Only context will tell whether it should be converted into a FUNCTION.
-         */
-        LambdaParser([this] (scanner_t& scan) -> bool
-        {
-            LexLocation lexloc = scan.GetLoc();
-
-            // Keep the value of "exp_lvalue".
-            // It may be cleared if the variable is an array reference
-            // and the array indexes include non-lvalue expressions.
-            bool lvalue_status = ctx.exp_lvalue;
-
-            bool result = (this->ParseVarDef)(scan,
-                // handle_const
-                [&] (expr_var&&, exprp&& c) -> bool
-                {
-                    // CONSTs are not lvalues.
-                    lvalue_status = false;
-                    SetExpr( std::move(c) );
-                    return true;
-                },
-                // handle_sub
-                [&] (expr_var&& var, const SubRoutine& s, bool) -> bool
-                {
-                    ctx.exp_lvalue = false;
-                    if(!s.returntype)
-                    {
-                        //throw InvalidateAction("SUB calls cannot be included in expressions");
-
-                        // Be quiet; this is an alternative in a parsing chain.
-                        return false;
-                    }
-                    VerifySubParams(lexloc, var.getname(), s, var.getindexes());
-                    SetExpr( exprp( std::move(var).convert_to_functioncall(s.returntype) ) );
-
-                    // Function calls are not lvalues.
-                    lvalue_status = false;
-                    return true;
-                }
-            );
-            ctx.exp_lvalue = lvalue_status;
-            return result;
-        }
-        , "rvalue");
+        }, "a constant, a built-in function, or some other rvalue");
 
     void VerifySubParams(const LexLocation& lexloc, const std::string& subname, const SubRoutine& s,
                          const std::vector<std::pair<bool/*potential lvalue*/,exprp>>& params) const
@@ -2046,7 +1876,6 @@ no_params:;
         SetStmt(stmtp(new stmt_subcall(lexloc, subname, std::move(params))));
     }
 
-    /* Anything that we know for sure it can't ever begin a statement */
     void parse_if(scanner_t& scan) const
     {
         /* IF statements:
@@ -2057,12 +1886,14 @@ no_params:;
         const block_setting<bool> block_marker(in_block, true);
         if(in_block_inside_shortif)
         {
-            yyerror("IF statement cannot be used inside a control statement that is nested inside a single-line IF statement");
+            yyerror("IF statement cannot be used inside a control statement that is nested inside a single-line IF statement.");
         }
 
         if(!ParseExpr(scan) || ctx.exp_result->is_num().is_false()) { yyerror("Expected: numeric expression"); }
 
         std::unique_ptr<stmt_if> if_stmt(new stmt_if(scan.GetLoc(), std::move(ctx.exp_result)));
+
+        auto lexloc = scan.GetLoc();
 
         bool is_shortif = false;
         // Now test what kind of IF statement we have.
@@ -2083,17 +1914,23 @@ no_params:;
             {
                 // Are shortifs accepted?
                 if(in_shortif)
-                    yyerror("The multiline IF statement cannot be nested inside a single-line IF statement");
+                {
+                    yywarning("The multiline IF statement cannot be nested inside a single-line IF statement. Interpreting as a single-line IF statement.", lexloc);
+                    is_shortif = true;
+                }
+                else
+                {
+                    is_shortif = false;
+                }
 
-                is_shortif = false;
                 scan.revert(it); // Revert the CRLF, because ParseStatements() will require its presence.
 
                 /* QuickBASIC requires that the long-form IF statement is the first statement
                  * on the line. We should produce at least a warning even if we don't replicate
                  * that restriction.
                  */
-                if(!first_statement_on_line)
-                    yywarning("In QuickBASIC, the multi-line IF statement must be the first statement on the line");
+                if(!first_statement_on_line && !is_shortif)
+                    yywarning("In QuickBASIC, the multi-line IF statement must be the first statement on the line", lexloc);
             }
             else
             {
@@ -2153,13 +1990,11 @@ no_params:;
             // There must be something after THEN and before CRLF, for it to be a valid shortif.
             if(!got_stmt && !got_else)
             {
-                yyerror("A single-line IF statement must contain at least one statement");
+                yyerror("A single-line IF statement must contain at least one statement", lexloc);
             }
-            else
-            {
-                if_stmt->AddBody( std::move(thenp), std::move(elseifp), std::move(elsep) );
-                SetStmt( std::move(if_stmt), std::move(prev) );
-            }
+
+            if_stmt->AddBody( std::move(thenp), std::move(elseifp), std::move(elsep) );
+            SetStmt( std::move(if_stmt), std::move(prev) );
         }
         else
         {
@@ -2263,9 +2098,7 @@ no_params:;
 
         for_stmt->bodyp = std::move(ctx.stm_result);
 
-        LambdaExpectToken(NEXT, return);
-
-        if(tk(IDENTIFIER).parse(scan))
+        if(tq(NEXT).parse(scan) && tk(IDENTIFIER).parse(scan))
         {
             std::string gotvar = scan.GetInfo().str;
             if(gotvar != loopvar)
@@ -2700,278 +2533,428 @@ no_params:;
         }
     }
 
-    /* ParseVarDef:
-     *   bool handle_const(expr_var&& var, exprp&& c)
-     *      The returning will be delegated to handle_const,
-     *      if the expression happens to be a compile-time constant.
-     *      c is a pointer to expression containing the constant value.
-     *      The pointer can be moved, changed, etc.
-     *
-     *   bool handle_sub(expr_var&& var, const SubRoutine& s, bool params)
-     *      The returning will be delegated to handle_sub,
-     *      if it is determined that the expression is a sub-function call.
-     *      var = the expression that is actually a function call.
-     *      s   = the subfunction that we think var is actually invoking.
-     *      params = true if var includes "()".
-     *
-     *   During both of these calls, var may be stripped of its possessions,
-     *   but it will not be deallocated, and a pointer to it will not be stored anywhere.
-     */
-    bool ParseVarDef(scanner_t& scan,
-                     const std::function<bool(expr_var&&, exprp&&)>& handle_const,
-                     const std::function<bool(expr_var&&, const SubRoutine& s, bool params)>& handle_sub)
+    void parse_dimstmt(const LexLocation& lexloc, scanner_t& scan, QBtoken tok) const
     {
-        LexLocation context = scan.GetLoc();
-
-        if(true) // scope for ambiguous id parsing
+        // Note: If the DIM parameters are not constants, we
+        //       should probably make the array automatically $DYNAMIC.
+        enum { regular_dim, dim_shared, dim_static, shared_import } mode = regular_dim;
+        switch(tok)
         {
-            /* Parse a potential variable reference */
-            auto it = scan.pos();
-
-            if(false)
-            {
-            Fail:
-                // Fail quietly, because this rule is an alternative
-                scan.revert(it);
-                return false;
-            }
-
-            /* This merely parses stuff, without context or type info */
-            std::unique_ptr<expr_var> root(nullptr);
-            expr_var* pivot = nullptr;
-
-            bool is_fn = false;
-
-            do {
-                LexLocation lexloc = scan.GetLoc();
-
-                if(tk(FNIDENTIFIER).parse(scan))
+            case DIM:
+            case REDIM:
+            default:
+                mode = regular_dim;
+                if(tk(SHARED).parse(scan))
                 {
-                    if(root)
-                        throw InvalidateAction("TYPEs cannot contain FN members");
-                    is_fn = true;
+                    if(in_sub)
+                        yyerror("DIM SHARED invalid in SUB/FUNCTION", lexloc);
+                    // all vars in this definition will be shared
+                    mode = dim_shared;
                 }
                 else
                 {
-                    if(!tk(IDENTIFIER).parse(scan)) goto Fail;
-                    if(is_fn)
-                        throw InvalidateAction("FNs cannot contain TYPE elements");
+                    /* If the SUB is declared STATIC, set is_static */
+                    if(in_sub && in_sub->is_static)
+                        mode = dim_static;
                 }
-
-                std::string identifier = scan.GetInfo().str;
-
-                if(root)
-                {
-                    if(HasTypeSuffix(identifier))
-                        throw InvalidateAction("TYPE member cannot have a type suffix");
-                }
-
-                std::unique_ptr<expr_var> v(new expr_var(lexloc, identifier));
-
-                if(tk(OPENPARENS).parse(scan))
-                {
-                    /* indexes */
-                    do {
-                        ctx.exp_lvalue = true;
-                        LambdaExpectSubRule(func_param, goto Fail);
-                        v->addindex( ctx.exp_lvalue, std::move(ctx.exp_result) );
-                    } while(tk(COMMA).parse(scan));
-
-                    LambdaExpectToken(CLOSEPARENS, goto Fail);
-                }
-
-                if(!pivot)
-                {
-                    root.reset(pivot = v.release());
-                }
-                else
-                {
-                    /* It's a member. Therefore this whole construct
-                     * is a user type. User types cannot contain type suffixes.
-                     */
-                    auto p = v.release();
-                    pivot->addmember(p);
-                    pivot = p;
-                }
-            } while(tk(PERIOD).parse(scan));
-
-            SetExpr( std::move(root) );
-        }
-        // ctx.exp_result now contains the expr_var.
-
-        /* If it has indexes, it can be ARRAY/FUNCTION/DEF name.
-         * If it has no indexes, it can be CONST/SCALAR/FUNCTIONNAME.
-         * If it has members, it was a user type.
-         */
-        expr_var* var = dynamic_cast<expr_var*> (&*ctx.exp_result);
-        if(!var) throw InvalidateAction("Invalid result from ambiguous_id");
-
-        const std::string name = var->getname();
-
-        bool is_static = in_sub && in_sub->is_static;
-
-        bool can_be_scalar = true;
-        bool can_be_array  = true;
-        bool can_be_funct  = true;
-        bool can_be_const  = true;
-
-        if(var->hasmember())
-        {
-            // If it has '.', it cannot be a CONST, a FUNCTION or a DEF.
-            // It can still be an array or a scalar.
-            can_be_const  = false;
-            can_be_funct  = false;
-        }
-
-        if(var->isarray())
-        {
-            // If it has '(', it cannot be a CONST or a scalar.
-            // It can still be an array, a FUNCTION call, or a DEF call.
-            can_be_const  = false;
-            can_be_scalar = false;
-            for(std::size_t b = var->numindexes(), a=0; a<b; ++a)
-                if(auto v = dynamic_cast<expr_var*> (&* var->getindex(a)))
-                    if(v->iswholearray())
-                    {
-                        // "a()" is only valid in a function call.
-                        // It cannot be an array index.
-                        can_be_array = false;
-                    }
-        }
-        else
-        {
-            //can_be_array = false; -- it can still be an array!
-            // TODO: Explain how. Maybe the GET statement?
-        }
-
-        /* Create the relevant type of expression */
-
-#ifdef BINDING_DEBUG
-        dprintf(dp_declare, "%s may be: %s %s %s %s\n",
-            name,
-            can_be_scalar ? "scalar" : "",
-            can_be_array  ? "array" : "",
-            can_be_funct  ? "funct" : "",
-            can_be_const  ? "const" : "");
-#endif
-        if(can_be_const)
-        {
-            // true = allocates a new expr.
-            class expr* c = FindConstant(name, true);
-            if(c) return handle_const( std::move(*var), exprp(c) );
-        }
-        if(can_be_funct)
-        {
-            const SubRoutine* s = FindSubFunc(name);
-            if(s) return handle_sub( std::move(*var), *s, var->isarray() );
-        }
-
-        TypeP got_var;
-        if(can_be_scalar)
-        {
-            VarContext c = FindVariableFromScope(name, false);
-            if(c.info && c.info->type)
-            {
-                got_var = c.info->type;
-            }
-            else
-            {
-                // Implicitly define. Can however only implicitly define standard types.
-                if(var->hasmember())
-                    throw InvalidateAction("Not defined as a user type (missing DIM?): " + name);
-                if(!var->isarray())
-                {
-                    got_var = ImplicitlyDefineScalar(name, is_static, false, nullptr, context);
-#ifdef BINDING_DEBUG
-                    dprintf(dp_declare, "Tried to implicitly define scalar %s - %s\n",
-                        name, got_var?"success":"fail");
-#endif
-                }
-            }
-        }
-        if(can_be_array && !got_var)
-        {
-            VarContext c = FindVariableFromScope(name, true);
-            if(c.info && c.info->type)
-            {
-                got_var = c.info->type;
-            }
-            else
-            {
-                // Implicitly define. Can however only implicitly define standard types.
-                if(var->hasmember())
-                    throw InvalidateAction("Not defined as a user type (missing DIM?): " + name);
-                if(var->isarray())
-                {
-                    got_var = ImplicitlyDefineArray(name,
-                                                    var->numindexes(),
-                                                    option_base, 10,
-                                                    is_static,false,nullptr,context);
-#ifdef BINDING_DEBUG
-                    dprintf(dp_declare, "Tried to implicitly define array %s - %s\n",
-                        name, got_var?"success":"fail");
-#endif
-                }
-            }
-        }
-        if(!got_var)
-        {
-            throw InvalidateAction("Duplicate definition?");
-        }
-
-        var->set_basetype(got_var);
-
-        TypeP pivot_found   = std::make_shared<TypeInfo>(*got_var);
-        expr_var* pivot_var = var;
-
-        for(;;)
-        {
-    #ifdef BINDING_DEBUG
-            dprintf(dp_declare, "DeeperCheck: pivot(%s)=%s\n",
-                name, pivot_found->Dump());
-    #endif
-            /* Check the members and number of array dimensions for match */
-            if(pivot_found->arraytype != TypeInfo::ParamArray)
-            {
-                if(pivot_var->numindexes() != pivot_found->dimensions.size())
-                    throw InvalidateAction("Array dimensions do not match");
-
-                // addressing an element, not the array
-                pivot_found->dimensions.clear();
-                pivot_found->arraytype = TypeInfo::NotArray;
-            }
-            else
-            {
-                // Parameter arrays are more complicated, because their
-                // dimensions are unknown
-                // Assume the dimensions were matching. Check runtime!
-                pivot_found->dimensions.clear();
-                pivot_found->arraytype = TypeInfo::NotArray;
-            }
-
-            if(!pivot_var->hasmember())
                 break;
+            case STATIC:
+                if(!in_sub)
+                    yyerror("STATIC invalid outside SUB/FUNCTION", lexloc);
+                mode = dim_static;
+                break;
+            case SHARED:
+                if(!in_sub)
+                    yyerror("SHARED invalid outside SUB/FUNCTION", lexloc);
+                mode = shared_import;
+                break;
+            case COMMON:
+                if(in_sub || in_block)
+                    yyerror("COMMON not allowed in control statements", lexloc);
+                yywarning("COMMON not supported yet; treated as regular DIM", lexloc);
+                mode = regular_dim;
+                if(tk(SHARED).parse(scan)) mode = dim_shared;
+                if(tk(SLASH).parse(scan))
+                {
+                    LambdaExpectToken(IDENTIFIER, );
+                    std::string common_blockname = scan.GetInfo().str;
+                    LambdaExpectToken(SLASH, );
+                }
+                break;
+        }
+#ifdef BINDING_DEBUG
+        fprintf(stderr, "DIM: %s, %s, %s\n",
+            mode==dim_shared ? "Shared" : "Not shared",
+            mode==dim_static ? "Static" : "Not static",
+            in_sub ? (in_sub->is_static ? "Static sub" : "Non-static sub")
+                   : "Not sub");
+#endif
+        /* DIM and REDIM.
+         * Note: REDIM can only be applied to $DYNAMIC arrays,
+         *             not scalars, utypes or $STATIC arrays.
+         *
+         * Note: If the array has not previously been declared,
+         *       declare it as $DYNAMIC if REDIM was used even if $STATIC was active.
+         */
 
-            if(!pivot_found->members)
-                throw InvalidateAction("Cannot pass a struct as rvalue");
+        do {
+            std::string varname;
+            LexLocation lexloc = scan.GetLoc();
+            LambdaExpectToken(IDENTIFIER, goto dim_fail_ident);
 
-            expr_var& mem = pivot_var->getmember();
-            const std::string mem_name = mem.getname();
+            varname = scan.GetInfo().str;
+        dim_fail_ident:;
+            std::vector<std::pair<exprp,exprp> > dim_exprs;
+            bool is_array = false;
 
-            TypeP memtype = pivot_found->members->GetMember(mem_name);
-            if(!memtype) throw InvalidateAction("No such member variable");
-            mem.set_type(memtype);
-            mem.set_basetype(memtype);
+            if(tk(OPENPARENS).parse(scan))
+            {
+                is_array = true;
+                /* Should also support mere () for STATIC and SHARED statements */
+                if(tok == DIM || tok == REDIM || !tk(CLOSEPARENS).parse(scan))
+                {
+                    do {
+                        exprp first, second;
 
-            pivot_found = memtype;
-            pivot_var   = &mem;
+                        if(!ParseExpr(scan) || ctx.exp_result->is_num().is_false()) { yyerror("Expected: numeric expression"); goto dim_fail_second; }
+
+                        second = std::move(ctx.exp_result);
+                    dim_fail_second:;
+                        if(tk(TO).parse(scan))
+                        {
+                            first = std::move(second);
+                            if(!ParseExpr(scan) || ctx.exp_result->is_num().is_false()) { yyerror("Expected: numeric expression"); goto dim_fail_second_again; }
+                            second = std::move(ctx.exp_result);
+                    dim_fail_second_again:;
+                        }
+                        if(!first)
+                            first.reset( new expr_number((long)option_base, TypeInt) );
+
+                        dim_exprs.emplace_back(std::move(first), std::move(second));
+                    } while(tk(COMMA).parse(scan));
+                    LambdaExpectToken(CLOSEPARENS, );
+                }
+            }
+
+            TypeP type;
+
+            if(tk(AS).parse(scan))
+            {
+                LambdaExpectSubRule((this->type), goto dim_fail_expr);
+                type = ctx.typ_result;
+#ifdef BINDING_DEBUG
+                dprintf(dp_declare, "DIM AS type: %s\n", type ? type->Dump() : "NULL");
+#endif
+            }
+
+            if(varname.empty()) goto dim_fail_expr;
+
+            if(mode == shared_import)
+            {
+                if(!dim_exprs.empty())
+                    yyerror("Explicit array dimensions are ignored in the SHARED statement", lexloc);
+                SubScopeImportSharedVariable(UCase(varname), type, is_array);
+            }
+            else
+            {
+                if(!Do_Dim(lexloc, varname,
+                           std::move(dim_exprs),
+                           std::move(type),
+                           tok == REDIM,
+                           mode==dim_shared,
+                           mode==dim_static))
+                {
+                    yyerror("Failed to dimension "+varname, lexloc);
+                }
+            }
+        dim_fail_expr:;
+        } while(tk(COMMA).parse(scan));
+    }
+
+    void parse_printstmt(const LexLocation& lexloc, scanner_t& scan, QBtoken tok) const
+    {
+        std::unique_ptr<stmt_print> print_stmt( new stmt_print(lexloc) );
+        if(tok == LPRINT) print_stmt->SetLPRINT();
+
+        if(tok != LPRINT && tk(HASHSYM).parse(scan))
+        {
+            // A file number is allowed with PRINT and WRITE
+            ctx.exp_result.reset( nullptr );
+            LambdaExpectSubRule((autofilenum), );
+            LambdaExpectToken(COMMA, );
+
+            print_stmt->SetFile( std::move(ctx.exp_result) );
         }
 
-        var->set_type(pivot_found);
-        // var is typecast pointer from ctx.exp_result.
-        // The actual pointer in ctx.exp_result is not modified.
+        bool was_using = false;
+        if(tok != WRITE && tk(USING).parse(scan))
+        {
+            ctx.exp_result.reset( nullptr );
+            if(!ParseExpr(scan) || ctx.exp_result->is_string().is_false()) { yyerror("Expected: string expression"); }
+            (tk(SEMICOLON) | tk(COMMA)).expected().parse(scan);
+            was_using = true;
 
-        return true;
+            print_stmt->SetFormat( std::move(ctx.exp_result) );
+        }
+
+        bool need_delim = false;
+        bool ends_bare  = true;
+        for(bool first=true; ; first=false)
+        {
+            if(tk(COMMA).parse(scan))
+            {
+                if(!was_using && tok != WRITE) // not in USING/WRITE
+                {
+                    print_stmt->AppendTab();
+                }
+                need_delim = false;
+                ends_bare  = false;
+                continue;
+            }
+            if(tk(SEMICOLON).parse(scan))
+            {
+                need_delim = false;
+                ends_bare  = false;
+                continue;
+            }
+            /* Note: need_delim not actually used here.
+               PRINT "a"b$"c" is allowed by GW-BASIC, and
+                this backward compatibility doesn't hurt.. much.
+             */
+            if(tok != WRITE)
+            {
+                if(tk(SPC).parse(scan))
+                {
+                    ctx.exp_result.reset( nullptr );
+                    LambdaExpectToken(OPENPARENS, );
+                    if(!ParseExpr(scan) || ctx.exp_result->is_num().is_false()) { yyerror("Expected: numeric expression"); }
+                    LambdaExpectToken(CLOSEPARENS, );
+
+                    if(ctx.exp_result)
+                        print_stmt->AppendSPCfunc( std::move(ctx.exp_result) );
+
+                    need_delim = true;
+                    ends_bare  = true;
+                    continue;
+                }
+                if(tk(TAB).parse(scan))
+                {
+                    ctx.exp_result.reset( nullptr );
+                    LambdaExpectToken(OPENPARENS, );
+                    if(!ParseExpr(scan) || ctx.exp_result->is_num().is_false()) { yyerror("Expected: numeric expression"); }
+                    LambdaExpectToken(CLOSEPARENS, );
+
+                    if(ctx.exp_result)
+                        print_stmt->AppendTABfunc( std::move(ctx.exp_result) );
+
+                    need_delim = true;
+                    ends_bare  = true;
+                    continue;
+                }
+            }
+
+            // USING requires at least one arg.
+            if(!ParseExpr(scan) || !ctx.exp_result)
+            {
+                if(was_using && first)
+                    yyerror("Expected: expression");
+                break;
+            }
+
+            if(need_delim)
+                yywarning("Run-in expression (expected ';' or ',' between expressions)");
+
+            exprp param = std::move(ctx.exp_result);
+
+            if(tok == WRITE && !first)
+            {
+                print_stmt->AppendCommaCh();
+            }
+
+            if(tok == WRITE && param->is_string())
+            {
+                print_stmt->AppendQuoteCh();
+                print_stmt->AppendExpr( std::move(param) );
+                print_stmt->AppendQuoteCh();
+            }
+            else
+            {
+                if(tok != WRITE && !was_using && param->is_num())
+                {
+                    print_stmt->AppendSpace();
+                    print_stmt->AppendExpr( std::move(param) );
+                    print_stmt->AppendSpace();
+                }
+                else
+                {
+                    /* Smart translations for several nn$ builtins */
+                    if(auto s = dynamic_cast<expr_builtin_string*> (param.get()))
+                    {
+                        if(s->GetToken() == STR_S && !was_using)
+                        {
+                            /* STR$(num) prints a space and num */
+                            print_stmt->AppendSpace();
+                            param = std::move(s->GetParam(0));
+                        }
+                        else if(s->GetToken() == LTRIM_S && !was_using)
+                        {
+                            auto s2 = dynamic_cast<expr_builtin_string*> (s->GetParam(0).get());
+                            if(s2 && s2->GetToken() == STR_S)
+                            {
+                                /* LTRIM$(STR$(num)) prints just the num */
+                                param = std::move(s2->GetParam(0));
+                            }
+                        }
+                        else if(s->GetToken() == MID_S && !was_using)
+                        {
+                            auto s2 = dynamic_cast<expr_builtin_string*> (s->GetParam(0).get());
+                            auto n2 = dynamic_cast<expr_number*> (s->GetParam(0).get());
+                            if(s2 && n2 && s2->GetToken() == STR_S && n2->is_int() && n2->get_i() == 2
+                            && s->GetNumParams() == 2)
+                            {
+                                /* So does MID$(STR$(num),2). */
+                                param = std::move(s2->GetParam(0));
+                            }
+                        }
+                        else if(s->GetToken() == CHR_S)
+                        {
+                            /* CHR$(numconst) can be translated to a string. */
+                            if(auto n = dynamic_cast<expr_number*> (s->GetParam(0).get()))
+                            {
+                                long long int i = n->get_i();
+                                if(i < 0 || i > 255)
+                                    yyerror("Illegal function call (CHR$)", scan.GetLoc());
+                                param.reset( new expr_string( std::string( std::size_t(1), char(i) ) ) );
+                            }
+                        }
+                    }
+                    print_stmt->AppendExpr( std::move(param) );
+                }
+            }
+
+            need_delim = true;
+            ends_bare  = true;
+        }
+        if(ends_bare || tok==WRITE)
+            print_stmt->AppendNewline();
+
+        SetStmt( std::move(print_stmt) );
+    }
+
+    void parse_openstmt(const LexLocation& lexloc, scanner_t& scan) const
+    {
+        if(!ParseExpr(scan) || ctx.exp_result->is_string().is_false()) { yyerror("Expected: string expression"); }
+        exprp param1 = std::move(ctx.exp_result); /* 1:filename, 2:mode */
+
+        QBtoken mode = RANDOM;
+        int access=0;  // 1=read, 2=write
+        int locking=0; // 0=shared, 1=read, 2=write
+        bool access_defined=false;
+        bool locking_defined=false;
+    OpenLoop:
+        switch(scan.get())
+        {
+            case FOR:
+                switch(mode=scan.get())
+                {
+                    case RANDOM: access=3; goto OpenLoop;
+                    case OUTPUT: access=2; goto OpenLoop;
+                    case INPUT:  access=1; goto OpenLoop;
+                    case APPEND: access=2; goto OpenLoop;
+                    case BINARY: access=3; goto OpenLoop;
+                    default:
+                        throw InvalidateAction("Expected RANDOM, OUTPUT, INPUT, APPEND or BINARY");
+                }
+            case ACCESS:
+            {
+                if(access_defined) throw InvalidateAction("Duplicate ACCESS clause");
+                int allow_access=0;
+                iterator_t
+                it = scan.pos(); if(scan.get() == READ)  allow_access|=1; else scan.revert(it);
+                it = scan.pos(); if(scan.get() == WRITE) allow_access|=2; else scan.revert(it);
+                if(!allow_access) throw InvalidateAction("Expected READ or WRITE");
+                access &= allow_access;
+                if(!access) throw InvalidateAction("File must be OPENed for a purpose");
+                access_defined = true;
+                goto OpenLoop;
+            }
+            case SHARED:
+                if(locking_defined) throw InvalidateAction("Duplicate LOCK or SHARED clause");
+                locking_defined=true;
+                locking=0; goto OpenLoop;
+            case LOCK:
+            {
+                auto it = scan.pos();
+                if(locking_defined) throw InvalidateAction("Duplicate LOCK or SHARED clause");
+                if(scan.get() == READ) locking|=1; else scan.revert(it);
+                it = scan.pos();
+                if(scan.get() == WRITE) locking|=2; else scan.revert(it);
+                if(!locking) throw InvalidateAction("Expected READ or WRITE");
+                locking_defined=true;
+                goto OpenLoop;
+            }
+            case AS:  break;  // it's syntax 1
+            case COMMA: break; // it's syntax 2
+            default:
+                throw InvalidateAction("Expected FOR, ACCESS, SHARED, LOCK, AS or ','");
+        }
+        bool oldsyntax = access == 0;
+
+        LambdaExpectSubRule((autofilenum), return);
+        exprp filenum = std::move(ctx.exp_result);
+
+        exprp reclen;
+        exprp filename;
+        if(!oldsyntax) filename = std::move(param1);
+        if(oldsyntax)
+        {
+            if(param1->is_const())
+            {
+                /* Parse param1, get access mode (O/I/R/B/A) */
+                std::string m = (dynamic_cast<expr_string*>(&*param1))->get();
+                /**/ if(m=="O") { mode=OUTPUT; access=2; oldsyntax=false; }
+                else if(m=="I") { mode=INPUT;  access=1; oldsyntax=false; }
+                else if(m=="R") { mode=RANDOM; access=3; oldsyntax=false; }
+                else if(m=="B") { mode=BINARY; access=3; oldsyntax=false; }
+                else if(m=="A") { mode=APPEND; access=2; oldsyntax=false; }
+                else throw InvalidateAction("Expected string expression, or \"O\", \"I\", \"R\", \"B\" or \"A\"");
+            }
+
+            LambdaExpectToken(COMMA, return);
+
+            if(!ParseExpr(scan) || ctx.exp_result->is_string().is_false()) { yyerror("Expected: string expression"); goto open_filename_expr_missing2; }
+            filename = std::move(ctx.exp_result);
+        open_filename_expr_missing2:;
+
+            if(tk(COMMA).parse(scan))
+            {
+                if(!ParseExpr(scan) || ctx.exp_result->is_num().is_false()) { yyerror("Expected: numeric expression"); goto open_reclen_expr_missing; }
+                reclen = std::move(ctx.exp_result);
+            open_reclen_expr_missing:;
+            }
+        }
+        else if(tk(LEN).parse(scan))
+        {
+            LambdaExpectToken(EQUALS, );
+            if(!ParseExpr(scan) || ctx.exp_result->is_num().is_false()) { yyerror("Expected: numeric expression"); goto open_len_expr_missing; }
+            reclen = std::move(ctx.exp_result);
+        open_len_expr_missing:;
+        }
+
+        // We now have:
+        //  mode (token)
+        //    or param1 (string expr), which should be parsed
+        //  access (bitmask)
+        //  locking (bitmask)
+        //  filename (string expr)
+        //  reclen (null, or int expr)
+
+        if(oldsyntax)
+            SetStmt(stmtp(new stmt_fileopen(lexloc,
+                std::move(filename),std::move(filenum), std::move(param1), access, locking, std::move(reclen))));
+        else
+            SetStmt(stmtp(new stmt_fileopen(lexloc,
+                std::move(filename),std::move(filenum), mode,  access, locking, std::move(reclen))));
     }
 
     bool DontExpectTokens(scanner_t& scan, const std::initializer_list<QBtoken>& what_dont_expect,

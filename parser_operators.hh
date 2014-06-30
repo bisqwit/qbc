@@ -1,3 +1,5 @@
+#if 0 /* unused */
+
 template<typename A>
 class Rep0n: public parser<Rep0n<A> >
 {
@@ -66,6 +68,8 @@ public:
 template <typename A>
 inline const Rep01<A> operator!(const parser<A>& a) { return Rep01<A>(a); }
 
+#endif
+
 ///////////////
 
 template<typename A, typename B>
@@ -88,6 +92,7 @@ public:
 
 GenBinaryOps(Alt, |)
 
+#if 0 /* unused */
 ///////////////
 
 template<typename A, typename B>
@@ -235,3 +240,4 @@ public:
 };
 
 GenBinaryOps(MSeq, %)
+#endif

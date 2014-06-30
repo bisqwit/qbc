@@ -636,6 +636,7 @@ static std::string CompileExpr(const expr* e, ExprCompileDefs defs=exprdef_nothi
 
             defs = exprdef_nothingparticular;
 
+            AddSystemInclude("cmath");
             return "std::llround(" + e->Compile(defs) + ")";
         }
     }

@@ -429,6 +429,7 @@ yyc_INITIAL:
 
     char *endp;
     yylval.had_sign = *yytext=='-' || *yytext=='+';
+    yylval.str      = yytext;
     if(*yytext=='+') ++yytext;
 
     errno = 0;
@@ -721,6 +722,10 @@ EatBlanksAndReturn:
 CheckReturn:
     // Special handling for "GO TO". "GO" must not be made into a token.
     // Do this here instead of in a grammar rule, to avoid interpreting "GO TOAD" as "GOTO AD".
+    /* We could also do this in the parser, but since there are a number
+     * of situations where GOTO can be expected (verbatim, IF..GOTO, ON..GOTO etc)
+     * it is easier to do it here in the lexer.
+     */
     if(prev_return == IDENTIFIER && UCase(yylval.str) == "GO")
     {
         LexerResult first_result = std::move(yylval);

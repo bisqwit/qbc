@@ -301,7 +301,7 @@ public:
 class expr_builtin_numeric: public expr_builtin_function
 {
 public:
-    template<typename...T>
+    template<typename... T>
     expr_builtin_numeric(T&&... args)
         : expr_builtin_function(std::forward<T>(args)...) { }
 

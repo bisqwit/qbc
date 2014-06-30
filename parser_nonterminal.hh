@@ -1,4 +1,6 @@
+#ifdef PARSER_DEBUG
 #include "typenameof.hh"
+#endif
 
 #include <memory>
 
@@ -38,15 +40,14 @@ static void DumpStack(const std::string& newname, bool pop=false)
 
     const unsigned maxlen = 130;
     unsigned len = 0;
-    for(std::list<std::string>::const_iterator
-        i = stack.begin(); i != stack.end(); ++i)
+    for(const auto& e: stack)
     {
-        if(len + i->size() >= maxlen)
+        if(len + e.size() >= maxlen)
         {
             dprintf(dp_rulecomego, "\n"); len = 0;
         }
-        dprintf(dp_rulecomego, "> %s ", i->c_str());
-        len += i->size() + 4;
+        dprintf(dp_rulecomego, "> %s ", e);
+        len += e.size() + 4;
     }
     dprintf(dp_rulecomego, "\n");
 }
@@ -81,14 +82,16 @@ public:
     template<typename A>
     rule(const parser<A>& parser) : pars( new ptr2_t() )
     {
-        (*pars).reset( new rule_c<ScannerT, A> (parser) );
+        //(*pars).reset( new rule_c<ScannerT, A> (parser) );
+        *pars = std::make_shared<rule_c<ScannerT,A>> (parser);
     }
 
     template<typename A>
     rule<ScannerT,EnterContext,ExitContext>&
     operator=(const parser<A>& parser)
     {
-        (*pars).reset( new rule_c<ScannerT, A> (parser) );
+        //(*pars).reset( new rule_c<ScannerT, A> (parser) );
+        *pars = std::make_shared<rule_c<ScannerT,A>> (parser);
         return *this;
     }
 
@@ -101,13 +104,13 @@ public:
         if(pars == 0) dprintf(dp_errors, "1ST LEVEL NULL??\n");
         if(*pars == 0) dprintf(dp_errors, "2ND LEVEL NULL??\n");
         const std::string& name = (*pars)->name;
-        dprintf(dp_rulecomego, "Entering rule: %s (%s); stack now:\n", name.c_str(),
-            typenameof(**pars).c_str());
+        dprintf(dp_rulecomego, "Entering rule: %s (%s); stack now:\n", name,
+            typenameof(**pars));
         DumpStack<ScannerT> (name);
 #endif
         bool ret = (*pars)->parse(scan);
 #ifdef PARSER_DEBUG
-        dprintf(dp_rulecomego, "Exiting rule: %s (%s); stack now:\n", name.c_str(),
+        dprintf(dp_rulecomego, "Exiting rule: %s (%s); stack now:\n", name,
             ret ? "success" : "no match");
         DumpStack<ScannerT> ("",true);
 #endif

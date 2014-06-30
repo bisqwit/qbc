@@ -203,9 +203,7 @@ public:
 #define GenBinaryOps(cls, op) \
     template<typename A, typename B> inline const cls<A,B> \
     operator op (const parser<A>& a, const parser<B>& b) { return cls<A,B>(a,b); } \
-    GenBinaryOpsTokenCast(cls, op, QBtoken) \
-    GenBinaryOpsTokenCast(cls, op, char) \
-    GenBinaryOpsTokenCast(cls, op, int)
+    GenBinaryOpsTokenCast(cls, op, QBtoken)
 
 #include "parser_meat.hh"
 #include "parser_operators.hh"
