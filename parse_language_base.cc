@@ -1077,6 +1077,7 @@ void BuildStateMachines()
         std::set<unsigned> done_cases;
         std::map<unsigned, unsigned> num_references;
         CollectUniqueTrees(r.second, trees, num_references);
+        std::unordered_map<std::string, std::string> realizations;
 
         const char* out_filename = r.first == File::statement ? "data/stmt_parser.hh" : "data/func_parser.hh";
 
@@ -1086,8 +1087,14 @@ void BuildStateMachines()
                 return std::count(s.begin(), s.end(), '\n') + 3;
             };
 
+        auto RealizationGoto = [&realizations] (const std::string& what) -> const std::string&
+        {
+            auto r = realizations.insert({what, "NextAlternativeWithRealization%u"_f % realizations.size()});
+            return r.first->second;
+        };
+
         std::function<void(const std::shared_ptr<Base>&, bool)> PrintTree =
-            [&out, &num_references, &PrintTree](const std::shared_ptr<Base>& p, bool force)
+            [&out, &num_references, &PrintTree, &RealizationGoto](const std::shared_ptr<Base>& p, bool force)
             {
                 if(num_references[p->id] > 1 && !force)
                 {
@@ -1099,7 +1106,7 @@ void BuildStateMachines()
                 {
                     case category::Int:
                         out << "    if(!tk(NUMBER).parse(scan)) { goto NextAlternative; }\n";
-                        out << "    if(scan.GetInfo().number != %s) { realization = Printf(\"%%g\", scan.GetInfo().number); goto NextAlternativeWithRealization; }\n"_f % p->extra;
+                        out << "    if(scan.GetInfo().number != %s) { goto %s; }\n"_f % p->extra % RealizationGoto("Printf(\"%g\", scan.GetInfo().number)");
                         break;
                     case category::ID:
                         out << "    if(!tk(IDENTIFIER).parse(scan)) { goto NextAlternative; }\n";
@@ -1120,7 +1127,7 @@ void BuildStateMachines()
                         break;
                     case category::ThisID:
                         out << "    if(!tk(IDENTIFIER).parse(scan)) { goto NextAlternative; }\n";
-                        out << "    if(UCase(scan.GetInfo().str) != %s) { realization = scan.GetInfo().str; goto NextAlternativeWithRealization; }\n"_f % MakeCString(p->extra);
+                        out << "    if(UCase(scan.GetInfo().str) != %s) { goto %s; }\n"_f % MakeCString(p->extra) % RealizationGoto("scan.GetInfo().str");
                         break;
                     case category::L:
                         out << "    if(!anylabeltarget.parse(scan)) { goto NextAlternative; }\n"
@@ -1139,19 +1146,19 @@ void BuildStateMachines()
                         break;
                     case category::XS:
                         out << "    if(!ParseExpr(scan)) { goto NextAlternative; }\n"
-                               "    if(ctx.exp_result->is_string().is_false()) { realization = \"non-string expression\"; goto NextAlternativeWithRealization; }\n"
-                               "    AddParam(std::move(ctx.exp_result), 'S');\n";
+                               "    if(ctx.exp_result->is_string().is_false()) { goto %s; }\n"_f % RealizationGoto("\"non-string expression\"")
+                            << "    AddParam(std::move(ctx.exp_result), 'S');\n";
                         break;
                     case category::XN:
                         out << "    if(!ParseExpr(scan)) { goto NextAlternative; }\n"
-                               "    if(ctx.exp_result->is_num().is_false()) { realization = \"non-numeric expression\"; goto NextAlternativeWithRealization; }\n"
-                               "    AddParam(std::move(ctx.exp_result), 'N');\n";
+                               "    if(ctx.exp_result->is_num().is_false()) { goto %s; }\n"_f % RealizationGoto("\"non-numeric expression\"")
+                            << "    AddParam(std::move(ctx.exp_result), 'N');\n";
                         break;
                     case category::SC:
                         out << "    if(!ParseExpr(scan)) { goto NextAlternative; }\n"
-                               "    if(ctx.exp_result->is_string().is_false()) { realization = \"non-string expression\"; goto NextAlternativeWithRealization; }\n"
-                               "    if(!ctx.exp_result->is_const()) { realization = \"non-constant string expression\"; goto NextAlternativeWithRealization; }\n"
-                               "    AddParam(std::move(ctx.exp_result), 'S');\n";
+                               "    if(ctx.exp_result->is_string().is_false()) { goto %s; }\n"_f % RealizationGoto("\"non-string expression\"")
+                            << "    if(!ctx.exp_result->is_const()) { goto %s; }\n"_f % RealizationGoto("\"non-constant string expression\"")
+                            << "    AddParam(std::move(ctx.exp_result), 'S');\n";
                         break;
                     case category::GS:
                         out << "    AddParam(exprp(new expr_string(%s)), 'S');\n"_f % MakeCString(p->extra);
@@ -1347,6 +1354,9 @@ std::vector<Alternative> Alternatives;
         out <<
             "#line " << (__LINE__+1) << " \"" __FILE__ R"("
     return true;
+)";
+        out <<
+            "#line " << (__LINE__+1) << " \"" __FILE__ R"("
 NextAlternative:
     realization.clear();
 NextAlternativeWithRealization:
@@ -1409,8 +1419,12 @@ NextAlternativeWithRealization:
             "#undef PushAlternative\n"
             "#undef CompactStringConstants\n"
             "#undef SetModel\n"
-            "#undef SetExpectation\n"
-            "#endif // PARSE_PHASE==3\n";
+            "#undef SetExpectation\n";
+
+        for(const auto& real: realizations)
+            out << real.second << ":\n    realization = " << real.first << ";\n    goto NextAlternativeWithRealization;\n";
+
+        out << "#endif // PARSE_PHASE==3\n";
 
         AutoGeneratedFile f(out_filename);
         std::string str = out.str();

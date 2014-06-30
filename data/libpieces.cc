@@ -901,13 +901,18 @@ R"qbc(#line 4 "language/loc.hh"
     #warning "FIXME: LOC is not implemented")qbc" };
 const char language_locate[] {
 R"qbc(#line 6 "language/locate.hh"
-    void B_StmtLOCATE(int row,int col,int c_vis,int c_start=-1,int c_stop=-1)
+    void B_StmtLOCATE(int row,int col,int c_vis,int c_start,int c_stop)
     {
         B_StmtLOCATE(row,col);
-        if(c_vis != -1)
-            CurScreen->SetCursorVisibility(c_vis);
-        if(c_start != -1 || c_stop != -1)
-            CurScreen->SetCursorSize(c_start, c_stop);
+        if(c_vis != -1) CurScreen->SetCursorVisibility(c_vis);
+        CurScreen->SetCursorSize(c_start, c_stop);
+    })qbc" };
+const char language_locate_66[] {
+R"qbc(#line 18 "language/locate.hh"
+    void B_StmtLOCATE(int row,int col,int c_vis)
+    {
+        B_StmtLOCATE(row,col);
+        if(c_vis != -1) CurScreen->SetCursorVisibility(c_vis);
     })qbc" };
 const char language_lof[] {
 R"qbc(#line 4 "language/lof.hh"
@@ -950,7 +955,7 @@ R"qbc(#line 4 "language/mids.hh"
         if(number < 0 || std::size_t(offset+number) >= target.size()) B_ERROR(5); // illegal function call
         target.replace(offs, number, input);
     })qbc" };
-const char language_mids_71[] {
+const char language_mids_72[] {
 R"qbc(#line 14 "language/mids.hh"
     void B_StmtMID_S(std::string& target, int offset, const std::string& input)
     {
@@ -958,7 +963,7 @@ R"qbc(#line 14 "language/mids.hh"
         if(number < 0 || offs >= target.size()) B_ERROR(5); // illegal function call
         target.replace(offs, number, input);
     })qbc" };
-const char language_mids_72[] {
+const char language_mids_73[] {
 R"qbc(#line 24 "language/mids.hh"
     std::string B_FuncMID_S(const std::string& s, int pos, int count)
     {
@@ -977,7 +982,7 @@ R"qbc(#line 24 "language/mids.hh"
         s.erase(0, p);
         return std::move(s);
     })qbc" };
-const char language_mids_73[] {
+const char language_mids_74[] {
 R"qbc(#line 45 "language/mids.hh"
     std::string B_FuncMID_S(const std::string& s, int pos)
     {
@@ -1168,7 +1173,7 @@ R"qbc(#line 6 "language/paint.hh"
         // FIXME: Deal with background
         CurScreen->Paint(paint, border, {}/*back1*/, {}/*back2*/);
     })qbc" };
-const char language_paint_85[] {
+const char language_paint_86[] {
 R"qbc(#line 22 "language/paint.hh"
     void B_StmtPAINT(bool step, double x,double y, int paint=-1,         int border=-1)
     {
@@ -1184,7 +1189,7 @@ R"qbc(#line 4 "language/palette.hh"
     {
         CurScreen->SetPalette(index, value);
     })qbc" };
-const char language_palette_87[] {
+const char language_palette_88[] {
 R"qbc(#line 12 "language/palette.hh"
     template<typename Data>
     void B_StmtPALETTE_USING(Data& data)
@@ -1192,7 +1197,7 @@ R"qbc(#line 12 "language/palette.hh"
         #warning "FIXME: PALETTE USING is unimplemented"
         // FIXME: Allow an array index
     })qbc" };
-const char language_palette_88[] {
+const char language_palette_89[] {
 R"qbc(#line 22 "language/palette.hh"
     void B_StmtPALETTE()
     {
@@ -1250,16 +1255,16 @@ R"qbc(#line 8 "language/peek.hh"
 const char language_pen[] {
 R"qbc(#line 4 "language/pen.hh"
     #warning "FIXME: PEN OFF unimplemented")qbc" };
-const char language_pen_91[] {
+const char language_pen_92[] {
 R"qbc(#line 9 "language/pen.hh"
     #warning "FIXME: PEN ON unimplemented")qbc" };
-const char language_pen_92[] {
+const char language_pen_93[] {
 R"qbc(#line 14 "language/pen.hh"
     #warning "FIXME: PEN STOP unimplemented")qbc" };
-const char language_pen_93[] {
+const char language_pen_94[] {
 R"qbc(#line 19 "language/pen.hh"
     #warning "FIXME: ON PEN unimplemented")qbc" };
-const char language_pen_94[] {
+const char language_pen_95[] {
 R"qbc(#line 30 "language/pen.hh"
     #warning "FIXME: PEN function is unimplemented")qbc" };
 const char language_play[] {
@@ -1269,28 +1274,28 @@ R"qbc(#line 6 "language/play.hh"
         // FIXME: Return number of notes in queue
         return PlayEventTriggered;
     })qbc" };
-const char language_play_96[] {
+const char language_play_97[] {
 R"qbc(#line 18 "language/play.hh"
     void B_StmtPLAY_OFF()
     {
         PlayMode = TrappingForgotten;
         CheckPlayEventTrigger();
     })qbc" };
-const char language_play_97[] {
+const char language_play_98[] {
 R"qbc(#line 30 "language/play.hh"
     void B_StmtPLAY_ON()
     {
         PlayMode = TrappingActive;
         CheckPlayEventTrigger();
     })qbc" };
-const char language_play_98[] {
+const char language_play_99[] {
 R"qbc(#line 43 "language/play.hh"
     void B_StmtPLAY_STOP()
     {
         PlayMode = TrappingQueued;
         CheckPlayEventTrigger();
     })qbc" };
-const char language_play_99[] {
+const char language_play_100[] {
 R"qbc(#line 54 "language/play.hh"
     void B_StmtPLAY(const std::string& pattern)
     {
@@ -1313,10 +1318,10 @@ R"qbc(#line 54 "language/play.hh"
         play_parsers[2].Feed(p3);
         IteratePlay();
     })qbc" };
-const char language_play_100[] {
+const char language_play_101[] {
 R"qbc(#line 82 "language/play.hh"
     #define ON_PLAY_GOSUB_NOWHERE() PlayHandler = nullptr)qbc" };
-const char language_play_101[] {
+const char language_play_102[] {
 R"qbc(#line 90 "language/play.hh"
     #define ON_PLAY_GOSUB(n,label)  do { PlayThreshold = (n); PlayHandler = &&label; } while(0))qbc" };
 const char language_pmap[] {
@@ -1329,7 +1334,7 @@ R"qbc(#line 4 "language/point.hh"
         std::pair<int,int> coord = CurScreen->TranslateCoord(false,x,y);
         return CurScreen->GetPixel(coord.first,coord.second);
     })qbc" };
-const char language_point_104[] {
+const char language_point_105[] {
 R"qbc(#line 13 "language/point.hh"
     int B_FuncPOINT(int whattoreport)
     {
@@ -1417,27 +1422,27 @@ const char language_put[] {
 R"qbc(#line 5 "language/put.hh"
     template<typename Data> void B_StmtPUT_XOR(bool step, double x,double y, Data& data) { }
     #warning "FIXME: PUT ..., XOR is not implemented")qbc" };
-const char language_put_108[] {
+const char language_put_109[] {
 R"qbc(#line 12 "language/put.hh"
     template<typename Data> void B_StmtPUT_AND(bool step, double x,double y, Data& data) { }
     #warning "FIXME: PUT ..., AND is not implemented")qbc" };
-const char language_put_109[] {
+const char language_put_110[] {
 R"qbc(#line 19 "language/put.hh"
     template<typename Data> void B_StmtPUT_OR(bool step, double x,double y, Data& data) { }
     #warning "FIXME: PUT ..., OR is not implemented")qbc" };
-const char language_put_110[] {
+const char language_put_111[] {
 R"qbc(#line 26 "language/put.hh"
     template<typename Data> void B_StmtPUT_PSET(bool step, double x,double y, Data& data) { }
     #warning "FIXME: PUT ..., PSET is not implemented")qbc" };
-const char language_put_111[] {
+const char language_put_112[] {
 R"qbc(#line 33 "language/put.hh"
     template<typename Data> void B_StmtPUT_PRESET(bool step, double x,double y, Data& data) { }
     #warning "FIXME: PUT ..., PRESET is not implemented")qbc" };
-const char language_put_112[] {
+const char language_put_113[] {
 R"qbc(#line 40 "language/put.hh"
     template<typename Data> void B_StmtPUT_XOR(bool step, double x,double y, Data& data) { }
     #warning "FIXME: PUT (graphics) is not implemented")qbc" };
-const char language_put_113[] {
+const char language_put_114[] {
 R"qbc(#line 49 "language/put.hh"
     void B_StmtPUT(BAS_INT filenumber, BAS_LNG recnumber=-1)
     {
@@ -1498,7 +1503,7 @@ R"qbc(#line 6 "language/randomize.hh"
 
         B_RANDOMIZE( words[2] ^ words[3] );
     })qbc" };
-const char language_randomize_115[] {
+const char language_randomize_116[] {
 R"qbc(#line 20 "language/randomize.hh"
     void B_StmtRANDOMIZE()
     {
@@ -1607,7 +1612,7 @@ R"qbc(#line 6 "language/screen.hh"
             return chr.second;
         return chr.first;
     })qbc" };
-const char language_screen_124[] {
+const char language_screen_125[] {
 R"qbc(#line 19 "language/screen.hh"
     void B_StmtSCREEN(int mode,int color=-1,int apage=-1,int vpage=-1)
     {
@@ -1807,7 +1812,7 @@ R"qbc(#line 7 "language/sndraw.hh"
         short samples[2] = { short(32767 * left), short(32767 * left) };
         mixer.AddSamples(RawHandles.find(-1)->second, samples, 1);
     })qbc" };
-const char language_sndraw_139[] {
+const char language_sndraw_140[] {
 R"qbc(#line 19 "language/sndraw.hh"
     void      B_Stmt_SNDRAW(double left, double right)
     {
@@ -1816,7 +1821,7 @@ R"qbc(#line 19 "language/sndraw.hh"
         short samples[2] = { short(32767 * left), short(32767 * right) };
         mixer.AddSamples(RawHandles.find(-1)->second, samples, 1);
     })qbc" };
-const char language_sndraw_140[] {
+const char language_sndraw_141[] {
 R"qbc(#line 32 "language/sndraw.hh"
     void      B_Stmt_SNDRAW(double left, double right, long handle)
     {
@@ -1825,7 +1830,7 @@ R"qbc(#line 32 "language/sndraw.hh"
         short samples[2] = { short(32767 * left), short(32767 * right) };
         mixer.AddSamples(RawHandles.find(handle)->second, samples, 1);
     })qbc" };
-const char language_sndraw_141[] {
+const char language_sndraw_142[] {
 R"qbc(#line 46 "language/sndraw.hh"
     void      B_Stmt_SNDRAW(double left, long handle)
     {
@@ -1876,16 +1881,16 @@ R"qbc(#line 4 "language/stop.hh"
 const char language_strig[] {
 R"qbc(#line 4 "language/strig.hh"
     #warning "FIXME: STRIG OFF unimplemented")qbc" };
-const char language_strig_149[] {
+const char language_strig_150[] {
 R"qbc(#line 9 "language/strig.hh"
     #warning "FIXME: STRIG ON unimplemented")qbc" };
-const char language_strig_150[] {
+const char language_strig_151[] {
 R"qbc(#line 14 "language/strig.hh"
     #warning "FIXME: STRIG STOP unimplemented")qbc" };
-const char language_strig_151[] {
+const char language_strig_152[] {
 R"qbc(#line 19 "language/strig.hh"
     #warning "FIXME: ON STRIG unimplemented")qbc" };
-const char language_strig_152[] {
+const char language_strig_153[] {
 R"qbc(#line 30 "language/strig.hh"
     #warning "FIXME: STRIG function is unimplemented")qbc" };
 const char language_strings[] {
@@ -1895,7 +1900,7 @@ R"qbc(#line 4 "language/strings.hh"
         if(unlikely(i < 0 || i > 255)) B_ERROR(5); // illegal function call
         return std::string(n, (char) i);
     })qbc" };
-const char language_strings_154[] {
+const char language_strings_155[] {
 R"qbc(#line 13 "language/strings.hh"
     std::string B_FuncSTRING_S(long n, const std::string& s)
     {
@@ -1955,16 +1960,16 @@ R"qbc(#line 9 "language/timer.hh"
 
         return std::floor(result / precision) * precision;
     })qbc" };
-const char language_timer_158[] {
+const char language_timer_159[] {
 R"qbc(#line 39 "language/timer.hh"
     #warning "FIXME: TIMER OFF unimplemented")qbc" };
-const char language_timer_159[] {
+const char language_timer_160[] {
 R"qbc(#line 44 "language/timer.hh"
     #warning "FIXME: TIMER ON unimplemented")qbc" };
-const char language_timer_160[] {
+const char language_timer_161[] {
 R"qbc(#line 49 "language/timer.hh"
     #warning "FIXME: TIMER STOP unimplemented")qbc" };
-const char language_timer_161[] {
+const char language_timer_162[] {
 R"qbc(#line 54 "language/timer.hh"
     #warning "FIXME: ON TIMER unimplemented")qbc" };
 const char language_times[] {
@@ -2039,14 +2044,14 @@ R"qbc(#line 7 "language/view.hh"
         CurScreen->view_print = {y1,y2};
         CurScreen->SetCursorPos(1, y1);
     })qbc" };
-const char language_view_169[] {
+const char language_view_170[] {
 R"qbc(#line 20 "language/view.hh"
     void B_StmtVIEW_PRINT()
     {
         CurScreen->view_print = {1, CurScreen->TextDimensions.second};
         CurScreen->SetCursorPos(1, y1);
     })qbc" };
-const char language_view_170[] {
+const char language_view_171[] {
 R"qbc(#line 44 "language/view.hh"
     // VIEW without parameters: reset view to the entire screen
     void B_StmtVIEW()
@@ -2072,16 +2077,16 @@ R"qbc(#line 5 "language/width.hh"
     {
         #warning "FIXME: WIDTH_file is unimplemented"
     })qbc" };
-const char language_width_173[] {
+const char language_width_174[] {
 R"qbc(#line 14 "language/width.hh"
     #warning "FIXME: WIDTH LPRINT is unimplemented")qbc" };
-const char language_width_174[] {
+const char language_width_175[] {
 R"qbc(#line 21 "language/width.hh"
     void B_StmtWIDTH_device(const std::string& devname, int width)
     {
         #warning "FIXME: WIDTH_device is unimplemented"
     })qbc" };
-const char language_width_175[] {
+const char language_width_176[] {
 R"qbc(#line 31 "language/width.hh"
     void B_StmtWIDTH(int w,int h)
     {
@@ -11047,7 +11052,7 @@ namespace
         "limits", // 121
         "string", // 122
     };
-    const char* const library_pieces[695] = {
+    const char* const library_pieces[698] = {
         content_macro::language_asc, // 0
         content_macro::macro_likely, // 1
         content_macro::macro_mixer, // 2
@@ -11270,479 +11275,482 @@ namespace
         content_macro::language_locate, // 219
         content_macro::macro_screen, // 220
         content_macro::macro_locate, // 221
-        content_macro::language_acos, // 222
-        content_macro::language_lset, // 223
-        content_macro::language_mids, // 224
-        content_macro::language_mids_71, // 225
-        content_macro::language_mkdir, // 226
-        content_macro::macro_likely, // 227
-        content_macro::macro_mixer, // 228
-        content_macro::macro_sn76496, // 229
-        content_macro::language_noise, // 230
-        content_macro::macro_likely, // 231
-        content_macro::macro_mixer, // 232
-        content_macro::macro_dbopl, // 233
-        content_macro::macro_adlib_emu, // 234
-        content_macro::macro_error_from_errno, // 235
-        content_macro::macro_ioperm, // 236
-        content_macro::macro_tweakmode, // 237
-        content_macro::macro_screen, // 238
-        content_macro::macro_font8x8, // 239
-        content_macro::macro_font8x14, // 240
-        content_macro::macro_font8x16, // 241
-        content_macro::macro_screen_graphics, // 242
-        content_macro::language_newimage, // 243
-        content_macro::language_screen, // 244
-        content_macro::language_screen_124, // 245
-        content_macro::language_out, // 246
-        content_macro::macro_paint, // 247
-        content_macro::language_paint, // 248
-        content_macro::macro_paint, // 249
-        content_macro::language_paint_85, // 250
-        content_macro::language_palette, // 251
-        content_macro::language_palette_87, // 252
-        content_macro::language_palette_88, // 253
-        content_macro::language_pen, // 254
-        content_macro::language_pen_91, // 255
-        content_macro::language_pen_92, // 256
-        content_macro::language_pen_93, // 257
-        content_macro::macro_likely, // 258
-        content_macro::macro_mixer, // 259
-        content_macro::macro_Blip_Buffer, // 260
-        content_macro::macro_squarewave, // 261
-        content_macro::macro_gosubstack, // 262
-        content_macro::macro_gosubpush, // 263
-        content_macro::macro_event, // 264
-        content_macro::macro_varptr_tags, // 265
-        content_macro::macro_varptr_readnum, // 266
-        content_macro::macro_varptr_readstr, // 267
-        content_macro::macro_play, // 268
-        content_macro::language_play_96, // 269
-        content_macro::macro_likely, // 270
-        content_macro::macro_mixer, // 271
-        content_macro::macro_Blip_Buffer, // 272
-        content_macro::macro_squarewave, // 273
-        content_macro::macro_gosubstack, // 274
-        content_macro::macro_gosubpush, // 275
-        content_macro::macro_event, // 276
-        content_macro::macro_varptr_tags, // 277
-        content_macro::macro_varptr_readnum, // 278
-        content_macro::macro_varptr_readstr, // 279
-        content_macro::macro_play, // 280
-        content_macro::language_play_97, // 281
-        content_macro::macro_likely, // 282
-        content_macro::macro_mixer, // 283
-        content_macro::macro_Blip_Buffer, // 284
-        content_macro::macro_squarewave, // 285
-        content_macro::macro_gosubstack, // 286
-        content_macro::macro_gosubpush, // 287
-        content_macro::macro_event, // 288
-        content_macro::macro_varptr_tags, // 289
-        content_macro::macro_varptr_readnum, // 290
-        content_macro::macro_varptr_readstr, // 291
-        content_macro::macro_play, // 292
-        content_macro::language_play_98, // 293
-        content_macro::macro_likely, // 294
-        content_macro::macro_mixer, // 295
-        content_macro::macro_Blip_Buffer, // 296
-        content_macro::macro_squarewave, // 297
-        content_macro::macro_gosubstack, // 298
-        content_macro::macro_gosubpush, // 299
-        content_macro::macro_event, // 300
-        content_macro::macro_varptr_tags, // 301
-        content_macro::macro_varptr_readnum, // 302
-        content_macro::macro_varptr_readstr, // 303
-        content_macro::macro_play, // 304
-        content_macro::language_play_99, // 305
-        content_macro::macro_likely, // 306
-        content_macro::macro_mixer, // 307
-        content_macro::macro_Blip_Buffer, // 308
-        content_macro::macro_squarewave, // 309
-        content_macro::macro_gosubstack, // 310
-        content_macro::macro_gosubpush, // 311
-        content_macro::macro_event, // 312
-        content_macro::macro_varptr_tags, // 313
-        content_macro::macro_varptr_readnum, // 314
-        content_macro::macro_varptr_readstr, // 315
-        content_macro::macro_play, // 316
-        content_macro::language_play_100, // 317
-        content_macro::macro_likely, // 318
-        content_macro::macro_mixer, // 319
-        content_macro::macro_Blip_Buffer, // 320
-        content_macro::macro_squarewave, // 321
-        content_macro::macro_gosubstack, // 322
-        content_macro::macro_gosubpush, // 323
-        content_macro::macro_event, // 324
-        content_macro::macro_varptr_tags, // 325
-        content_macro::macro_varptr_readnum, // 326
-        content_macro::macro_varptr_readstr, // 327
-        content_macro::macro_play, // 328
-        content_macro::language_play_101, // 329
-        content_macro::macro_defseg, // 330
-        content_macro::macro_tweakmode, // 331
-        content_macro::language_poke, // 332
-        content_macro::macro_screen, // 333
-        content_macro::macro_font8x8, // 334
-        content_macro::macro_font8x14, // 335
-        content_macro::macro_font8x16, // 336
-        content_macro::macro_screen_graphics, // 337
-        content_macro::macro_screen_pset, // 338
-        content_macro::language_acos, // 339
-        content_macro::language_put, // 340
-        content_macro::language_put_108, // 341
-        content_macro::language_put_109, // 342
-        content_macro::language_put_110, // 343
-        content_macro::language_put_111, // 344
-        content_macro::language_put_112, // 345
-        content_macro::macro_printstreambase, // 346
-        content_macro::macro_error_from_errno, // 347
-        content_macro::macro_qbfpstream, // 348
-        content_macro::macro_inputstreambase, // 349
-        content_macro::macro_qbfistream, // 350
-        content_macro::macro_filedescriptor, // 351
-        content_macro::language_put_113, // 352
-        content_macro::macro_randseed, // 353
-        content_macro::macro_randomize, // 354
-        content_macro::language_randomize, // 355
+        content_macro::language_locate_66, // 222
+        content_macro::macro_screen, // 223
+        content_macro::macro_locate, // 224
+        content_macro::language_acos, // 225
+        content_macro::language_lset, // 226
+        content_macro::language_mids, // 227
+        content_macro::language_mids_72, // 228
+        content_macro::language_mkdir, // 229
+        content_macro::macro_likely, // 230
+        content_macro::macro_mixer, // 231
+        content_macro::macro_sn76496, // 232
+        content_macro::language_noise, // 233
+        content_macro::macro_likely, // 234
+        content_macro::macro_mixer, // 235
+        content_macro::macro_dbopl, // 236
+        content_macro::macro_adlib_emu, // 237
+        content_macro::macro_error_from_errno, // 238
+        content_macro::macro_ioperm, // 239
+        content_macro::macro_tweakmode, // 240
+        content_macro::macro_screen, // 241
+        content_macro::macro_font8x8, // 242
+        content_macro::macro_font8x14, // 243
+        content_macro::macro_font8x16, // 244
+        content_macro::macro_screen_graphics, // 245
+        content_macro::language_newimage, // 246
+        content_macro::language_screen, // 247
+        content_macro::language_screen_125, // 248
+        content_macro::language_out, // 249
+        content_macro::macro_paint, // 250
+        content_macro::language_paint, // 251
+        content_macro::macro_paint, // 252
+        content_macro::language_paint_86, // 253
+        content_macro::language_palette, // 254
+        content_macro::language_palette_88, // 255
+        content_macro::language_palette_89, // 256
+        content_macro::language_pen, // 257
+        content_macro::language_pen_92, // 258
+        content_macro::language_pen_93, // 259
+        content_macro::language_pen_94, // 260
+        content_macro::macro_likely, // 261
+        content_macro::macro_mixer, // 262
+        content_macro::macro_Blip_Buffer, // 263
+        content_macro::macro_squarewave, // 264
+        content_macro::macro_gosubstack, // 265
+        content_macro::macro_gosubpush, // 266
+        content_macro::macro_event, // 267
+        content_macro::macro_varptr_tags, // 268
+        content_macro::macro_varptr_readnum, // 269
+        content_macro::macro_varptr_readstr, // 270
+        content_macro::macro_play, // 271
+        content_macro::language_play_97, // 272
+        content_macro::macro_likely, // 273
+        content_macro::macro_mixer, // 274
+        content_macro::macro_Blip_Buffer, // 275
+        content_macro::macro_squarewave, // 276
+        content_macro::macro_gosubstack, // 277
+        content_macro::macro_gosubpush, // 278
+        content_macro::macro_event, // 279
+        content_macro::macro_varptr_tags, // 280
+        content_macro::macro_varptr_readnum, // 281
+        content_macro::macro_varptr_readstr, // 282
+        content_macro::macro_play, // 283
+        content_macro::language_play_98, // 284
+        content_macro::macro_likely, // 285
+        content_macro::macro_mixer, // 286
+        content_macro::macro_Blip_Buffer, // 287
+        content_macro::macro_squarewave, // 288
+        content_macro::macro_gosubstack, // 289
+        content_macro::macro_gosubpush, // 290
+        content_macro::macro_event, // 291
+        content_macro::macro_varptr_tags, // 292
+        content_macro::macro_varptr_readnum, // 293
+        content_macro::macro_varptr_readstr, // 294
+        content_macro::macro_play, // 295
+        content_macro::language_play_99, // 296
+        content_macro::macro_likely, // 297
+        content_macro::macro_mixer, // 298
+        content_macro::macro_Blip_Buffer, // 299
+        content_macro::macro_squarewave, // 300
+        content_macro::macro_gosubstack, // 301
+        content_macro::macro_gosubpush, // 302
+        content_macro::macro_event, // 303
+        content_macro::macro_varptr_tags, // 304
+        content_macro::macro_varptr_readnum, // 305
+        content_macro::macro_varptr_readstr, // 306
+        content_macro::macro_play, // 307
+        content_macro::language_play_100, // 308
+        content_macro::macro_likely, // 309
+        content_macro::macro_mixer, // 310
+        content_macro::macro_Blip_Buffer, // 311
+        content_macro::macro_squarewave, // 312
+        content_macro::macro_gosubstack, // 313
+        content_macro::macro_gosubpush, // 314
+        content_macro::macro_event, // 315
+        content_macro::macro_varptr_tags, // 316
+        content_macro::macro_varptr_readnum, // 317
+        content_macro::macro_varptr_readstr, // 318
+        content_macro::macro_play, // 319
+        content_macro::language_play_101, // 320
+        content_macro::macro_likely, // 321
+        content_macro::macro_mixer, // 322
+        content_macro::macro_Blip_Buffer, // 323
+        content_macro::macro_squarewave, // 324
+        content_macro::macro_gosubstack, // 325
+        content_macro::macro_gosubpush, // 326
+        content_macro::macro_event, // 327
+        content_macro::macro_varptr_tags, // 328
+        content_macro::macro_varptr_readnum, // 329
+        content_macro::macro_varptr_readstr, // 330
+        content_macro::macro_play, // 331
+        content_macro::language_play_102, // 332
+        content_macro::macro_defseg, // 333
+        content_macro::macro_tweakmode, // 334
+        content_macro::language_poke, // 335
+        content_macro::macro_screen, // 336
+        content_macro::macro_font8x8, // 337
+        content_macro::macro_font8x14, // 338
+        content_macro::macro_font8x16, // 339
+        content_macro::macro_screen_graphics, // 340
+        content_macro::macro_screen_pset, // 341
+        content_macro::language_acos, // 342
+        content_macro::language_put, // 343
+        content_macro::language_put_109, // 344
+        content_macro::language_put_110, // 345
+        content_macro::language_put_111, // 346
+        content_macro::language_put_112, // 347
+        content_macro::language_put_113, // 348
+        content_macro::macro_printstreambase, // 349
+        content_macro::macro_error_from_errno, // 350
+        content_macro::macro_qbfpstream, // 351
+        content_macro::macro_inputstreambase, // 352
+        content_macro::macro_qbfistream, // 353
+        content_macro::macro_filedescriptor, // 354
+        content_macro::language_put_114, // 355
         content_macro::macro_randseed, // 356
         content_macro::macro_randomize, // 357
-        content_macro::macro_inputstreambase, // 358
-        content_macro::macro_error_from_errno, // 359
-        content_macro::macro_qbfistream, // 360
-        content_macro::macro_printstreambase, // 361
-        content_macro::macro_screen, // 362
-        content_macro::macro_font8x8, // 363
-        content_macro::macro_font8x14, // 364
-        content_macro::macro_font8x16, // 365
-        content_macro::macro_screen_graphics, // 366
-        content_macro::macro_console_input_graphics, // 367
-        content_macro::macro_inkeys, // 368
-        content_macro::macro_consolestream, // 369
-        content_macro::macro_stdin, // 370
-        content_macro::language_acos, // 371
-        content_macro::macro_qbfpstream, // 372
-        content_macro::macro_stdout, // 373
-        content_macro::macro_print_methods, // 374
-        content_macro::macro_input_methods, // 375
-        content_macro::macro_input_to, // 376
-        content_macro::macro_input, // 377
-        content_macro::language_randomize_115, // 378
-        content_macro::macro_data, // 379
-        content_macro::macro_likely, // 380
-        content_macro::macro_readfrom, // 381
-        content_macro::language_read, // 382
-        content_macro::macro_data, // 383
-        content_macro::language_acos, // 384
-        content_macro::macro_gosubstack, // 385
-        content_macro::macro_gosubpop, // 386
+        content_macro::language_randomize, // 358
+        content_macro::macro_randseed, // 359
+        content_macro::macro_randomize, // 360
+        content_macro::macro_inputstreambase, // 361
+        content_macro::macro_error_from_errno, // 362
+        content_macro::macro_qbfistream, // 363
+        content_macro::macro_printstreambase, // 364
+        content_macro::macro_screen, // 365
+        content_macro::macro_font8x8, // 366
+        content_macro::macro_font8x14, // 367
+        content_macro::macro_font8x16, // 368
+        content_macro::macro_screen_graphics, // 369
+        content_macro::macro_console_input_graphics, // 370
+        content_macro::macro_inkeys, // 371
+        content_macro::macro_consolestream, // 372
+        content_macro::macro_stdin, // 373
+        content_macro::language_acos, // 374
+        content_macro::macro_qbfpstream, // 375
+        content_macro::macro_stdout, // 376
+        content_macro::macro_print_methods, // 377
+        content_macro::macro_input_methods, // 378
+        content_macro::macro_input_to, // 379
+        content_macro::macro_input, // 380
+        content_macro::language_randomize_116, // 381
+        content_macro::macro_data, // 382
+        content_macro::macro_likely, // 383
+        content_macro::macro_readfrom, // 384
+        content_macro::language_read, // 385
+        content_macro::macro_data, // 386
         content_macro::language_acos, // 387
         content_macro::macro_gosubstack, // 388
         content_macro::macro_gosubpop, // 389
-        content_macro::language_return, // 390
-        content_macro::language_rmdir, // 391
-        content_macro::language_rset, // 392
-        content_macro::language_seek, // 393
-        content_macro::language_shell, // 394
-        content_macro::language_sleep, // 395
-        content_macro::language_sndbal, // 396
-        content_macro::language_sndclose, // 397
-        content_macro::language_sndpause, // 398
-        content_macro::language_sndplay, // 399
-        content_macro::language_sndplaycopy, // 400
-        content_macro::macro_likely, // 401
-        content_macro::macro_mixer, // 402
-        content_macro::macro_rawaudio, // 403
-        content_macro::language_sndrawopen, // 404
-        content_macro::language_sndraw, // 405
-        content_macro::macro_likely, // 406
-        content_macro::macro_mixer, // 407
-        content_macro::macro_rawaudio, // 408
-        content_macro::language_sndrawopen, // 409
-        content_macro::language_sndraw_139, // 410
-        content_macro::macro_likely, // 411
-        content_macro::macro_mixer, // 412
-        content_macro::macro_rawaudio, // 413
-        content_macro::language_sndrawopen, // 414
-        content_macro::language_sndraw_140, // 415
-        content_macro::macro_likely, // 416
-        content_macro::macro_mixer, // 417
-        content_macro::macro_rawaudio, // 418
-        content_macro::language_sndrawopen, // 419
-        content_macro::language_sndraw_141, // 420
-        content_macro::language_sndrawdone, // 421
-        content_macro::language_sndstop, // 422
-        content_macro::language_stop, // 423
-        content_macro::language_strig, // 424
-        content_macro::language_strig_149, // 425
-        content_macro::language_strig_150, // 426
-        content_macro::language_strig_151, // 427
-        content_macro::language_system, // 428
-        content_macro::language_timer_158, // 429
-        content_macro::language_timer_159, // 430
-        content_macro::language_timer_160, // 431
-        content_macro::language_timer_161, // 432
-        content_macro::macro_error_from_errno, // 433
-        content_macro::macro_times_dates, // 434
-        content_macro::macro_dates, // 435
-        content_macro::language_times, // 436
-        content_macro::macro_screen, // 437
-        content_macro::language_view, // 438
-        content_macro::macro_screen, // 439
-        content_macro::language_view_169, // 440
-        content_macro::macro_screen, // 441
-        content_macro::macro_font8x8, // 442
-        content_macro::macro_font8x14, // 443
-        content_macro::macro_font8x16, // 444
-        content_macro::macro_screen_graphics, // 445
-        content_macro::macro_screen_view_and_window, // 446
-        content_macro::macro_screen_view, // 447
-        content_macro::language_acos, // 448
-        content_macro::macro_screen, // 449
-        content_macro::macro_font8x8, // 450
-        content_macro::macro_font8x14, // 451
-        content_macro::macro_font8x16, // 452
-        content_macro::macro_screen_graphics, // 453
-        content_macro::macro_screen_view_and_window, // 454
-        content_macro::language_view_170, // 455
-        content_macro::macro_likely, // 456
-        content_macro::macro_mixer, // 457
-        content_macro::macro_dbopl, // 458
-        content_macro::macro_adlib_emu, // 459
-        content_macro::macro_error_from_errno, // 460
-        content_macro::macro_ioperm, // 461
-        content_macro::macro_screen, // 462
-        content_macro::macro_font8x8, // 463
-        content_macro::macro_font8x14, // 464
-        content_macro::macro_font8x16, // 465
-        content_macro::macro_screen_graphics, // 466
-        content_macro::macro_console_input_graphics, // 467
-        content_macro::language_inp, // 468
-        content_macro::language_wait, // 469
-        content_macro::language_width, // 470
-        content_macro::language_width_173, // 471
-        content_macro::language_width_174, // 472
-        content_macro::language_width_175, // 473
-        content_macro::macro_screen, // 474
-        content_macro::macro_font8x8, // 475
-        content_macro::macro_font8x14, // 476
-        content_macro::macro_font8x16, // 477
-        content_macro::macro_screen_graphics, // 478
-        content_macro::macro_screen_view_and_window, // 479
-        content_macro::macro_screen_window, // 480
-        content_macro::language_acos, // 481
-        content_macro::macro_screen, // 482
-        content_macro::macro_font8x8, // 483
-        content_macro::macro_font8x14, // 484
-        content_macro::macro_font8x16, // 485
-        content_macro::macro_screen_graphics, // 486
-        content_macro::macro_screen_view_and_window, // 487
-        content_macro::language_window, // 488
-        content_macro::language_abs, // 489
-        content_macro::language_asc_3, // 490
-        content_macro::language_bins, // 491
-        content_macro::language_chrs, // 492
-        content_macro::macro_spc_tab, // 493
-        content_macro::language_acos, // 494
-        content_macro::language_commands, // 495
-        content_macro::language_csrlin, // 496
-        content_macro::language_cvd, // 497
-        content_macro::language_cvi, // 498
-        content_macro::language_cvl, // 499
-        content_macro::language_cvs, // 500
-        content_macro::macro_error_from_errno, // 501
-        content_macro::macro_times_dates, // 502
-        content_macro::macro_dates, // 503
-        content_macro::language_acos, // 504
-        content_macro::language_environs, // 505
-        content_macro::language_environs_27, // 506
-        content_macro::language_fileattr, // 507
-        content_macro::language_fre, // 508
-        content_macro::language_fre_32, // 509
-        content_macro::macro_printstreambase, // 510
-        content_macro::macro_error_from_errno, // 511
-        content_macro::macro_qbfpstream, // 512
-        content_macro::macro_inputstreambase, // 513
-        content_macro::macro_qbfistream, // 514
-        content_macro::macro_filedescriptor, // 515
-        content_macro::language_freefile, // 516
-        content_macro::language_hexs, // 517
-        content_macro::macro_screen, // 518
-        content_macro::macro_font8x8, // 519
-        content_macro::macro_font8x14, // 520
-        content_macro::macro_font8x16, // 521
-        content_macro::macro_screen_graphics, // 522
-        content_macro::macro_console_input_graphics, // 523
-        content_macro::macro_inkeys, // 524
-        content_macro::language_acos, // 525
-        content_macro::macro_printstreambase, // 526
-        content_macro::macro_error_from_errno, // 527
-        content_macro::macro_qbfpstream, // 528
-        content_macro::macro_inputstreambase, // 529
-        content_macro::macro_qbfistream, // 530
-        content_macro::macro_filedescriptor, // 531
-        content_macro::macro_stream_input, // 532
-        content_macro::language_inputs, // 533
-        content_macro::macro_inputstreambase, // 534
-        content_macro::macro_error_from_errno, // 535
-        content_macro::macro_qbfistream, // 536
-        content_macro::macro_printstreambase, // 537
-        content_macro::macro_screen, // 538
-        content_macro::macro_font8x8, // 539
-        content_macro::macro_font8x14, // 540
-        content_macro::macro_font8x16, // 541
-        content_macro::macro_screen_graphics, // 542
-        content_macro::macro_console_input_graphics, // 543
-        content_macro::macro_inkeys, // 544
-        content_macro::macro_consolestream, // 545
-        content_macro::macro_stdin, // 546
-        content_macro::language_inputs_45, // 547
-        content_macro::macro_likely, // 548
-        content_macro::macro_instr, // 549
-        content_macro::language_acos, // 550
-        content_macro::language_keydown, // 551
-        content_macro::language_lcases, // 552
-        content_macro::language_lefts, // 553
-        content_macro::language_len, // 554
-        content_macro::language_len_59, // 555
-        content_macro::language_loc, // 556
-        content_macro::language_lof, // 557
-        content_macro::macro_printstreambase, // 558
-        content_macro::macro_stream_printer, // 559
-        content_macro::language_lpos, // 560
-        content_macro::language_ltrims, // 561
-        content_macro::language_mids_72, // 562
-        content_macro::language_mids_73, // 563
-        content_macro::language_mkds, // 564
-        content_macro::language_mkis, // 565
-        content_macro::language_mkls, // 566
-        content_macro::language_mkss, // 567
-        content_macro::language_octs, // 568
-        content_macro::macro_defseg, // 569
-        content_macro::macro_tweakmode, // 570
-        content_macro::language_peek, // 571
-        content_macro::language_pen_94, // 572
-        content_macro::macro_likely, // 573
-        content_macro::macro_mixer, // 574
-        content_macro::macro_Blip_Buffer, // 575
-        content_macro::macro_squarewave, // 576
-        content_macro::macro_gosubstack, // 577
-        content_macro::macro_gosubpush, // 578
-        content_macro::macro_event, // 579
-        content_macro::macro_varptr_tags, // 580
-        content_macro::macro_varptr_readnum, // 581
-        content_macro::macro_varptr_readstr, // 582
-        content_macro::macro_play, // 583
-        content_macro::language_play, // 584
-        content_macro::language_pmap, // 585
-        content_macro::language_point, // 586
-        content_macro::language_point_104, // 587
-        content_macro::language_pos, // 588
-        content_macro::language_rights, // 589
-        content_macro::macro_randseed, // 590
-        content_macro::macro_rndfunc, // 591
-        content_macro::language_acos, // 592
+        content_macro::language_acos, // 390
+        content_macro::macro_gosubstack, // 391
+        content_macro::macro_gosubpop, // 392
+        content_macro::language_return, // 393
+        content_macro::language_rmdir, // 394
+        content_macro::language_rset, // 395
+        content_macro::language_seek, // 396
+        content_macro::language_shell, // 397
+        content_macro::language_sleep, // 398
+        content_macro::language_sndbal, // 399
+        content_macro::language_sndclose, // 400
+        content_macro::language_sndpause, // 401
+        content_macro::language_sndplay, // 402
+        content_macro::language_sndplaycopy, // 403
+        content_macro::macro_likely, // 404
+        content_macro::macro_mixer, // 405
+        content_macro::macro_rawaudio, // 406
+        content_macro::language_sndrawopen, // 407
+        content_macro::language_sndraw, // 408
+        content_macro::macro_likely, // 409
+        content_macro::macro_mixer, // 410
+        content_macro::macro_rawaudio, // 411
+        content_macro::language_sndrawopen, // 412
+        content_macro::language_sndraw_140, // 413
+        content_macro::macro_likely, // 414
+        content_macro::macro_mixer, // 415
+        content_macro::macro_rawaudio, // 416
+        content_macro::language_sndrawopen, // 417
+        content_macro::language_sndraw_141, // 418
+        content_macro::macro_likely, // 419
+        content_macro::macro_mixer, // 420
+        content_macro::macro_rawaudio, // 421
+        content_macro::language_sndrawopen, // 422
+        content_macro::language_sndraw_142, // 423
+        content_macro::language_sndrawdone, // 424
+        content_macro::language_sndstop, // 425
+        content_macro::language_stop, // 426
+        content_macro::language_strig, // 427
+        content_macro::language_strig_150, // 428
+        content_macro::language_strig_151, // 429
+        content_macro::language_strig_152, // 430
+        content_macro::language_system, // 431
+        content_macro::language_timer_159, // 432
+        content_macro::language_timer_160, // 433
+        content_macro::language_timer_161, // 434
+        content_macro::language_timer_162, // 435
+        content_macro::macro_error_from_errno, // 436
+        content_macro::macro_times_dates, // 437
+        content_macro::macro_dates, // 438
+        content_macro::language_times, // 439
+        content_macro::macro_screen, // 440
+        content_macro::language_view, // 441
+        content_macro::macro_screen, // 442
+        content_macro::language_view_170, // 443
+        content_macro::macro_screen, // 444
+        content_macro::macro_font8x8, // 445
+        content_macro::macro_font8x14, // 446
+        content_macro::macro_font8x16, // 447
+        content_macro::macro_screen_graphics, // 448
+        content_macro::macro_screen_view_and_window, // 449
+        content_macro::macro_screen_view, // 450
+        content_macro::language_acos, // 451
+        content_macro::macro_screen, // 452
+        content_macro::macro_font8x8, // 453
+        content_macro::macro_font8x14, // 454
+        content_macro::macro_font8x16, // 455
+        content_macro::macro_screen_graphics, // 456
+        content_macro::macro_screen_view_and_window, // 457
+        content_macro::language_view_171, // 458
+        content_macro::macro_likely, // 459
+        content_macro::macro_mixer, // 460
+        content_macro::macro_dbopl, // 461
+        content_macro::macro_adlib_emu, // 462
+        content_macro::macro_error_from_errno, // 463
+        content_macro::macro_ioperm, // 464
+        content_macro::macro_screen, // 465
+        content_macro::macro_font8x8, // 466
+        content_macro::macro_font8x14, // 467
+        content_macro::macro_font8x16, // 468
+        content_macro::macro_screen_graphics, // 469
+        content_macro::macro_console_input_graphics, // 470
+        content_macro::language_inp, // 471
+        content_macro::language_wait, // 472
+        content_macro::language_width, // 473
+        content_macro::language_width_174, // 474
+        content_macro::language_width_175, // 475
+        content_macro::language_width_176, // 476
+        content_macro::macro_screen, // 477
+        content_macro::macro_font8x8, // 478
+        content_macro::macro_font8x14, // 479
+        content_macro::macro_font8x16, // 480
+        content_macro::macro_screen_graphics, // 481
+        content_macro::macro_screen_view_and_window, // 482
+        content_macro::macro_screen_window, // 483
+        content_macro::language_acos, // 484
+        content_macro::macro_screen, // 485
+        content_macro::macro_font8x8, // 486
+        content_macro::macro_font8x14, // 487
+        content_macro::macro_font8x16, // 488
+        content_macro::macro_screen_graphics, // 489
+        content_macro::macro_screen_view_and_window, // 490
+        content_macro::language_window, // 491
+        content_macro::language_abs, // 492
+        content_macro::language_asc_3, // 493
+        content_macro::language_bins, // 494
+        content_macro::language_chrs, // 495
+        content_macro::macro_spc_tab, // 496
+        content_macro::language_acos, // 497
+        content_macro::language_commands, // 498
+        content_macro::language_csrlin, // 499
+        content_macro::language_cvd, // 500
+        content_macro::language_cvi, // 501
+        content_macro::language_cvl, // 502
+        content_macro::language_cvs, // 503
+        content_macro::macro_error_from_errno, // 504
+        content_macro::macro_times_dates, // 505
+        content_macro::macro_dates, // 506
+        content_macro::language_acos, // 507
+        content_macro::language_environs, // 508
+        content_macro::language_environs_27, // 509
+        content_macro::language_fileattr, // 510
+        content_macro::language_fre, // 511
+        content_macro::language_fre_32, // 512
+        content_macro::macro_printstreambase, // 513
+        content_macro::macro_error_from_errno, // 514
+        content_macro::macro_qbfpstream, // 515
+        content_macro::macro_inputstreambase, // 516
+        content_macro::macro_qbfistream, // 517
+        content_macro::macro_filedescriptor, // 518
+        content_macro::language_freefile, // 519
+        content_macro::language_hexs, // 520
+        content_macro::macro_screen, // 521
+        content_macro::macro_font8x8, // 522
+        content_macro::macro_font8x14, // 523
+        content_macro::macro_font8x16, // 524
+        content_macro::macro_screen_graphics, // 525
+        content_macro::macro_console_input_graphics, // 526
+        content_macro::macro_inkeys, // 527
+        content_macro::language_acos, // 528
+        content_macro::macro_printstreambase, // 529
+        content_macro::macro_error_from_errno, // 530
+        content_macro::macro_qbfpstream, // 531
+        content_macro::macro_inputstreambase, // 532
+        content_macro::macro_qbfistream, // 533
+        content_macro::macro_filedescriptor, // 534
+        content_macro::macro_stream_input, // 535
+        content_macro::language_inputs, // 536
+        content_macro::macro_inputstreambase, // 537
+        content_macro::macro_error_from_errno, // 538
+        content_macro::macro_qbfistream, // 539
+        content_macro::macro_printstreambase, // 540
+        content_macro::macro_screen, // 541
+        content_macro::macro_font8x8, // 542
+        content_macro::macro_font8x14, // 543
+        content_macro::macro_font8x16, // 544
+        content_macro::macro_screen_graphics, // 545
+        content_macro::macro_console_input_graphics, // 546
+        content_macro::macro_inkeys, // 547
+        content_macro::macro_consolestream, // 548
+        content_macro::macro_stdin, // 549
+        content_macro::language_inputs_45, // 550
+        content_macro::macro_likely, // 551
+        content_macro::macro_instr, // 552
+        content_macro::language_acos, // 553
+        content_macro::language_keydown, // 554
+        content_macro::language_lcases, // 555
+        content_macro::language_lefts, // 556
+        content_macro::language_len, // 557
+        content_macro::language_len_59, // 558
+        content_macro::language_loc, // 559
+        content_macro::language_lof, // 560
+        content_macro::macro_printstreambase, // 561
+        content_macro::macro_stream_printer, // 562
+        content_macro::language_lpos, // 563
+        content_macro::language_ltrims, // 564
+        content_macro::language_mids_73, // 565
+        content_macro::language_mids_74, // 566
+        content_macro::language_mkds, // 567
+        content_macro::language_mkis, // 568
+        content_macro::language_mkls, // 569
+        content_macro::language_mkss, // 570
+        content_macro::language_octs, // 571
+        content_macro::macro_defseg, // 572
+        content_macro::macro_tweakmode, // 573
+        content_macro::language_peek, // 574
+        content_macro::language_pen_95, // 575
+        content_macro::macro_likely, // 576
+        content_macro::macro_mixer, // 577
+        content_macro::macro_Blip_Buffer, // 578
+        content_macro::macro_squarewave, // 579
+        content_macro::macro_gosubstack, // 580
+        content_macro::macro_gosubpush, // 581
+        content_macro::macro_event, // 582
+        content_macro::macro_varptr_tags, // 583
+        content_macro::macro_varptr_readnum, // 584
+        content_macro::macro_varptr_readstr, // 585
+        content_macro::macro_play, // 586
+        content_macro::language_play, // 587
+        content_macro::language_pmap, // 588
+        content_macro::language_point, // 589
+        content_macro::language_point_105, // 590
+        content_macro::language_pos, // 591
+        content_macro::language_rights, // 592
         content_macro::macro_randseed, // 593
         content_macro::macro_rndfunc, // 594
-        content_macro::language_rnd, // 595
-        content_macro::language_rtrims, // 596
-        content_macro::language_sgn, // 597
-        content_macro::language_sndcopy, // 598
-        content_macro::language_sndopen, // 599
-        content_macro::language_sndpaused, // 600
-        content_macro::language_sndplaying, // 601
-        content_macro::macro_likely, // 602
-        content_macro::macro_mixer, // 603
-        content_macro::language_acos, // 604
+        content_macro::language_acos, // 595
+        content_macro::macro_randseed, // 596
+        content_macro::macro_rndfunc, // 597
+        content_macro::language_rnd, // 598
+        content_macro::language_rtrims, // 599
+        content_macro::language_sgn, // 600
+        content_macro::language_sndcopy, // 601
+        content_macro::language_sndopen, // 602
+        content_macro::language_sndpaused, // 603
+        content_macro::language_sndplaying, // 604
         content_macro::macro_likely, // 605
-        content_macro::language_spaces, // 606
-        content_macro::language_strig_152, // 607
-        content_macro::language_strings, // 608
-        content_macro::language_strings_154, // 609
-        content_macro::language_strs, // 610
-        content_macro::language_timer, // 611
-        content_macro::macro_error_from_errno, // 612
-        content_macro::macro_times_dates, // 613
-        content_macro::macro_times, // 614
-        content_macro::language_acos, // 615
-        content_macro::language_ucases, // 616
-        content_macro::macro_likely, // 617
-        content_macro::macro_readfrom, // 618
-        content_macro::language_val, // 619
-        content_macro::language_varptr, // 620
-        content_macro::macro_varptr_tags, // 621
-        content_macro::language_varptrs, // 622
-        content_macro::language_varseg, // 623
-        content_macro::macro_likely, // 624
-        content_macro::macro_ascmid, // 625
-        content_macro::macro_bittypes, // 626
+        content_macro::macro_mixer, // 606
+        content_macro::language_acos, // 607
+        content_macro::macro_likely, // 608
+        content_macro::language_spaces, // 609
+        content_macro::language_strig_153, // 610
+        content_macro::language_strings, // 611
+        content_macro::language_strings_155, // 612
+        content_macro::language_strs, // 613
+        content_macro::language_timer, // 614
+        content_macro::macro_error_from_errno, // 615
+        content_macro::macro_times_dates, // 616
+        content_macro::macro_times, // 617
+        content_macro::language_acos, // 618
+        content_macro::language_ucases, // 619
+        content_macro::macro_likely, // 620
+        content_macro::macro_readfrom, // 621
+        content_macro::language_val, // 622
+        content_macro::language_varptr, // 623
+        content_macro::macro_varptr_tags, // 624
+        content_macro::language_varptrs, // 625
+        content_macro::language_varseg, // 626
         content_macro::macro_likely, // 627
-        content_macro::macro_dynarray, // 628
-        content_macro::macro_error_core, // 629
+        content_macro::macro_ascmid, // 628
+        content_macro::macro_bittypes, // 629
         content_macro::macro_likely, // 630
-        content_macro::macro_gosubstack, // 631
-        content_macro::macro_gosubpush, // 632
-        content_macro::macro_event, // 633
-        content_macro::macro_error_framework_brief, // 634
-        content_macro::macro_error_core, // 635
-        content_macro::macro_likely, // 636
-        content_macro::macro_gosubstack, // 637
-        content_macro::macro_gosubpush, // 638
-        content_macro::macro_event, // 639
-        content_macro::macro_error_framework_full, // 640
-        content_macro::macro_error_core, // 641
-        content_macro::macro_likely, // 642
-        content_macro::macro_gosubstack, // 643
-        content_macro::macro_gosubpush, // 644
-        content_macro::macro_event, // 645
-        content_macro::macro_error_framework_none, // 646
-        content_macro::macro_error_messages_normal, // 647
-        content_macro::macro_error_messages_tiny, // 648
-        content_macro::macro_init_exit, // 649
-        content_macro::macro_magicarray, // 650
-        content_macro::macro_likely, // 651
-        content_macro::macro_dynarray, // 652
+        content_macro::macro_dynarray, // 631
+        content_macro::macro_error_core, // 632
+        content_macro::macro_likely, // 633
+        content_macro::macro_gosubstack, // 634
+        content_macro::macro_gosubpush, // 635
+        content_macro::macro_event, // 636
+        content_macro::macro_error_framework_brief, // 637
+        content_macro::macro_error_core, // 638
+        content_macro::macro_likely, // 639
+        content_macro::macro_gosubstack, // 640
+        content_macro::macro_gosubpush, // 641
+        content_macro::macro_event, // 642
+        content_macro::macro_error_framework_full, // 643
+        content_macro::macro_error_core, // 644
+        content_macro::macro_likely, // 645
+        content_macro::macro_gosubstack, // 646
+        content_macro::macro_gosubpush, // 647
+        content_macro::macro_event, // 648
+        content_macro::macro_error_framework_none, // 649
+        content_macro::macro_error_messages_normal, // 650
+        content_macro::macro_error_messages_tiny, // 651
+        content_macro::macro_init_exit, // 652
         content_macro::macro_magicarray, // 653
-        content_macro::macro_magicarray_dynamic, // 654
-        content_macro::macro_magicarray, // 655
-        content_macro::macro_likely, // 656
-        content_macro::macro_magicarray_static, // 657
-        content_macro::macro_printstreambase, // 658
-        content_macro::macro_error_from_errno, // 659
-        content_macro::macro_qbfpstream, // 660
-        content_macro::macro_inputstreambase, // 661
-        content_macro::macro_qbfistream, // 662
-        content_macro::macro_filedescriptor, // 663
-        content_macro::macro_open, // 664
-        content_macro::macro_open_old, // 665
-        content_macro::macro_printstreambase, // 666
-        content_macro::macro_print_methods, // 667
-        content_macro::macro_printstreambase, // 668
-        content_macro::macro_printusing, // 669
-        content_macro::macro_likely, // 670
-        content_macro::macro_staticbound, // 671
-        content_macro::macro_likely, // 672
-        content_macro::macro_staticboundcheck, // 673
-        content_macro::macro_printstreambase, // 674
-        content_macro::macro_error_from_errno, // 675
-        content_macro::macro_qbfpstream, // 676
-        content_macro::macro_inputstreambase, // 677
-        content_macro::macro_screen, // 678
-        content_macro::macro_font8x8, // 679
-        content_macro::macro_font8x14, // 680
-        content_macro::macro_font8x16, // 681
-        content_macro::macro_screen_graphics, // 682
-        content_macro::macro_console_input_graphics, // 683
-        content_macro::macro_inkeys, // 684
-        content_macro::macro_consolestream, // 685
-        content_macro::macro_stdout, // 686
-        content_macro::macro_printstreambase, // 687
-        content_macro::macro_error_from_errno, // 688
-        content_macro::macro_qbfpstream, // 689
-        content_macro::macro_inputstreambase, // 690
-        content_macro::macro_qbfistream, // 691
-        content_macro::macro_filedescriptor, // 692
-        content_macro::macro_stream_output, // 693
-        content_macro::macro_types, // 694
+        content_macro::macro_likely, // 654
+        content_macro::macro_dynarray, // 655
+        content_macro::macro_magicarray, // 656
+        content_macro::macro_magicarray_dynamic, // 657
+        content_macro::macro_magicarray, // 658
+        content_macro::macro_likely, // 659
+        content_macro::macro_magicarray_static, // 660
+        content_macro::macro_printstreambase, // 661
+        content_macro::macro_error_from_errno, // 662
+        content_macro::macro_qbfpstream, // 663
+        content_macro::macro_inputstreambase, // 664
+        content_macro::macro_qbfistream, // 665
+        content_macro::macro_filedescriptor, // 666
+        content_macro::macro_open, // 667
+        content_macro::macro_open_old, // 668
+        content_macro::macro_printstreambase, // 669
+        content_macro::macro_print_methods, // 670
+        content_macro::macro_printstreambase, // 671
+        content_macro::macro_printusing, // 672
+        content_macro::macro_likely, // 673
+        content_macro::macro_staticbound, // 674
+        content_macro::macro_likely, // 675
+        content_macro::macro_staticboundcheck, // 676
+        content_macro::macro_printstreambase, // 677
+        content_macro::macro_error_from_errno, // 678
+        content_macro::macro_qbfpstream, // 679
+        content_macro::macro_inputstreambase, // 680
+        content_macro::macro_screen, // 681
+        content_macro::macro_font8x8, // 682
+        content_macro::macro_font8x14, // 683
+        content_macro::macro_font8x16, // 684
+        content_macro::macro_screen_graphics, // 685
+        content_macro::macro_console_input_graphics, // 686
+        content_macro::macro_inkeys, // 687
+        content_macro::macro_consolestream, // 688
+        content_macro::macro_stdout, // 689
+        content_macro::macro_printstreambase, // 690
+        content_macro::macro_error_from_errno, // 691
+        content_macro::macro_qbfpstream, // 692
+        content_macro::macro_inputstreambase, // 693
+        content_macro::macro_qbfistream, // 694
+        content_macro::macro_filedescriptor, // 695
+        content_macro::macro_stream_output, // 696
+        content_macro::macro_types, // 697
     };
 }
 const LibraryItem Stmt_ASC { { system_includes+0, system_includes+0 },
@@ -11800,279 +11808,279 @@ const LibraryItem Stmt_LINE_43 { { system_includes+0, system_includes+0 },
 const LibraryItem Stmt_LINE_44 { { system_includes+0, system_includes+0 },
                           { library_pieces+208, library_pieces+210 } };
 const LibraryItem Stmt_LSET { { system_includes+0, system_includes+0 },
-                          { library_pieces+223, library_pieces+224 } };
-const LibraryItem Stmt_MID_S { { system_includes+0, system_includes+0 },
-                          { library_pieces+224, library_pieces+225 } };
-const LibraryItem Stmt_MID_S_50 { { system_includes+0, system_includes+0 },
-                          { library_pieces+225, library_pieces+226 } };
-const LibraryItem Stmt_MKDIR { { system_includes+0, system_includes+0 },
                           { library_pieces+226, library_pieces+227 } };
+const LibraryItem Stmt_MID_S { { system_includes+0, system_includes+0 },
+                          { library_pieces+227, library_pieces+228 } };
+const LibraryItem Stmt_MID_S_51 { { system_includes+0, system_includes+0 },
+                          { library_pieces+228, library_pieces+229 } };
+const LibraryItem Stmt_MKDIR { { system_includes+0, system_includes+0 },
+                          { library_pieces+229, library_pieces+230 } };
 const LibraryItem Func_SCREEN { { system_includes+0, system_includes+0 },
-                          { library_pieces+244, library_pieces+245 } };
+                          { library_pieces+247, library_pieces+248 } };
 const LibraryItem Stmt_SCREEN { { system_includes+0, system_includes+0 },
-                          { library_pieces+245, library_pieces+246 } };
+                          { library_pieces+248, library_pieces+249 } };
 const LibraryItem Stmt_PAINT { { system_includes+0, system_includes+0 },
-                          { library_pieces+247, library_pieces+249 } };
-const LibraryItem Stmt_PAINT_55 { { system_includes+0, system_includes+0 },
-                          { library_pieces+249, library_pieces+251 } };
+                          { library_pieces+250, library_pieces+252 } };
+const LibraryItem Stmt_PAINT_56 { { system_includes+0, system_includes+0 },
+                          { library_pieces+252, library_pieces+254 } };
 const LibraryItem Stmt_PALETTE { { system_includes+0, system_includes+0 },
-                          { library_pieces+251, library_pieces+252 } };
-const LibraryItem Stmt_PALETTE_57 { { system_includes+0, system_includes+0 },
-                          { library_pieces+252, library_pieces+253 } };
-const LibraryItem Stmt_PALETTE_58 { { system_includes+0, system_includes+0 },
-                          { library_pieces+253, library_pieces+254 } };
-const LibraryItem Stmt_PEN { { system_includes+0, system_includes+0 },
                           { library_pieces+254, library_pieces+255 } };
-const LibraryItem Stmt_PEN_60 { { system_includes+0, system_includes+0 },
+const LibraryItem Stmt_PALETTE_58 { { system_includes+0, system_includes+0 },
                           { library_pieces+255, library_pieces+256 } };
-const LibraryItem Stmt_PEN_61 { { system_includes+0, system_includes+0 },
+const LibraryItem Stmt_PALETTE_59 { { system_includes+0, system_includes+0 },
                           { library_pieces+256, library_pieces+257 } };
-const LibraryItem Stmt_ON_PEN { { system_includes+0, system_includes+0 },
+const LibraryItem Stmt_PEN { { system_includes+0, system_includes+0 },
                           { library_pieces+257, library_pieces+258 } };
+const LibraryItem Stmt_PEN_61 { { system_includes+0, system_includes+0 },
+                          { library_pieces+258, library_pieces+259 } };
+const LibraryItem Stmt_PEN_62 { { system_includes+0, system_includes+0 },
+                          { library_pieces+259, library_pieces+260 } };
+const LibraryItem Stmt_ON_PEN { { system_includes+0, system_includes+0 },
+                          { library_pieces+260, library_pieces+261 } };
 const LibraryItem Stmt_POKE { { system_includes+0, system_includes+0 },
-                          { library_pieces+330, library_pieces+333 } };
+                          { library_pieces+333, library_pieces+336 } };
 const LibraryItem Stmt_PUT { { system_includes+0, system_includes+0 },
-                          { library_pieces+340, library_pieces+341 } };
-const LibraryItem Stmt_PUT_72 { { system_includes+0, system_includes+0 },
-                          { library_pieces+341, library_pieces+342 } };
-const LibraryItem Stmt_PUT_73 { { system_includes+0, system_includes+0 },
-                          { library_pieces+342, library_pieces+343 } };
-const LibraryItem Stmt_PUT_74 { { system_includes+0, system_includes+0 },
                           { library_pieces+343, library_pieces+344 } };
-const LibraryItem Stmt_PUT_75 { { system_includes+0, system_includes+0 },
+const LibraryItem Stmt_PUT_73 { { system_includes+0, system_includes+0 },
                           { library_pieces+344, library_pieces+345 } };
-const LibraryItem Stmt_PUT_76 { { system_includes+0, system_includes+0 },
+const LibraryItem Stmt_PUT_74 { { system_includes+0, system_includes+0 },
                           { library_pieces+345, library_pieces+346 } };
+const LibraryItem Stmt_PUT_75 { { system_includes+0, system_includes+0 },
+                          { library_pieces+346, library_pieces+347 } };
+const LibraryItem Stmt_PUT_76 { { system_includes+0, system_includes+0 },
+                          { library_pieces+347, library_pieces+348 } };
+const LibraryItem Stmt_PUT_77 { { system_includes+0, system_includes+0 },
+                          { library_pieces+348, library_pieces+349 } };
 const LibraryItem Stmt_RANDOMIZE { { system_includes+0, system_includes+0 },
-                          { library_pieces+353, library_pieces+356 } };
+                          { library_pieces+356, library_pieces+359 } };
 const LibraryItem Stmt_READ { { system_includes+0, system_includes+0 },
-                          { library_pieces+379, library_pieces+383 } };
+                          { library_pieces+382, library_pieces+386 } };
 const LibraryItem Stmt_RESTORE { { system_includes+0, system_includes+0 },
-                          { library_pieces+383, library_pieces+385 } };
+                          { library_pieces+386, library_pieces+388 } };
 const LibraryItem Stmt_RMDIR { { system_includes+0, system_includes+0 },
-                          { library_pieces+391, library_pieces+392 } };
-const LibraryItem Stmt_RSET { { system_includes+0, system_includes+0 },
-                          { library_pieces+392, library_pieces+393 } };
-const LibraryItem Stmt_SEEK { { system_includes+0, system_includes+0 },
-                          { library_pieces+393, library_pieces+394 } };
-const LibraryItem Stmt_SHELL { { system_includes+0, system_includes+0 },
                           { library_pieces+394, library_pieces+395 } };
-const LibraryItem Stmt__SNDBAL { { system_includes+0, system_includes+0 },
+const LibraryItem Stmt_RSET { { system_includes+0, system_includes+0 },
+                          { library_pieces+395, library_pieces+396 } };
+const LibraryItem Stmt_SEEK { { system_includes+0, system_includes+0 },
                           { library_pieces+396, library_pieces+397 } };
-const LibraryItem Stmt__SNDCLOSE { { system_includes+0, system_includes+0 },
+const LibraryItem Stmt_SHELL { { system_includes+0, system_includes+0 },
                           { library_pieces+397, library_pieces+398 } };
-const LibraryItem Stmt__SNDPAUSE { { system_includes+0, system_includes+0 },
-                          { library_pieces+398, library_pieces+399 } };
-const LibraryItem Stmt__SNDPLAY { { system_includes+0, system_includes+0 },
+const LibraryItem Stmt__SNDBAL { { system_includes+0, system_includes+0 },
                           { library_pieces+399, library_pieces+400 } };
-const LibraryItem Stmt__SNDPLAYCOPY { { system_includes+0, system_includes+0 },
+const LibraryItem Stmt__SNDCLOSE { { system_includes+0, system_includes+0 },
                           { library_pieces+400, library_pieces+401 } };
+const LibraryItem Stmt__SNDPAUSE { { system_includes+0, system_includes+0 },
+                          { library_pieces+401, library_pieces+402 } };
+const LibraryItem Stmt__SNDPLAY { { system_includes+0, system_includes+0 },
+                          { library_pieces+402, library_pieces+403 } };
+const LibraryItem Stmt__SNDPLAYCOPY { { system_includes+0, system_includes+0 },
+                          { library_pieces+403, library_pieces+404 } };
 const LibraryItem Stmt__SNDRAWDONE { { system_includes+0, system_includes+0 },
-                          { library_pieces+421, library_pieces+422 } };
-const LibraryItem Stmt__SNDSTOP { { system_includes+0, system_includes+0 },
-                          { library_pieces+422, library_pieces+423 } };
-const LibraryItem Stmt_STOP { { system_includes+0, system_includes+0 },
-                          { library_pieces+423, library_pieces+424 } };
-const LibraryItem Stmt_STRIG { { system_includes+0, system_includes+0 },
                           { library_pieces+424, library_pieces+425 } };
-const LibraryItem Stmt_STRIG_105 { { system_includes+0, system_includes+0 },
+const LibraryItem Stmt__SNDSTOP { { system_includes+0, system_includes+0 },
                           { library_pieces+425, library_pieces+426 } };
-const LibraryItem Stmt_STRIG_106 { { system_includes+0, system_includes+0 },
+const LibraryItem Stmt_STOP { { system_includes+0, system_includes+0 },
                           { library_pieces+426, library_pieces+427 } };
-const LibraryItem Stmt_ON_STRIG { { system_includes+0, system_includes+0 },
+const LibraryItem Stmt_STRIG { { system_includes+0, system_includes+0 },
                           { library_pieces+427, library_pieces+428 } };
-const LibraryItem Stmt_SYSTEM { { system_includes+0, system_includes+0 },
+const LibraryItem Stmt_STRIG_106 { { system_includes+0, system_includes+0 },
                           { library_pieces+428, library_pieces+429 } };
-const LibraryItem Stmt_TIMER { { system_includes+0, system_includes+0 },
+const LibraryItem Stmt_STRIG_107 { { system_includes+0, system_includes+0 },
                           { library_pieces+429, library_pieces+430 } };
-const LibraryItem Stmt_TIMER_111 { { system_includes+0, system_includes+0 },
+const LibraryItem Stmt_ON_STRIG { { system_includes+0, system_includes+0 },
                           { library_pieces+430, library_pieces+431 } };
-const LibraryItem Stmt_TIMER_112 { { system_includes+0, system_includes+0 },
+const LibraryItem Stmt_SYSTEM { { system_includes+0, system_includes+0 },
                           { library_pieces+431, library_pieces+432 } };
-const LibraryItem Stmt_ON_TIMER { { system_includes+0, system_includes+0 },
+const LibraryItem Stmt_TIMER { { system_includes+0, system_includes+0 },
                           { library_pieces+432, library_pieces+433 } };
+const LibraryItem Stmt_TIMER_112 { { system_includes+0, system_includes+0 },
+                          { library_pieces+433, library_pieces+434 } };
+const LibraryItem Stmt_TIMER_113 { { system_includes+0, system_includes+0 },
+                          { library_pieces+434, library_pieces+435 } };
+const LibraryItem Stmt_ON_TIMER { { system_includes+0, system_includes+0 },
+                          { library_pieces+435, library_pieces+436 } };
 const LibraryItem Stmt_WIDTH { { system_includes+0, system_includes+0 },
-                          { library_pieces+470, library_pieces+471 } };
-const LibraryItem Stmt_WIDTH_121 { { system_includes+0, system_includes+0 },
-                          { library_pieces+471, library_pieces+472 } };
-const LibraryItem Stmt_WIDTH_122 { { system_includes+0, system_includes+0 },
-                          { library_pieces+472, library_pieces+473 } };
-const LibraryItem Stmt_WIDTH_123 { { system_includes+0, system_includes+0 },
                           { library_pieces+473, library_pieces+474 } };
+const LibraryItem Stmt_WIDTH_122 { { system_includes+0, system_includes+0 },
+                          { library_pieces+474, library_pieces+475 } };
+const LibraryItem Stmt_WIDTH_123 { { system_includes+0, system_includes+0 },
+                          { library_pieces+475, library_pieces+476 } };
+const LibraryItem Stmt_WIDTH_124 { { system_includes+0, system_includes+0 },
+                          { library_pieces+476, library_pieces+477 } };
 const LibraryItem Func_ASC { { system_includes+0, system_includes+0 },
-                          { library_pieces+490, library_pieces+491 } };
+                          { library_pieces+493, library_pieces+494 } };
 const LibraryItem Func__BIN_S { { system_includes+0, system_includes+0 },
-                          { library_pieces+491, library_pieces+492 } };
+                          { library_pieces+494, library_pieces+495 } };
 const LibraryItem Func_CHR_S { { system_includes+0, system_includes+0 },
-                          { library_pieces+492, library_pieces+493 } };
-const LibraryItem Func_SPC { { system_includes+0, system_includes+0 },
-                          { library_pieces+493, library_pieces+495 } };
-const LibraryItem Func_COMMAND_S { { system_includes+0, system_includes+0 },
                           { library_pieces+495, library_pieces+496 } };
-const LibraryItem Func_CSRLIN { { system_includes+0, system_includes+0 },
-                          { library_pieces+496, library_pieces+497 } };
-const LibraryItem Func_CVD { { system_includes+0, system_includes+0 },
-                          { library_pieces+497, library_pieces+498 } };
-const LibraryItem Func_CVI { { system_includes+0, system_includes+0 },
+const LibraryItem Func_SPC { { system_includes+0, system_includes+0 },
+                          { library_pieces+496, library_pieces+498 } };
+const LibraryItem Func_COMMAND_S { { system_includes+0, system_includes+0 },
                           { library_pieces+498, library_pieces+499 } };
-const LibraryItem Func_CVL { { system_includes+0, system_includes+0 },
+const LibraryItem Func_CSRLIN { { system_includes+0, system_includes+0 },
                           { library_pieces+499, library_pieces+500 } };
-const LibraryItem Func_CVS { { system_includes+0, system_includes+0 },
+const LibraryItem Func_CVD { { system_includes+0, system_includes+0 },
                           { library_pieces+500, library_pieces+501 } };
+const LibraryItem Func_CVI { { system_includes+0, system_includes+0 },
+                          { library_pieces+501, library_pieces+502 } };
+const LibraryItem Func_CVL { { system_includes+0, system_includes+0 },
+                          { library_pieces+502, library_pieces+503 } };
+const LibraryItem Func_CVS { { system_includes+0, system_includes+0 },
+                          { library_pieces+503, library_pieces+504 } };
 const LibraryItem Func_FILEATTR { { system_includes+0, system_includes+0 },
-                          { library_pieces+507, library_pieces+508 } };
+                          { library_pieces+510, library_pieces+511 } };
 const LibraryItem Func_FRE { { system_includes+0, system_includes+0 },
-                          { library_pieces+508, library_pieces+509 } };
-const LibraryItem Func_FRE_143 { { system_includes+0, system_includes+0 },
-                          { library_pieces+509, library_pieces+510 } };
+                          { library_pieces+511, library_pieces+512 } };
+const LibraryItem Func_FRE_144 { { system_includes+0, system_includes+0 },
+                          { library_pieces+512, library_pieces+513 } };
 const LibraryItem Func_INSTR { { system_includes+0, system_includes+0 },
-                          { library_pieces+548, library_pieces+551 } };
+                          { library_pieces+551, library_pieces+554 } };
 const LibraryItem Func__KEYDOWN { { system_includes+0, system_includes+0 },
-                          { library_pieces+551, library_pieces+552 } };
-const LibraryItem Func_LEFT_S { { system_includes+0, system_includes+0 },
-                          { library_pieces+553, library_pieces+554 } };
-const LibraryItem Func_LEN { { system_includes+0, system_includes+0 },
                           { library_pieces+554, library_pieces+555 } };
-const LibraryItem Func_LEN_155 { { system_includes+0, system_includes+0 },
-                          { library_pieces+555, library_pieces+556 } };
-const LibraryItem Func_LOC { { system_includes+0, system_includes+0 },
+const LibraryItem Func_LEFT_S { { system_includes+0, system_includes+0 },
                           { library_pieces+556, library_pieces+557 } };
-const LibraryItem Func_LOF { { system_includes+0, system_includes+0 },
+const LibraryItem Func_LEN { { system_includes+0, system_includes+0 },
                           { library_pieces+557, library_pieces+558 } };
+const LibraryItem Func_LEN_156 { { system_includes+0, system_includes+0 },
+                          { library_pieces+558, library_pieces+559 } };
+const LibraryItem Func_LOC { { system_includes+0, system_includes+0 },
+                          { library_pieces+559, library_pieces+560 } };
+const LibraryItem Func_LOF { { system_includes+0, system_includes+0 },
+                          { library_pieces+560, library_pieces+561 } };
 const LibraryItem Func_LTRIM_S { { system_includes+0, system_includes+0 },
-                          { library_pieces+561, library_pieces+562 } };
-const LibraryItem Func_MID_S { { system_includes+0, system_includes+0 },
-                          { library_pieces+562, library_pieces+563 } };
-const LibraryItem Func_MID_S_161 { { system_includes+0, system_includes+0 },
-                          { library_pieces+563, library_pieces+564 } };
-const LibraryItem Func_MKD_S { { system_includes+0, system_includes+0 },
                           { library_pieces+564, library_pieces+565 } };
-const LibraryItem Func_MKI_S { { system_includes+0, system_includes+0 },
+const LibraryItem Func_MID_S { { system_includes+0, system_includes+0 },
                           { library_pieces+565, library_pieces+566 } };
-const LibraryItem Func_MKL_S { { system_includes+0, system_includes+0 },
+const LibraryItem Func_MID_S_162 { { system_includes+0, system_includes+0 },
                           { library_pieces+566, library_pieces+567 } };
-const LibraryItem Func_MKS_S { { system_includes+0, system_includes+0 },
+const LibraryItem Func_MKD_S { { system_includes+0, system_includes+0 },
                           { library_pieces+567, library_pieces+568 } };
+const LibraryItem Func_MKI_S { { system_includes+0, system_includes+0 },
+                          { library_pieces+568, library_pieces+569 } };
+const LibraryItem Func_MKL_S { { system_includes+0, system_includes+0 },
+                          { library_pieces+569, library_pieces+570 } };
+const LibraryItem Func_MKS_S { { system_includes+0, system_includes+0 },
+                          { library_pieces+570, library_pieces+571 } };
 const LibraryItem Func_PEEK { { system_includes+0, system_includes+0 },
-                          { library_pieces+569, library_pieces+572 } };
+                          { library_pieces+572, library_pieces+575 } };
 const LibraryItem Func_PEN { { system_includes+0, system_includes+0 },
-                          { library_pieces+572, library_pieces+573 } };
+                          { library_pieces+575, library_pieces+576 } };
 const LibraryItem Func_PMAP { { system_includes+0, system_includes+0 },
-                          { library_pieces+585, library_pieces+586 } };
-const LibraryItem Func_POINT { { system_includes+0, system_includes+0 },
-                          { library_pieces+586, library_pieces+587 } };
-const LibraryItem Func_POINT_173 { { system_includes+0, system_includes+0 },
-                          { library_pieces+587, library_pieces+588 } };
-const LibraryItem Func_POS { { system_includes+0, system_includes+0 },
                           { library_pieces+588, library_pieces+589 } };
-const LibraryItem Func_RIGHT_S { { system_includes+0, system_includes+0 },
+const LibraryItem Func_POINT { { system_includes+0, system_includes+0 },
                           { library_pieces+589, library_pieces+590 } };
+const LibraryItem Func_POINT_174 { { system_includes+0, system_includes+0 },
+                          { library_pieces+590, library_pieces+591 } };
+const LibraryItem Func_POS { { system_includes+0, system_includes+0 },
+                          { library_pieces+591, library_pieces+592 } };
+const LibraryItem Func_RIGHT_S { { system_includes+0, system_includes+0 },
+                          { library_pieces+592, library_pieces+593 } };
 const LibraryItem Func_RND { { system_includes+0, system_includes+0 },
-                          { library_pieces+590, library_pieces+593 } };
-const LibraryItem Func_RND_177 { { system_includes+0, system_includes+0 },
                           { library_pieces+593, library_pieces+596 } };
+const LibraryItem Func_RND_178 { { system_includes+0, system_includes+0 },
+                          { library_pieces+596, library_pieces+599 } };
 const LibraryItem Func_RTRIM_S { { system_includes+0, system_includes+0 },
-                          { library_pieces+596, library_pieces+597 } };
-const LibraryItem Func__SNDCOPY { { system_includes+0, system_includes+0 },
-                          { library_pieces+598, library_pieces+599 } };
-const LibraryItem Func__SNDOPEN { { system_includes+0, system_includes+0 },
                           { library_pieces+599, library_pieces+600 } };
-const LibraryItem Func__SNDPAUSED { { system_includes+0, system_includes+0 },
-                          { library_pieces+600, library_pieces+601 } };
-const LibraryItem Func__SNDPLAYING { { system_includes+0, system_includes+0 },
+const LibraryItem Func__SNDCOPY { { system_includes+0, system_includes+0 },
                           { library_pieces+601, library_pieces+602 } };
+const LibraryItem Func__SNDOPEN { { system_includes+0, system_includes+0 },
+                          { library_pieces+602, library_pieces+603 } };
+const LibraryItem Func__SNDPAUSED { { system_includes+0, system_includes+0 },
+                          { library_pieces+603, library_pieces+604 } };
+const LibraryItem Func__SNDPLAYING { { system_includes+0, system_includes+0 },
+                          { library_pieces+604, library_pieces+605 } };
 const LibraryItem Func_SPACE_S { { system_includes+0, system_includes+0 },
-                          { library_pieces+605, library_pieces+607 } };
+                          { library_pieces+608, library_pieces+610 } };
 const LibraryItem Func_STRIG { { system_includes+0, system_includes+0 },
-                          { library_pieces+607, library_pieces+608 } };
+                          { library_pieces+610, library_pieces+611 } };
 const LibraryItem Func_STRING_S { { system_includes+0, system_includes+0 },
-                          { library_pieces+608, library_pieces+609 } };
-const LibraryItem Func_STRING_S_189 { { system_includes+0, system_includes+0 },
-                          { library_pieces+609, library_pieces+610 } };
+                          { library_pieces+611, library_pieces+612 } };
+const LibraryItem Func_STRING_S_190 { { system_includes+0, system_includes+0 },
+                          { library_pieces+612, library_pieces+613 } };
 const LibraryItem Func_VAL { { system_includes+0, system_includes+0 },
-                          { library_pieces+617, library_pieces+620 } };
+                          { library_pieces+620, library_pieces+623 } };
 const LibraryItem Func_VARPTR { { system_includes+0, system_includes+0 },
-                          { library_pieces+620, library_pieces+621 } };
-const LibraryItem Func_VARPTR_S { { system_includes+0, system_includes+0 },
-                          { library_pieces+621, library_pieces+623 } };
-const LibraryItem Func_VARSEG { { system_includes+0, system_includes+0 },
                           { library_pieces+623, library_pieces+624 } };
-const LibraryItem Macro_BINARY { { system_includes+0, system_includes+0 },
+const LibraryItem Func_VARPTR_S { { system_includes+0, system_includes+0 },
                           { library_pieces+624, library_pieces+626 } };
-const LibraryItem Macro_REDIM { { system_includes+0, system_includes+0 },
+const LibraryItem Func_VARSEG { { system_includes+0, system_includes+0 },
+                          { library_pieces+626, library_pieces+627 } };
+const LibraryItem Macro_BINARY { { system_includes+0, system_includes+0 },
                           { library_pieces+627, library_pieces+629 } };
+const LibraryItem Macro_REDIM { { system_includes+0, system_includes+0 },
+                          { library_pieces+630, library_pieces+632 } };
 const LibraryItem Macro_EXIT { { system_includes+0, system_includes+0 },
-                          { library_pieces+649, library_pieces+650 } };
+                          { library_pieces+652, library_pieces+653 } };
 const LibraryItem Macro_LBOUND { { system_includes+0, system_includes+0 },
-                          { library_pieces+670, library_pieces+672 } };
+                          { library_pieces+673, library_pieces+675 } };
 const LibraryItem Macro_BASE { { system_includes+0, system_includes+0 },
-                          { library_pieces+672, library_pieces+674 } };
+                          { library_pieces+675, library_pieces+677 } };
 const LibraryItem Stmt_SOUND { { system_includes+0, system_includes+13 },
                           { library_pieces+1, library_pieces+13 } };
 const LibraryItem Stmt_BEEP { { system_includes+0, system_includes+13 },
                           { library_pieces+1, library_pieces+14 } };
 const LibraryItem Stmt_PLAY { { system_includes+0, system_includes+13 },
-                          { library_pieces+258, library_pieces+270 } };
-const LibraryItem Stmt_PLAY_64 { { system_includes+0, system_includes+13 },
-                          { library_pieces+270, library_pieces+282 } };
+                          { library_pieces+261, library_pieces+273 } };
 const LibraryItem Stmt_PLAY_65 { { system_includes+0, system_includes+13 },
-                          { library_pieces+282, library_pieces+294 } };
+                          { library_pieces+273, library_pieces+285 } };
 const LibraryItem Stmt_PLAY_66 { { system_includes+0, system_includes+13 },
-                          { library_pieces+294, library_pieces+306 } };
+                          { library_pieces+285, library_pieces+297 } };
+const LibraryItem Stmt_PLAY_67 { { system_includes+0, system_includes+13 },
+                          { library_pieces+297, library_pieces+309 } };
 const LibraryItem Stmt_ON_PLAY { { system_includes+0, system_includes+13 },
-                          { library_pieces+306, library_pieces+318 } };
-const LibraryItem Stmt_ON_PLAY_68 { { system_includes+0, system_includes+13 },
-                          { library_pieces+318, library_pieces+330 } };
+                          { library_pieces+309, library_pieces+321 } };
+const LibraryItem Stmt_ON_PLAY_69 { { system_includes+0, system_includes+13 },
+                          { library_pieces+321, library_pieces+333 } };
 const LibraryItem Func_PLAY { { system_includes+0, system_includes+13 },
-                          { library_pieces+573, library_pieces+585 } };
+                          { library_pieces+576, library_pieces+588 } };
 const LibraryItem Stmt_NOISE { { system_includes+2, system_includes+7 },
-                          { library_pieces+227, library_pieces+231 } };
+                          { library_pieces+230, library_pieces+234 } };
 const LibraryItem Func__SNDRATE { { system_includes+2, system_includes+7 },
-                          { library_pieces+602, library_pieces+605 } };
+                          { library_pieces+605, library_pieces+608 } };
 const LibraryItem Stmt_SWAP { { system_includes+5, system_includes+6 },
                           { library_pieces+16, library_pieces+17 } };
 const LibraryItem Func_ENVIRON_S { { system_includes+9, system_includes+10 },
-                          { library_pieces+505, library_pieces+506 } };
+                          { library_pieces+508, library_pieces+509 } };
 const LibraryItem Func__ACOS { { system_includes+10, system_includes+11 },
                           { library_pieces+16, library_pieces+17 } };
 const LibraryItem Func_ABS { { system_includes+10, system_includes+11 },
-                          { library_pieces+489, library_pieces+490 } };
+                          { library_pieces+492, library_pieces+493 } };
 const LibraryItem Macro_DATA { { system_includes+11, system_includes+12 },
-                          { library_pieces+647, library_pieces+648 } };
+                          { library_pieces+650, library_pieces+651 } };
 const LibraryItem Macro_OPTION { { system_includes+11, system_includes+12 },
-                          { library_pieces+648, library_pieces+649 } };
+                          { library_pieces+651, library_pieces+652 } };
 const LibraryItem Macro_GOSUB { { system_includes+12, system_includes+13 },
                           { library_pieces+86, library_pieces+89 } };
 const LibraryItem Stmt_GOSUB { { system_includes+12, system_includes+13 },
                           { library_pieces+86, library_pieces+90 } };
 const LibraryItem Macro_RETURN { { system_includes+12, system_includes+13 },
-                          { library_pieces+385, library_pieces+387 } };
+                          { library_pieces+388, library_pieces+390 } };
 const LibraryItem Stmt_RETURN { { system_includes+12, system_includes+13 },
-                          { library_pieces+385, library_pieces+388 } };
-const LibraryItem Stmt_RETURN_83 { { system_includes+12, system_includes+13 },
                           { library_pieces+388, library_pieces+391 } };
+const LibraryItem Stmt_RETURN_84 { { system_includes+12, system_includes+13 },
+                          { library_pieces+391, library_pieces+394 } };
 const LibraryItem Macro_ON { { system_includes+12, system_includes+13 },
-                          { library_pieces+630, library_pieces+634 } };
+                          { library_pieces+633, library_pieces+637 } };
 const LibraryItem Stmt_CLEAR { { system_includes+12, system_includes+20 },
                           { library_pieces+17, library_pieces+26 } };
 const LibraryItem Stmt_SLEEP { { system_includes+13, system_includes+14 },
-                          { library_pieces+395, library_pieces+396 } };
-const LibraryItem Func_ENVIRON_S_140 { { system_includes+13, system_includes+14 },
-                          { library_pieces+506, library_pieces+507 } };
+                          { library_pieces+398, library_pieces+399 } };
+const LibraryItem Func_ENVIRON_S_141 { { system_includes+13, system_includes+14 },
+                          { library_pieces+509, library_pieces+510 } };
 const LibraryItem Macro_BYVAL { { system_includes+15, system_includes+16 },
-                          { library_pieces+650, library_pieces+651 } };
+                          { library_pieces+653, library_pieces+654 } };
 const LibraryItem Macro_metaDYNAMIC { { system_includes+15, system_includes+16 },
-                          { library_pieces+651, library_pieces+655 } };
+                          { library_pieces+654, library_pieces+658 } };
 const LibraryItem Macro_metaSTATIC { { system_includes+15, system_includes+16 },
-                          { library_pieces+655, library_pieces+658 } };
+                          { library_pieces+658, library_pieces+661 } };
 const LibraryItem Macro_LPRINT { { system_includes+17, system_includes+19 },
-                          { library_pieces+558, library_pieces+560 } };
+                          { library_pieces+561, library_pieces+563 } };
 const LibraryItem Func_LPOS { { system_includes+17, system_includes+19 },
-                          { library_pieces+558, library_pieces+561 } };
+                          { library_pieces+561, library_pieces+564 } };
 const LibraryItem Macro_APPEND { { system_includes+17, system_includes+19 },
-                          { library_pieces+666, library_pieces+668 } };
+                          { library_pieces+669, library_pieces+671 } };
 const LibraryItem Func_STR_S { { system_includes+18, system_includes+19 },
-                          { library_pieces+610, library_pieces+611 } };
+                          { library_pieces+613, library_pieces+614 } };
 const LibraryItem Stmt_CLOSE { { system_includes+20, system_includes+28 },
                           { library_pieces+18, library_pieces+25 } };
 const LibraryItem Stmt_FIELD { { system_includes+21, system_includes+28 },
@@ -12082,11 +12090,11 @@ const LibraryItem Stmt_INPUT_26 { { system_includes+21, system_includes+28 },
 const LibraryItem Stmt_LINE_31 { { system_includes+21, system_includes+28 },
                           { library_pieces+188, library_pieces+195 } };
 const LibraryItem Func_FREEFILE { { system_includes+21, system_includes+28 },
-                          { library_pieces+510, library_pieces+517 } };
+                          { library_pieces+513, library_pieces+520 } };
 const LibraryItem Func_INPUT_S { { system_includes+21, system_includes+28 },
-                          { library_pieces+526, library_pieces+534 } };
+                          { library_pieces+529, library_pieces+537 } };
 const LibraryItem Macro_OUTPUT { { system_includes+21, system_includes+28 },
-                          { library_pieces+687, library_pieces+694 } };
+                          { library_pieces+690, library_pieces+697 } };
 const LibraryItem Stmt_COLOR { { system_includes+28, system_includes+30 },
                           { library_pieces+27, library_pieces+35 } };
 const LibraryItem Stmt_COLOR_8 { { system_includes+28, system_includes+30 },
@@ -12097,42 +12105,44 @@ const LibraryItem Stmt_LOCATE { { system_includes+28, system_includes+30 },
                           { library_pieces+217, library_pieces+220 } };
 const LibraryItem Stmt_LOCATE_47 { { system_includes+28, system_includes+30 },
                           { library_pieces+220, library_pieces+223 } };
+const LibraryItem Stmt_LOCATE_48 { { system_includes+28, system_includes+30 },
+                          { library_pieces+223, library_pieces+226 } };
 const LibraryItem Func__NEWIMAGE { { system_includes+28, system_includes+30 },
-                          { library_pieces+238, library_pieces+244 } };
+                          { library_pieces+241, library_pieces+247 } };
 const LibraryItem Stmt_PRESET { { system_includes+28, system_includes+30 },
-                          { library_pieces+333, library_pieces+340 } };
+                          { library_pieces+336, library_pieces+343 } };
 const LibraryItem Stmt_VIEW { { system_includes+28, system_includes+30 },
-                          { library_pieces+437, library_pieces+439 } };
-const LibraryItem Stmt_VIEW_116 { { system_includes+28, system_includes+30 },
-                          { library_pieces+439, library_pieces+441 } };
-const LibraryItem Stmt_VIEW_118 { { system_includes+28, system_includes+30 },
-                          { library_pieces+449, library_pieces+456 } };
+                          { library_pieces+440, library_pieces+442 } };
+const LibraryItem Stmt_VIEW_117 { { system_includes+28, system_includes+30 },
+                          { library_pieces+442, library_pieces+444 } };
+const LibraryItem Stmt_VIEW_119 { { system_includes+28, system_includes+30 },
+                          { library_pieces+452, library_pieces+459 } };
 const LibraryItem Stmt_WINDOW { { system_includes+28, system_includes+30 },
-                          { library_pieces+474, library_pieces+482 } };
-const LibraryItem Stmt_WINDOW_125 { { system_includes+28, system_includes+30 },
-                          { library_pieces+482, library_pieces+489 } };
+                          { library_pieces+477, library_pieces+485 } };
+const LibraryItem Stmt_WINDOW_126 { { system_includes+28, system_includes+30 },
+                          { library_pieces+485, library_pieces+492 } };
 const LibraryItem Stmt_DATE_S { { system_includes+30, system_includes+34 },
                           { library_pieces+46, library_pieces+50 } };
 const LibraryItem Stmt_TIME_S { { system_includes+30, system_includes+34 },
-                          { library_pieces+433, library_pieces+437 } };
+                          { library_pieces+436, library_pieces+440 } };
 const LibraryItem Func_DATE_S { { system_includes+30, system_includes+34 },
-                          { library_pieces+501, library_pieces+505 } };
+                          { library_pieces+504, library_pieces+508 } };
 const LibraryItem Func_TIME_S { { system_includes+30, system_includes+34 },
-                          { library_pieces+612, library_pieces+616 } };
+                          { library_pieces+615, library_pieces+619 } };
 const LibraryItem Func_LCASE_S { { system_includes+34, system_includes+35 },
-                          { library_pieces+552, library_pieces+553 } };
+                          { library_pieces+555, library_pieces+556 } };
 const LibraryItem Func_UCASE_S { { system_includes+34, system_includes+35 },
-                          { library_pieces+616, library_pieces+617 } };
+                          { library_pieces+619, library_pieces+620 } };
 const LibraryItem Stmt_DRAW { { system_includes+34, system_includes+39 },
                           { library_pieces+59, library_pieces+69 } };
 const LibraryItem Stmt_LINE_45 { { system_includes+35, system_includes+39 },
                           { library_pieces+210, library_pieces+217 } };
-const LibraryItem Stmt_VIEW_117 { { system_includes+36, system_includes+39 },
-                          { library_pieces+441, library_pieces+449 } };
+const LibraryItem Stmt_VIEW_118 { { system_includes+36, system_includes+39 },
+                          { library_pieces+444, library_pieces+452 } };
 const LibraryItem Stmt_GET_23 { { system_includes+39, system_includes+47 },
                           { library_pieces+79, library_pieces+86 } };
-const LibraryItem Stmt_PUT_77 { { system_includes+39, system_includes+47 },
-                          { library_pieces+346, library_pieces+353 } };
+const LibraryItem Stmt_PUT_78 { { system_includes+39, system_includes+47 },
+                          { library_pieces+349, library_pieces+356 } };
 const LibraryItem Stmt_INPUT { { system_includes+47, system_includes+56 },
                           { library_pieces+90, library_pieces+110 } };
 const LibraryItem Stmt_LINE { { system_includes+47, system_includes+56 },
@@ -12143,51 +12153,51 @@ const LibraryItem Stmt_LINE_29 { { system_includes+47, system_includes+56 },
                           { library_pieces+156, library_pieces+170 } };
 const LibraryItem Stmt_LINE_30 { { system_includes+47, system_includes+56 },
                           { library_pieces+170, library_pieces+188 } };
-const LibraryItem Stmt_RANDOMIZE_79 { { system_includes+47, system_includes+56 },
-                          { library_pieces+356, library_pieces+379 } };
-const LibraryItem Func_INPUT_S_149 { { system_includes+47, system_includes+56 },
-                          { library_pieces+534, library_pieces+548 } };
+const LibraryItem Stmt_RANDOMIZE_80 { { system_includes+47, system_includes+56 },
+                          { library_pieces+359, library_pieces+382 } };
+const LibraryItem Func_INPUT_S_150 { { system_includes+47, system_includes+56 },
+                          { library_pieces+537, library_pieces+551 } };
 const LibraryItem Func_INKEY_S { { system_includes+53, system_includes+56 },
-                          { library_pieces+518, library_pieces+526 } };
+                          { library_pieces+521, library_pieces+529 } };
 const LibraryItem Stmt_OUT { { system_includes+56, system_includes+69 },
-                          { library_pieces+231, library_pieces+247 } };
+                          { library_pieces+234, library_pieces+250 } };
 const LibraryItem Func_INP { { system_includes+56, system_includes+69 },
-                          { library_pieces+456, library_pieces+469 } };
+                          { library_pieces+459, library_pieces+472 } };
 const LibraryItem Stmt__SNDRAWOPEN { { system_includes+69, system_includes+74 },
-                          { library_pieces+401, library_pieces+405 } };
+                          { library_pieces+404, library_pieces+408 } };
 const LibraryItem Stmt__SNDRAW { { system_includes+69, system_includes+74 },
-                          { library_pieces+401, library_pieces+406 } };
-const LibraryItem Stmt__SNDRAW_96 { { system_includes+69, system_includes+74 },
-                          { library_pieces+406, library_pieces+411 } };
+                          { library_pieces+404, library_pieces+409 } };
 const LibraryItem Stmt__SNDRAW_97 { { system_includes+69, system_includes+74 },
-                          { library_pieces+411, library_pieces+416 } };
+                          { library_pieces+409, library_pieces+414 } };
 const LibraryItem Stmt__SNDRAW_98 { { system_includes+69, system_includes+74 },
-                          { library_pieces+416, library_pieces+421 } };
+                          { library_pieces+414, library_pieces+419 } };
+const LibraryItem Stmt__SNDRAW_99 { { system_includes+69, system_includes+74 },
+                          { library_pieces+419, library_pieces+424 } };
 const LibraryItem Stmt_WAIT { { system_includes+74, system_includes+88 },
-                          { library_pieces+456, library_pieces+470 } };
+                          { library_pieces+459, library_pieces+473 } };
 const LibraryItem Func_HEX_S { { system_includes+88, system_includes+90 },
-                          { library_pieces+517, library_pieces+518 } };
+                          { library_pieces+520, library_pieces+521 } };
 const LibraryItem Func_OCT_S { { system_includes+88, system_includes+90 },
-                          { library_pieces+568, library_pieces+569 } };
+                          { library_pieces+571, library_pieces+572 } };
 const LibraryItem Func_SGN { { system_includes+90, system_includes+91 },
-                          { library_pieces+597, library_pieces+598 } };
+                          { library_pieces+600, library_pieces+601 } };
 const LibraryItem Func_TIMER { { system_includes+91, system_includes+93 },
-                          { library_pieces+611, library_pieces+612 } };
+                          { library_pieces+614, library_pieces+615 } };
 const LibraryItem Macro__BIT { { system_includes+93, system_includes+94 },
-                          { library_pieces+626, library_pieces+627 } };
+                          { library_pieces+629, library_pieces+630 } };
 const LibraryItem Macro_ERR { { system_includes+94, system_includes+97 },
-                          { library_pieces+629, library_pieces+635 } };
+                          { library_pieces+632, library_pieces+638 } };
 const LibraryItem Macro_ERL { { system_includes+94, system_includes+97 },
-                          { library_pieces+635, library_pieces+641 } };
+                          { library_pieces+638, library_pieces+644 } };
 const LibraryItem Macro_REM { { system_includes+94, system_includes+97 },
-                          { library_pieces+641, library_pieces+647 } };
+                          { library_pieces+644, library_pieces+650 } };
 const LibraryItem Macro_OPEN { { system_includes+97, system_includes+107 },
-                          { library_pieces+658, library_pieces+665 } };
+                          { library_pieces+661, library_pieces+668 } };
 const LibraryItem Macro_RANDOM { { system_includes+97, system_includes+107 },
-                          { library_pieces+658, library_pieces+666 } };
+                          { library_pieces+661, library_pieces+669 } };
 const LibraryItem Macro_USING { { system_includes+107, system_includes+111 },
-                          { library_pieces+668, library_pieces+670 } };
+                          { library_pieces+671, library_pieces+673 } };
 const LibraryItem Macro_PRINT { { system_includes+111, system_includes+119 },
-                          { library_pieces+674, library_pieces+687 } };
+                          { library_pieces+677, library_pieces+690 } };
 const LibraryItem Macro_INTEGER { { system_includes+119, system_includes+123 },
-                          { library_pieces+694, library_pieces+695 } };
+                          { library_pieces+697, library_pieces+698 } };

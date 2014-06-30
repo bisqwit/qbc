@@ -1,15 +1,24 @@
 //$TOKEN        LOCATE
-//$STATEMENT    n,n,n?,n?,n
+//$STATEMENT    n,n,n,N,N
 
 #include "macro/locate.hh"
 
-    void B_StmtLOCATE(int row,int col,int c_vis,int c_start=-1,int c_stop=-1)
+    void B_StmtLOCATE(int row,int col,int c_vis,int c_start,int c_stop)
     {
         B_StmtLOCATE(row,col);
-        if(c_vis != -1)
-            CurScreen->SetCursorVisibility(c_vis);
-        if(c_start != -1 || c_stop != -1)
-            CurScreen->SetCursorSize(c_start, c_stop);
+        if(c_vis != -1) CurScreen->SetCursorVisibility(c_vis);
+        CurScreen->SetCursorSize(c_start, c_stop);
+    }
+
+//$TOKEN        LOCATE
+//$STATEMENT    n,n,n
+
+#include "macro/locate.hh"
+
+    void B_StmtLOCATE(int row,int col,int c_vis)
+    {
+        B_StmtLOCATE(row,col);
+        if(c_vis != -1) CurScreen->SetCursorVisibility(c_vis);
     }
 
 //$TOKEN        LOCATE

@@ -45,7 +45,7 @@ ARCHFILES=\
 	data/lexlist.inc data/lexpairs.inc \
 	data/lexnames.inc data/lextokens.inc \
 	data/libpieces.cc data/libpieces.hh \
-	data/library.hh data/nonstatements.hh \
+	data/nonstatements.hh \
 	parse_language_base.cc \
 	$(MACRO_FILES) $(LANGUAGE_FILES) \
 	\
