@@ -8,7 +8,7 @@
 
 //$TOKEN        RESUME
 //$STATEMENT    L
-//$NAME         do { B_RESUME_Execute(2); goto $1; } while(0)
+//$NAME         B_RESUME_Execute(2); goto $1
 
 //$TOKEN        RESUME
 //$STATEMENT    

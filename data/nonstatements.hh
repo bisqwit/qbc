@@ -10,10 +10,15 @@ case COS:
 case CSNG:
 case CSRLIN:
 case CVD:
+case CVDMBF:
 case CVI:
 case CVL:
 case CVS:
+case CVSMBF:
 case ENVIRON_S:
+case qbEOF:
+case ERDEV:
+case ERDEV_S:
 case ERL:
 case ERR:
 case EXP:
@@ -27,6 +32,7 @@ case INP:
 case INPUT_S:
 case INSTR:
 case INT:
+case IOCTL_S:
 case LCASE_S:
 case LEFT_S:
 case LEN:
@@ -36,9 +42,11 @@ case LOG:
 case LPOS:
 case LTRIM_S:
 case MKD_S:
+case MKDMBF_S:
 case MKI_S:
 case MKL_S:
 case MKS_S:
+case MKSMBF_S:
 case OCT_S:
 case PEEK:
 case PMAP:

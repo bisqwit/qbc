@@ -51,26 +51,18 @@
 
 #include "macro/play.hh"
 
-    void B_StmtPLAY(const std::string& pattern)
+    void B_PLAY_Iter(unsigned) { IteratePlay(); }
+    template<typename...T>
+    void B_PLAY_Iter(unsigned chno, const std::string& pattern, T&&... rest)
     {
-        play_parsers[0].OnPlayKey();
-        play_parsers[0].Feed(pattern);
-        IteratePlay();
+        play_parsers[chno].Feed(pattern);
+        B_PLAY_Iter(chno+1, std::forward<T>(rest)...);
     }
-    void B_StmtPLAY(const std::string& pattern, const std::string& p2)
+    template<typename...T>
+    void B_StmtPLAY(T&&... rest)
     {
         play_parsers[0].OnPlayKey();
-        play_parsers[0].Feed(pattern);
-        play_parsers[1].Feed(p2);
-        IteratePlay();
-    }
-    void B_StmtPLAY(const std::string& pattern, const std::string& p2, const std::string& p3)
-    {
-        play_parsers[0].OnPlayKey();
-        play_parsers[0].Feed(pattern);
-        play_parsers[1].Feed(p2);
-        play_parsers[2].Feed(p3);
-        IteratePlay();
+        B_PLAY_Iter(0, std::forward<T>(rest)...);
     }
 
 //$TOKEN        ON PLAY

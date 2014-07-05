@@ -23,6 +23,7 @@
 
         bool readable;
         bool writable;
+        unsigned mode_bitmask; // saved for FILEATTR
 
     public:
         FileDescriptor(int f, unsigned reclen, bool r,bool w)

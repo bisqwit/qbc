@@ -5,6 +5,7 @@
 #include <ostream>
 #include <string>
 #include <vector>
+#include <memory>
 
 class PrintfFormatter
 {
@@ -36,6 +37,8 @@ public: // ...blah (must be public because of PrintfFormatDo in printf.cc)
 
     std::vector<arg>            formats;
     std::basic_string<char32_t> trail;
+
+    struct PrintfProxy;
 
 public:
     template<typename C>
@@ -75,6 +78,13 @@ public:
 
     template<typename T>
     void ExecutePart(State& state, T part);
+
+public:
+    PrintfFormatter() {}
+    PrintfFormatter(const PrintfFormatter&) = delete;
+    PrintfFormatter(PrintfFormatter&&) = delete;
+    PrintfFormatter& operator=(const PrintfFormatter&) = delete;
+    PrintfFormatter& operator=(PrintfFormatter&&) = delete;
 };
 
 
@@ -108,9 +118,9 @@ std::basic_string<char> Printf(const CT* format, T&&... args)
     return Printf(Formatter, std::forward<T>(args)...);
 }
 
-struct PrintfProxy
+struct PrintfFormatter::PrintfProxy
 {
-    std::pair<PrintfFormatter, PrintfFormatter::State>* data = nullptr;
+    std::unique_ptr<std::pair<PrintfFormatter, PrintfFormatter::State>> data;
 
     template<typename CT,typename TR,typename A>
     operator std::basic_string<CT,TR,A> () &&
@@ -121,15 +131,13 @@ struct PrintfProxy
 
     std::string str() && { return std::move(*this); }
 
-    PrintfProxy() : data(new std::remove_reference<decltype(*data)>::type) { }
+    PrintfProxy() : data{new std::pair<PrintfFormatter, PrintfFormatter::State>} { }
+    PrintfProxy(PrintfProxy&& b) : data(std::move(b.data)) { }
+    inline ~PrintfProxy() { }
+
     PrintfProxy(const PrintfProxy&) = delete;
     PrintfProxy& operator= (const PrintfProxy&) = delete;
-    PrintfProxy(PrintfProxy&& b) : data(b.data)
-    {
-        b.data  = nullptr;
-    }
-    PrintfProxy& operator=(PrintfProxy&&) = delete;
-    inline ~PrintfProxy() { delete data; }
+    PrintfProxy& operator= (PrintfProxy&&) = delete;
 
     // Parameter operands
     template<typename T>
@@ -155,10 +163,10 @@ struct PrintfProxy
     PrintfProxy operator+ (PrintfProxy&& b) &&;
 };
 
-PrintfProxy operator ""_f(const char* format, std::size_t num);
+PrintfFormatter::PrintfProxy operator ""_f(const char* format, std::size_t num);
 
 template<typename T>
-PrintfProxy PrintfProxy::operator+ (const T& b) &&
+PrintfFormatter::PrintfProxy PrintfFormatter::PrintfProxy::operator+ (const T& b) &&
 {
     // Finish our string
     data->first.Execute(data->second);
@@ -169,7 +177,7 @@ PrintfProxy PrintfProxy::operator+ (const T& b) &&
 }
 
 template<typename T, typename TR>
-std::basic_ostream<T,TR>& operator<< (std::basic_ostream<T,TR>& out, PrintfProxy&& b)
+std::basic_ostream<T,TR>& operator<< (std::basic_ostream<T,TR>& out, PrintfFormatter::PrintfProxy&& b)
 {
     out << std::move(b).str();
     return out;

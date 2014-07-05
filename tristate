@@ -40,8 +40,8 @@ class tristate
 {
     // states: 0=false, 1=true, 2=unknown
 public:
-    tristate(bool b) : state(b?1:0) {}
-    tristate(unsigned char v) : state(v) {}
+    constexpr tristate(bool b) : state(b?1:0) {}
+    constexpr tristate(unsigned char v) : state(v) {}
     
     operator bool() const { return state==1; }
     tristate operator! () const { return state ^ 1; }
@@ -98,7 +98,7 @@ private:
 };
 
 namespace {
-const tristate maybe = (unsigned char)2;
+constexpr tristate maybe = (unsigned char)2;
 }
 
 #endif

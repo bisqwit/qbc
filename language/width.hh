@@ -2,17 +2,29 @@
 //$STATEMENT    # N,N
 //$NAME         B_StmtWIDTH_file($1,$2)
 
+#include "macro/filedescriptor.hh"
+
     void B_StmtWIDTH_file(int filenumber, int width)
     {
-        #warning "FIXME: WIDTH_file is unimplemented"
+        auto i = fdmap.find(filenumber);
+        if(i == fdmap.end()) B_ERROR(52); // bad file number
+        auto& r = *i->second;
+        if(!r.writable) B_ERROR(54);      // bad file mode
+        if(width < 1) B_ERROR(5);
+        r.fpout->SetXsize(width);
     }
 
 //$TOKEN        WIDTH
 //$STATEMENT    <LPRINT> N
 //$NAME         B_StmtWIDTH_LPRINT($1)
 
-    #warning "FIXME: WIDTH LPRINT is unimplemented"
+#include "macro/stream_printer.hh"
 
+    void B_StmtWIDTH_LPRINT(int newwidth)
+    {
+        if(newwidth < 1) B_ERROR(5);
+        GET_PRINTER()->SetXsize(newwidth);
+    }
 
 //$TOKEN        WIDTH
 //$STATEMENT    S,N
@@ -24,11 +36,33 @@
     }
 
 //$TOKEN        WIDTH
-//$STATEMENT    n?,n
+//$STATEMENT    N,N
 
 #include "macro/screen_base.hh"
 
     void B_StmtWIDTH(int w,int h)
     {
-        CurScreen->SetWinSize(std::pair<int,int>(w,h), false);
+        // TODO
+    }
+
+//$TOKEN        WIDTH
+//$STATEMENT    N
+//$NAME         B_StmtWIDTH_widthonly($1)
+
+#include "macro/screen_base.hh"
+
+    void B_StmtWIDTH_widthonly(int w)
+    {
+        // TODO
+    }
+
+//$TOKEN        WIDTH
+//$STATEMENT    ,N
+//$NAME         B_StmtWIDTH_heightonly($1)
+
+#include "macro/screen_base.hh"
+
+    void B_StmtWIDTH_heightonly(int h)
+    {
+        // TODO
     }

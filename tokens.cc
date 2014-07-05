@@ -3,10 +3,11 @@
 const std::string GetTokenName(QBtoken tok)
 {
     unsigned ch = (unsigned)tok;
-    if(ch <= 256)
+    if(ch < 256)
     {
         if(ch < 32 || ch >= 127)
         {
+            if(!ch) return "end of file";
         literal:
             return "(char)" + std::to_string(ch);
         }

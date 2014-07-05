@@ -21,6 +21,10 @@
             std::pair<int,int> pos = CurScreen->GetWinSize();
             return pos.first;
         }
+        virtual void SetXsize(unsigned)
+        {
+            // Does nothing
+        }
         virtual void DoCRLF()
         {
             GFX_OutS("\r", 1);

@@ -1,1 +1,1 @@
-    BAS_ULONG B_DefSeg = 0;
+    BAS_ULONG B_DefSeg = ~BAS_ULONG(0);

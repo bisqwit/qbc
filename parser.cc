@@ -2209,7 +2209,7 @@ no_params:;
             if(scan.eof())
             {
                 if(!tq(WEND).parse(scan))
-                    yyerror("WHILE without WEND; got end-of-file", lexloc);
+                    yyerror("WHILE without WEND; got end of file", lexloc);
             }
             else
             {
@@ -2411,6 +2411,7 @@ no_params:;
             auto array  = FindVariableFromScope(subname, true);
             if(scalar || array)
             {
+                // Suggest a "DECLARE" statement in a warning message. Construct the DECLARE.
                 std::string token = GetTokenName(tok);
                 std::string declaration = "DECLARE %s %s"_f % token % subname;
                 if(!params.empty())
@@ -2844,70 +2845,96 @@ no_params:;
     void parse_openstmt(const LexLocation& lexloc, scanner_t& scan) const
     {
         if(!ParseExpr(scan) || ctx.exp_result->is_string().is_false()) { yyerror("Expected: string expression"); }
-        exprp param1 = std::move(ctx.exp_result); /* 1:filename, 2:mode */
+        exprp filename = std::move(ctx.exp_result); /* 1:filename, 2:mode */
 
         QBtoken mode = RANDOM;
         int access=0;  // 1=read, 2=write
         int locking=0; // 0=shared, 1=read, 2=write
         bool access_defined=false;
         bool locking_defined=false;
+        exprp filenum;
     OpenLoop:
-        switch(scan.get())
+        auto loc = scan.GetLoc();
+        auto it1 = scan.pos();
+        switch(auto tok = scan.get())
         {
             case FOR:
+            {
+                auto it = scan.pos();
                 switch(mode=scan.get())
                 {
-                    case RANDOM: access=3; goto OpenLoop;
-                    case OUTPUT: access=2; goto OpenLoop;
-                    case INPUT:  access=1; goto OpenLoop;
-                    case APPEND: access=2; goto OpenLoop;
-                    case BINARY: access=3; goto OpenLoop;
+                    case RANDOM: access=3; break;
+                    case OUTPUT: access=2; break;
+                    case INPUT:  access=1; break;
+                    case APPEND: access=2; break;
+                    case BINARY: access=3; break;
                     default:
-                        throw InvalidateAction("Expected RANDOM, OUTPUT, INPUT, APPEND or BINARY");
+                        scan.revert(it);
+                        DontExpectTokens(scan, {}, {RANDOM,OUTPUT,INPUT,APPEND,BINARY});
+                        if(mode == AS || mode == COMMA) scan.revert(it);
                 }
+                goto OpenLoop;
+            }
             case ACCESS:
             {
-                if(access_defined) throw InvalidateAction("Duplicate ACCESS clause");
+                if(access_defined) yyerror("Duplicate ACCESS clause", loc);
                 int allow_access=0;
-                iterator_t
-                it = scan.pos(); if(scan.get() == READ)  allow_access|=1; else scan.revert(it);
-                it = scan.pos(); if(scan.get() == WRITE) allow_access|=2; else scan.revert(it);
-                if(!allow_access) throw InvalidateAction("Expected READ or WRITE");
+                if(tk(READ).parse(scan))  allow_access |= 1;
+                if(tk(WRITE).parse(scan)) allow_access |= 2;
+                if(!allow_access) yyerror("Expected READ or WRITE", loc);
                 access &= allow_access;
-                if(!access) throw InvalidateAction("File must be OPENed for a purpose");
+                if(!access) yyerror("File must be OPENed for a purpose", loc);
                 access_defined = true;
                 goto OpenLoop;
             }
             case SHARED:
-                if(locking_defined) throw InvalidateAction("Duplicate LOCK or SHARED clause");
+                if(locking_defined) yyerror("Duplicate LOCK or SHARED clause", loc);
                 locking_defined=true;
                 locking=0; goto OpenLoop;
             case LOCK:
             {
-                auto it = scan.pos();
-                if(locking_defined) throw InvalidateAction("Duplicate LOCK or SHARED clause");
-                if(scan.get() == READ) locking|=1; else scan.revert(it);
-                it = scan.pos();
-                if(scan.get() == WRITE) locking|=2; else scan.revert(it);
-                if(!locking) throw InvalidateAction("Expected READ or WRITE");
+                if(locking_defined) yyerror("Duplicate LOCK or SHARED clause", loc);
+                if(tk(READ).parse(scan))  locking |= 1;
+                if(tk(WRITE).parse(scan)) locking |= 2;
+                if(!locking) yyerror("Expected READ or WRITE", loc);
                 locking_defined=true;
                 goto OpenLoop;
             }
-            case AS:  break;  // it's syntax 1
-            case COMMA: break; // it's syntax 2
+            case AS:// syntax 1
+            {
+                LambdaExpectSubRule((autofilenum), return);
+                filenum = std::move(ctx.exp_result);
+                break;  // it's syntax 1
+            }
+            case COMMA: // syntax 2
+            {
+                LambdaExpectSubRule((autofilenum), return);
+                filenum = std::move(ctx.exp_result);
+                break;
+            }
             default:
-                throw InvalidateAction("Expected FOR, ACCESS, SHARED, LOCK, AS or ','");
+                scan.revert(it1);
+                DontExpectTokens(scan, {}, {FOR,ACCESS,SHARED,LOCK,AS,COMMA});
+                if(tok == CRLF || tok == COLONCHAR
+                || tok == IDENTIFIER || tok == FNIDENTIFIER
+                || tok == LEN || tok == NEXT || tok == LOOP || tok == WEND
+                || tok == ENDIF || tok == ENDSELECT || tok == ENDSUB
+                || tok == ENDFUNCTION || tok == ENDDEF || tok == EXIT
+                || tok == GOTO || tok == ELSE) { scan.revert(it1); break; }
+                goto OpenLoop;
         }
         bool oldsyntax = access == 0;
-
-        LambdaExpectSubRule((autofilenum), return);
-        exprp filenum = std::move(ctx.exp_result);
+        if(!filenum)
+        {
+            filenum = exprp(new expr_number(-1));
+            yyerror("File number missing in OPEN statement", lexloc);
+        }
 
         exprp reclen;
-        exprp filename;
-        if(!oldsyntax) filename = std::move(param1);
+        exprp param1;
         if(oldsyntax)
         {
+            param1 = std::move(filename);
             if(param1->is_const())
             {
                 /* Parse param1, get access mode (O/I/R/B/A) */
@@ -2917,28 +2944,30 @@ no_params:;
                 else if(m=="R") { mode=RANDOM; access=3; oldsyntax=false; }
                 else if(m=="B") { mode=BINARY; access=3; oldsyntax=false; }
                 else if(m=="A") { mode=APPEND; access=2; oldsyntax=false; }
-                else throw InvalidateAction("Expected string expression, or \"O\", \"I\", \"R\", \"B\" or \"A\"");
+                else yywarning("Mode string invalid for old-style OPEN statement; expected \"O\", \"I\", \"R\", \"B\" or \"A\"", lexloc);
             }
-
-            LambdaExpectToken(COMMA, return);
-
-            if(!ParseExpr(scan) || ctx.exp_result->is_string().is_false()) { yyerror("Expected: string expression"); goto open_filename_expr_missing2; }
-            filename = std::move(ctx.exp_result);
-        open_filename_expr_missing2:;
-
+            if(tq(COMMA).parse(scan))
+            {
+                if(!ParseExpr(scan) || ctx.exp_result->is_string().is_false())
+                    yyerror("Expected: string expression");
+                else
+                    filename = std::move(ctx.exp_result);
+            }
             if(tk(COMMA).parse(scan))
             {
-                if(!ParseExpr(scan) || ctx.exp_result->is_num().is_false()) { yyerror("Expected: numeric expression"); goto open_reclen_expr_missing; }
-                reclen = std::move(ctx.exp_result);
-            open_reclen_expr_missing:;
+                if(!ParseExpr(scan) || ctx.exp_result->is_num().is_false())
+                    yyerror("Expected: numeric expression");
+                else
+                    reclen = std::move(ctx.exp_result);
             }
         }
         else if(tk(LEN).parse(scan))
         {
             LambdaExpectToken(EQUALS, );
-            if(!ParseExpr(scan) || ctx.exp_result->is_num().is_false()) { yyerror("Expected: numeric expression"); goto open_len_expr_missing; }
-            reclen = std::move(ctx.exp_result);
-        open_len_expr_missing:;
+            if(!ParseExpr(scan) || ctx.exp_result->is_num().is_false())
+                yyerror("Expected: numeric expression");
+            else
+                reclen = std::move(ctx.exp_result);
         }
 
         // We now have:
@@ -3028,7 +3057,7 @@ no_params:;
                 case APPEND:
                 case BINARY:
                 case LOCK:         yyerror("%s without OPEN%s"_f % GetTokenName(tok) % expected, lexloc); break;
-                case AS:           yyerror("AS without TYPE/DECLARE/OPEN/DIM/REDIM", lexloc); break;
+                case AS:           yyerror("AS without TYPE/DECLARE/OPEN/DIM/REDIM" + expected, lexloc); break;
                 case THEN:
                 case ELSE:
                 case ELSEIF:

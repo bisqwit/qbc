@@ -1,6 +1,6 @@
 //$TOKEN        RND
 //$NUM_FUNCTION (1)
-//$NAME         B_FuncRND()
+// RND(1) is the same as RND without parameters
 
 #include "macro/rndfunc.hh"
 

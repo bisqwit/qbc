@@ -19,6 +19,7 @@
 
         virtual unsigned GetXpos() const = 0;  // 0..n-1
         virtual unsigned GetXsize() const = 0; // n. 0 = infinite (files)
+        virtual void SetXsize(unsigned) = 0; // WIDTH #n statement
     public:
         // SPC() actually produces space characters. It does not only move the cursor.
         void DoSPC(int count);

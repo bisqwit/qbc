@@ -461,14 +461,14 @@ template void PrintfFormatter::ExecutePart(PrintfFormatter::State&, signed char)
 template void PrintfFormatter::MakeFrom(const std::basic_string<char>&);
 template void PrintfFormatter::MakeFrom(const std::basic_string<char32_t>&);
 
-PrintfProxy operator ""_f(const char* format, std::size_t num)
+PrintfFormatter::PrintfProxy operator ""_f(const char* format, std::size_t num)
 {
-    PrintfProxy p;
+    PrintfFormatter::PrintfProxy p;
     p.data->first.MakeFrom( std::basic_string<char>{format,num} );
     return p;
 }
 
-PrintfProxy PrintfProxy::operator+ (PrintfProxy&& b) &&
+PrintfFormatter::PrintfProxy PrintfFormatter::PrintfProxy::operator+ (PrintfFormatter::PrintfProxy&& b) &&
 {
     // Finish our string
     data->first.Execute(data->second);
@@ -480,7 +480,7 @@ PrintfProxy PrintfProxy::operator+ (PrintfProxy&& b) &&
 }
 
 
-PrintfProxy PrintfProxy::operator %(PrintfProxy&& arg) &&
+PrintfFormatter::PrintfProxy PrintfFormatter::PrintfProxy::operator %(PrintfFormatter::PrintfProxy&& arg) &&
 {
     // Finish their string
     arg.data->first.Execute(arg.data->second);

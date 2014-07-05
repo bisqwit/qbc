@@ -3,7 +3,7 @@
 
     BAS_UOFFS B_FuncFRE(const std::string&)
     {
-        // Note: The string itself is ignored.
+        // Note: The string itself is ignored; it is evaluated though.
         // TODO: Compact all free string memory into a single block,
         //       and return the size of that block.
         return 0x7FFFFFF;

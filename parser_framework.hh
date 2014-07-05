@@ -28,6 +28,7 @@ public:
     bool eof() const { return cur==last; }
     const value_type get()
     {
+        if(eof()) return value_type();
         value_type v = *cur;
         info = cur.GetInfo();
         ++cur;

@@ -40,6 +40,7 @@ struct PatternElement
         optional_string,    // expression; if not match, generate string(""); else fail if not string
         numeric,            // expression; fail if not match; fail if not numeric
         optional_numeric,   // expression; if not match, generate numeric(-1); else fail if not numeric
+        optional_numeric0,  // expression; if not match, generate numeric(0); else fail if not numeric
         automatic_string,   // generate string constant
         compact_strings,    // compact preceding string constant expressions
         discard_alternatives,// discard alternative parsings
@@ -109,6 +110,8 @@ struct File
             F      = numeric expression, optionally prefixed with '#' (autofilenum)
             n      = numeric expression; if missing, a constant parameter with value -1 is inserted instead
                                          a string/label expression is not accepted.
+            m      = numeric expression; if missing, a constant parameter with value 0 is inserted instead
+                                         a string/label expression is not accepted.
             s      = string expression;  if missing, a constant parameter with value "" is inserted instead
                                          a numeric/label expression is not accepted.
             "bf"   = identifier "bf"
@@ -132,6 +135,7 @@ struct File
 std::string MakeTokenName(const std::string& token_str, const char* ext_prefix = "ext")
 {
     if(token_str == "#") return "HASHSYM";
+    if(token_str == "EOF") return "qbEOF";
 
     std::size_t n = token_str.size(), m=0;
     std::string begin, end;
@@ -153,6 +157,7 @@ std::string UnmakeTokenName(const std::string& token_str)
     if(token_str == "SEMICOLON") return "';'";
     if(token_str == "EQUALS") return "'='";
     if(token_str == "COMMA") return "','";
+    if(token_str == "qbEOF") return "EOF";
     return token_str;
 }
 
@@ -172,7 +177,7 @@ std::unordered_set<std::string> library_item_names;
 
 namespace PatternElements
 {
-    enum class category { Int,ID,V,A,ThisID,L,RL,TK,XS,XN,GS,GN,SC,CPC,Lock,Dummy };
+    enum class category { Int,V,A,ThisID,L,RL,TK,XS,XN,GS,GN,SC,CPC,Lock,Dummy };
     unsigned counter = 0;
 
     struct Base
@@ -287,7 +292,6 @@ namespace PatternElements
             switch(o->type)
             {
                 case category::Int: std::printf("%s", o->extra.c_str()); break;
-                case category::ID: std::printf("Id"); break;
                 case category::V: std::printf("Var"); break;
                 case category::A: std::printf("Array"); break;
                 case category::ThisID: std::printf("ID: %s", o->extra.c_str()); break;
@@ -431,17 +435,6 @@ namespace PatternElements
             switch(p->type)
             {
                 case category::Int: options.push_back(p->extra); break;
-                case category::ID:
-                {
-                    bool found = false;
-                    for(const auto& q: p->next)
-                    {
-                        if(q->type == category::A)      { found = true; options.push_back("array identifier"); }
-                        if(q->type == category::ThisID) { found = true; options.push_back(q->extra); }
-                    }
-                    if(!found) options.push_back("identifier");
-                    break;
-                }
                 case category::V:  options.push_back("variable"); break;
                 case category::L:  options.push_back("label"); break;
                 case category::RL: options.push_back("label"); break;
@@ -472,7 +465,6 @@ namespace PatternElements
 
     struct ThisInt    : public Base { ThisInt(const std::string& v):
                                                     Base{category::Int, v} {} };
-    struct Identifier : public Base { Identifier(): Base{category::ID} {} };
     struct Var        : public Base { Var():        Base{category::V} {} };
     struct ArrayID    : public Base { ArrayID():    Base{category::A} {} };
     struct ThisID     : public Base { ThisID(const std::string& txt):
@@ -578,6 +570,7 @@ std::vector<PatternElement> TranslatePattern(const std::string& s)
             case 'N': ++a; result.emplace_back( PatternElement::numeric ); break;
             case 'S': ++a; result.emplace_back( PatternElement::string ); break;
             case 'n': ++a; result.emplace_back( PatternElement::optional_numeric ); break;
+            case 'm': ++a; result.emplace_back( PatternElement::optional_numeric0 ); break;
             case 's': ++a; result.emplace_back( PatternElement::optional_string ); break;
             case 'P': ++a; result.emplace_back( PatternElement::string_constant ); break;
             case 'V': ++a; result.emplace_back( PatternElement::var ); break;
@@ -937,10 +930,7 @@ void BuildStateMachines()
                         case PatternElement::var:
                             { auto n = Add<Var>(); n->next = std::move(roots); roots.clear(); roots.push_back(std::move(n)); break; }
                         case PatternElement::array_var:
-                            { // Identifier followed by ArrayID
-                              { auto n = Add<ArrayID>(); n->next = std::move(roots); roots.clear(); roots.push_back(std::move(n)); }
-                              { auto n = Add<Identifier>(); n->next = std::move(roots); roots.clear(); roots.push_back(std::move(n)); }
-                              break; }
+                            { auto n = Add<ArrayID>(); n->next = std::move(roots); roots.clear(); roots.push_back(std::move(n)); break; }
                         case PatternElement::string :
                             { auto n = Add<StringExpr>(); n->next = std::move(roots); roots.clear(); roots.push_back(std::move(n)); break; }
                         case PatternElement::numeric:
@@ -985,6 +975,16 @@ void BuildStateMachines()
                               { auto n = Add<NumberExpr>(); n->next = std::move(roots); roots.clear(); roots.push_back(std::move(n)); }
                               // Branch 2
                               { auto n = Add<GenNumber>("-1"); n->next = std::move(alternative_target); roots.push_back(std::move(n)); }
+                              break; }
+                        case PatternElement::optional_numeric0:
+                            { // NumberExpr
+                              // or
+                              // GenNumber(-1)
+                              auto alternative_target = roots;
+                              // Branch 1
+                              { auto n = Add<NumberExpr>(); n->next = std::move(roots); roots.clear(); roots.push_back(std::move(n)); }
+                              // Branch 2
+                              { auto n = Add<GenNumber>("0"); n->next = std::move(alternative_target); roots.push_back(std::move(n)); }
                               break; }
                         case PatternElement::optional_string:
                             { // Expression followed by StringType
@@ -1078,6 +1078,7 @@ void BuildStateMachines()
         std::map<unsigned, unsigned> num_references;
         CollectUniqueTrees(r.second, trees, num_references);
         std::unordered_map<std::string, std::string> realizations;
+        std::unordered_map<std::string, unsigned> realization_gosubs;
 
         const char* out_filename = r.first == File::statement ? "data/stmt_parser.hh" : "data/func_parser.hh";
 
@@ -1087,10 +1088,21 @@ void BuildStateMachines()
                 return std::count(s.begin(), s.end(), '\n') + 3;
             };
 
-        auto RealizationGoto = [&realizations] (const std::string& what) -> const std::string&
+        auto RealizationGoto = [&realizations,&realization_gosubs]
+                                    (const std::string& what, bool important) -> const std::string
         {
-            auto r = realizations.insert({what, "NextAlternativeWithRealization%u"_f % realizations.size()});
-            return r.first->second;
+            if(important)
+            {
+                auto r2 = realization_gosubs.insert({what, realization_gosubs.size()});
+                auto r = realizations.insert({what, "NextAlternativeWithRealization%u"_f % realizations.size()});
+                //return "goto " + r.first->second;
+                return "if(RealizationGosub(%u)) goto %s"_f % r2.first->second % r.first->second;
+            }
+            else
+            {
+                auto r2 = realization_gosubs.insert({what, realization_gosubs.size()});
+                return "if(RealizationGosub(%u)) goto NextAlternative"_f % r2.first->second;
+            }
         };
 
         std::function<void(const std::shared_ptr<Base>&, bool)> PrintTree =
@@ -1105,25 +1117,24 @@ void BuildStateMachines()
                 switch(p->type)
                 {
                     case category::Int:
-                        out << "    if(scan.get()!=NUMBER) { scan.unget_one(); goto NextAlternative; }\n";
-                        out << "    if(scan.GetInfo().number != %s) { goto %s; }\n"_f % p->extra % RealizationGoto("scan.GetInfo().str");
-                        break;
-                    case category::ID:
-                        out << "    if(scan.get()!=IDENTIFIER) { scan.unget_one(); goto NextAlternative; }\n";
+                        out << "    if(!expectation.GetToken(scan,NUMBER)) { goto NextAlternative; }\n";
+                        out << "    if(scan.GetInfo().number != %s) { %s; }\n"_f % p->extra % RealizationGoto("scan.GetInfo().str", true);
                         break;
                     case category::V:
-                        out << "    if(!var_target.parse(scan)) { goto NextAlternative; }\n"
-                               "    libitem.AddCurrentVarParam();\n";
+                        out << "    if(!var_target.parse(scan)) { if(RealizationGosub(-1)) goto NextAlternative; libitem.AddParam(exprp(new expr_number(0)),'V'); }\n"
+                               "    else libitem.AddCurrentVarParam();\n";
                         break;
                     case category::A:
-                        out << "  { const auto arrayname = scan.GetInfo().str;\n"
-                               "    VarContext c = FindVariableFromScope(arrayname, true);\n"
-                               "    if(!c.info) { goto NextAlternative; }\n"
-                               "    libitem.AddArrayParam(lexloc, arrayname, c.info->type); }\n";
+                        out << "    if(!expectation.GetToken(scan,IDENTIFIER))\n"
+                               "    { if(RealizationGosub(-1)) goto NextAlternative; libitem.AddParam(exprp(new expr_number(0)),'V'); }\n"
+                               "    else { const auto arrayname = scan.GetInfo().str;\n"
+                               "           VarContext c = FindVariableFromScope(arrayname, true);\n"
+                            << "           if(!c.info) { %s; libitem.AddParam(exprp(new expr_number(0)),'V'); }\n"_f % RealizationGoto(R"("non-array identifier \"" + scan.GetInfo().str + "\"")", false)
+                            << "           else libitem.AddArrayParam(lexloc, arrayname, c.info->type); }\n";
                         break;
                     case category::ThisID:
-                        out << "    if(scan.get()!=IDENTIFIER) { scan.unget_one(); goto NextAlternative; }\n";
-                        out << "    if(UCase(scan.GetInfo().str) != %s) { goto %s; }\n"_f % MakeCString(p->extra) % RealizationGoto("scan.GetInfo().str");
+                        out << "    if(!expectation.GetToken(scan,IDENTIFIER)) { goto NextAlternative; }\n"
+                            << "    if(UCase(scan.GetInfo().str) != %s) { %s; }\n"_f % MakeCString(p->extra) % RealizationGoto("scan.GetInfo().str", true);
                         break;
                     case category::L:
                         out << "    if(!anylabeltarget.parse(scan)) { goto NextAlternative; }\n"
@@ -1135,29 +1146,29 @@ void BuildStateMachines()
                                "    libitem.AddCurrentLblParam();\n";
                         break;
                     case category::TK:
-                        out << "    if(scan.get()!=%s) { scan.unget_one(); goto NextAlternative; }\n"_f % p->extra;
+                        out << "    if(!expectation.GetToken(scan,%s)) { if(RealizationGosub(-1)) goto NextAlternative; }\n"_f % p->extra;
                         //break; // passthru
                     case category::Lock:
                         out << "    Alternatives.clear();\n";
                         break;
                     case category::XS:
-                        out << "    if(!ParseExpr(scan)) { goto NextAlternative; }\n"
-                               "    if(libitem.IsCurrentNum())    { goto %s; }\n"_f % RealizationGoto("\"numeric expression\"")
-                            << "    if(libitem.IsCurrentNotStr()) { goto %s; }\n"_f % RealizationGoto("\"non-string expression\"")
-                            << "    libitem.AddCurrentStrParam();\n";
+                        out << "    if(!ParseExpr(scan)) { if(RealizationGosub(-1)) goto NextAlternative; libitem.AddStrParam(\"\"); }\n"
+                               "    else { if(expectation.IsCurrentNum())    { %s; }\n"_f % RealizationGoto("\"numeric expression\"", false)
+                            << "    else   if(expectation.IsCurrentNotStr()) { %s; }\n"_f % RealizationGoto("\"non-string expression\"", false)
+                            << "    libitem.AddCurrentStrParam(); }\n";
                         break;
                     case category::XN:
-                        out << "    if(!ParseExpr(scan)) { goto NextAlternative; }\n"
-                               "    if(libitem.IsCurrentStr())    { goto %s; }\n"_f % RealizationGoto("\"string expression\"")
-                            << "    if(libitem.IsCurrentNotNum()) { goto %s; }\n"_f % RealizationGoto("\"non-numeric expression\"")
-                            << "    libitem.AddCurrentNumParam();\n";
+                        out << "    if(!ParseExpr(scan)) { if(RealizationGosub(-1)) goto NextAlternative; libitem.AddIntParam(-1); }\n"
+                               "    else { if(expectation.IsCurrentStr())    { %s; }\n"_f % RealizationGoto("\"string expression\"", false)
+                            << "    else   if(expectation.IsCurrentNotNum()) { %s; }\n"_f % RealizationGoto("\"non-numeric expression\"", false)
+                            << "    libitem.AddCurrentNumParam(); }\n";
                         break;
                     case category::SC:
-                        out << "    if(!ParseExpr(scan)) { goto NextAlternative; }\n"
-                               "    if(libitem.IsCurrentNum())      { goto %s; }\n"_f % RealizationGoto("\"numeric expression\"")
-                            << "    if(libitem.IsCurrentNotStr())   { goto %s; }\n"_f % RealizationGoto("\"non-string expression\"")
-                            << "    if(!ctx.exp_result->is_const()) { goto %s; }\n"_f % RealizationGoto("\"non-constant string expression\"")
-                            << "    libitem.AddCurrentStrParam();\n";
+                        out << "    if(!ParseExpr(scan)) { if(RealizationGosub(-1)) goto NextAlternative; libitem.AddStrParam(\"\"); }\n"
+                               "    else { if(expectation.IsCurrentNum())    { %s; }\n"_f % RealizationGoto("\"numeric expression\"", true)
+                            << "    else   if(expectation.IsCurrentNotStr()) { %s; }\n"_f % RealizationGoto("\"non-string expression\"", true)
+                            << "    else   if(!ctx.exp_result->is_const())   { %s; }\n"_f % RealizationGoto("\"non-constant string expression\"", true)
+                            << "    libitem.AddCurrentStrParam(); }\n";
                         break;
                     case category::GS:
                         out << "    libitem.AddStrParam(%s);\n"_f % MakeCString(p->extra);
@@ -1235,15 +1246,18 @@ struct LibItemResult
     void AddCurrentStrParam() { AddCurrentParam('S'); }
     void AddCurrentVarParam() { AddCurrentParam('V'); }
 
+    void AddParam(exprp e, char type)
+    {
+        params.push_back(std::move(e));
+        paramtypes += type;
+    }
     void AddIntParam(int e)
     {
-        params.push_back(exprp(new expr_number(e)));
-        paramtypes += 'N';
+        AddParam(exprp(new expr_number(e)), 'N');
     }
     void AddStrParam(const char* str)
     {
-        params.push_back(exprp(new expr_string(str)));
-        paramtypes += 'S';
+        AddParam(exprp(new expr_string(str)), 'S');
     }
 
     void AddArrayParam(const LexLocation& lexloc, const std::string& arrayname, TypeP type)
@@ -1255,22 +1269,29 @@ struct LibItemResult
         params.push_back(exprp(v));
         paramtypes += 'A';
     }
-
-    static bool IsCurrentStr() { return ctx.exp_result->is_string().is_true(); }
-    static bool IsCurrentNum() { return ctx.exp_result->is_num().is_true(); }
-    static bool IsCurrentNotStr() { return ctx.exp_result->is_string().is_false(); }
-    static bool IsCurrentNotNum() { return ctx.exp_result->is_num().is_false(); }
 } libitem;
 
 struct Expectation
 {
     LexLocation lexloc;
     const char* what = nullptr;
+    QBtoken encountered_token;
 
     void Set(const scanner_t& scan, const char* s)
     {
         lexloc = scan.GetLoc();
         what   = s;
+    }
+    static bool IsCurrentStr() { return ctx.exp_result->is_string().is_true(); }
+    static bool IsCurrentNum() { return ctx.exp_result->is_num().is_true(); }
+    static bool IsCurrentNotStr() { return ctx.exp_result->is_string().is_false(); }
+    static bool IsCurrentNotNum() { return ctx.exp_result->is_num().is_false(); }
+    bool GetToken(scanner_t& scan, QBtoken t)
+    {
+        if(scan.eof()) { encountered_token = QBtoken(); return false; }
+        if((encountered_token = scan.get()) == t) return true;
+        scan.unget_one();
+        return false;
     }
 } expectation;
 std::string realization;
@@ -1289,6 +1310,24 @@ struct Alternative
 
     Alternative(const Alternative& ) = delete;
     Alternative(Alternative&& ) = default;
+};
+
+/* Realize: Fill in "realization", which is information of what the scanner
+ *          actually encountered, as opposed to the "expectation".
+ */
+auto Realize = [&realization,&scan](bool force = false)
+{
+    if(realization.empty() || force)
+    {
+        if(scan.eof())
+            realization = "end of file";
+        else
+        {
+            auto i = scan.pos();
+            realization = GetTokenName(scan.get());
+            scan.revert(i);
+        }
+    }
 };
 
 std::vector<Alternative> Alternatives;
@@ -1355,6 +1394,7 @@ std::vector<Alternative> Alternatives;
             trees.erase(p->id);
         }
         out << "#endif // PARSE_PHASE==2\n";
+        out << "\n";
 
         out << "\n"
             "#if PARSE_PHASE==3\n"
@@ -1376,6 +1416,7 @@ std::vector<Alternative> Alternatives;
         {
             out <<
             "#line " << (__LINE__+1) << " \"" __FILE__ R"("
+    ctx.exp_lvalue = false;
     if(libitem.model->strtype)
     { auto ebf = new expr_builtin_string(lexloc, libitem.model->token, libitem.paramtypes);
       ebf->set_model( libitem.model->libitem );
@@ -1401,12 +1442,7 @@ NextAlternative:
 NextAlternativeWithRealization:
     if(Alternatives.empty())
     {
-        if(realization.empty())
-        {
-            auto i = scan.pos();
-            realization = GetTokenName(scan.get());
-            scan.revert(i);
-        }
+        Realize();
         if(expectation.what)
         {
             yyerror("Expected: %s; got %s"_f % expectation.what % realization, expectation.lexloc);
@@ -1465,6 +1501,32 @@ NextAlternativeWithRealization:
             out << real.second << ":\n    realization = " << real.first << ";\n    goto NextAlternativeWithRealization;\n";
 
         out << "#endif // PARSE_PHASE==3\n";
+
+        out << "#if PARSE_PHASE==1\n"
+               "#line " << (__LINE__+1) << " \"" __FILE__ "\"\n"
+               "// RealizationGosubs are used for reporting errors, but with error recovery (parsing will continue)\n"
+               "    auto RealizationGosub = [&](int which) -> bool\n"
+               "    {\n"
+               "        if(!Alternatives.empty() || !expectation.what) return true;\n"
+               "        switch(which)\n"
+               "        {\n";
+        out << "#line %u \"%s\"\n"_f % LineCount() % out_filename;
+        for(const auto& real: realization_gosubs)
+            out << "            case %u: realization = %s; break;\n"_f % real.second % real.first;
+        out << "#line " << (__LINE__+1) << " \"" __FILE__ "\"\n"
+               "            default:\n"
+               "                Realize(true);\n"
+               "                // If the next token is e.g. NUMBER or IDENTIFIER or similar,\n"
+               "                // keep it waiting for the next element. If it's a symbol such\n"
+               "                // as ',' or ';', eat it as garbage.\n"
+               "                // However, don't eat a ')' because those are rather important.\n"
+               "                if(realization[0]=='\\'' && realization!=\"')'\") scan.get();\n"
+               "        }\n"
+               "        yyerror(\"Expected: %s; got %s\"_f % expectation.what % realization, expectation.lexloc);\n"
+               "        return false;\n"
+               "    };\n"
+               "#endif // PARSE_PHASE==1\n"
+               "\n";
 
         AutoGeneratedFile f(out_filename);
         std::string str = out.str();

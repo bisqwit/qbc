@@ -9,9 +9,10 @@
     {
     public:
         FILE* fp;
+        unsigned width;
         std::vector<char> buffer;
     public:
-        QbFPstream(int fd, unsigned reclen=0) : fp(fd < 0 ? nullptr : fdopen(fd, "w"))
+        QbFPstream(int fd, unsigned reclen=0) : fp(fd < 0 ? nullptr : fdopen(fd, "w")), width(80)
         {
             if(fd < 0) return;
             if(!fp) std::perror("fdopen(\"w\"\051"); // \051 codes for ')'
@@ -24,7 +25,11 @@
         }
         virtual unsigned GetXsize() const
         {
-            return 65535;
+            return width;
+        }
+        virtual void SetXsize(unsigned n)
+        {
+            width = n;
         }
         virtual void DoCRLF()
         {

@@ -27,15 +27,20 @@
     CSNG, //CSNG
     CSRLIN, //CSRLIN
     CVD, //CVD
+    CVDMBF, //CVDMBF
     CVI, //CVI
     CVL, //CVL
     CVS, //CVS
+    CVSMBF, //CVSMBF
     DATA, //DATA
     DATE_S, //DATE$
     DEF, //DEF
     DRAW, //DRAW
     END, //END
     ENVIRON_S, //ENVIRON$
+    qbEOF, //EOF
+    ERDEV, //ERDEV
+    ERDEV_S, //ERDEV$
     ERL, //ERL
     ERR, //ERR
     ERROR, //ERROR
@@ -58,6 +63,8 @@
     INSTR, //INSTR
     INT, //INT
     INTEGER, //INTEGER
+    IOCTL, //IOCTL
+    IOCTL_S, //IOCTL$
     KEY, //KEY
     KILL, //KILL
     LBOUND, //LBOUND
@@ -77,9 +84,11 @@
     MID_S, //MID$
     MKD_S, //MKD$
     MKDIR, //MKDIR
+    MKDMBF_S, //MKDMBF$
     MKI_S, //MKI$
     MKL_S, //MKL$
     MKS_S, //MKS$
+    MKSMBF_S, //MKSMBF$
     NEXT, //NEXT
     NOISE, //NOISE
     OCT_S, //OCT$
@@ -182,6 +191,7 @@
     extSNDRAWLEN, //_SNDRAWLEN
     extSNDRAWOPEN, //_SNDRAWOPEN
     extSNDSTOP, //_SNDSTOP
+    extSNDVOL, //_SNDVOL
     extTANH, //_TANH
     DEF_SEG,
     ON_COM,

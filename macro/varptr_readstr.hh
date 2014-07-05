@@ -11,8 +11,9 @@
         }
         switch(s[0])
         {
-            case VARPTR_TAG_STR: break;
-            default: B_ERROR(5);
+            #define t(t,v,type) case t: return *retinterpret_cast<const v*>(offs);
+            VARPTR_TAG_List_Str(t)
+            #undef t
         }
-        return *reinterpret_cast<const std::string*>(offs);
+        B_ERROR(5);
     }

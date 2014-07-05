@@ -35,7 +35,7 @@
 #include "macro/input.hh"
 
 //$TOKEN        INPUT
-//$STATEMENT    #N %V 
+//$STATEMENT    #N , %V 
 //$NAME         B_StmtINPUT_f($*)
 // Input from file
 

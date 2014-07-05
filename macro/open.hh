@@ -6,6 +6,7 @@
 
 #include "macro/filedescriptor.hh"
 #include "macro/error_from_errno.hh"
+#include "macro/ucases.hh"
 
     void B_OPEN_Do(const char* filename, BAS_INT filenumber,  unsigned mode_bitmask, BAS_LNG reclen=0)
     {
@@ -39,6 +40,21 @@
         if(reclen == 0) reclen = mode==2 ? 512 : 128;
         if(mode == 3) reclen = 1; // For BINARY files, ignore the record length
 
+        if(B_FuncUCASE_S(filename) == "CONS:")
+        {
+            // TODO: Create a fdmap entry that points to GET_STDOUT() instead
+        }
+        if(B_FuncUCASE_S(filename) == "SCRN:"
+        || B_FuncUCASE_S(filename) == "KYBD:")
+        {
+            // TODO: Create a fdmap entry that points to cons instead
+        }
+        if(B_FuncUCASE_S(filename) == "LPT1:"
+        || B_FuncUCASE_S(filename) == "LPT1:BIN")
+        {
+            // TODO: Create a fdmap entry that points to GET_PRINTER() instead
+        }
+
         int fd = open(filename, open_flags, 0644);
         if(fd < 0) B_ERROR_Errno();
 
@@ -51,6 +67,7 @@
         if(fd >= 0)
         {
             fdmap.emplace(filenumber, std::make_shared<FileDescriptor>(fd,reclen, access_read,access_write));
+            fdmap[filenumber]->mode_bitmask = mode_bitmask;
         }
     }
 
