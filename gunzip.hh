@@ -24,7 +24,8 @@ namespace gunzip_ns
         {
             return pool.ptr[ c[side] - 1 ];
         }
-
+        // Create a huffman tree for num_codes, with given lengths.
+        // The tree will be put in c[which]. c[which^1] will not be touched.
         void Create(unsigned which, unsigned num_codes,
                     const unsigned short lengths[],
                     PoolType& pool)
@@ -102,13 +103,13 @@ namespace gunzip_ns
                 }
         }
 
+        unsigned char Window[32768u];
+        unsigned WindowHead;
+
         unsigned short lbase[32], lbits[32], dbase[32], dbits[32], order[32];
 
         unsigned long bit_cache;
         unsigned bits_cached;
-
-        unsigned WindowHead;
-        unsigned char Window[32768u];
 
         InputIterator input;
         OutputIterator output;
@@ -173,22 +174,29 @@ namespace gunzip_ns
                     {
                         // Create fixed tables. Could well be compile-time constant.
                         // 9 for 144-255, 7 for 256-279, 8 for 0-143 and 280-287
-                        for(unsigned a=0; a<288; ++a) lengths[a] = 8 + (a>143) - (a>>8) * (1+(a<280));
-                        for(unsigned a=0; a<32; ++a) lengths[a+288] = 5;
-                        tables_fixed.Create(0, 288, lengths,     pool1);
-                        tables_fixed.Create(1, 32,  lengths+288, pool1);
+                        // 0-8F = 8, 90-FF = 9, 100-117 = 7, 118-11F = 8, 120-13F = 5
+                        for(unsigned a=0; a<144; ++a)   lengths[a+0]   = 8;
+                        for(unsigned a=0; a<112; ++a)   lengths[a+144] = 9;
+                        for(unsigned a=0; a<24; ++a)    lengths[a+256] = 7;
+                        for(unsigned a=0; a<8; ++a)     lengths[a+280] = 8;
+                        tables_fixed.Create(0, 288, lengths, pool1);
+                        for(unsigned a=0; a<32; ++a)    lengths[a+0] = 5;
+                        tables_fixed.Create(1, 32,  lengths, pool1);
                         assert(pool1.used == pool1_reserved);
                         // pool1 has always 638 elements. Maybe coincidentally same as (288+32-1)*2
                     }
                     UnpackWith(tables_fixed, pool1);
                     break;
                 case 2: // dynamic block
-                    huffnode tables; pool2.used = 0;
                     unsigned nlen = GetBits(5) + 257; // 257..288
                     unsigned ndist = GetBits(5) + 1; // 1..32
                     unsigned ncode = GetBits(4) + 4; // 4..19
+                    assert(nlen+ndist <= 288+32);
                     for(unsigned a=0; a<19; ++a) lengths[order[a]] = a<ncode ? GetBits(3) : 0;
+                    huffnode tables; pool2.used = 0;
                     tables.Create(0, 19, lengths, pool2); // length-lengths
+                    assert(pool2.used <= pool2_reserved);
+                    //printf("pool2 size %u\n", pool2.used);
                     for(unsigned prev_lencode=0, a=0; a < nlen + ndist; )
                     {
                         unsigned b = a+1, lencode = Read(tables, 0, pool2);
@@ -199,6 +207,7 @@ namespace gunzip_ns
                             case 18: b += 10+GetBits(7); lencode = 0; break;
                             default: prev_lencode = lencode;
                         }
+                        assert(b <= nlen+ndist);
                         while(a < b) lengths[a++] = lencode;
                     }
                     pool2.used = 0;
