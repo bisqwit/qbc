@@ -17,8 +17,7 @@
 #include <assert.h>
 
 #include "printf.hh"
-#include "lib/lz4hc.h"
-#include "lib/lz4.h"
+#include "lib/zopfli/zlib_container.h"
 
 #ifdef __GNUC__
 # define likely(x)       __builtin_expect(!!(x), 1)
@@ -762,8 +761,15 @@ namespace
 }
 void MakeContentList(std::FILE* fp)
 {
-    std::fprintf(fp, "#include \"libpieces.hh\"\n");
-    std::fprintf(fp, "namespace /*content_macro*/\n{\n");
+    std::fprintf(fp, "#line %d \"%s%s", __LINE__+1, __FILE__, R"("
+#include "libpieces.hh"
+#include "../gunzip.hh"
+
+namespace /*content_macro*/
+{
+#line 9 "libpieces.cc"
+)");
+    unsigned line = 0;
     for(auto& files_entry: files)
         for(auto& file: files_entry.second)
         {
@@ -806,31 +812,49 @@ void MakeContentList(std::FILE* fp)
 
             content = "#line %u \"%s\"\n%s"_f % file.first_line % files_entry.first % content;
 
-            std::vector<char> compressed_buffer(LZ4_COMPRESSBOUND(content.size()));
-            compressed_buffer.resize(LZ4_compressHC2(content.data(), &compressed_buffer[0], content.size(), 16));
+            unsigned char* out     = nullptr;
+            std::size_t    outsize = 0;
+            ZopfliOptions zopt;
+            ZopfliInitOptions(&zopt);
+            zopt.numiterations = 15;
+            ZopfliZlibCompress(&zopt, reinterpret_cast<const unsigned char*>(&content[0]), content.size(),
+                                      &out, &outsize);
+            if(outsize >= 4) outsize -= 4; // discard the checksum at the end, our gunzip.hh will not use it
 
-            std::fprintf(fp, "const char %s[%u] {", contentname.c_str(), (unsigned)compressed_buffer.size());
-            for(std::size_t a=0; a<compressed_buffer.size(); ++a)
-                std::fprintf(fp, "%s%d", a?",":"", compressed_buffer[a]);
-            std::fprintf(fp, "};\n");
-
-            file.contentsize = content.size();
+            std::fprintf(fp, "    const unsigned char %s[%u] = {", contentname.c_str(), (unsigned)outsize);
+            for(std::size_t a=0; a<outsize; ++a) std::fprintf(fp, "%s%d", a?",":"", out[a]);
+            std::free(out);
+            std::fprintf(fp, " };\n"); ++line;
         }
 
-    std::fprintf(fp, "}\n");
+    std::fprintf(fp, "#line %d \"%s%s", __LINE__+1, __FILE__, R"("
+}
+
+std::string GetLibPiece(LibraryPiece piece_locator)
+{
+    std::string result;
+    Gunzip(piece_locator, std::back_inserter(result) );
+    return result;
+}
+)");
+    std::fprintf(fp, "#line %d \"libpieces.cc\"\n", 19+line);
 }
 void MakeContentHeader(std::FILE* fp)
 {
     std::fprintf(fp, "#line %d \"%s\"%s", __LINE__+1, __FILE__, R"(
 #include <utility>
+#include <string>
 
+typedef const unsigned char* LibraryPiece;
 struct LibraryItem
 {
     std::pair<const char*const* /*begin*/, const char*const* /*end*/ > system_includes;
-    std::pair<std::pair<const char*,unsigned/*original size*/> const* /*begin*/,
-              std::pair<const char*,unsigned/*original size*/> const* /*end*/> library_pieces;
+    std::pair<const LibraryPiece* /*begin*/, const LibraryPiece* /*end*/> library_pieces;
 };
-#line 13 "data/libpieces.hh"
+
+std::string GetLibPiece(LibraryPiece piece_locator);
+
+#line 15 "data/libpieces.hh"
 )");
     for(const auto& item: library_items)
         std::fprintf(fp, "extern const LibraryItem %s;\n", item.second.c_str());
@@ -843,7 +867,7 @@ void SaveStringsList(std::FILE* fp)
     for(std::size_t a=0; a<system_includes_list.size(); ++a)
         std::fprintf(fp, "        %s, // %u\n", MakeCString(system_includes_list[a]).c_str(), (unsigned)a);
     std::fprintf(fp, "    };\n");
-    std::fprintf(fp, "    const std::pair<const char*,unsigned> library_pieces[%u] = {\n", unsigned(library_pieces_list.size()));
+    std::fprintf(fp, "    const LibraryPiece library_pieces[%u] = {\n", unsigned(library_pieces_list.size()));
     for(std::size_t a=0; a<library_pieces_list.size(); ++a)
         std::fprintf(fp, "        %s, // %u\n", library_pieces_list[a].c_str(), (unsigned)a);
     std::fprintf(fp, "    };\n}\n");
@@ -867,11 +891,11 @@ void BuildInclusions(T type, const std::string& lib_category)
                 std::set<std::string> syshdrs_included;
                 std::set<std::string> inclusions_included; // contentnames
                 std::set<std::string> includes_included; // filenames
-                auto AddInclusion = [&](const std::string& contentname, unsigned contentsize)
+                auto AddInclusion = [&](const std::string& contentname, unsigned /*contentsize*/)
                 {
                     if(contentname.empty()) return;
                     if(inclusions_included.insert(contentname).second)
-                        pieces_list.push_back("{/*content_macro::*/%s, %u}"_f % contentname % contentsize);
+                        pieces_list.push_back("/*content_macro::*/%s"_f % contentname);
                 };
                 auto AddSysInclude = [&](const std::string& includename)
                 {

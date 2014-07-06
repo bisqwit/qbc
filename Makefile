@@ -49,6 +49,18 @@ ARCHFILES=\
 	parse_language_base.cc \
 	$(MACRO_FILES) $(LANGUAGE_FILES) \
 	\
+	lib/zopfli/blocksplitter.c lib/zopfli/blocksplitter.h \
+	lib/zopfli/cache.c lib/zopfli/cache.h \
+	lib/zopfli/deflate.c lib/zopfli/deflate.h \
+	lib/zopfli/hash.c lib/zopfli/hash.h \
+	lib/zopfli/katajainen.c lib/zopfli/katajainen.h \
+	lib/zopfli/lz77.c lib/zopfli/lz77.h \
+	lib/zopfli/squeeze.c lib/zopfli/squeeze.h \
+	lib/zopfli/tree.c lib/zopfli/tree.h \
+	lib/zopfli/util.c lib/zopfli/util.h \
+	lib/zopfli/zlib_container.c lib/zopfli/zlib_container.h \
+	lib/zopfli/zopfli.h \
+	\
 	doc/Statements.txt \
 	doc/ToFigureOut.txt \
 	doc/ArrayTypes.txt \
@@ -89,7 +101,14 @@ OBJS = \
 	lexer.o parser.o expr.o binding.o \
 	tokens.o stmt.o compile.o \
 	dprintf.o types.o main.o util.o printf.o \
-	libpieces.o lib/lz4.o
+	libpieces.o
+
+ZOPFLI_OBJS=lib/zopfli/cache.o lib/zopfli/blocksplitter.o \
+            lib/zopfli/deflate.o \
+            lib/zopfli/hash.o lib/zopfli/katajainen.o \
+            lib/zopfli/lz77.o lib/zopfli/squeeze.o \
+            lib/zopfli/tree.o lib/zopfli/util.o \
+            lib/zopfli/zlib_container.o
 
 qbc: $(OBJS)
 	$(CXX) $(CPPDEBUG) -o $@ $^                   $(LDFLAGS) $(LDLIBS)
@@ -107,7 +126,7 @@ lexer.dot: lexer.cc.re
 libpieces.o: data/libpieces.cc data/libpieces.hh
 	$(CXX) -c -o $@ $< $(CXXFLAGS) $(CPPFLAGS) $(CPPDEBUG)
 
-parse_language_base: parse_language_base.cc printf.o lib/lz4hc.o
+parse_language_base: parse_language_base.cc printf.o $(ZOPFLI_OBJS)
 	$(CXX) $(CPPDEBUG) -o $@ $^ $(CXXFLAGS) $(CPPFLAGS)
 
 remake_data: parse_language_base $(MACRO_FILES) $(LANGUAGE_FILES)

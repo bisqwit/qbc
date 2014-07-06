@@ -12,7 +12,6 @@
 #include "util.hh"
 
 #include "data/libpieces.hh"
-#include "lib/lz4.h"
 
 #define CPP_SUBFUNC_NAME(x) (std::string(x)+"_f")
 #define CPP_MEMBER_NAME(x) (std::string(x))
@@ -55,7 +54,7 @@ static unsigned FuncMacroCounter=0;
 static std::vector<std::string> ScopeTemporaries;
 
 static std::vector<std::string> SystemCode;
-static std::set<std::pair<const char*,unsigned>> SystemCodeSet;
+static std::unordered_set<LibraryPiece> SystemCodeSet;
 static std::vector<std::string> SystemInclude;
 static std::unordered_set<std::string> SystemIncludeSet;
 
@@ -71,13 +70,7 @@ static void AddLibraryCode(const LibraryItem& item)
     }
     for(auto b = item.library_pieces.first; b != item.library_pieces.second; ++b)
     {
-        const auto& s = *b;
-        if(SystemCodeSet.insert(s).second)
-        {
-            std::string decompressed(s.second, '\0');
-            LZ4_decompress_fast(s.first, &decompressed[0], s.second);
-            SystemCode.push_back(std::move(decompressed));
-        }
+        if(SystemCodeSet.insert(*b).second) SystemCode.push_back( GetLibPiece(*b) );
     }
 }
 
