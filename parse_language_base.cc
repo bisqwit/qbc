@@ -55,7 +55,11 @@ struct PatternElement
         token,              // (...); fail if not match
         optional_token,     // (...)
         loop_tag,           // set loop-begin; at the end of pattern, jumps back N elements
-        optional_tag        // begin alternative; alternative ends at ')' or end of pattern
+        optional_tag,       // begin alternative; alternative ends at ')' or end of pattern
+
+        print_wp,  // see language/print.hh
+        print_wf,  // see language/print.hh
+        print_wu   // see language/print.hh
      } type;
     std::string info;
 
@@ -118,8 +122,10 @@ struct File
                                          a numeric/label expression is not accepted.
             'bf'   = match identifier "bf"
             "x"    = match string constant "x"
+
            +"? "   = generate string constant "? "
            +0-9    = generate the given numeric literal
+
             <AS>   = token "AS"
             [<AS>] = optionally token "AS". If matched, a constant parameter with value "1" is inserted;
                                             otherwise a constant parameter with value "0" is inserted.
@@ -135,6 +141,10 @@ struct File
             %      = loop: when the end of the next list is reached,
                      if a comma is encountered, parsing repeats from
                      right after '%'
+
+            WP     = generate hardcoded PRINT syntax handler.       See language/print.hh
+            WF     = generate hardcoded PRINT syntax handler.       See language/print.hh
+            WU     = generate hardcoded PRINT USING syntax handler. See language/print.hh
      */
     std::vector<PatternElement> pattern;
 };
@@ -183,6 +193,7 @@ std::string UnmakeTokenName(const std::string& token_str)
     if(token_str == "EQUALS") return "'='";
     if(token_str == "COMMA") return "','";
     if(token_str == "qbEOF") return "EOF";
+    if(token_str == "STR_S") return "STR$";
     return token_str;
 }
 
@@ -202,7 +213,7 @@ std::unordered_set<std::string> library_item_names;
 
 namespace PatternElements
 {
-    enum class category { Int,Str,V,A,ThisID,L,RL,TK,XS,XN,GS,GN,SC,CPC,Lock,Dummy };
+    enum class category { Int,Str,V,A,ThisID,L,RL,TK,XS,XN,GS,GN,SC,CPC,PRN,Lock,Dummy };
     unsigned counter = 0;
 
     struct Base
@@ -337,6 +348,7 @@ namespace PatternElements
                 case category::GN: std::printf("GenNum %s", o->extra.c_str()); break;
                 case category::CPC: std::printf("Compactify"); break;
                 case category::Lock: std::printf("LockAlt"); break;
+                case category::PRN: std::printf("PrintSpecial %s", o->extra.c_str()); break;
                 case category::Dummy: std::printf("Dummy"); break;
             }
             std::printf(" @ %p [%u, hash=%zX,recursive=%zX]", &*o, o->id, o->GetHash(),o->GetRecursiveHash());
@@ -491,6 +503,7 @@ namespace PatternElements
                 case category::GN:
                 case category::GS:
                 case category::Lock:
+                case category::PRN:
                 case category::Dummy:
                     std::string s = MakeExpectation(p->next);
                     if(!s.empty()) options.push_back( std::move(s) );
@@ -528,6 +541,12 @@ namespace PatternElements
                                                     Base{category::GN, num} {} };
     struct Lock       : public Base { Lock():       Base{category::Lock} {} };
     struct Dummy      : public Base { Dummy():      Base{category::Dummy} {} }; // Accept whatever was produced
+
+    struct GenPrintNextTAB: public Base { GenPrintNextTAB() : Base{category::PRN,"COLONCHAR"} {} };
+    struct GenPrintCRLF:    public Base { GenPrintCRLF()    : Base{category::PRN,"CRLF"} {} };
+    struct GenPrintSPC:     public Base { GenPrintSPC()     : Base{category::PRN,"SPC"} {} };
+    struct GenPrintTAB:     public Base { GenPrintTAB()     : Base{category::PRN,"TAB"} {} };
+
     /*
        thisinteger: fulfilled by ThisInt
        thisstring: fulfilled by ThisStr
@@ -627,6 +646,19 @@ std::vector<PatternElement> TranslatePattern(const std::string& s)
             case 'R': ++a; result.emplace_back( PatternElement::datapointer ); break;
             case 'F': ++a; result.emplace_back( PatternElement::file ); break;
             case '!': ++a; result.emplace_back( PatternElement::discard_alternatives ); break;
+
+            case 'W':
+            {
+                switch(s[a+1])
+                {
+                    case 'P': a+=2; result.emplace_back( PatternElement::print_wp ); break;
+                    case 'F': a+=2; result.emplace_back( PatternElement::print_wf ); break;
+                    case 'U': a+=2; result.emplace_back( PatternElement::print_wu ); break;
+                    default: fprintf(stderr, "Syntax error in '%s': Unrecognized character '%c'\n", s.c_str(), s[a++]);
+                }
+                break;
+            }
+
             case '\'':
             {
                 ++a;
@@ -1125,6 +1157,148 @@ void BuildStateMachines()
 
                               successful_end->next.insert( successful_end->next.begin(), std::move(n) );
                               break; }
+
+                        case PatternElement::print_wu:
+                        {
+                            // Generate a loop where the entry is at state 3, and:
+                            //
+                            //        state 3:   ';' or ','     lead into state 4
+                            //                   other          generates special token CRLF and finishes
+                            //
+                            //        state 4:   non_array_expr leads into state 3
+                            //                   other         finishes
+
+                            { auto dummy = Add<Dummy>(); dummy->next = roots; roots.clear(); roots.push_back(dummy); }
+
+                            std::vector<std::shared_ptr<Base>> state3, state4;
+
+                            auto semicolon = Add<Token>("SEMICOLON"); state3.push_back(semicolon);
+                            auto comma     = Add<Token>("COMMA");     state3.push_back(comma);
+                            auto crlf      = Add<GenPrintCRLF>();     state3.push_back(crlf); crlf->next = roots;
+
+                            auto num_expr  = Add<NumberExpr>(); state4.push_back(num_expr);
+                            auto str_expr  = Add<StringExpr>(); state4.push_back(str_expr);
+                            for(auto& p: roots)                 state4.push_back(p);
+
+                            num_expr->jumps_backwards = true;
+                            str_expr->jumps_backwards = true;
+
+                            semicolon->next = state4;
+                            comma->next     = state4;
+                            num_expr->next  = state3;
+                            str_expr->next  = state3;
+                            roots = std::move(state3);
+
+                            { auto dummy = Add<Dummy>(); dummy->next = roots; roots.clear(); roots.push_back(dummy); }
+                            break;
+                        }
+                        case PatternElement::print_wf:
+                        case PatternElement::print_wp:
+                        {
+                            // Generate a loop where the entry is at state 0 (for wp) or 1 (for wf), and:
+                            //
+                            //  state 0:    SPC (N)  -> state2  (GenPrintSPC($1))
+                            //              TAB (N)  -> state2  (GenPrintTAB($1))
+                            //              ;        -> state1
+                            //              ,        -> state1  (GenPrintNextTAB)
+                            //              STR$ (N) -> state2  (GenString(" "), $1)
+                            //              _STR$(N) -> state2  $1
+                            //              S        -> state2  ($1)
+                            //              N        -> state2  (GenString(" "), $1, GenString(" "))
+                            //              other    -> end     (GenPrintCRLF)
+
+                            { auto dummy = Add<Compacter>(); dummy->next = roots; roots.clear(); roots.push_back(dummy); }
+
+                            std::vector<std::shared_ptr<Base>> state0,state1,state2,state5;
+
+                            auto spc_end   = Add<GenPrintSPC>();
+                            auto spc_close = Add<Token>("CLOSEPARENS"); spc_close->next.push_back(spc_end);
+                            auto spc_expr  = Add<NumberExpr>();         spc_expr->next.push_back(spc_close);
+                            auto spc_open  = Add<Token>("OPENPARENS");  spc_open->next.push_back(spc_expr);
+                            auto spc       = Add<Token>("SPC");         spc->next.push_back(spc_open);
+                            state0.push_back(spc);
+                            state1.push_back(spc);
+                            state2.push_back(spc);
+                            state5.push_back(spc);
+
+                            auto tab_end   = Add<GenPrintTAB>();
+                            auto tab_close = Add<Token>("CLOSEPARENS"); tab_close->next.push_back(tab_end);
+                            auto tab_expr  = Add<NumberExpr>();         tab_expr->next.push_back(tab_close);
+                            auto tab_open  = Add<Token>("OPENPARENS");  tab_open->next.push_back(tab_expr);
+                            auto tab       = Add<Token>("TAB");         tab->next.push_back(tab_open);
+                            state0.push_back(tab);
+                            state1.push_back(tab);
+                            state2.push_back(tab);
+                            state5.push_back(tab);
+
+                            auto strs_close = Add<Token>("CLOSEPARENS");
+                            auto strs_expr  = Add<NumberExpr>();        strs_expr->next.push_back(strs_close);
+                            auto strs_open  = Add<Token>("OPENPARENS"); strs_open->next.push_back(strs_expr);
+                            auto strs_autogen = Add<GenString>(" ");    strs_autogen->next.push_back(strs_open);
+                            auto strs       = Add<Token>("STR_S");      strs->next.push_back(strs_autogen);
+                            state0.push_back(strs);
+                            state1.push_back(strs);
+                            state2.push_back(strs);
+                            state5.push_back(strs);
+
+                            auto semicolon = Add<Token>("SEMICOLON");
+                            state0.push_back(semicolon);
+                            state1.push_back(semicolon);
+                            state2.push_back(semicolon);
+
+                            auto comma_end = Add<GenPrintNextTAB>();
+                            auto comma     = Add<Token>("COMMA");      comma->next.push_back(comma_end);
+                            state0.push_back(comma);
+                            state1.push_back(comma);
+                            state2.push_back(comma);
+
+                            auto num_expr_end   = Add<GenString>(" ");
+                            auto num_expr       = Add<NumberExpr>();  num_expr->next.push_back(num_expr_end);
+                            auto num_expr_begin = Add<GenString>(" "); num_expr_begin->next.push_back(num_expr);
+                            state0.push_back(num_expr_begin);
+                            state1.push_back(num_expr_begin);
+                            state2.push_back(num_expr_begin);
+                            state5.push_back(num_expr_begin);
+
+                            auto str_expr  = Add<StringExpr>();
+                            state0.push_back(str_expr);
+                            state1.push_back(str_expr);
+                            state2.push_back(str_expr);
+                            state5.push_back(str_expr);
+
+                            auto crlf      = Add<GenPrintCRLF>();     crlf->next = roots;
+                            state0.push_back(crlf);
+                            state2.push_back(crlf);
+                            for(auto& p: roots) state1.push_back(p);
+
+                            tab_end->jumps_backwards = true;
+                            spc_end->jumps_backwards = true;
+                            strs_close->jumps_backwards = true;
+                            semicolon->jumps_backwards = true;
+                            comma_end->jumps_backwards = true;
+                            str_expr->jumps_backwards = true;
+                            num_expr_end->jumps_backwards = true;
+
+                            /* FIXME: In state1, generate warning "Run-in expression (expected ';' or ',' between expressions)"
+                             *        if SPC,TAB,STR$,stringexpr or numexpr were matched
+                             */
+                            spc_end->next    = state2;
+                            tab_end->next    = state2;
+                            semicolon->next  = state1;
+                            comma_end->next  = state1;
+                            strs_close->next = state2;
+                            str_expr->next   = state2;
+                            num_expr_end->next = state2;
+
+                            if(file.pattern[p].type == PatternElement::print_wp)
+                                roots = std::move(state0); // PRINT
+                            else
+                                roots = std::move(state5); // PRINT #,
+
+                            { auto dummy = Add<Dummy>(); dummy->next = roots; roots.clear(); roots.push_back(dummy); }
+
+                            break;
+                        }
                     }
 
                 successful_end->next.push_back(Add<Dummy>());
@@ -1250,15 +1424,15 @@ void BuildStateMachines()
                             << "    else   if(UCase(scan.GetInfo().str) != %s) { %s; } }\n"_f % MakeCString(p->extra) % RealizationGoto("scan.GetInfo().str", true);
                         break;
                     case category::V:
-                        out << "    if(!var_target.parse(scan)) { if(p.RealizationGosub(-1)) goto NextAlternative; p.libitem.AddParam(exprp(new expr_number(0)),'V'); }\n"
+                        out << "    if(!var_target.parse(scan)) { if(p.RealizationGosub(-1)) goto NextAlternative; p.libitem.AddParam<expr_number>('V', 0); }\n"
                                "    else p.libitem.AddCurrentVarParam();\n";
                         break;
                     case category::A:
                         out << "    if(!p.GetToken(IDENTIFIER))\n"
-                               "    { if(p.RealizationGosub(-1)) goto NextAlternative; p.libitem.AddParam(exprp(new expr_number(0)),'V'); }\n"
+                               "    { if(p.RealizationGosub(-1)) goto NextAlternative; p.libitem.AddParam<expr_number>('V', 0); }\n"
                                "    else { const auto arrayname = scan.GetInfo().str;\n"
                                "           VarContext c = FindVariableFromScope(arrayname, true);\n"
-                            << "           if(!c.info) { %s; p.libitem.AddParam(exprp(new expr_number(0)),'V'); }\n"_f % RealizationGoto(R"("non-array identifier \"" + scan.GetInfo().str + "\"")", false)
+                            << "           if(!c.info) { %s; p.libitem.AddParam<expr_number>('V', 0); }\n"_f % RealizationGoto(R"("non-array identifier \"" + scan.GetInfo().str + "\"")", false)
                             << "           else p.libitem.AddArrayParam(lexloc, arrayname, c.info->type); }\n";
                         break;
                     case category::ThisID:
@@ -1304,6 +1478,9 @@ void BuildStateMachines()
                         break;
                     case category::CPC:
                         out << "    p.CompactStringConstants();\n";
+                        break;
+                    case category::PRN:
+                        out << "    p.libitem.AddSpecialPrintFunction(lexloc, %s);\n"_f % p->extra;
                         break;
                     case category::GN:
                         out << "    p.libitem.AddIntParam(%s);\n"_f % p->extra;
@@ -1370,18 +1547,41 @@ struct LibItemResult
     void AddCurrentStrParam() { AddCurrentParam('S'); }
     void AddCurrentVarParam() { AddCurrentParam('V'); }
 
-    void AddParam(exprp e, char type)
+    template<typename E, typename ...T>
+    void AddParam(char type, T&&... rest)
     {
-        params.push_back(std::move(e));
+        params.push_back(exprp( new E(std::forward<T>(rest)...) ));
         paramtypes += type;
     }
     void AddIntParam(int e)
     {
-        AddParam(exprp(new expr_number(e)), 'N');
+        AddParam<expr_number>('N', e);
     }
     void AddStrParam(const char* str)
     {
-        AddParam(exprp(new expr_string(str)), 'S');
+        AddParam<expr_string>('S', str);
+    }
+
+    void AddSpecialPrintFunction(const LexLocation& lexloc, QBtoken tok)
+    {
+        // Options: SPC numexpr   (spc function)
+        //          TAB numexpr   (tab function)
+        //          CRLF          (newline)
+        //          COLONCHAR     (next tab)
+        switch(tok)
+        {
+            default:;
+            case CRLF:
+            case COLONCHAR:
+                AddParam<expr_builtin_string>('S', lexloc, tok);
+                break;
+            case SPC:
+            case TAB:
+                exprp e = std::move(params.back());
+                params.pop_back();
+                paramtypes.pop_back();
+                AddParam<expr_builtin_string>('S', lexloc, tok, std::move(e));
+        }
     }
 
     void AddArrayParam(const LexLocation& lexloc, const std::string& arrayname, TypeP type)
@@ -1820,6 +2020,9 @@ int main(int argc, char** argv)
         if(!file_blank)
             files[filename].push_back( std::move(current_file) );
     }
+
+    all_tokens.insert("SPC");
+    all_tokens.insert("TAB");
 
     { AutoGeneratedFile f("data/lextokens.inc"); MakeTokenLexingList(f.GetFP()); }
     { AutoGeneratedFile f("data/lexpairs.inc"); MakePairTokenLexingList(f.GetFP()); }

@@ -133,31 +133,6 @@ bool stmt_select::IsEntirelyGosubCase() const
     return true;
 }
 
-void stmt_print::OptimizeTail()
-{
-    std::string buffered_string;
-    while(!params.empty())
-    {
-        std::pair<QBtoken,exprp>& last = params.back();
-        if(last.first != (QBtoken)0) break;
-
-        if(expr_string* str = dynamic_cast<expr_string*>(&*last.second))
-        {
-            buffered_string.insert(0, str->get());
-            params.erase(--params.end());
-        }
-        else if(expr_number* num = dynamic_cast<expr_number*>(&*last.second))
-        {
-            if(!num->is_int()) break;
-            buffered_string.insert(0, std::to_string(num->get_i()));
-            params.erase(--params.end());
-        }
-        else break;
-    }
-    if(!buffered_string.empty())
-        params.emplace_back( (QBtoken)0, std::unique_ptr<expr_string>(new expr_string(buffered_string)) );
-}
-
 bool stmt_select::IsEntirelyIntegerCase() const
 {
     for(const auto& c: cases)
@@ -279,19 +254,6 @@ void stmt_let::ForEachSubExpr(const expr_visitor& func) const
 {
     func(&*target, true);
     func(&*value);
-    stmt::ForEachSubExpr(func);
-}
-
-void stmt_print::ForEachSubStmt(const std::function<void(const stmt*)>& func) const
-{
-    stmt::ForEachSubStmt(func);
-}
-void stmt_print::ForEachSubExpr(const expr_visitor& func) const
-{
-    func(&*target);
-    func(&*using_string);
-    for(const auto& p: params)
-        func(&*p.second);
     stmt::ForEachSubExpr(func);
 }
 

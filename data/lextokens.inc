@@ -196,4 +196,5 @@
     { "_SNDRAWOPEN",  extSNDRAWOPEN },
     { "_SNDSTOP",     extSNDSTOP },
     { "_SNDVOL",      extSNDVOL },
+    { "_STR$",        extSTR_S },
     { "_TANH",        extTANH },

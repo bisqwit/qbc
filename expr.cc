@@ -321,14 +321,14 @@ expr* expr_binary::optimized() &&
                 if(u1 && u1->GetToken() == MINUS && ep0->GetParam(0)->IsSameAs(*u1->p))
                 {
                     token = ASTERISK;
-                    ep0->ChangeToken( extCOSH );
+                    ep0->ChangeToken( extCOSH ); ep0->set_namepattern("std::cosh($*)");
                     p1.reset( new expr_number(2, TypeUbyte) );
                     return std::move(*this).optimized();
                 }
                 if(u0 && u0->GetToken() == MINUS && ep1->GetParam(0)->IsSameAs(*u0->p))
                 {
                     token = ASTERISK;
-                    ep1->ChangeToken( extCOSH );
+                    ep1->ChangeToken( extCOSH ); ep1->set_namepattern("std::cosh($*)");
                     p0.reset( new expr_number(2, TypeUbyte) );
                     return std::move(*this).optimized();
                 }
@@ -348,7 +348,7 @@ expr* expr_binary::optimized() &&
                 if(u && u->GetToken() == MINUS && ep0->GetParam(0)->IsSameAs(*u->p))
                 {
                     token = ASTERISK;
-                    ep0->ChangeToken( extSINH );
+                    ep0->ChangeToken( extSINH ); ep0->set_namepattern("std::sinh($*)");
                     p1.reset( new expr_number(2, TypeUbyte) );
                     return std::move(*this).optimized();
                 }
@@ -382,7 +382,7 @@ expr* expr_binary::optimized() &&
                         exprp subexpr ( new expr_binary(ASTERISK, std::move(subexpr_p0), exprp(new expr_number(0.5, bp0p0->GetType()))) );
                         OptimizeExprp(subexpr);
                         auto e = new expr_builtin_numeric(LexLocation(), extTANH, std::move(subexpr), "N");
-                        e->set_namepattern("std::tanh($1)");
+                        e->set_namepattern("std::tanh($*)");
                         exprp result (e);
                         OptimizeExprp(result);
                         return result.release();
@@ -455,7 +455,7 @@ expr* expr_binary::optimized() &&
                 {
                     // Change 2^x into EXP2(x)
                     auto e = new expr_builtin_numeric(LexLocation(), extEXP2, std::move(p1), "N");
-                    e->set_namepattern("std::exp2($1)");
+                    e->set_namepattern("std::exp2($*)");
                     exprp n(e);
                     OptimizeExprp(n);
                     return n.release();
@@ -531,7 +531,7 @@ expr* expr_builtin_numeric::optimized() &&
                                             if((p0b->GetToken() == PLUS && p0bp1->get_f() == 1)
                                             || (p0b->GetToken() ==MINUS && p0bp1->get_f() == -1))
                                             {
-                                                token = extASINH;
+                                                token = extASINH; namepattern = "std::asinh($*)";
                                                 params[0] = std::move(b->get_p1());
                                                 return std::move(*this).optimized();
                                             }
@@ -539,7 +539,7 @@ expr* expr_builtin_numeric::optimized() &&
                                             if((p0b->GetToken() == PLUS && p0bp1->get_f() == -1)
                                             || (p0b->GetToken() ==MINUS && p0bp1->get_f() == 1))
                                             {
-                                                token = extACOSH;
+                                                token = extACOSH; namepattern = "std::acosh($*)";
                                                 params[0] = std::move(b->get_p1());
                                                 return std::move(*this).optimized();
                 }   }       }   }       }   }
@@ -559,7 +559,7 @@ expr* expr_builtin_numeric::optimized() &&
                             ||  (bp0->get_p1()->IsSameAs(*bp1->get_p1()) && bp0->get_p0()->IsSameAs(*bp1->get_p0())))
                             {
                                 auto e = new expr_builtin_numeric(std::move(lexloc), extATANH, std::move(bp1->get_p1()), "N");
-                                e->set_namepattern("std::atanh($1)");
+                                e->set_namepattern("std::atanh($*)");
                                 exprp atanh(e);
                                 OptimizeExprp(atanh);
 
@@ -602,7 +602,7 @@ expr* expr_builtin_numeric::optimized() &&
                                     if(auto exp = dynamic_cast<expr_number*>(&*p1bp1->get_p1()))
                                         if(exp->get_f() == 2)
                                         {
-                                            token = extASIN;
+                                            token = extASIN; namepattern = "std::asin($*)";
                                             params[0] = std::move(b->get_p0());
                                             return std::move(*this).optimized();
                                         }
@@ -756,7 +756,20 @@ expr* expr_builtin_string::optimized() &&
 #endif
     switch(token)
     {
-        case LTRIM_S: if(s0) return (new expr_string(LTrim(s0->get()))); break;
+        case LTRIM_S:
+        {
+            if(s0) return (new expr_string(LTrim(s0->get())));
+
+            // Optimize LTRIM$(STR$(n)) into _STR$(n) which does away with the leading space
+            auto u = dynamic_cast<expr_builtin_string*> (&*params[0]);
+            if(u && u->token == STR_S)
+            {
+                token = extSTR_S; namepattern = "B_Func_STR_S($*)";
+                exprp p = std::move(u->params[0]);
+                params[0] = std::move(p);
+            }
+        } break;
+
         case RTRIM_S: if(s0) return (new expr_string(RTrim(s0->get()))); break;
         case LCASE_S: if(s0) return (new expr_string(LCase(s0->get()))); break;
         case UCASE_S: if(s0) return (new expr_string(UCase(s0->get()))); break;
@@ -816,6 +829,22 @@ expr* expr_builtin_string::optimized() &&
             std::size_t i = n1->get_i();
             if(i <= s0->get().size())
                 return (new expr_string(s0->get().substr(s0->get().size()-i, i)));
+        } break;
+
+        case MID_S:
+        {
+            // Optimize MID$(STR$(n), 2) into _STR$(n) which does away with the leading space
+            if(n1 && params.size() == 2 && n1->get_i() == 2)
+            {
+                auto u = dynamic_cast<expr_builtin_string*> (&*params[0]);
+                if(u && u->token == STR_S)
+                {
+                    token = extSTR_S; namepattern = "B_Func_STR_S($*)";
+                    exprp p = std::move(u->params[0]);
+                    params.clear();
+                    params.push_back( std::move(p) );
+                }
+            }
         } break;
 
         default: break;

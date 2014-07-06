@@ -1319,98 +1319,6 @@ std::string stmt_select::Compile() const
     return out.str();
 }
 
-std::string stmt_print::Compile() const
-{
-    static unsigned UsingCounter=0;
-    std::string OutTempName   = "O_" + std::to_string(UsingCounter);
-    std::string UsingTempName = "U_" + std::to_string(UsingCounter++);
-
-    std::ostringstream out;
-
-    if(target) AddLibraryCode(Macro_OUTPUT);
-    else if(is_lprint) AddLibraryCode(Macro_LPRINT);
-    else AddLibraryCode(Macro_PRINT);
-    AddLibraryCode(Macro_APPEND); // print_methods
-
-    if(using_string)
-    {
-        AddLibraryCode(Macro_USING);
-
-        out << "UsingFormatter "/* << UsingTempName*/ << '(';
-        out << CompileExpr(&*using_string);
-        out << ").DoParam(";
-    }
-
-    if(target)         out << "GET_STREAM_OUTPUT(" << CompileExpr(&*target) << ')';
-    else if(is_lprint) out << "GET_PRINTER()";
-    else               out << "GET_STDOUT()";
-
-    enum { nothing, push, param } mode = using_string?param:push;
-
-    for(const auto& p: params)
-    {
-        switch(p.first)
-        {
-            case SPC: // SPC function
-            {
-                if(mode == param) { out << ")"; mode = push; }
-                if(mode == push)
-                    { out << " << PrintSPCtag{" << CompileExpr(&*p.second) << "}"; }
-                else
-                    { out << OutTempName << ".DoSPC(" << CompileExpr(&*p.second) << ");\n"; }
-                break;
-            }
-            case TAB: // TAB function
-            {
-                if(mode == param) { out << ")"; mode = push; }
-                if(mode == push)
-                    if(p.second)
-                        { out << " << PrintTABtag{" << CompileExpr(&*p.second) << "}"; }
-                    else
-                        out << " << PrintNextTABtag{}";
-                else
-                    if(p.second)
-                        { out << OutTempName << ".DoTAB(" << CompileExpr(&*p.second) << ");"; }
-                    else
-                        out << OutTempName << ".DoNextTAB();\n";
-                break;
-            }
-            case CRLF: // terminator
-            {
-                if(mode == param) { out << ")"; mode = push; }
-                if(mode == push)
-                    out << " << PrintCRLFtag{}";
-                else
-                    out << OutTempName << ".DoCRLF(); ";
-                break;
-            }
-            default:
-                if(!p.first) // expression param
-                {
-                    if(using_string)
-                    {
-                        if(mode == push) { out << ";\n"; mode = nothing; }
-                        if(mode != param) out << UsingTempName << ".DoParam(" << OutTempName;
-                        out << ", ";
-                        out << CompileExpr(&*p.second);
-                        mode = param;
-                    }
-                    else
-                    {
-                        if(mode == nothing) { out << OutTempName; mode = push;}
-                        out << " << ";
-                        out << CompileExpr(&*p.second, exprdef_may_produce_char_from_string);
-                    }
-                    break;
-                }
-                assert(!"unexpected print operator");
-        }
-    }
-    if(mode == param) out << "); ";
-    if(mode == push) out << "; ";
-    return out.str();
-}
-
 std::string stmt_goto::Compile() const
 {
     std::ostringstream out;
@@ -1677,6 +1585,17 @@ static std::string CompileFunctionCall
                         break;
                     }
                     if(!implicit_params_remaining) break;
+                }
+                if(s[a] == '<' && s[a+1] == '<' && s[a+2] == '$' && s[a+3] == '%')
+                {
+                    bool implicit_params_remaining = false;
+                    for(std::size_t n=0; n<params.size(); ++n)
+                    {
+                        if(explicitly_done[n]) continue;
+                        implicit_params_remaining = true;
+                        break;
+                    }
+                    if(!implicit_params_remaining) { ++a; break; }
                 }
                 out << s[a];
                 break;
@@ -2207,6 +2126,12 @@ std::string expr_builtin_function::Compile(ExprCompileDefs defs) const
 
     switch(token)
     {
+        // These special functions are only used in PRINT and LPRINT:
+        case SPC:       return "PrintSPCtag{" + CompileExpr(&*params[0]) + "}";
+        case TAB:       return "PrintTABtag{" + CompileExpr(&*params[0]) + "}";
+        case CRLF:      return "PrintCRLFtag{}";
+        case COLONCHAR: return "PrintNextTABtag{}";
+
         case LEN:
             if(params[0]->GetType()->is_string())
                 return "BAS_ULONG((" + CompileExpr(&*params[0]) + ").size())";

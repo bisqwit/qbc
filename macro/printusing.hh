@@ -1,4 +1,3 @@
-//$TOKEN    USING
 #include <cmath> /* For log10 and fabs */
 #include <vector>
 
@@ -120,10 +119,16 @@ public:
     UsingFormatter& operator=(const UsingFormatter&) = delete;
 
 public:
-    template<typename T, typename... Rest>
-    inline PrintStreamBase& DoParam(PrintStreamBase& out, const T& value, Rest&&... rest)
+    template<typename... U>
+    inline PrintStreamBase& DoParam(PrintStreamBase& out, PrintCRLFtag, U&&... rest)
     {
-        return DoParam(Do1param(out, value), std::forward<Rest>(rest)...);
+        out.DoCRLF();
+        return DoParam(out, std::forward<U>(rest)...);
+    }
+    template<typename T, typename... U>
+    inline PrintStreamBase& DoParam(PrintStreamBase& out, T&& value, U&&... rest)
+    {
+        return DoParam(Do1param(out, std::forward<T>(value)), std::forward<U>(rest)...);
     }
 
     inline PrintStreamBase& DoParam(PrintStreamBase& out)

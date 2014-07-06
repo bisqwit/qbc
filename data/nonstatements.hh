@@ -58,11 +58,9 @@ case RTRIM_S:
 case SGN:
 case SIN:
 case SPACE_S:
-case SPC:
 case SQR:
 case STR_S:
 case STRING_S:
-case TAB:
 case TAN:
 case UCASE_S:
 case VAL:
@@ -89,4 +87,5 @@ case extSNDPAUSED:
 case extSNDPLAYING:
 case extSNDRATE:
 case extSNDRAWLEN:
+case extSTR_S:
 case extTANH:

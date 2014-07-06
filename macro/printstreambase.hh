@@ -33,3 +33,4 @@
     private:
         bool CheckFit(int n_columns); // no const, it may print CRLF
     };
+    struct PrintCRLFtag { };

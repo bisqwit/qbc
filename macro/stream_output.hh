@@ -1,4 +1,3 @@
-//$TOKEN    OUTPUT
 #include "macro/filedescriptor.hh"
 
     PrintStreamBase& GET_STREAM_OUTPUT(int filenumber)

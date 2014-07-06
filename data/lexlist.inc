@@ -198,6 +198,7 @@
     extSNDRAWOPEN, //_SNDRAWOPEN
     extSNDSTOP, //_SNDSTOP
     extSNDVOL, //_SNDVOL
+    extSTR_S, //_STR$
     extTANH, //_TANH
     DEF_SEG,
     ON_COM,

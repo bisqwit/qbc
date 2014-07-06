@@ -1,4 +1,3 @@
-//$TOKEN        APPEND
 #include "macro/printstreambase.hh"
 
     void PrintStreamBase::DoSPC(int count)
@@ -46,7 +45,6 @@
         Write(buf, n);
     }
 
-    struct PrintCRLFtag { };
     struct PrintSPCtag  { int count; };
     struct PrintTABtag  { int count; };
     struct PrintNextTABtag { };

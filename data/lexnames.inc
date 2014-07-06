@@ -198,6 +198,7 @@ case extSNDRAWLEN:   return "_SNDRAWLEN";
 case extSNDRAWOPEN:  return "_SNDRAWOPEN";
 case extSNDSTOP:     return "_SNDSTOP";
 case extSNDVOL:      return "_SNDVOL";
+case extSTR_S:       return "_STR$";
 case extTANH:        return "_TANH";
 case DEF_SEG:        return "DEF SEG";
 case ON_COM:         return "ON COM";

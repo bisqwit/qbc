@@ -164,43 +164,6 @@ public:
     exprp& get_value()  { return value; }
 };
 
-class stmt_print: public stmt // PRINT, LPRINT, PRINT #, WRITE #, PRINT USING.
-{
-public:
-    exprp target;
-    bool is_lprint; // Printer?
-    exprp using_string;
-
-    std::list<std::pair<QBtoken, exprp> > params;
-
-    // Note: When parsing the USING format, SPC/TAB/CRLF do not consume a pattern.
-public:
-    stmt_print(const LexLocation& ll) : stmt(ll), is_lprint(false) { }
-
-    void SetFile(exprp&& p)       { target = std::move(p); }
-    void SetLPRINT()              { is_lprint = true; }
-    void SetFormat(exprp&& p)     { using_string = std::move(p); }
-    void AppendExpr(exprp&& p)    { params.emplace_back((QBtoken)0, std::move(p)); OptimizeTail(); }
-
-    // Cursor position control:
-    void AppendSPCfunc(exprp&& p) { params.emplace_back(SPC, std::move(p)); }
-    void AppendTABfunc(exprp&& p) { params.emplace_back(TAB, std::move(p)); }
-    void AppendTab()     { params.emplace_back(TAB,  nullptr); } // The ',' operator
-    void AppendNewline() { params.emplace_back(CRLF, nullptr); }
-    // For number printing:
-    void AppendSpace()   { AppendExpr(std::unique_ptr<expr>(new expr_string(" "))); }
-    // For WRITE:
-    void AppendQuoteCh() { AppendExpr(std::unique_ptr<expr>(new expr_string("\""))); }
-    void AppendCommaCh() { AppendExpr(std::unique_ptr<expr>(new expr_string(","))); }
-private:
-    void OptimizeTail();
-public:
-    virtual std::string Compile() const;
-
-    virtual void ForEachSubStmt(const std::function<void(const stmt*)>& func) const;
-    virtual void ForEachSubExpr(const expr_visitor& func) const;
-};
-
 class stmt_redim: public stmt
 {
     exprp target;
