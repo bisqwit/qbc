@@ -75,6 +75,7 @@ ARCHFILES=\
 	doc/Streams.txt \
 	doc/Consoles.txt \
 	doc/ViewAndWindow.txt \
+	doc/LanguagePattern.txt \
 	obsolete/parser-spirit.cc \
 	obsolete/parser-custom.cc \
 	obsolete/qb.y \
@@ -123,7 +124,7 @@ lexer.cc: lexer.cc.re
 lexer.dot: lexer.cc.re
 	re2c -D -o "$@" "$<"
 
-libpieces.o: data/libpieces.cc data/libpieces.hh
+libpieces.o: data/libpieces.cc data/libpieces.hh gunzip.hh
 	$(CXX) -c -o $@ $< $(CXXFLAGS) $(CPPFLAGS) $(CPPDEBUG)
 
 parse_language_base: parse_language_base.cc printf.o $(ZOPFLI_OBJS)

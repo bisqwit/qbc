@@ -103,49 +103,7 @@ struct File
     // Library item name (assigned by BuildInclusions)
     std::string libraryitemname;
 
-    /* Pattern parsing:
-            0-9    = the given numeric literal
-            S      = string expression  (expr with string typecheck)
-            P      = string expression that also must be a constant (used in INPUT)
-            N      = numeric expression (expr with numeric typecheck)
-            V      = var_target
-            ?      = if the immediately next token is not matched, parsing
-                     skips successfully to the next closing parenthesis,
-                     or end of pattern and the matching is accepted.
-            E      = string or numeric expression
-            F      = numeric expression, optionally prefixed with '#' (autofilenum)
-            n      = numeric expression; if missing, a constant parameter with value -1 is inserted instead
-                                         a string/label expression is not accepted.
-            m      = numeric expression; if missing, a constant parameter with value 0 is inserted instead
-                                         a string/label expression is not accepted.
-            s      = string expression;  if missing, a constant parameter with value "" is inserted instead
-                                         a numeric/label expression is not accepted.
-            'bf'   = match identifier "bf"
-            "x"    = match string constant "x"
-
-           +"? "   = generate string constant "? "
-           +0-9    = generate the given numeric literal
-
-            <AS>   = token "AS"
-            [<AS>] = optionally token "AS". If matched, a constant parameter with value "1" is inserted;
-                                            otherwise a constant parameter with value "0" is inserted.
-
-            #=(,;)- = corresponding token
-            A      = array variable (where e.g. "a" is interpreted as referring to "a()" even without the parenthesis)
-            L      = label (0 is not accepted)
-            R      = label, but translated into DATA line counter.
-            <<     = compact all preceding string constants
-            !      = accept current parsing result (no error fallback); used for creating more relevant error messages
-                     Note: "!" is always implicitly inserted after a token
-
-            %      = loop: when the end of the next list is reached,
-                     if a comma is encountered, parsing repeats from
-                     right after '%'
-
-            WP     = generate hardcoded PRINT syntax handler.       See language/print.hh
-            WF     = generate hardcoded PRINT syntax handler.       See language/print.hh
-            WU     = generate hardcoded PRINT USING syntax handler. See language/print.hh
-     */
+    // Pattern parsing rules: See doc/LanguagePattern.txt
     std::vector<PatternElement> pattern;
 };
 
@@ -1524,7 +1482,7 @@ struct LibModel
     const LibraryItem* libitem;
     const char*        namepattern;
     QBtoken            token;
-    )" << (r.first == File::function ? "bool strtype;" : "/*bool strtype;*/") << R"(
+    )" << (r.first == File::function ? "bool strtype;" : "") << R"(
 };
 struct LibItemResult
 {
