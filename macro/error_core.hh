@@ -1,7 +1,10 @@
 #include <cstdio>
 #include <cstdlib> // abort
+
 #if defined(__GLIBC__)
+          }
 # include <execinfo.h> /* GNU libc backtrace support */
+namespace {
 #endif
 
     extern "C"

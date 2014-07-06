@@ -1,5 +1,5 @@
 //$TOKEN        INPUT
-//$STATEMENT    ; P ; '? ' << %V
+//$STATEMENT    ; P ; +"? " << %V
 //$NAME         B_StmtINPUT($*)
 // Keep cursor on same line; print question mark after prompt
 #include "macro/input.hh"
@@ -11,7 +11,7 @@
 #include "macro/input.hh"
 
 //$TOKEN        INPUT
-//$STATEMENT    P ; '? ' << %V
+//$STATEMENT    P ; +"? " << %V
 //$NAME         B_StmtINPUT($*).DoCRLF()
 // Do not keep cursor on same line; print question mark after prompt
 #include "macro/input.hh"
@@ -23,13 +23,13 @@
 #include "macro/input.hh"
 
 //$TOKEN        INPUT
-//$STATEMENT    ; '? ' << %V
+//$STATEMENT    ; +"? " << %V
 //$NAME         B_StmtINPUT($*)
 // Keep cursor on same line; use "?" as prompt
 #include "macro/input.hh"
 
 //$TOKEN        INPUT
-//$STATEMENT    '? ' << %V
+//$STATEMENT    +"? " << %V
 //$NAME         B_StmtINPUT($*).DoCRLF()
 // Do not keep cursor on same line; use "?" as prompt
 #include "macro/input.hh"

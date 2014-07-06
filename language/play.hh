@@ -10,41 +10,22 @@
     }
 
 //$TOKEN        PLAY
-//$STATEMENT    <OFF>
-//$NAME         B_StmtPLAY_OFF()
+//$STATEMENT    <OFF> +-1
+//$NAME         B_StmtPLAY_state($*)
 
-#include "macro/play.hh"
-
-    void B_StmtPLAY_OFF()
-    {
-        PlayMode = TrappingForgotten;
-        CheckPlayEventTrigger();
-    }
+#include "macro/play_state.hh"
 
 //$TOKEN        PLAY
-//$STATEMENT    <ON>
-//$NAME         B_StmtPLAY_ON()
+//$STATEMENT    <ON> +1
+//$NAME         B_StmtPLAY_state($*)
 
-#include "macro/play.hh"
-
-    void B_StmtPLAY_ON()
-    {
-        PlayMode = TrappingActive;
-        CheckPlayEventTrigger();
-    }
-
+#include "macro/play_state.hh"
 
 //$TOKEN        PLAY
-//$STATEMENT    <STOP>
-//$NAME         B_StmtPLAY_STOP()
+//$STATEMENT    <STOP> +0
+//$NAME         B_StmtPLAY_state($*)
 
-#include "macro/play.hh"
-
-    void B_StmtPLAY_STOP()
-    {
-        PlayMode = TrappingQueued;
-        CheckPlayEventTrigger();
-    }
+#include "macro/play_state.hh"
 
 //$TOKEN        PLAY
 //$STATEMENT    %S

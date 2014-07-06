@@ -104,4 +104,6 @@ void AnalyzeSubParamUsage();
  *
  */
 
+void ClearParseResults();
+
 #endif

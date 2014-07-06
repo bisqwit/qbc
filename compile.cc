@@ -12,6 +12,7 @@
 #include "util.hh"
 
 #include "data/libpieces.hh"
+#include "lib/lz4.h"
 
 #define CPP_SUBFUNC_NAME(x) (std::string(x)+"_f")
 #define CPP_MEMBER_NAME(x) (std::string(x))
@@ -54,14 +55,10 @@ static unsigned FuncMacroCounter=0;
 static std::vector<std::string> ScopeTemporaries;
 
 static std::vector<std::string> SystemCode;
-static std::unordered_set<std::string> SystemCodeSet;
+static std::set<std::pair<const char*,unsigned>> SystemCodeSet;
 static std::vector<std::string> SystemInclude;
 static std::unordered_set<std::string> SystemIncludeSet;
 
-static void AddSystemCode(const char* s)
-{
-    if(SystemCodeSet.insert(s).second) SystemCode.push_back(s);
-}
 static void AddSystemInclude(const char* s)
 {
     if(SystemIncludeSet.insert(s).second) SystemInclude.push_back(s);
@@ -69,9 +66,19 @@ static void AddSystemInclude(const char* s)
 static void AddLibraryCode(const LibraryItem& item)
 {
     for(auto b = item.system_includes.first; b != item.system_includes.second; ++b)
+    {
         AddSystemInclude(*b);
+    }
     for(auto b = item.library_pieces.first; b != item.library_pieces.second; ++b)
-        AddSystemCode(*b);
+    {
+        const auto& s = *b;
+        if(SystemCodeSet.insert(s).second)
+        {
+            std::string decompressed(s.second, '\0');
+            LZ4_decompress_fast(s.first, &decompressed[0], s.second);
+            SystemCode.push_back(std::move(decompressed));
+        }
+    }
 }
 
 static const std::pair<std::string, std::string>
@@ -1434,71 +1441,6 @@ std::string stmt_label::Compile() const
     return GenerateLabelName(label) + ": ;";
 }
 
-std::string stmt_fileopen::Compile() const
-{
-    AddLibraryCode(Macro_OPEN);
-    // B_OPEN(filename,filenumber, mode,     bitmask)
-    // B_OPEN(filename,filenumber, mode,     bitmask, reclen)
-    // B_OPEN(filename,filenumber, mode_str, bitmask)
-    // B_OPEN(filename,filenumber, mode_str, bitmask, reclen)
-
-    // reclen is a runtime parsed integer expression
-    // mode_str is a runtime parsed string variable, expect "R","O","I","A","B"
-    // mode is:
-    //    1 for RANDOM
-    //    2 for INPUT and OUTPUT
-    //    3 for BINARY
-    //    4 for APPEND
-    // bitmask is:
-    //  &3:
-    //    1=reading    (INPUT,         or when overridden by ACCESS: RANDOM,BINARY)
-    //    2=writing    (OUTPUT,APPEND, or when overridden by ACCESS: RANDOM,BINARY)
-    //    3=read+write (RANDOM,BINARY)
-    //    0 = when mode_str is used
-    //  &12=
-    //    0=shared
-    //    4=lock read
-    //    8=lock write
-    //   12=lock read+write
-    std::ostringstream out;
-    out << "B_OPEN(" << CompileExpr(&*filename);
-    out << "," << CompileExpr(&*filenumber);
-
-    if(access)
-    {
-        switch(mode)
-        {
-            case RANDOM: out << ",1/*RANDOM*/*16+"; break;
-            default:
-            case INPUT:
-            case OUTPUT: out << ",2/*IN/OUT*/*16+"; break;
-            case BINARY: out << ",3/*BINARY*/*16+"; break;
-            case APPEND: out << ",4/*APPEND*/*16+"; break;
-        }
-    }
-    else
-    {
-        AddLibraryCode(Macro_RANDOM);
-        out << "," << CompileExpr(&*mode_str);
-        out << ",";
-    }
-
-    out << (access + 4*locking);
-    out << "/*";
-        if(access&1) out << "READ ";
-        if(access&2) out << "WRITE ";
-        if(access&4) out << "LOCKREAD ";
-        if(access&8) out << "LOCKWRITE ";
-    out << "*/";
-
-    if(reclen)
-    {
-        out << "," << CompileExpr(&*reclen);
-    }
-    out << ");";
-    return out.str();
-}
-
 std::string stmt_subcall::Compile() const
 {
     // temporary sharing of unique_ptr
@@ -1731,7 +1673,20 @@ static std::string CompileFunctionCall
     for(std::size_t a=0; a<s.size(); ++a)
         switch(s[a])
         {
-            default: out << s[a]; continue;
+            default:
+                if(s[a] == ',' && s[a+1] == '$' && s[a+2] == '*')
+                {
+                    bool implicit_params_remaining = false;
+                    for(std::size_t n=0; n<params.size(); ++n)
+                    {
+                        if(explicitly_done[n]) continue;
+                        implicit_params_remaining = true;
+                        break;
+                    }
+                    if(!implicit_params_remaining) break;
+                }
+                out << s[a];
+                break;
             case '$':
                 ++a;
                 if(s[a] >= '1' && s[a] <= '9')
@@ -1752,6 +1707,13 @@ static std::string CompileFunctionCall
                     {
                         if(explicitly_done[n]) continue;
                         if(m++) out << ',';
+                        DoParam(params[n], paramdefs[n], n);
+                    }
+                else if(s[a] == '%')
+                    for(std::size_t m=0,n=0; n<params.size(); ++n)
+                    {
+                        if(explicitly_done[n]) continue;
+                        if(m++) out << " << ";
                         DoParam(params[n], paramdefs[n], n);
                     }
                 else if(s[a] == '+')
@@ -2593,7 +2555,7 @@ static void VerifyProgramOptions(const stmt* main_codep)
 
     for(const auto& s: GetRootScope()->subroutines)
     {
-        SetCurrentScope( s.second.sub_scope );
+        SetCurrentScope( &*s.second.sub_scope );
         AnalyzeCode(s.second.code.get());
     }
     SetCurrentScope( GetRootScope() );
@@ -2798,4 +2760,16 @@ namespace
         if(s.find("SDL.h") != s.npos)    sdl_was_used = true;
         if(s.find("slang.h") != s.npos)  slang_was_used = true;
     }
+}
+
+void ClearCompileResults()
+{
+    ScopeTemporaries.clear();
+    SystemCode.clear(); SystemCodeSet.clear();
+    SystemInclude.clear(); SystemIncludeSet.clear();
+    EventLabelCounter=0; IFlabelCounter=0;
+    ForStepTempCounter=0; ForEndTempCounter=0; SelectTempCounter=0;
+    FuncMacroCounter=0;
+    FunctionReturnVarName.clear();
+    global_data.clear();
 }

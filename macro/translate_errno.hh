@@ -21,6 +21,7 @@
             case ETXTBSY: return(55);  // file already open
             case EIO: return(57);  // device I/O error
             case ENOMEM: return(7); // Out of memory
+            case EINVAL: return(5); // illegal function call
             default:  break;
         }
         return(21); // unprintable

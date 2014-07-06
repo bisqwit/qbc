@@ -1,5 +1,6 @@
 #include "compile.hh"
 #include "parser.hh"
+#include "binding.hh" // for ClearParseResults
 
 #include <cstdlib>
 #include <cstring> // strchr
@@ -246,6 +247,9 @@ int main(int argc, char** argv)
     {
         return -1;
     }
+
+    ClearParseResults();
+    ClearCompileResults();
 
     if(sdl_was_used)
     {

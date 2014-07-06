@@ -1,5 +1,5 @@
 //$TOKEN        LINE
-//$STATEMENT    [<STEP>](N,N) - [<STEP>](N,N),n,"BF"?,N
+//$STATEMENT    [<STEP>](N,N) - [<STEP>](N,N),n,'BF'?,N
 //$NAME         B_FilledRectangle($*)
 
 #include "macro/screen_base.hh"
@@ -19,7 +19,7 @@
     }
 
 //$TOKEN        LINE
-//$STATEMENT                  - [<STEP>](N,N),n,"BF"?,N
+//$STATEMENT                  - [<STEP>](N,N),n,'BF'?,N
 //$NAME         B_FilledRectangle($*)
 
 #include "macro/screen_base.hh"
@@ -37,7 +37,7 @@
     }
 
 //$TOKEN        LINE
-//$STATEMENT    [<STEP>](N,N) - [<STEP>](N,N),n,"B"?,N
+//$STATEMENT    [<STEP>](N,N) - [<STEP>](N,N),n,'B'?,N
 //$NAME         B_Rectangle($*)
 
 #include "macro/rectangle.hh"
@@ -57,7 +57,7 @@
     }
 
 //$TOKEN        LINE
-//$STATEMENT                  - [<STEP>](N,N),n,"B"?,N
+//$STATEMENT                  - [<STEP>](N,N),n,'B'?,N
 //$NAME         B_Rectangle($*)
 
 #include "macro/rectangle.hh"

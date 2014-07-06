@@ -295,18 +295,6 @@ void stmt_print::ForEachSubExpr(const expr_visitor& func) const
     stmt::ForEachSubExpr(func);
 }
 
-void stmt_fileopen::ForEachSubStmt(const std::function<void(const stmt*)>& func) const
-{
-    stmt::ForEachSubStmt(func);
-}
-void stmt_fileopen::ForEachSubExpr(const expr_visitor& func) const
-{
-    func(&*filename);
-    func(&*mode_str);
-    func(&*reclen);
-    stmt::ForEachSubExpr(func);
-}
-
 void stmt_redim::ForEachSubStmt(const std::function<void(const stmt*)>& func) const
 {
     stmt::ForEachSubStmt(func);

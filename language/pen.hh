@@ -1,17 +1,20 @@
 //$TOKEN        PEN
-//$STATEMENT    <OFF>
+//$STATEMENT    <OFF> +-1
+//$NAME         B_StmtPEN_state($*)
 
-    #warning "FIXME: PEN OFF unimplemented"
-
-//$TOKEN        PEN
-//$STATEMENT    <ON>
-
-    #warning "FIXME: PEN ON unimplemented"
+    #warning "FIXME: PEN ON/OFF/STOP unimplemented"
 
 //$TOKEN        PEN
-//$STATEMENT    <STOP>
+//$STATEMENT    <ON> +1
+//$NAME         B_StmtPEN_state($*)
 
-    #warning "FIXME: PEN STOP unimplemented"
+    #warning "FIXME: PEN ON/OFF/STOP unimplemented"
+
+//$TOKEN        PEN
+//$STATEMENT    <STOP> +0
+//$NAME         B_StmtPEN_state($*)
+
+    #warning "FIXME: PEN ON/OFF/STOP unimplemented"
 
 //$TOKEN        ON PEN
 //$STATEMENT    <GOSUB> 0

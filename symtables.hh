@@ -71,7 +71,7 @@ struct SubRoutine
     int callconvention = 0; // 0=default, 1=cdecl
     std::string linkername; // ALIAS
 
-    struct Scope* sub_scope = nullptr;
+    std::unique_ptr<struct Scope> sub_scope;
 };
 
 struct LabelDef
@@ -124,6 +124,12 @@ struct Scope
     // Labels... Original name -> translated name
     std::unordered_map<std::string, std::string> labelnames;
     std::map<std::string, LabelDef> labels;
+
+    Scope() {}
+    Scope(const Scope&) = delete;
+    Scope& operator=(const Scope&) = delete;
+    Scope(Scope&&) = default;
+    Scope& operator=(Scope&&) = default;
 };
 
 #endif

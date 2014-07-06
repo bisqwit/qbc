@@ -30,8 +30,9 @@
     std::string B_FuncMKI_S(BAS_INT v)
     {
         BAS_UINT vv = v;
-        char Buf[2] = { char(vv & 0xFF), char((vv >> 8) & 0xFF) };
-        return std::string(Buf, Buf+2);
+        return std::string{{ char(vv & 0xFF),
+                             char((vv >> 8) & 0xFF)
+                          }};
     }
 
 //$TOKEN        MKL$
@@ -40,9 +41,9 @@
     std::string B_FuncMKL_S(BAS_LNG v)
     {
         BAS_ULONG vv = v;
-        char Buf[4] = { char(vv & 0xFF),
-                        char((vv >> 8) & 0xFF),
-                        char((vv >> 16) & 0xFF),
-                        char((vv >> 24) & 0xFF) };
-        return std::string(Buf, Buf+4);
+        return std::string{{ char(vv & 0xFF),
+                             char((vv >> 8) & 0xFF),
+                             char((vv >> 16) & 0xFF),
+                             char((vv >> 24) & 0xFF)
+                          }};
     }

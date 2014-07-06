@@ -1,17 +1,20 @@
 //$TOKEN        COM
-//$STATEMENT    (N) <OFF>
+//$STATEMENT    (N) <OFF> +-1
+//$NAME         B_StmtCOMn_state($*)
 
-    #warning "FIXME: COM OFF unimplemented"
-
-//$TOKEN        COM
-//$STATEMENT    (N) <ON>
-
-    #warning "FIXME: COM ON unimplemented"
+    #warning "FIXME: COM(N) ON/OFF/STOP unimplemented"
 
 //$TOKEN        COM
-//$STATEMENT    (N) <STOP>
+//$STATEMENT    (N) <ON> +1
+//$NAME         B_StmtCOMn_state($*)
 
-    #warning "FIXME: COM STOP unimplemented"
+    #warning "FIXME: COM(N) ON/OFF/STOP unimplemented"
+
+//$TOKEN        COM
+//$STATEMENT    (N) <STOP> +0
+//$NAME         B_StmtCOMn_state($*)
+
+    #warning "FIXME: COM(N) ON/OFF/STOP unimplemented"
 
 //$TOKEN        ON COM
 //$STATEMENT    (N) <GOSUB> 0

@@ -32,3 +32,5 @@ extern void Compile(
     const std::vector<std::string>& global_data);
 
 extern bool sdl_was_used, slang_was_used;
+
+void ClearCompileResults();

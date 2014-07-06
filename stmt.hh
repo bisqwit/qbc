@@ -201,31 +201,6 @@ public:
     virtual void ForEachSubExpr(const expr_visitor& func) const;
 };
 
-class stmt_fileopen: public stmt
-{
-    exprp filename;
-    exprp filenumber;
-    QBtoken mode;   // RANDOM(access=1-3),OUTPUT(access=2),INPUT(access=1),APPEND(access=2),BINARY(access=1-3)
-    exprp mode_str; // Evaluated at runtime, used in GW-BASIC syntax
-    int access;     // 0=mode_str is used,    1=read, 2=write, 3=read+write
-    int locking;    // 0=undefined or shared, 1=read, 2=write, 3=read+write
-    exprp reclen;   // LEN=expression
-public:
-    stmt_fileopen(const LexLocation& ll, exprp&& fn,exprp&& num, exprp&& mstr, int ac, int lk, exprp&& rl)
-        : stmt(ll), filename(std::move(fn)),filenumber(std::move(num)), mode_str(std::move(mstr)), access(ac), locking(lk), reclen(std::move(rl))
-    {
-    }
-    stmt_fileopen(const LexLocation& ll, exprp&& fn,exprp&& num, QBtoken md, int ac, int lk, exprp&& rl)
-        : stmt(ll), filename(std::move(fn)),filenumber(std::move(num)), mode(md), access(ac), locking(lk), reclen(std::move(rl))
-    {
-    }
-public:
-    virtual std::string Compile() const;
-
-    virtual void ForEachSubStmt(const std::function<void(const stmt*)>& func) const;
-    virtual void ForEachSubExpr(const expr_visitor& func) const;
-};
-
 class stmt_redim: public stmt
 {
     exprp target;

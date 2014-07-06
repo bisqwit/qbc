@@ -1,5 +1,3 @@
-//$TOKEN OPEN
-
 #include <unistd.h>   // open,close
 #include <fcntl.h>    // O_RDONLY
 #include <sys/file.h> // flock
@@ -15,7 +13,7 @@
 
         unsigned mode    = mode_bitmask >> 4;
 
-        if(mode < 1 || mode > 4 || (mode_bitmask&3) == 0) B_ERROR(54); // bad file mode
+        if(mode > 5 || mode==4 || (mode_bitmask&3) == 0) B_ERROR(54); // bad file mode
 
         bool access_read  = mode_bitmask&1;
         bool access_write = mode_bitmask&2;
@@ -23,22 +21,24 @@
         bool lock_write   = mode_bitmask&8;
 
         // modes:   
-        //   1=RANDOM
-        //   2=INPUT and OUTPUT
-        //   3=BINARY
-        //   4=APPEND
+        //   0=INPUT
+        //   1=OUTPUT
+        //   2=RANDOM
+        //   3=APPEND
+        //   5=BINARY
+        // these values are chosen for compatibility with FILEATTR.
 
         bool create   = access_write;
-        bool truncate = access_write && !access_read && mode!=4;
-        bool append   = access_write && mode==4;
+        bool truncate = access_write && !access_read && mode!=3; // Disabled for Append
+        bool append   = access_write && mode==3;
 
         unsigned open_flags = access_read ? access_write ? O_RDWR : O_RDONLY : O_WRONLY;
         if(create)    open_flags |= O_CREAT;
         if(truncate)  open_flags |= O_TRUNC;
         if(append)    open_flags |= O_APPEND;
 
-        if(reclen == 0) reclen = mode==2 ? 512 : 128;
-        if(mode == 3) reclen = 1; // For BINARY files, ignore the record length
+        if(reclen == 0) reclen = (mode==2 || mode==5) ? 128 : 512;
+        if(mode == 5) reclen = 1; // For BINARY files, ignore the record length
 
         if(B_FuncUCASE_S(filename) == "CONS:")
         {

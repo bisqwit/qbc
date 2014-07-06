@@ -2,6 +2,7 @@
     metaDYNAMIC, //$DYNAMIC
     metaSTATIC, //$STATIC
     ABS, //ABS
+    ACCESS, //ACCESS
     AND, //AND
     APPEND, //APPEND
     AS, //AS
@@ -37,6 +38,7 @@
     DEF, //DEF
     DRAW, //DRAW
     END, //END
+    ENVIRON, //ENVIRON
     ENVIRON_S, //ENVIRON$
     qbEOF, //EOF
     ERDEV, //ERDEV
@@ -50,6 +52,7 @@
     FILEATTR, //FILEATTR
     FILES, //FILES
     FIX, //FIX
+    FOR, //FOR
     FRE, //FRE
     FREEFILE, //FREEFILE
     GET, //GET
@@ -75,6 +78,7 @@
     LIST, //LIST
     LOC, //LOC
     LOCATE, //LOCATE
+    LOCK, //LOCK
     LOF, //LOF
     LOG, //LOG
     LPOS, //LPOS
@@ -129,6 +133,7 @@
     SEEK, //SEEK
     SEG, //SEG
     SGN, //SGN
+    SHARED, //SHARED
     SHELL, //SHELL
     SIN, //SIN
     SLEEP, //SLEEP
@@ -158,6 +163,7 @@
     WAIT, //WAIT
     WIDTH, //WIDTH
     WINDOW, //WINDOW
+    WRITE, //WRITE
     XOR, //XOR
     extACOS, //_ACOS
     extACOSH, //_ACOSH

@@ -106,6 +106,20 @@ namespace
         ctx.typ_result = std::move(new_type);
     }
 
+    //////////////
+    namespace stmt_parser
+    {
+        #define PARSE_PHASE 0
+        #include "data/stmt_parser.hh"
+        #undef PARSE_PHASE
+    }
+    namespace func_parser
+    {
+        #define PARSE_PHASE 0
+        #include "data/func_parser.hh"
+        #undef PARSE_PHASE
+    }
+
     /////////////////////////////////
 
     void DoNumber(scanner_t& scan)
@@ -726,6 +740,7 @@ public:
         {
             LexLocation lexloc = scan.GetLoc();
 
+            using namespace stmt_parser;
 #define PARSE_PHASE 1
 #include "data/stmt_parser.hh"
 #undef PARSE_PHASE
@@ -990,13 +1005,8 @@ public:
                     return true;
                 }
 
-                case OPEN:
-                    parse_openstmt(lexloc, scan);
-                    return true;
-
                 case LPRINT:
                 case PRINT:
-                case WRITE:
                     parse_printstmt(lexloc, scan, tok);
                     return true;
 
@@ -1139,7 +1149,6 @@ public:
 #define PARSE_PHASE 3
 #include "data/stmt_parser.hh"
 #undef PARSE_PHASE
-            return false;
         }, "statement");
 
     /**** LVAL */
@@ -1416,6 +1425,7 @@ public:
         {
             LexLocation lexloc = scan.GetLoc();
 
+            using namespace func_parser;
 #define PARSE_PHASE 1
 #include "data/func_parser.hh"
 #undef PARSE_PHASE
@@ -1773,7 +1783,6 @@ public:
 #define PARSE_PHASE 3
 #include "data/func_parser.hh"
 #undef PARSE_PHASE
-            return false;
         }, "a constant, a built-in function, or some other rvalue");
 
     void VerifySubParams(const LexLocation& lexloc, const std::string& subname, const SubRoutine& s,
@@ -2679,7 +2688,7 @@ no_params:;
 
         if(tok != LPRINT && tk(HASHSYM).parse(scan))
         {
-            // A file number is allowed with PRINT and WRITE
+            // A file number is allowed with PRINT
             ctx.exp_result.reset( nullptr );
             LambdaExpectSubRule((autofilenum), );
             LambdaExpectToken(COMMA, );
@@ -2688,7 +2697,7 @@ no_params:;
         }
 
         bool was_using = false;
-        if(tok != WRITE && tk(USING).parse(scan))
+        if(tk(USING).parse(scan))
         {
             ctx.exp_result.reset( nullptr );
             if(!ParseExpr(scan) || ctx.exp_result->is_string().is_false()) { yyerror("Expected: string expression"); }
@@ -2704,7 +2713,7 @@ no_params:;
         {
             if(tk(COMMA).parse(scan))
             {
-                if(!was_using && tok != WRITE) // not in USING/WRITE
+                if(!was_using) // not in USING
                 {
                     print_stmt->AppendTab();
                 }
@@ -2722,7 +2731,7 @@ no_params:;
                PRINT "a"b$"c" is allowed by GW-BASIC, and
                 this backward compatibility doesn't hurt.. much.
              */
-            if(tok != WRITE)
+            if(!was_using)
             {
                 if(tk(SPC).parse(scan))
                 {
@@ -2767,223 +2776,65 @@ no_params:;
 
             exprp param = std::move(ctx.exp_result);
 
-            if(tok == WRITE && !first)
+            if(!was_using && param->is_num())
             {
-                print_stmt->AppendCommaCh();
-            }
-
-            if(tok == WRITE && param->is_string())
-            {
-                print_stmt->AppendQuoteCh();
+                print_stmt->AppendSpace();
                 print_stmt->AppendExpr( std::move(param) );
-                print_stmt->AppendQuoteCh();
+                print_stmt->AppendSpace();
             }
             else
             {
-                if(tok != WRITE && !was_using && param->is_num())
+                /* Smart translations for several nn$ builtins */
+                if(auto s = dynamic_cast<expr_builtin_string*> (param.get()))
                 {
-                    print_stmt->AppendSpace();
-                    print_stmt->AppendExpr( std::move(param) );
-                    print_stmt->AppendSpace();
-                }
-                else
-                {
-                    /* Smart translations for several nn$ builtins */
-                    if(auto s = dynamic_cast<expr_builtin_string*> (param.get()))
+                    if(s->GetToken() == STR_S && !was_using)
                     {
-                        if(s->GetToken() == STR_S && !was_using)
+                        /* STR$(num) prints a space and num */
+                        print_stmt->AppendSpace();
+                        param = std::move(s->GetParam(0));
+                    }
+                    else if(s->GetToken() == LTRIM_S && !was_using)
+                    {
+                        auto s2 = dynamic_cast<expr_builtin_string*> (s->GetParam(0).get());
+                        if(s2 && s2->GetToken() == STR_S)
                         {
-                            /* STR$(num) prints a space and num */
-                            print_stmt->AppendSpace();
-                            param = std::move(s->GetParam(0));
-                        }
-                        else if(s->GetToken() == LTRIM_S && !was_using)
-                        {
-                            auto s2 = dynamic_cast<expr_builtin_string*> (s->GetParam(0).get());
-                            if(s2 && s2->GetToken() == STR_S)
-                            {
-                                /* LTRIM$(STR$(num)) prints just the num */
-                                param = std::move(s2->GetParam(0));
-                            }
-                        }
-                        else if(s->GetToken() == MID_S && !was_using)
-                        {
-                            auto s2 = dynamic_cast<expr_builtin_string*> (s->GetParam(0).get());
-                            auto n2 = dynamic_cast<expr_number*> (s->GetParam(0).get());
-                            if(s2 && n2 && s2->GetToken() == STR_S && n2->is_int() && n2->get_i() == 2
-                            && s->GetNumParams() == 2)
-                            {
-                                /* So does MID$(STR$(num),2). */
-                                param = std::move(s2->GetParam(0));
-                            }
-                        }
-                        else if(s->GetToken() == CHR_S)
-                        {
-                            /* CHR$(numconst) can be translated to a string. */
-                            if(auto n = dynamic_cast<expr_number*> (s->GetParam(0).get()))
-                            {
-                                long long int i = n->get_i();
-                                if(i < 0 || i > 255)
-                                    yyerror("Illegal function call (CHR$)", scan.GetLoc());
-                                param.reset( new expr_string( std::string( std::size_t(1), char(i) ) ) );
-                            }
+                            /* LTRIM$(STR$(num)) prints just the num */
+                            param = std::move(s2->GetParam(0));
                         }
                     }
-                    print_stmt->AppendExpr( std::move(param) );
+                    else if(s->GetToken() == MID_S && !was_using)
+                    {
+                        auto s2 = dynamic_cast<expr_builtin_string*> (s->GetParam(0).get());
+                        auto n2 = dynamic_cast<expr_number*> (s->GetParam(0).get());
+                        if(s2 && n2 && s2->GetToken() == STR_S && n2->is_int() && n2->get_i() == 2
+                        && s->GetNumParams() == 2)
+                        {
+                            /* So does MID$(STR$(num),2). */
+                            param = std::move(s2->GetParam(0));
+                        }
+                    }
+                    else if(s->GetToken() == CHR_S)
+                    {
+                        /* CHR$(numconst) can be translated to a string. */
+                        if(auto n = dynamic_cast<expr_number*> (s->GetParam(0).get()))
+                        {
+                            long long int i = n->get_i();
+                            if(i < 0 || i > 255)
+                                yyerror("Illegal function call (CHR$)", scan.GetLoc());
+                            param.reset( new expr_string( std::string( std::size_t(1), char(i) ) ) );
+                        }
+                    }
                 }
+                print_stmt->AppendExpr( std::move(param) );
             }
 
             need_delim = true;
             ends_bare  = true;
         }
-        if(ends_bare || tok==WRITE)
+        if(ends_bare)
             print_stmt->AppendNewline();
 
         SetStmt( std::move(print_stmt) );
-    }
-
-    void parse_openstmt(const LexLocation& lexloc, scanner_t& scan) const
-    {
-        if(!ParseExpr(scan) || ctx.exp_result->is_string().is_false()) { yyerror("Expected: string expression"); }
-        exprp filename = std::move(ctx.exp_result); /* 1:filename, 2:mode */
-
-        QBtoken mode = RANDOM;
-        int access=0;  // 1=read, 2=write
-        int locking=0; // 0=shared, 1=read, 2=write
-        bool access_defined=false;
-        bool locking_defined=false;
-        exprp filenum;
-    OpenLoop:
-        auto loc = scan.GetLoc();
-        auto it1 = scan.pos();
-        switch(auto tok = scan.get())
-        {
-            case FOR:
-            {
-                auto it = scan.pos();
-                switch(mode=scan.get())
-                {
-                    case RANDOM: access=3; break;
-                    case OUTPUT: access=2; break;
-                    case INPUT:  access=1; break;
-                    case APPEND: access=2; break;
-                    case BINARY: access=3; break;
-                    default:
-                        scan.revert(it);
-                        DontExpectTokens(scan, {}, {RANDOM,OUTPUT,INPUT,APPEND,BINARY});
-                        if(mode == AS || mode == COMMA) scan.revert(it);
-                }
-                goto OpenLoop;
-            }
-            case ACCESS:
-            {
-                if(access_defined) yyerror("Duplicate ACCESS clause", loc);
-                int allow_access=0;
-                if(tk(READ).parse(scan))  allow_access |= 1;
-                if(tk(WRITE).parse(scan)) allow_access |= 2;
-                if(!allow_access) yyerror("Expected READ or WRITE", loc);
-                access &= allow_access;
-                if(!access) yyerror("File must be OPENed for a purpose", loc);
-                access_defined = true;
-                goto OpenLoop;
-            }
-            case SHARED:
-                if(locking_defined) yyerror("Duplicate LOCK or SHARED clause", loc);
-                locking_defined=true;
-                locking=0; goto OpenLoop;
-            case LOCK:
-            {
-                if(locking_defined) yyerror("Duplicate LOCK or SHARED clause", loc);
-                if(tk(READ).parse(scan))  locking |= 1;
-                if(tk(WRITE).parse(scan)) locking |= 2;
-                if(!locking) yyerror("Expected READ or WRITE", loc);
-                locking_defined=true;
-                goto OpenLoop;
-            }
-            case AS:// syntax 1
-            {
-                LambdaExpectSubRule((autofilenum), return);
-                filenum = std::move(ctx.exp_result);
-                break;  // it's syntax 1
-            }
-            case COMMA: // syntax 2
-            {
-                LambdaExpectSubRule((autofilenum), return);
-                filenum = std::move(ctx.exp_result);
-                break;
-            }
-            default:
-                scan.revert(it1);
-                DontExpectTokens(scan, {}, {FOR,ACCESS,SHARED,LOCK,AS,COMMA});
-                if(tok == CRLF || tok == COLONCHAR
-                || tok == IDENTIFIER || tok == FNIDENTIFIER
-                || tok == LEN || tok == NEXT || tok == LOOP || tok == WEND
-                || tok == ENDIF || tok == ENDSELECT || tok == ENDSUB
-                || tok == ENDFUNCTION || tok == ENDDEF || tok == EXIT
-                || tok == GOTO || tok == ELSE) { scan.revert(it1); break; }
-                goto OpenLoop;
-        }
-        bool oldsyntax = access == 0;
-        if(!filenum)
-        {
-            filenum = exprp(new expr_number(-1));
-            yyerror("File number missing in OPEN statement", lexloc);
-        }
-
-        exprp reclen;
-        exprp param1;
-        if(oldsyntax)
-        {
-            param1 = std::move(filename);
-            if(param1->is_const())
-            {
-                /* Parse param1, get access mode (O/I/R/B/A) */
-                std::string m = (dynamic_cast<expr_string*>(&*param1))->get();
-                /**/ if(m=="O") { mode=OUTPUT; access=2; oldsyntax=false; }
-                else if(m=="I") { mode=INPUT;  access=1; oldsyntax=false; }
-                else if(m=="R") { mode=RANDOM; access=3; oldsyntax=false; }
-                else if(m=="B") { mode=BINARY; access=3; oldsyntax=false; }
-                else if(m=="A") { mode=APPEND; access=2; oldsyntax=false; }
-                else yywarning("Mode string invalid for old-style OPEN statement; expected \"O\", \"I\", \"R\", \"B\" or \"A\"", lexloc);
-            }
-            if(tq(COMMA).parse(scan))
-            {
-                if(!ParseExpr(scan) || ctx.exp_result->is_string().is_false())
-                    yyerror("Expected: string expression");
-                else
-                    filename = std::move(ctx.exp_result);
-            }
-            if(tk(COMMA).parse(scan))
-            {
-                if(!ParseExpr(scan) || ctx.exp_result->is_num().is_false())
-                    yyerror("Expected: numeric expression");
-                else
-                    reclen = std::move(ctx.exp_result);
-            }
-        }
-        else if(tk(LEN).parse(scan))
-        {
-            LambdaExpectToken(EQUALS, );
-            if(!ParseExpr(scan) || ctx.exp_result->is_num().is_false())
-                yyerror("Expected: numeric expression");
-            else
-                reclen = std::move(ctx.exp_result);
-        }
-
-        // We now have:
-        //  mode (token)
-        //    or param1 (string expr), which should be parsed
-        //  access (bitmask)
-        //  locking (bitmask)
-        //  filename (string expr)
-        //  reclen (null, or int expr)
-
-        if(oldsyntax)
-            SetStmt(stmtp(new stmt_fileopen(lexloc,
-                std::move(filename),std::move(filenum), std::move(param1), access, locking, std::move(reclen))));
-        else
-            SetStmt(stmtp(new stmt_fileopen(lexloc,
-                std::move(filename),std::move(filenum), mode,  access, locking, std::move(reclen))));
     }
 
     bool DontExpectTokens(scanner_t& scan, const std::initializer_list<QBtoken>& what_dont_expect,

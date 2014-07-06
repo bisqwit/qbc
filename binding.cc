@@ -526,7 +526,9 @@ void EnterSubFuncScope(const std::string& name, bool everything_is_shared)
 
     typeset.has_body = true;
 
-    Scope& subscope = *(rootscope.subroutines[basename].sub_scope = new Scope);
+    auto& subscope_ptr = rootscope.subroutines[basename].sub_scope;
+    subscope_ptr.reset(new Scope);
+    auto& subscope = *subscope_ptr;
 
     std::unordered_set<std::string> param_names[2];
     for(const auto& p: subdata.params) param_names[p.is_array].insert(p.name);
@@ -748,7 +750,7 @@ void AnalyzeSubParamUsage()
             expr->ForEachSubExpr(AnalyzeExpr);
         };
 
-        CurrentScope = s.second.sub_scope;
+        CurrentScope = &*s.second.sub_scope;
         AnalyzeCode(s.second.code.get());
     }
 
@@ -807,4 +809,10 @@ void AnalyzeSubParamUsage()
 void SetCurrentScope(Scope* scope)
 {
     CurrentScope = scope;
+}
+
+void ClearParseResults()
+{
+    CurrentSubBaseName.clear();
+    RootScope_Actual = std::move(Scope{});
 }

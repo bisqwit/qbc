@@ -254,8 +254,7 @@ enum QBtoken
 
 
 
-    ACCESS = 256,
-    ALIAS,
+    ALIAS = 256,
     ANY,
     CALL,
     CASE,
@@ -284,7 +283,6 @@ enum QBtoken
     EQV,
     ERASE,
     FNIDENTIFIER,
-    FOR,
     FUNCTION,
     GREATEROREQUAL,
     IDENTIFIER,
@@ -293,7 +291,6 @@ enum QBtoken
     IS,
     LESSOREQUAL,
     LET,
-    LOCK,
     LONG,
     LOOP,
     MOD,
@@ -301,7 +298,6 @@ enum QBtoken
     NOTEQUAL,
     NUMBER,
     SELECT,
-    SHARED,
     SINGLE,
     STATIC,
     STRING,
@@ -313,7 +309,6 @@ enum QBtoken
     UNTIL,
     WEND,
     WHILE,
-    WRITE,
     extBYTE,
     extOFFSET,
     extFLOAT,

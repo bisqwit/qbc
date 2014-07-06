@@ -89,7 +89,7 @@ OBJS = \
 	lexer.o parser.o expr.o binding.o \
 	tokens.o stmt.o compile.o \
 	dprintf.o types.o main.o util.o printf.o \
-	libpieces.o
+	libpieces.o lib/lz4.o
 
 qbc: $(OBJS)
 	$(CXX) $(CPPDEBUG) -o $@ $^                   $(LDFLAGS) $(LDLIBS)
@@ -107,7 +107,7 @@ lexer.dot: lexer.cc.re
 libpieces.o: data/libpieces.cc data/libpieces.hh
 	$(CXX) -c -o $@ $< $(CXXFLAGS) $(CPPFLAGS) $(CPPDEBUG)
 
-parse_language_base: parse_language_base.cc printf.o
+parse_language_base: parse_language_base.cc printf.o lib/lz4hc.o
 	$(CXX) $(CPPDEBUG) -o $@ $^ $(CXXFLAGS) $(CPPFLAGS)
 
 remake_data: parse_language_base $(MACRO_FILES) $(LANGUAGE_FILES)

@@ -1,17 +1,20 @@
 //$TOKEN        KEY
-//$STATEMENT    <ON>
+//$STATEMENT    <OFF> +-1
+//$NAME         B_StmtKEY_state($*)
 
-    #warning "FIXME: KEY ON unimplemented"
-
-//$TOKEN        KEY
-//$STATEMENT    <OFF>
-
-    #warning "FIXME: KEY OFF unimplemented"
+    #warning "FIXME: KEY ON/OFF/LIST unimplemented"
 
 //$TOKEN        KEY
-//$STATEMENT    <LIST>
+//$STATEMENT    <ON> +1
+//$NAME         B_StmtKEY_state($*)
 
-    #warning "FIXME: KEY LIST unimplemented"
+    #warning "FIXME: KEY ON/OFF/LIST unimplemented"
+
+//$TOKEN        KEY
+//$STATEMENT    <LIST> +2
+//$NAME         B_StmtKEY_state($*)
+
+    #warning "FIXME: KEY ON/OFF/LIST unimplemented"
 
 //$TOKEN        KEY
 //$STATEMENT    N,S
@@ -19,19 +22,22 @@
     #warning "FIXME: KEY unimplemented"
 
 //$TOKEN        KEY
-//$STATEMENT    (N) <ON>
+//$STATEMENT    (N) <OFF> +-1
+//$NAME         B_StmtKEYn_state($*)
 
-    #warning "FIXME: KEY(N) ON unimplemented"
-
-//$TOKEN        KEY
-//$STATEMENT    (N) <OFF>
-
-    #warning "FIXME: KEY(N) OFF unimplemented"
+    #warning "FIXME: KEY(N) ON/OFF/STOP unimplemented"
 
 //$TOKEN        KEY
-//$STATEMENT    (N) <STOP>
+//$STATEMENT    (N) <ON> +1
+//$NAME         B_StmtKEYn_state($*)
 
-    #warning "FIXME: KEY(N) STOP unimplemented"
+    #warning "FIXME: KEY(N) ON/OFF/STOP unimplemented"
+
+//$TOKEN        KEY
+//$STATEMENT    (N) <STOP> +0
+//$NAME         B_StmtKEYn_state($*)
+
+    #warning "FIXME: KEY(N) ON/OFF/STOP unimplemented"
 
 //$TOKEN        ON KEY
 //$STATEMENT    (N) <GOSUB> 0

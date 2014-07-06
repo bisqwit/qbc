@@ -10,16 +10,7 @@
         switch(attribute)
         {
             case 2: return i->fd; // file handle
-            case 1: // file mode: 1=INPUT, 2=OUTPUT, 4=RANDOM, 8=APPEND, 32=BINARY
-                unsigned result=0;
-                switch(i->mode_bitmask >> 4)
-                {
-                    case 1: result = 4; break; // RANDOM
-                    case 3: result = 32; break; // BINARY
-                    case 4: result = 8; break; // RANDOM
-                    default: result = (i->mode_bitmask & 2) ? 2 : 1; // INPUT and OUTPUT
-                }
-                return result;
+            case 1: return 1 << (i->mode_bitmask >> 4); // file mode: 1=INPUT, 2=OUTPUT, 4=RANDOM, 8=APPEND, 32=BINARY
         }
         B_ERROR(5); // illegal function call
     }

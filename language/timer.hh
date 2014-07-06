@@ -34,19 +34,22 @@
 
 
 //$TOKEN        TIMER
-//$STATEMENT    <OFF>
+//$STATEMENT    <OFF> +-1
+//$NAME         B_StmtTIMER_state($*)
 
-    #warning "FIXME: TIMER OFF unimplemented"
-
-//$TOKEN        TIMER
-//$STATEMENT    <ON>
-
-    #warning "FIXME: TIMER ON unimplemented"
+    #warning "FIXME: TIMER ON/OFF/STOP unimplemented"
 
 //$TOKEN        TIMER
-//$STATEMENT    <STOP>
+//$STATEMENT    <ON> +1
+//$NAME         B_StmtTIMER_state($*)
 
-    #warning "FIXME: TIMER STOP unimplemented"
+    #warning "FIXME: TIMER ON/OFF/STOP unimplemented"
+
+//$TOKEN        TIMER
+//$STATEMENT    <STOP> +0
+//$NAME         B_StmtTIMER_state($*)
+
+    #warning "FIXME: TIMER ON/OFF/STOP unimplemented"
 
 //$TOKEN        ON TIMER
 //$STATEMENT    (N) <GOSUB> 0
