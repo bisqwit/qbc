@@ -13,6 +13,8 @@
 
 #include "data/libpieces.hh"
 
+#include "typenameof.hh"
+
 #define CPP_SUBFUNC_NAME(x) (std::string(x)+"_f")
 #define CPP_MEMBER_NAME(x) (std::string(x))
 #define CPP_UTYPE_TYPENAME(x)  (std::string(x)+"_ut")
@@ -2111,7 +2113,7 @@ std::string expr_userfun::Compile(ExprCompileDefs defs, bool is_statement) const
 std::string expr_builtin_function::Compile(ExprCompileDefs defs) const
 {
     std::string result;
-    if(lexloc.line && MakeLineLines)
+    if(lexloc.line && MakeLineLines && !dynamic_cast<const stmt_lib_stmt*> (this))
     {
         result += "\n" + lexloc.make_cpp_line();
     }
