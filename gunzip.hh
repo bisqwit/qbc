@@ -72,21 +72,19 @@ namespace gunzip_ns
             bits_cached -= l;
             return w;
         }
-
         // Output routine. Also updates the window for backward references.
         void Put(unsigned char l)
         {
             *output++ = l;
             Window[WindowHead++ % sizeof(Window)] = l;
         }
-
         // Function for reading a huffman-encoded value from bitstream.
         unsigned Read(const huffnode& node, unsigned which, const PoolType& pool)
         {
             const auto& node2 = node.Get(pool, which);
             return node2.branch[1] ? Read(node2, GetBits(1), pool) : node2.value;
         }
-
+        // Function that actually does the deflating.
         void UnpackWith(const huffnode& cur_tables, const PoolType& pool)
         {
             unsigned L,D;

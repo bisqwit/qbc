@@ -747,6 +747,10 @@ public:
 
             switch(tok)
             {
+#define PARSE_PHASE 2
+#include "data/stmt_parser.hh"
+#undef PARSE_PHASE
+
                 case IF:
                     parse_if(scan);
                     return true;
@@ -870,10 +874,6 @@ public:
                     if(!anylabeltarget.expected().parse(scan)) return true;
                     SetStmt( stmtp(new stmt_goto(lexloc, std::move(ctx.exp_result))) );
                     return true;
-
-#define PARSE_PHASE 2
-#include "data/stmt_parser.hh"
-#undef PARSE_PHASE
 
                 /* More complex statements */
                 case LET:
@@ -1427,6 +1427,10 @@ public:
 
             switch(tok)
             {
+#define PARSE_PHASE 2
+#include "data/func_parser.hh"
+#undef PARSE_PHASE
+
                 case OPENPARENS:
                 {
                     ctx.exp_lvalue = false;
@@ -1434,10 +1438,6 @@ public:
                     LambdaExpectToken(CLOSEPARENS, return true);
                     return true;
                 }
-
-#define PARSE_PHASE 2
-#include "data/func_parser.hh"
-#undef PARSE_PHASE
 
                 case LBOUND:
                 case UBOUND:

@@ -800,7 +800,8 @@ namespace /*content_macro*/
             names.insert(contentname);
             file.contentname = contentname;
 
-            content = "#line %u \"%s\"\n%s"_f % file.first_line % files_entry.first % content;
+            if(!content.empty())
+                content = "#line %u \"%s\"\n%s"_f % file.first_line % files_entry.first % content;
 
             unsigned char* out     = nullptr;
             std::size_t    outsize = 0;
@@ -1328,6 +1329,7 @@ void BuildStateMachines()
         std::unordered_map<std::string, std::string> realizations;
         std::unordered_map<std::string, unsigned> realization_gosubs;
         std::unordered_map<std::string, unsigned> libmodels;
+        std::set<PatternElements::category> handled_types;
 
         const char* out_filename = r.first == File::statement ? "data/stmt_parser.hh" : "data/func_parser.hh";
 
@@ -1342,14 +1344,15 @@ void BuildStateMachines()
             if(important)
             {
                 auto r2 = realization_gosubs.insert({what, realization_gosubs.size()});
-                auto r = realizations.insert({what, "NextAlternativeWithRealization%u"_f % realizations.size()});
+                //auto r = realizations.insert({what, "NextAlternativeWithRealization%u"_f % realizations.size()});
                 //return "goto " + r.first->second;
-                return "if(p.RealizationGosub(%u)) goto %s"_f % r2.first->second % r.first->second;
+                //return "if(p.RealizationGosub(%u)) goto %s"_f % r2.first->second % r.first->second;
+                return "if(RealizationGosub(%u)) { realization = %s; return false; }"_f % r2.first->second % what;
             }
             else
             {
                 auto r2 = realization_gosubs.insert({what, realization_gosubs.size()});
-                return "if(p.RealizationGosub(%u)) goto NextAlternative"_f % r2.first->second;
+                return "if(RealizationGosub(%u)) return false"_f % r2.first->second;
             }
         };
         auto AddLibModel = [&libmodels](const std::string& model) -> std::string
@@ -1359,7 +1362,7 @@ void BuildStateMachines()
         };
 
         std::function<void(std::ostream&, const std::shared_ptr<Base>&, bool)> PrintTree =
-            [&num_references, &PrintTree, &RealizationGoto, &AddLibModel]
+            [&num_references, &PrintTree, &RealizationGoto, &AddLibModel, &handled_types,&phase0]
             (std::ostream& out, const std::shared_ptr<Base>& p, bool force)
             {
                 if(num_references[p->id] > 1 && !force)
@@ -1371,31 +1374,65 @@ void BuildStateMachines()
                 switch(p->type)
                 {
                     case category::Int:
-                        out << "    if(!p.GetToken(NUMBER)) { goto NextAlternative; }\n";
-                        out << "    if(scan.GetInfo().number != %s) { %s; }\n"_f % p->extra % RealizationGoto("scan.GetInfo().str", true);
+                        out << "    if(!p.HandleThisInteger(%s)) goto NextAlternative;\n"_f % p->extra;
+                        if(handled_types.insert(p->type).second) phase0 << "#line " << (__LINE__+1) << " \"" __FILE__ R"("
+    template<typename T>
+    bool HandleThisInteger(T&& value)
+    {
+        if(!GetToken(NUMBER)) { return false; }
+        if(scan.GetInfo().number != value) { )"<<RealizationGoto("scan.GetInfo().str", true)<<R"(; }
+        return true;
+    })""\n";
                         break;
                     case category::Str:
-                        out << "    if(!ParseExpr(scan)) { if(p.RealizationGosub(-1)) goto NextAlternative; p.libitem.AddStrParam(\"\"); }\n"
-                               "    else { if(IsCurrentNum())    { %s; }\n"_f % RealizationGoto("\"numeric expression\"", true)
-                            << "    else   if(IsCurrentNotStr()) { %s; }\n"_f % RealizationGoto("\"non-string expression\"", true)
-                            << "    else   if(!ctx.exp_result->is_const())   { %s; }\n"_f % RealizationGoto("\"non-constant string expression\"", true)
-                            << "    else   if(UCase(scan.GetInfo().str) != %s) { %s; } }\n"_f % MakeCString(p->extra) % RealizationGoto("scan.GetInfo().str", true);
+                        out << "    if(!p.HandleThisString(*this, %s)) goto NextAlternative;\n"_f % MakeCString(p->extra);
+                        if(handled_types.insert(p->type).second) phase0 << "#line " << (__LINE__+1) << " \"" __FILE__ R"("
+    template<typename T>
+    bool HandleThisString(T& parser, const char* str)
+    {
+        if(!parser.ParseExpr(scan)) { if(RealizationGosub(-1)) return false; libitem.AddStrParam(""); }
+        else { if(IsCurrentNum())    { )"<<RealizationGoto("\"numeric expression\"", true)<<R"(; }
+        else   if(IsCurrentNotStr()) { )"<<RealizationGoto("\"non-string expression\"", true)<<R"(; }
+        else   if(!ctx.exp_result->is_const())   { )"<<RealizationGoto("\"non-constant string expression\"", true)<<R"(; }
+        else   if(UCase(scan.GetInfo().str) != str) { )"<<RealizationGoto("scan.GetInfo().str", true)<<R"(; } }
+        return true;
+    })""\n";
                         break;
                     case category::V:
-                        out << "    if(!var_target.parse(scan)) { if(p.RealizationGosub(-1)) goto NextAlternative; p.libitem.AddParam<expr_number>('V', 0); }\n"
-                               "    else p.libitem.AddCurrentVarParam();\n";
+                        out << "    if(!p.HandleVarTarget(*this)) goto NextAlternative;\n";
+                        if(handled_types.insert(p->type).second) phase0 << "#line " << (__LINE__+1) << " \"" __FILE__ R"("
+    template<typename T>
+    bool HandleVarTarget(T& parser)
+    {
+        if(!parser.var_target.parse(scan)) { if(RealizationGosub(-1)) return false; libitem.AddParam<expr_number>('V', 0); }
+        else libitem.AddCurrentVarParam();
+        return true;
+    })""\n";
                         break;
                     case category::A:
-                        out << "    if(!p.GetToken(IDENTIFIER))\n"
-                               "    { if(p.RealizationGosub(-1)) goto NextAlternative; p.libitem.AddParam<expr_number>('V', 0); }\n"
-                               "    else { const auto arrayname = scan.GetInfo().str;\n"
-                               "           VarContext c = FindVariableFromScope(arrayname, true);\n"
-                            << "           if(!c.info) { %s; p.libitem.AddParam<expr_number>('V', 0); }\n"_f % RealizationGoto(R"("non-array identifier \"" + scan.GetInfo().str + "\"")", false)
-                            << "           else p.libitem.AddArrayParam(lexloc, arrayname, c.info->type); }\n";
+                        out << "    if(!p.HandleArrayIdentifier()) goto NextAlternative;\n";
+                        if(handled_types.insert(p->type).second) phase0 << "#line " << (__LINE__+1) << " \"" __FILE__ R"("
+    bool HandleArrayIdentifier()
+    {
+        if(!GetToken(IDENTIFIER))
+            { if(RealizationGosub(-1)) return false; libitem.AddParam<expr_number>('V', 0); }
+        else { const auto arrayname = scan.GetInfo().str;
+               VarContext c = FindVariableFromScope(arrayname, true);
+               if(!c.info) { )"<<RealizationGoto(R"("non-array identifier \"" + scan.GetInfo().str + "\"")", false)<<R"(;
+                             libitem.AddParam<expr_number>('V', 0); }
+               else libitem.AddArrayParam(scan.GetLoc(), arrayname, c.info->type); }
+        return true;
+    })""\n";
                         break;
                     case category::ThisID:
-                        out << "    if(!p.GetToken(IDENTIFIER)) { goto NextAlternative; }\n"
-                            << "    if(UCase(scan.GetInfo().str) != %s) { %s; }\n"_f % MakeCString(p->extra) % RealizationGoto("scan.GetInfo().str", true);
+                        out << "    if(!p.HandleThisID(%s)) goto NextAlternative;\n"_f % MakeCString(p->extra);
+                        if(handled_types.insert(p->type).second) phase0 << "#line " << (__LINE__+1) << " \"" __FILE__ R"("
+    bool HandleThisID(const char* str)
+    {
+        if(!GetToken(IDENTIFIER)) { return false; }
+        if(UCase(scan.GetInfo().str) != str) { )"<<RealizationGoto("scan.GetInfo().str", true)<<R"(; }
+        return true;
+    })""\n";
                         break;
                     case category::L:
                         out << "    if(!anylabeltarget.parse(scan)) { goto NextAlternative; }\n"
@@ -1407,29 +1444,57 @@ void BuildStateMachines()
                                "    p.libitem.AddCurrentLblParam();\n";
                         break;
                     case category::TK:
-                        out << "    if(!p.GetToken(%s)) { if(p.RealizationGosub(-1)) goto NextAlternative; }\n"_f % p->extra;
-                        //break; // passthru
+                        out << "    if(!p.HandleToken(%s)) goto NextAlternative;\n"_f % p->extra;
+                        if(handled_types.insert(p->type).second) phase0 << "#line " << (__LINE__+1) << " \"" __FILE__ R"("
+    bool HandleToken(QBtoken token)
+    {
+        if(!GetToken(token)) { if(RealizationGosub(-1)) return false; }
+        alternatives.clear();
+        return true;
+    })""\n";
+                        break;
                     case category::Lock:
                         out << "    p.alternatives.clear();\n";
                         break;
                     case category::XS:
-                        out << "    if(!ParseExpr(scan)) { if(p.RealizationGosub(-1)) goto NextAlternative; p.libitem.AddStrParam(\"\"); }\n"
-                               "    else { if(IsCurrentNum())    { %s; }\n"_f % RealizationGoto("\"numeric expression\"", false)
-                            << "    else   if(IsCurrentNotStr()) { %s; }\n"_f % RealizationGoto("\"non-string expression\"", false)
-                            << "    p.libitem.AddCurrentStrParam(); }\n";
+                        out << "    if(!p.HandleStringExpression(*this)) goto NextAlternative;\n";
+                        if(handled_types.insert(p->type).second) phase0 << "#line " << (__LINE__+1) << " \"" __FILE__ R"("
+    template<typename T>
+    bool HandleStringExpression(T& parser)
+    {
+        if(!parser.ParseExpr(scan)) { if(RealizationGosub(-1)) return false; libitem.AddStrParam(""); }
+        else { if(IsCurrentNum())    { )"<<RealizationGoto("\"numeric expression\"", false)<<R"(; }
+        else   if(IsCurrentNotStr()) { )"<<RealizationGoto("\"non-string expression\"", false)<<R"(; }
+        libitem.AddCurrentStrParam(); }
+        return true;
+    })""\n";
                         break;
                     case category::XN:
-                        out << "    if(!ParseExpr(scan)) { if(p.RealizationGosub(-1)) goto NextAlternative; p.libitem.AddIntParam(-1); }\n"
-                               "    else { if(IsCurrentStr())    { %s; }\n"_f % RealizationGoto("\"string expression\"", false)
-                            << "    else   if(IsCurrentNotNum()) { %s; }\n"_f % RealizationGoto("\"non-numeric expression\"", false)
-                            << "    p.libitem.AddCurrentNumParam(); }\n";
+                        out << "    if(!p.HandleNumericExpression(*this)) goto NextAlternative;\n";
+                        if(handled_types.insert(p->type).second) phase0 << "#line " << (__LINE__+1) << " \"" __FILE__ R"("
+    template<typename T>
+    bool HandleNumericExpression(T& parser)
+    {
+        if(!parser.ParseExpr(scan)) { if(RealizationGosub(-1)) return false; libitem.AddIntParam(-1); }
+        else { if(IsCurrentStr())    { )"<<RealizationGoto("\"string expression\"", false)<<R"(; }
+        else   if(IsCurrentNotNum()) { )"<<RealizationGoto("\"non-numeric expression\"", false)<<R"(; }
+        libitem.AddCurrentNumParam(); }
+        return true;
+    })""\n";
                         break;
                     case category::SC:
-                        out << "    if(!ParseExpr(scan)) { if(p.RealizationGosub(-1)) goto NextAlternative; p.libitem.AddStrParam(\"\"); }\n"
-                               "    else { if(IsCurrentNum())    { %s; }\n"_f % RealizationGoto("\"numeric expression\"", true)
-                            << "    else   if(IsCurrentNotStr()) { %s; }\n"_f % RealizationGoto("\"non-string expression\"", true)
-                            << "    else   if(!ctx.exp_result->is_const())   { %s; }\n"_f % RealizationGoto("\"non-constant string expression\"", true)
-                            << "    p.libitem.AddCurrentStrParam(); }\n";
+                        out << "    if(!p.HandleStringConstant(*this)) goto NextAlternative;\n";
+                        if(handled_types.insert(p->type).second) phase0 << "#line " << (__LINE__+1) << " \"" __FILE__ R"("
+    template<typename T>
+    bool HandleStringConstant(T& parser)
+    {
+        if(!parser.ParseExpr(scan)) { if(RealizationGosub(-1)) return false;; libitem.AddStrParam(""); }
+        else { if(IsCurrentNum())    { )"<<RealizationGoto("\"numeric expression\"", true)<<R"(; }
+        else   if(IsCurrentNotStr()) { )"<<RealizationGoto("\"non-string expression\"", true)<<R"(; }
+        else   if(!ctx.exp_result->is_const())   { )"<<RealizationGoto("\"non-constant string expression\"", true)<<R"(; }
+        libitem.AddCurrentStrParam(); }
+        return true;
+    })""\n";
                         break;
                     case category::GS:
                         out << "    p.libitem.AddStrParam(%s);\n"_f % MakeCString(p->extra);
@@ -1438,7 +1503,7 @@ void BuildStateMachines()
                         out << "    p.CompactStringConstants();\n";
                         break;
                     case category::PRN:
-                        out << "    p.libitem.AddSpecialPrintFunction(lexloc, %s);\n"_f % p->extra;
+                        out << "    p.libitem.AddSpecialPrintFunction(scan.GetLoc(), %s);\n"_f % p->extra;
                         break;
                     case category::GN:
                         out << "    p.libitem.AddIntParam(%s);\n"_f % p->extra;
@@ -1482,7 +1547,7 @@ struct LibModel
     const LibraryItem* libitem;
     const char*        namepattern;
     QBtoken            token;
-    )" << (r.first == File::function ? "bool strtype;" : "") << R"(
+)" << (r.first == File::function ? "    bool strtype;" : "") << R"(
 };
 struct LibItemResult
 {
@@ -1715,8 +1780,6 @@ AltSwitch:
             "#line " << (__LINE__+1) << " \"" __FILE__ R"("
     }
 NextAlternative:
-    p.realization.clear();
-NextAlternativeWithRealization:
     if(p.alternatives.empty())
     {
         p.Realize();
@@ -1728,8 +1791,10 @@ NextAlternativeWithRealization:
         {
             yyerror("Parse error in %s; before or at %s"_f % GetTokenName(tok) % p.realization, lexloc);
         }
+        p.realization.clear();
         return true;
     }
+    p.realization.clear();
     { const auto& a = p.alternatives.back();
       p.libitem.alternative_num = a.num;
       p.libitem.params.resize( a.params_length );
@@ -1740,10 +1805,12 @@ NextAlternativeWithRealization:
     goto AltSwitch;
 )";
         // Create the NextAlternativeWithRealization labels
-        phase3 << "$LINE$\n";
-        for(const auto& real: realizations)
-            phase3 << real.second << ":\n    p.realization = " << real.first << ";\n    goto NextAlternativeWithRealization;\n";
-
+        if(!realizations.empty())
+        {
+            phase3 << "$LINE$\n";
+            for(const auto& real: realizations)
+                phase3 << real.second << ":\n    p.realization = " << real.first << ";\n    goto NextAlternativeWithRealization;\n";
+        }
         phase3 << "#line " << (__LINE__+1) << " \"" __FILE__ R"("
 Accepted:
     assert(p.libitem.model != nullptr);
