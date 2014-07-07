@@ -2,50 +2,51 @@
  * Inspired and influenced by a 13th IOCCC winner program by Ron McFarland */
 /* Fun fact: Contains zero new/delete, and no STL data structures */
 #include <assert.h>
+#include <iterator> // For std::forward
 namespace gunzip_ns
 {
     struct PoolType { struct huffnode* ptr; unsigned short used; };
 
     struct huffnode
     {
-        unsigned short c[2], value;
+        unsigned short branch[2], value;
 
         // Allocate new huffnode in pool. Return its index.
         static unsigned Make(PoolType& pool)
         {
             auto result = ++pool.used;
             auto* node = &pool.ptr[result-1];
-            node->c[0] = 0;
-            node->c[1] = 0;
+            node->branch[0] = 0;
+            node->branch[1] = 0;
             return result;
         }
-        // Retrieve a huffnode from pool using the index in c[side].
+        // Retrieve a huffnode from pool using the index in branch[side].
         huffnode& Get(const PoolType& pool, unsigned side) const
         {
-            return pool.ptr[ c[side] - 1 ];
+            return pool.ptr[ branch[side] - 1 ];
         }
         // Create a huffman tree for num_codes, with given lengths.
-        // The tree will be put in c[which]. c[which^1] will not be touched.
+        // The tree will be put in branch[which]; other branch not touched.
         void Create(unsigned which, unsigned num_codes,
-                    const unsigned short lengths[],
-                    PoolType& pool)
+                    const unsigned char lengths[], PoolType& pool)
         {
-            c[which] = 0;
-            unsigned count[17] = { 0 }, offs[17] = { 0 };
+            branch[which] = 0;
+            unsigned char count[16] = { 0 };
+            unsigned      offs[16] = { 0 };
             for(unsigned a = 0; a < num_codes; ++a) count[lengths[a]] += 1;
-            for(unsigned a = 0; a < 16; a++)
-                offs[a + 1] = (offs[a] + count[a]) * 2u;
+            for(unsigned a = 0; a < 15; a++) offs[a + 1] = (offs[a] + count[a]) * 2u;
+            // Largest values seen in wild for offs[16]: 16777216
             for(unsigned value = 0; value < num_codes; ++value)
             {
                 // length = how many bits to use for encoding this value
                 if(unsigned length = lengths[value])
                 {
-                    auto *pivot = &c[which];
+                    auto *pivot = &branch[which];
                     unsigned q  = offs[lengths[value]]++;
                     while(length--)
                     {
                         if(!*pivot) *pivot = Make(pool);
-                        pivot = &pool.ptr[*pivot-1].c[ (q >> length) & 1 ];
+                        pivot = &pool.ptr[*pivot-1].branch[ (q >> length) & 1 ];
                     }
                     *pivot = Make(pool);
                     pool.ptr[*pivot-1].value = value;
@@ -83,7 +84,7 @@ namespace gunzip_ns
         unsigned Read(const huffnode& node, unsigned which, const PoolType& pool)
         {
             const auto& node2 = node.Get(pool, which);
-            return node2.c[1] ? Read(node2, GetBits(1), pool) : node2.value;
+            return node2.branch[1] ? Read(node2, GetBits(1), pool) : node2.value;
         }
 
         void UnpackWith(const huffnode& cur_tables, const PoolType& pool)
@@ -153,11 +154,11 @@ namespace gunzip_ns
                 if(o&2)  GetBits(16);         // HCRC: Skip FCRC if was present
             }
 
-            const unsigned pool1_reserved=638, pool2_reserved=1024-638;
+            constexpr unsigned pool1_reserved=638, pool2_reserved=1280-pool1_reserved;
             huffnode tables_fixed={{0,0},0}, pool[pool1_reserved+pool2_reserved];
             PoolType pool1{&pool[pool2_reserved],0}, pool2{&pool[0],0};
 
-            unsigned short lengths[288+32];
+            unsigned char lengths[288+32]; // values are in range 0..15
             for(bool last=false; !last; )
             {
                 last = GetBits(1);
@@ -170,20 +171,21 @@ namespace gunzip_ns
                     /* Note: a-- and ++b produce the same outcome. Either var is redundant.*/
                     break;
                 case 1: // fixed block
-                    if(!tables_fixed.c[0])
+                    if(!tables_fixed.branch[0])
                     {
                         // Create fixed tables. Could well be compile-time constant.
                         // 9 for 144-255, 7 for 256-279, 8 for 0-143 and 280-287
                         // 0-8F = 8, 90-FF = 9, 100-117 = 7, 118-11F = 8, 120-13F = 5
-                        for(unsigned a=0; a<144; ++a)   lengths[a+0]   = 8;
-                        for(unsigned a=0; a<112; ++a)   lengths[a+144] = 9;
-                        for(unsigned a=0; a<24; ++a)    lengths[a+256] = 7;
-                        for(unsigned a=0; a<8; ++a)     lengths[a+280] = 8;
-                        tables_fixed.Create(0, 288, lengths, pool1);
-                        for(unsigned a=0; a<32; ++a)    lengths[a+0] = 5;
-                        tables_fixed.Create(1, 32,  lengths, pool1);
+                        for(unsigned a=0; a<144; ++a)   lengths[a] = 8;
+                        for(unsigned a=144; a<256; ++a) lengths[a] = 9;
+                        for(unsigned a=256; a<280; ++a) lengths[a] = 7;
+                        for(unsigned a=280; a<288; ++a) lengths[a] = 8;
+                        tables_fixed.Create(0, 288, lengths+0, pool1); // 575 used here
+                        for(unsigned a=0; a<32; ++a)    lengths[a] = 5;
+                        tables_fixed.Create(1, 32,  lengths+0, pool1); // 63 used here
                         assert(pool1.used == pool1_reserved);
-                        // pool1 has always 638 elements. Maybe coincidentally same as (288+32-1)*2
+                        // ^pool1 has always 638 elements. If this assertion fails,
+                        // something is odd. Maybe coincidentally same as (288+32-1)*2.
                     }
                     UnpackWith(tables_fixed, pool1);
                     break;
@@ -194,9 +196,8 @@ namespace gunzip_ns
                     assert(nlen+ndist <= 288+32);
                     for(unsigned a=0; a<19; ++a) lengths[order[a]] = a<ncode ? GetBits(3) : 0;
                     huffnode tables; pool2.used = 0;
-                    tables.Create(0, 19, lengths, pool2); // length-lengths
+                    tables.Create(0, 19, lengths+0, pool2); // length-lengths
                     assert(pool2.used <= pool2_reserved);
-                    //printf("pool2 size %u\n", pool2.used);
                     for(unsigned prev_lencode=0, a=0; a < nlen + ndist; )
                     {
                         unsigned b = a+1, lencode = Read(tables, 0, pool2);
@@ -208,13 +209,18 @@ namespace gunzip_ns
                             default: prev_lencode = lencode;
                         }
                         assert(b <= nlen+ndist);
+                        assert(lencode < 16);
                         while(a < b) lengths[a++] = lencode;
                     }
                     pool2.used = 0;
-                    tables.Create(0, nlen,  lengths,      pool2);
+                    tables.Create(0, nlen,  lengths+0,    pool2);
                     tables.Create(1, ndist, lengths+nlen, pool2);
                     assert(pool2.used <= pool2_reserved);
-                    //printf("pool2 size %u\n", pool2.used);
+                    // ^If this assertion fails, simply increase pool2_reserved.
+                    //  Try e.g. 2048-pool1_reserved.
+                    // So far the largest value seen in the wild is 630.
+
+                    //fprintf(stderr, "pool2 size%5u\n", pool2.used);
                     UnpackWith(tables, pool2);
                 }
             }
