@@ -2545,18 +2545,16 @@ void Compile(
     mout << "/* These are local to this module */\n";
     mout << "template<bool insub>\n";
     mout << "static void B_StmtCLEAR(int=-1, int=-1, int=-1);\n";
+    mout << "void QBmain();\n";
     CompileSubDeclarations(mout, scope);
 
   {
     std::ostringstream main_code;
-    main_code << "int main(int argc, char**argv)\n";
+    main_code << "int main(int argc, char**argv) { B_LibInit(argc,argv); QBmain(); B_LibDone(); return 0; }\n";
+    main_code << "void QBmain()\n";
     main_code << "{\n";
-    main_code << "B_LibInit(argc, argv);\n";
     main_code << "B_ERR_FRAME_MAIN_BEGIN();\n";
     main_code << CompileCode(main_codep);
-
-    main_code << "B_LibDone();\n";
-    main_code << "return 0;\n";
     main_code << "B_ERR_FRAME_MAIN_END();\n";
     main_code << "}\n";
 
