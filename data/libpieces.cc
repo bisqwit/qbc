@@ -276,7 +276,8 @@ namespace /*content_macro*/
 std::string GetLibPiece(LibraryPiece piece_locator)
 {
     std::string result;
-    Deflate(piece_locator, std::back_inserter(result) );
+    Deflate([&](){return *piece_locator++;},
+            [&](unsigned char c) { result += c; });
     return result;
 }
 #line 283 "libpieces.cc"
