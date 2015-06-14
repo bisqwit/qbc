@@ -670,60 +670,75 @@ public:
             exprp prev;
             for(;;)
             {
-                if(tk(ELSE).parse(scan))
+                auto it = scan.pos();
+                bool invert = false;
+                QBtoken comptok = QBtoken();
+                switch(QBtoken tok = scan.get())
                 {
-                    SetExpr( exprp(new expr_caseelse) );
-                }
-                else if(tk(IS).parse(scan))
-                {
-                    bool invert = false;
-                    QBtoken comptok = QBtoken();
-                    for(auto it = scan.pos(); !scan.eof(); it = scan.pos())
+                    case ELSE:
+                        SetExpr( exprp(new expr_caseelse) );
+                        break;
+                    case LESSTHAN:
+                    case EQUALS:
+                    case GREATERTHAN:
+                    case NOTEQUAL:
+                    case LESSOREQUAL:
+                    case GREATEROREQUAL:
+                        comptok = tok;
+                        // passthru to IS. IS is implied.
+                    case IS:
                     {
-                        QBtoken tok = scan.get();
-                        switch(tok)
+                        LexLocation lexloc = scan.GetLoc();
+                        for(auto it = scan.pos(); !scan.eof(); it = scan.pos(), lexloc = scan.GetLoc())
                         {
-                            case NOT: invert=!invert; break;
-                            case LESSTHAN:
-                            case EQUALS:
-                            case GREATERTHAN:
-                            case NOTEQUAL:
-                            case LESSOREQUAL:
-                            case GREATEROREQUAL:
-                                if(comptok) { tok=QBtoken(); break; } // Allow only one
-                                comptok = tok;
-                                break;
-                            default:
-                                tok=QBtoken();
+                            switch(tok = scan.get())
+                            {
+                                // NOT is an extension, not supported by QB45
+                                case NOT:
+                                    yywarning("QuickBASIC 4.5 would not allow NOT here.", lexloc);
+                                    invert = !invert;
+                                    break;
+                                case LESSTHAN:
+                                case EQUALS:
+                                case GREATERTHAN:
+                                case NOTEQUAL:
+                                case LESSOREQUAL:
+                                case GREATEROREQUAL:
+                                    if(comptok) { tok=QBtoken(); break; } // Allow only one
+                                    comptok = tok;
+                                    break;
+                                default:
+                                    tok=QBtoken();
+                            }
+                            if(tok==QBtoken()) { scan.revert(it); break; }
                         }
-                        if(tok==QBtoken()) { scan.revert(it); break; }
-                    }
-                    if(comptok==QBtoken()) comptok = EQUALS; // '=' is optional
-                    if(invert)
-                        switch(comptok)
-                        {
-                            case LESSTHAN:     comptok = GREATEROREQUAL; break;
-                            default:
-                            case EQUALS:       comptok = NOTEQUAL; break;
-                            case GREATERTHAN:  comptok = LESSOREQUAL; break;
-                            case NOTEQUAL:      comptok = EQUALS; break;
-                            case LESSOREQUAL:   comptok = GREATERTHAN; break;
-                            case GREATEROREQUAL:comptok = LESSTHAN; break;
-                        }
-                    if(!ParseExpr(scan)) { yyerror("Expected: expression"); goto expr_missing; }
-                    SetExpr( exprp(new expr_caseis(comptok, std::move(ctx.exp_result))) );
-                }
-                else
-                {
-                    if(!ParseExpr(scan)) { yyerror("Expected: expression"); goto expr_missing; }
-                    exprp e = std::move(ctx.exp_result);
-                    if(tk(TO).parse(scan))
-                    {
+                        if(comptok==QBtoken()) comptok = EQUALS; // '=' is optional
+                        if(invert)
+                            switch(comptok)
+                            {
+                                case LESSTHAN:     comptok = GREATEROREQUAL; break;
+                                default:
+                                case EQUALS:       comptok = NOTEQUAL; break;
+                                case GREATERTHAN:  comptok = LESSOREQUAL; break;
+                                case NOTEQUAL:      comptok = EQUALS; break;
+                                case LESSOREQUAL:   comptok = GREATERTHAN; break;
+                                case GREATEROREQUAL:comptok = LESSTHAN; break;
+                            }
                         if(!ParseExpr(scan)) { yyerror("Expected: expression"); goto expr_missing; }
-                        SetExpr( exprp(new expr_caserange( std::move(e), std::move(ctx.exp_result))) );
+                        SetExpr( exprp(new expr_caseis(comptok, std::move(ctx.exp_result))) );
+                        break;
                     }
-                    else
-                        SetExpr( exprp(new expr_caseis(EQUALS, std::move(e))) );
+                    default:
+                        scan.revert(it);
+                        if(!ParseExpr(scan)) { yyerror("Expected: expression"); goto expr_missing; }
+                        exprp e = std::move(ctx.exp_result);
+                        if(tk(TO).parse(scan))
+                        {
+                            if(!ParseExpr(scan)) { yyerror("Expected: expression"); goto expr_missing; }
+                            SetExpr( exprp(new expr_caserange( std::move(e), std::move(ctx.exp_result))) );
+                        }
+                        else
+                            SetExpr( exprp(new expr_caseis(EQUALS, std::move(e))) );
                 }
                 if(prev)
                     SetExpr( exprp( new expr_caseor( std::move(prev), std::move(ctx.exp_result) ) ) );
