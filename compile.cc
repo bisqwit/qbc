@@ -1141,16 +1141,21 @@ std::string stmt_select::Compile() const
     bool var_may_err = ref->MayErr() && (DoResumeHandling || DoEventChecks);
     std::string testvar_name;
 
-    if(var_may_err || (!IsEntirelyIntegerCase() && !IsEntirelyStringCase()))
+    bool integer_case = IsEntirelyIntegerCase();
+    bool string_case  = IsEntirelyStringCase();
+
+    if(!ref->GetType()->is_integer()) integer_case = false;
+
+    if(var_may_err || (!integer_case && !string_case))
     {
-        auto s = GetTypeBaseNames( IsEntirelyIntegerCase() && !ref->GetType()->is_integer() ? *TypeLng : *ref->GetType(),
+        auto s = GetTypeBaseNames( integer_case && !ref->GetType()->is_integer() ? *TypeLng : *ref->GetType(),
                                    "selv" + std::to_string(SelectTempCounter++));
         ScopeTemporaries.push_back(s.first + " " + s.second + " { };");
         testvar_name = s.second;
 
         ErrorHandlerCode select_errors;
         out << select_errors.GetBegin(GetLoc(), var_may_err);
-        if(IsEntirelyIntegerCase())
+        if(integer_case)
             out << testvar_name << " = " << CompileExpr(&*ref, exprdef_cast_to_int) << "; ";
         else
             out << testvar_name << " = " << CompileExpr(&*ref) << "; ";
@@ -1163,7 +1168,7 @@ std::string stmt_select::Compile() const
     //std::string hashitname  = "seli" + std::to_string(SelectTempCounter);
     unsigned num_string_keys = 0;
 
-    if(IsEntirelyStringCase())
+    if(string_case)
     {
         std::string hashmap_contents = "";
         std::function<void(const class expr*,tristate,const std::string&,unsigned)>
@@ -1192,7 +1197,7 @@ std::string stmt_select::Compile() const
         //
     }
 
-    if(IsEntirelyIntegerCase() || IsEntirelyStringCase())
+    if(integer_case || string_case)
     {
         bool gosubcase = IsEntirelyGosubCase();
         bool had_caseelse = false;
@@ -1215,7 +1220,7 @@ std::string stmt_select::Compile() const
         }
 
         out << "switch(";
-        if(IsEntirelyStringCase())
+        if(string_case)
         {
             /* [&](){auto i = map.find(expr); return i == map.end() ? type(n) : i->second;}() */
             out << "[&]()->" << hashkeytype
@@ -1228,7 +1233,9 @@ std::string stmt_select::Compile() const
             //       " : " << hashkeytype << "(" << num_string_keys << ")";
         }
         else
-            out << (!testvar_name.empty() ? testvar_name : CompileExpr(&*ref, exprdef_cast_to_int));
+            out << (!testvar_name.empty()
+                      ? testvar_name
+                      : CompileExpr(&*ref, exprdef_cast_to_int));
         out << ") {\n";
 
         for(const auto& c: cases)
