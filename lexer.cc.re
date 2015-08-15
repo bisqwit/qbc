@@ -433,24 +433,36 @@ yyc_INITIAL:
     else
       yylval.number  = (std::strtoull(yytext,&endp,10));
     // See if it fits in _some_ integer type
-    if(errno == 0
-    && yylval.number <= 0xFFFFFFFFul && yylval.number >= -0x80000000l)
+    if(errno == 0)
     {
-      if(!*endp)
+      if(yylval.number <= 0xFFFFFFFFul && yylval.number >= -0x80000000l)
       {
-        yylval.numtype.clear();
-        goto AutomaticIntegerDeduction;
+        if(!*endp)
+        {
+          yylval.numtype.clear();
+          goto AutomaticIntegerDeduction;
+        }
+        // Integer type suffix?
+        if(*endp == '%' || *endp == '~' || *endp == '&' || *endp == '`')
+        {
+          yylval.numtype = endp;
+          ReturnAfterBlanks(NUMBER);
+        }
+        // It has a float type suffix, or a decimal point,
+        // or an exponent. Discard the integer result.
       }
-      // Integer type suffix?
-      if(*endp == '%' || *endp == '~' || *endp == '&' || *endp == '`')
+      else
       {
-        yylval.numtype = endp;
-        ReturnAfterBlanks(NUMBER);
+        // Integer type suffix?
+        if(*endp == '%' || *endp == '~' || *endp == '&' || *endp == '`')
+        {
+          // Treat as int64
+          yylval.numtype = endp;
+          ReturnAfterBlanks(NUMBER);
+        }
       }
-      // It has a float type suffix, or a decimal point,
-      // or an exponent. Discard the integer result.
     }
-    else if(errno)
+    else
     {
       // Integer type suffix?
       if(*endp == '%' || *endp == '~' || *endp == '&' || *endp == '`')
