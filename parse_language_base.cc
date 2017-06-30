@@ -76,7 +76,7 @@ struct PatternElement
 struct File
 {
     // Starting line number in file (begins from 1)
-    unsigned first_line;
+    unsigned first_line = 0;
 
     // #include <something> lines
     std::vector<std::string> system_headers;
@@ -88,7 +88,7 @@ struct File
     std::vector<std::string> tokens;
 
     // A possible $STATEMENT or $FUNCTION line:
-    enum { none, statement, function } type;
+    enum { none, statement, function } type = none;
     bool string_function = false;
 
     // A possible name pattern (if explicitly specified):
