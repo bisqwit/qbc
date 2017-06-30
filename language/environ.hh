@@ -27,7 +27,7 @@
 //$STATEMENT    S
 
 #include <cstdlib>
-#include "error_from_errno.hh"
+#include "macro/error_from_errno.hh"
 
     void B_StmtENVIRON(const std::string& s)
     {
