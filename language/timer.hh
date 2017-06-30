@@ -3,6 +3,7 @@
 
 #include <sys/time.h>
 #include <cmath>      /* for std::floor */
+#include <ctime>      /* for std::mktime */
 
 #include "macro/screen_terminal.hh"
 
@@ -24,10 +25,8 @@
         float result = (tv.tv_sec - midnight) + tv.tv_usec * 1e-6f;
         //return result;
 
-        /* Artificially add a 18.2 hz precision for QB compatibility */
+        /* Artificially restrict to 18.2 Hz precision for QB compatibility */
         const float precision = 65536.0f / 0x1234DD;
-        //const float precision = 0.5;
-
         return std::floor(result / precision) * precision;
     }
 

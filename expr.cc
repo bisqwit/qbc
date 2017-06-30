@@ -461,7 +461,7 @@ expr* expr_binary::optimized() &&
                     return n.release();
                 }
             }
-            if(n0&&n1) return (new expr_number(std::pow(n0->get_f(), n1->get_f()), GetType())); break;
+            if(n0&&n1) return (new expr_number(std::pow(n0->get_f(), n1->get_f()), GetType())); //break;
         } break;
 
         case LESSTHAN:       numberop(expr_number,<,?-1:0); break;

@@ -176,10 +176,10 @@
         CurScreen->last_coord = std::pair<float,float> {x,y};
 
         if(likely(!gfx_coordinate_transformation_needed))
-            return std::pair<int,int> (x1,y1);
+            return std::pair<int,int> (x, y);
 
-        return std::pair<int,int> (x1 * gfx_coordinate_mul.first  + gfx_coordinate_add.first,
-                                   y1 * gfx_coordinate_mul.second + gfx_coordinate_add.second);
+        return std::pair<int,int> (x * gfx_coordinate_mul.first  + gfx_coordinate_add.first,
+                                   y * gfx_coordinate_mul.second + gfx_coordinate_add.second);
     }
 
     template<typename T1,typename T2>

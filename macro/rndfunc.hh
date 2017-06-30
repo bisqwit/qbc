@@ -1,9 +1,9 @@
 #include "macro/randseed.hh"
 
     BAS_SNG  B_RND_current()
-                                      {
+    {
         // QB45 compatibility: Divide by 1<<24, thereby making SINGLE
-        return B_RandomSeed / (float)(1u << 24u);
+        return B_RandomSeed / BAS_SNG(1 << 24);
     }
 
     BAS_SNG  B_FuncRND()
