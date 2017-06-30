@@ -129,6 +129,7 @@
     RND, //RND
     RSET, //RSET
     RTRIM_S, //RTRIM$
+    RUN, //RUN
     SCREEN, //SCREEN
     SEEK, //SEEK
     SEG, //SEG

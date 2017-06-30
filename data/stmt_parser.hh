@@ -191,6 +191,17 @@ struct p
         else libitem.AddCurrentVarParam();
         return true;
     }
+#line 1391 "parse_language_base.cc"
+    template<typename T>
+    bool HandleThisString(T& parser, const char* str)
+    {
+        if(!parser.ParseExpr(scan)) { if(RealizationGosub(-1)) return false; libitem.AddStrParam(""); }
+        else { if(IsCurrentNum())    { if(RealizationGosub(5)) { realization = "numeric expression"; return false; }; }
+        else   if(IsCurrentNotStr()) { if(RealizationGosub(4)) { realization = "non-string expression"; return false; }; }
+        else   if(!ctx.exp_result->is_const())   { if(RealizationGosub(3)) { realization = "non-constant string expression"; return false; }; }
+        else   if(UCase(scan.GetInfo().str) != str) { if(RealizationGosub(2)) { realization = scan.GetInfo().str; return false; }; } }
+        return true;
+    }
 #line 1380 "parse_language_base.cc"
     template<typename T>
     bool HandleThisInteger(T&& value)
@@ -210,29 +221,6 @@ struct p
         libitem.AddCurrentStrParam(); }
         return true;
     }
-#line 1391 "parse_language_base.cc"
-    template<typename T>
-    bool HandleThisString(T& parser, const char* str)
-    {
-        if(!parser.ParseExpr(scan)) { if(RealizationGosub(-1)) return false; libitem.AddStrParam(""); }
-        else { if(IsCurrentNum())    { if(RealizationGosub(5)) { realization = "numeric expression"; return false; }; }
-        else   if(IsCurrentNotStr()) { if(RealizationGosub(4)) { realization = "non-string expression"; return false; }; }
-        else   if(!ctx.exp_result->is_const())   { if(RealizationGosub(3)) { realization = "non-constant string expression"; return false; }; }
-        else   if(UCase(scan.GetInfo().str) != str) { if(RealizationGosub(2)) { realization = scan.GetInfo().str; return false; }; } }
-        return true;
-    }
-#line 1416 "parse_language_base.cc"
-    bool HandleArrayIdentifier()
-    {
-        if(!GetToken(IDENTIFIER))
-            { if(RealizationGosub(-1)) return false; libitem.AddParam<expr_number>('V', 0); }
-        else { const auto arrayname = scan.GetInfo().str;
-               VarContext c = FindVariableFromScope(arrayname, true);
-               if(!c.info) { if(RealizationGosub(6)) return false;
-                             libitem.AddParam<expr_number>('V', 0); }
-               else libitem.AddArrayParam(scan.GetLoc(), arrayname, c.info->type); }
-        return true;
-    }
 #line 1431 "parse_language_base.cc"
     bool HandleThisID(const char* str)
     {
@@ -250,6 +238,18 @@ struct p
         libitem.AddCurrentStrParam(); }
         return true;
     }
+#line 1416 "parse_language_base.cc"
+    bool HandleArrayIdentifier()
+    {
+        if(!GetToken(IDENTIFIER))
+            { if(RealizationGosub(-1)) return false; libitem.AddParam<expr_number>('V', 0); }
+        else { const auto arrayname = scan.GetInfo().str;
+               VarContext c = FindVariableFromScope(arrayname, true);
+               if(!c.info) { if(RealizationGosub(6)) return false;
+                             libitem.AddParam<expr_number>('V', 0); }
+               else libitem.AddArrayParam(scan.GetLoc(), arrayname, c.info->type); }
+        return true;
+    }
 #line 1856 "parse_language_base.cc"
     // RealizationGosubs are used for reporting errors, but with error recovery (parsing will continue)
     bool RealizationGosub(int which)
@@ -259,12 +259,12 @@ struct p
         {
 #line 261 "data/stmt_parser.hh"
             case 6: realization = "non-array identifier \"" + scan.GetInfo().str + "\""; break;
-            case 5: realization = "numeric expression"; break;
-            case 4: realization = "non-string expression"; break;
-            case 2: realization = scan.GetInfo().str; break;
             case 1: realization = "string expression"; break;
-            case 3: realization = "non-constant string expression"; break;
             case 0: realization = "non-numeric expression"; break;
+            case 2: realization = scan.GetInfo().str; break;
+            case 3: realization = "non-constant string expression"; break;
+            case 4: realization = "non-string expression"; break;
+            case 5: realization = "numeric expression"; break;
 #line 1867 "parse_language_base.cc"
             default:
                 Realize(true);
@@ -279,153 +279,156 @@ struct p
     }
 };
 #line 1882 "parse_language_base.cc"
-const LibModel libmodels[144] =
+const LibModel libmodels[147] =
 {
 #line 285 "data/stmt_parser.hh"
     { &Stmt_WRITE, "GET_STREAM_OUTPUT($1) << $% << PrintCRLFtag{}", WRITE } /* 0 */,
     { &Stmt_WINDOW, "B_StmtWINDOW($1,$4,$3,$2)", WINDOW } /* 1 */,
-    { &Stmt_ON_TIMER, "B_StmtON_TIMER($*)", ON_TIMER } /* 2 */,
-    { &Stmt_TIMER, "B_StmtTIMER_state($*)", TIMER } /* 3 */,
-    { &Stmt_SYSTEM, "B_StmtSYSTEM($*)", SYSTEM } /* 4 */,
-    { &Stmt_ASC, "B_StmtASC($*)", ASC } /* 5 */,
-    { &Stmt_MID_S, "B_StmtMID_S($*)", MID_S } /* 6 */,
-    { &Stmt_RSET, "B_StmtRSET($*)", RSET } /* 7 */,
-    { &Stmt_ON_STRIG, "B_StmtON_STRIG($*)", ON_STRIG } /* 8 */,
-    { &Stmt_ERROR, "B_ERROR(80 /* STOP */)", STOP } /* 9 */,
-    { &Stmt__SNDBAL, "B_Stmt_SNDBAL($*)", extSNDBAL } /* 10 */,
-    { &Stmt__SNDRAWOPEN, "B_Stmt_SNDRAWOPEN($*)", extSNDRAWOPEN } /* 11 */,
-    { &Stmt__SNDPLAY, "B_Stmt_SNDPLAY($*)", extSNDPLAY } /* 12 */,
-    { &Stmt_LSET, "B_StmtLSET($*)", LSET } /* 13 */,
-    { &Stmt__SNDCLOSE, "B_Stmt_SNDCLOSE($*)", extSNDCLOSE } /* 14 */,
-    { &Stmt__SNDRAWDONE, "B_Stmt_SNDRAWDONE($*)", extSNDRAWDONE } /* 15 */,
-    { &Stmt_SLEEP, "B_StmtSLEEP($*)", SLEEP } /* 16 */,
-    { &Stmt_TIME_S, "B_StmtTIME_S($*)", TIME_S } /* 17 */,
-    { &Stmt__SNDSTOP, "B_Stmt_SNDSTOP($*)", extSNDSTOP } /* 18 */,
-    { &Stmt_SCREEN, "B_StmtSCREEN($*)", SCREEN } /* 19 */,
-    { &Stmt_SOUND, "B_StmtSOUND($*)", SOUND } /* 20 */,
-    { &Stmt_RESTORE, "B_DataPtr = 0", RESTORE } /* 21 */,
-    { &Stmt_READ, "B_StmtREAD($*)", READ } /* 22 */,
-    { &Stmt_ERROR, "ON_ERROR_GOTO_NOWHERE()", ON_ERROR } /* 23 */,
-    { &Stmt_ENVIRON, "B_StmtENVIRON($*)", ENVIRON } /* 24 */,
-    { &Stmt_DRAW, "B_StmtDRAW($*)", DRAW } /* 25 */,
-    { &Stmt__SNDPLAYCOPY, "B_Stmt_SNDPLAYCOPY($*)", extSNDPLAYCOPY } /* 26 */,
-    { &Stmt_CHDIR, "B_StmtCHDIR($*)", CHDIR } /* 27 */,
-    { &Stmt_WAIT, "B_StmtWAIT($*)", WAIT } /* 28 */,
-    { &Stmt_LINE, "B_StmtLINEINPUT_keep($*)", LINE } /* 29 */,
-    { &Stmt__SNDPAUSE, "B_Stmt_SNDPAUSE($*)", extSNDPAUSE } /* 30 */,
-    { &Stmt_MKDIR, "B_StmtMKDIR($*)", MKDIR } /* 31 */,
-    { &Stmt_BEEP, "B_StmtBEEP($*)", BEEP } /* 32 */,
-    { &Stmt_RMDIR, "B_StmtRMDIR($*)", RMDIR } /* 33 */,
-    { &Stmt_FIELD, "B_StmtFIELD($*)", FIELD } /* 34 */,
-    { &Stmt__DONTBLEND, "B_Stmt_DONTBLEND($*)", extDONTBLEND } /* 35 */,
-    { &Stmt_STRIG, "B_StmtSTRIGn_state($*)", STRIG } /* 36 */,
-    { &Stmt_COM, "B_StmtCOMn_state($*)", COM } /* 37 */,
-    { &Stmt_GET, "B_StmtGET($*)", GET } /* 38 */,
-    { &Stmt_ERROR, "goto* B_RESUME_Execute(0)", RESUME } /* 39 */,
-    { &Stmt_FILES, "B_StmtFILES($*)", FILES } /* 40 */,
-    { &Stmt_DEF_SEG, "B_DefSeg = BAS_ULONG($1)", DEF_SEG } /* 41 */,
-    { &Stmt_CLOSE, "B_StmtCLOSE($*)", CLOSE } /* 42 */,
-    { &Stmt__SNDRAW, "B_Stmt_SNDRAW($*)", extSNDRAW } /* 43 */,
-    { &Stmt_ON_COM, "B_StmtON_COM($*)", ON_COM } /* 44 */,
-    { &Stmt_VIEW, "B_StmtVIEW_PRINT($1,$2)", VIEW } /* 45 */,
-    { &Stmt_END, "B_StmtEND($*)", END } /* 46 */,
-    { &Stmt__SNDVOL, "B_Stmt_SNDVOL($*)", extSNDVOL } /* 47 */,
-    { &Stmt_SHELL, "B_StmtSHELL($*)", SHELL } /* 48 */,
-    { &Stmt_ERROR, "B_ERROR($1)", ERROR } /* 49 */,
-    { &Stmt_DATE_S, "B_StmtDATE_S($*)", DATE_S } /* 50 */,
-    { &Stmt_POKE, "B_StmtPOKE($*)", POKE } /* 51 */,
-    { &Stmt_RETURN, "B_RETURN_TO($1)", RETURN } /* 52 */,
-    { &Stmt_CIRCLE, "B_CIRCLE(CurScreen->TranslateCoord($1,$2,$3), $*)", CIRCLE } /* 53 */,
-    { &Stmt_CLS, "B_StmtCLS($*)", CLS } /* 54 */,
-    { &Stmt_SWAP, "std::swap($1, $2)", SWAP } /* 55 */,
-    { &Stmt_CLEAR, "B_StmtCLEAR", CLEAR } /* 56 */,
-    { &Stmt_INPUT, "B_StmtINPUT($*)", INPUT } /* 57 */,
-    { &Stmt_RANDOMIZE, "B_StmtRANDOMIZE($*)", RANDOMIZE } /* 58 */,
-    { &Stmt_KEY, "B_StmtKEY_state($*)", KEY } /* 59 */,
-    { &Stmt_ON_KEY, "B_StmtON_KEY($*)", ON_KEY } /* 60 */,
-    { &Stmt_KILL, "B_StmtKILL($*)", KILL } /* 61 */,
-    { &Stmt_OUT, "B_StmtOUT($*)", OUT } /* 62 */,
-    { &Stmt_GOSUB, "B_GOSUB($1, gosub_return$+); gosub_return$+:", GOSUB } /* 63 */,
-    { &Stmt_OPEN, "B_OPEN($3,$2,$*)", OPEN } /* 64 */,
-    { &Stmt_WIDTH, "B_StmtWIDTH_file($1,$2)", WIDTH } /* 65 */,
-    { &Stmt_PALETTE, "B_StmtPALETTE($*)", PALETTE } /* 66 */,
-    { &Stmt_IOCTL, "B_StmtIOCTL($*)", IOCTL } /* 67 */,
-    { &Stmt_PEN, "B_StmtPEN_state($*)", PEN } /* 68 */,
-    { &Stmt_PLAY, "B_StmtPLAY_state($*)", PLAY } /* 69 */,
-    { &Stmt_SEEK, "B_StmtSEEK($*)", SEEK } /* 70 */,
-    { &Stmt_ON_PLAY, "ON_PLAY_GOSUB_NOWHERE()", ON_PLAY } /* 71 */,
-    { &Stmt__DISPLAY, "B_Stmt_DISPLAY($*)", extDISPLAY } /* 72 */,
-    { &Stmt_NOISE, "B_StmtNOISE($*)", NOISE } /* 73 */,
-    { &Stmt_PRINT, "UsingFormatter($2).DoParam(GET_STREAM_OUTPUT($1),$*)", PRINT } /* 74 */,
-    { &Stmt_ON_PEN, "B_StmtON_PEN($*)", ON_PEN } /* 75 */,
-    { &Stmt_LPRINT, "UsingFormatter($1).DoParam(GET_PRINTER(),$*)", LPRINT } /* 76 */,
-    { &Stmt_COLOR, "B_StmtCOLOR($*)", COLOR } /* 77 */,
-    { &Stmt_COLOR_6, "B_StmtCOLOR($*)", COLOR } /* 78 */,
-    { &Stmt_ERROR, "ON_ERROR_GOTO($1)", ON_ERROR } /* 79 */,
-    { &Stmt_GET_22, "B_StmtGET($*)", GET } /* 80 */,
-    { &Stmt_INPUT, "B_StmtINPUT($*).DoCRLF()", INPUT } /* 81 */,
-    { &Stmt_INPUT_25, "B_StmtINPUT_f($*)", INPUT } /* 82 */,
-    { &Stmt_LINE_27, "B_StmtLINEINPUT($*)", LINE } /* 83 */,
-    { &Stmt_LINE_28, "B_StmtLINEINPUT_keep($*)", LINE } /* 84 */,
-    { &Stmt_LINE_29, "B_StmtLINEINPUT($*)", LINE } /* 85 */,
-    { &Stmt_LINE_30, "B_StmtLINEINPUT_f($*)", LINE } /* 86 */,
-    { &Stmt_KEY_33, "B_StmtKEY($*)", KEY } /* 87 */,
-    { &Stmt_KEY_34, "B_StmtKEYn_state($*)", KEY } /* 88 */,
-    { &Stmt_LINE_37, "B_FilledRectangle($*)", LINE } /* 89 */,
-    { &Stmt_LINE_38, "B_FilledRectangle($*)", LINE } /* 90 */,
-    { &Stmt_LINE_39, "B_Rectangle($*)", LINE } /* 91 */,
-    { &Stmt_LINE_40, "B_Rectangle($*)", LINE } /* 92 */,
-    { &Stmt_LINE_41, "B_StmtLINE($*)", LINE } /* 93 */,
-    { &Stmt_LINE_41, "B_StmtLINE(true,0,0, $*)", LINE } /* 94 */,
-    { &Stmt_LOCATE, "B_StmtLOCATE($*)", LOCATE } /* 95 */,
-    { &Stmt_LOCATE_43, "B_StmtLOCATE($*)", LOCATE } /* 96 */,
-    { &Stmt_LOCATE_44, "B_StmtLOCATE($*)", LOCATE } /* 97 */,
-    { &Stmt_ERROR, "\"\"", LOCATE } /* 98 */,
-    { &Stmt_DEF_SEG, "B_DefSeg = ~BAS_ULONG(0)", DEF_SEG } /* 99 */,
-    { &Stmt_OPEN_49, "B_OPEN($3,$2,$*)", OPEN } /* 100 */,
-    { &Stmt_OPEN, "B_OPEN($1, $4, $2 | $3,$*)", OPEN } /* 101 */,
-    { &Stmt_PAINT, "B_StmtPAINT($*)", PAINT } /* 102 */,
-    { &Stmt_PAINT_51, "B_StmtPAINT($*)", PAINT } /* 103 */,
-    { &Stmt_PALETTE_53, "B_StmtPALETTE($*)", PALETTE } /* 104 */,
-    { &Stmt_PALETTE_54, "B_StmtPALETTE($*)", PALETTE } /* 105 */,
-    { &Stmt_PLAY_58, "B_StmtPLAY($*)", PLAY } /* 106 */,
-    { &Stmt_ON_PLAY_60, "ON_PLAY_GOSUB($1, $2)", ON_PLAY } /* 107 */,
-    { &Stmt_PRESET, "B_StmtPSET($1,$2,$3, $4)", PRESET } /* 108 */,
-    { &Stmt_PRESET, "B_StmtPSET($1,$2,$3, CurScreen->GetBackgroundColor())", PRESET } /* 109 */,
-    { &Stmt_PRINT_65, "UsingFormatter($1).DoParam(GET_STDOUT(),$*)", PRINT } /* 110 */,
-    { &Stmt_PRINT_67, "GET_STREAM_OUTPUT($1) <<$%", PRINT } /* 111 */,
-    { &Stmt_PRINT_68, "GET_STDOUT() <<$%", PRINT } /* 112 */,
-    { &Stmt_LPRINT_69, "GET_PRINTER() <<$%", LPRINT } /* 113 */,
-    { &Stmt_PRESET, "B_StmtPSET($1,$2,$3, $4)", PSET } /* 114 */,
-    { &Stmt_PRESET, "B_StmtPSET($1,$2,$3, CurScreen->GetForegroundColor())", PSET } /* 115 */,
-    { &Stmt_PUT, "B_StmtPUT_XOR($1,$2,$3,$4)", PUT } /* 116 */,
-    { &Stmt_PUT_71, "B_StmtPUT_AND($1,$2,$3,$4)", PUT } /* 117 */,
-    { &Stmt_PUT_72, "B_StmtPUT_OR($1,$2,$3,$4)", PUT } /* 118 */,
-    { &Stmt_PUT_73, "B_StmtPUT_PSET($1,$2,$3,$4)", PUT } /* 119 */,
-    { &Stmt_PUT_74, "B_StmtPUT_PRESET($1,$2,$3,$4)", PUT } /* 120 */,
-    { &Stmt_PUT_75, "B_StmtPUT_XOR($1,$2,$3,$4)", PUT } /* 121 */,
-    { &Stmt_PUT_76, "B_StmtPUT($*)", PUT } /* 122 */,
-    { &Stmt_RANDOMIZE_78, "B_StmtRANDOMIZE($*)", RANDOMIZE } /* 123 */,
-    { &Stmt_RESTORE, "B_DataPtr = $1", RESTORE } /* 124 */,
-    { &Stmt_ERROR, "goto* B_RESUME_Execute(1)", RESUME } /* 125 */,
-    { &Stmt_ERROR, "B_RESUME_Execute(2); goto $1", RESUME } /* 126 */,
-    { &Stmt_RETURN_82, "B_StmtRETURN($*)", RETURN } /* 127 */,
-    { &Stmt__SNDRAW_94, "B_Stmt_SNDRAW($*)", extSNDRAW } /* 128 */,
-    { &Stmt__SNDRAW_95, "B_Stmt_SNDRAWleft($*)", extSNDRAW } /* 129 */,
-    { &Stmt__SNDRAW_96, "B_Stmt_SNDRAWleft($*)", extSNDRAW } /* 130 */,
-    { &Stmt_MID_S_106, "B_StmtMID_S($*)", MID_S } /* 131 */,
-    { &Stmt_VIEW_114, "B_StmtVIEW_PRINT()", VIEW } /* 132 */,
-    { &Stmt_VIEW_115, "B_StmtVIEW(true, $1,$2, $3,$4, $5,$6)", VIEW } /* 133 */,
-    { &Stmt_VIEW_115, "B_StmtVIEW(false, $1,$2, $3,$4, $5,$6)", VIEW } /* 134 */,
-    { &Stmt_VIEW_116, "B_StmtVIEW()", VIEW } /* 135 */,
-    { &Stmt_WIDTH_118, "B_StmtWIDTH_LPRINT($1)", WIDTH } /* 136 */,
-    { &Stmt_WIDTH_119, "B_StmtWIDTH_device($1,$2)", WIDTH } /* 137 */,
-    { &Stmt_WIDTH_120, "B_StmtWIDTH($*)", WIDTH } /* 138 */,
-    { &Stmt_WIDTH_121, "B_StmtWIDTH_widthonly($1)", WIDTH } /* 139 */,
-    { &Stmt_WIDTH_122, "B_StmtWIDTH_heightonly($1)", WIDTH } /* 140 */,
-    { &Stmt_WINDOW, "B_StmtWINDOW($*)", WINDOW } /* 141 */,
-    { &Stmt_WINDOW_124, "B_StmtWINDOW($*)", WINDOW } /* 142 */,
-    { &Stmt_PRINT_68, "GET_STDOUT() << $% << PrintCRLFtag{}", WRITE } /* 143 */,
+    { &Stmt_VIEW, "B_StmtVIEW_PRINT($1,$2)", VIEW } /* 2 */,
+    { &Stmt_TIME_S, "B_StmtTIME_S($*)", TIME_S } /* 3 */,
+    { &Stmt_ON_TIMER, "B_StmtON_TIMER($*)", ON_TIMER } /* 4 */,
+    { &Stmt_PALETTE, "B_StmtPALETTE($*)", PALETTE } /* 5 */,
+    { &Stmt_ON_KEY, "B_StmtON_KEY($*)", ON_KEY } /* 6 */,
+    { &Stmt_KEY, "B_StmtKEY_state($*)", KEY } /* 7 */,
+    { &Stmt_IOCTL, "B_StmtIOCTL($*)", IOCTL } /* 8 */,
+    { &Stmt_ENVIRON, "B_StmtENVIRON($*)", ENVIRON } /* 9 */,
+    { &Stmt_SWAP, "std::swap($1, $2)", SWAP } /* 10 */,
+    { &Stmt_GOSUB, "B_GOSUB($1, gosub_return$+); gosub_return$+:", GOSUB } /* 11 */,
+    { &Stmt_GET, "B_StmtGET($*)", GET } /* 12 */,
+    { &Stmt_RSET, "B_StmtRSET($*)", RSET } /* 13 */,
+    { &Stmt_FILES, "B_StmtFILES($*)", FILES } /* 14 */,
+    { &Stmt_PRINT, "UsingFormatter($2).DoParam(GET_STREAM_OUTPUT($1),$*)", PRINT } /* 15 */,
+    { &Stmt_PLAY, "B_StmtPLAY_state($*)", PLAY } /* 16 */,
+    { &Stmt_KILL, "B_StmtKILL($*)", KILL } /* 17 */,
+    { &Stmt_MKDIR, "B_StmtMKDIR($*)", MKDIR } /* 18 */,
+    { &Stmt_ASC, "B_StmtASC($*)", ASC } /* 19 */,
+    { &Stmt_CIRCLE, "B_CIRCLE(CurScreen->TranslateCoord($1,$2,$3), $*)", CIRCLE } /* 20 */,
+    { &Stmt_CHDIR, "B_StmtCHDIR($*)", CHDIR } /* 21 */,
+    { &Stmt_RMDIR, "B_StmtRMDIR($*)", RMDIR } /* 22 */,
+    { &Stmt_DEF_SEG, "B_DefSeg = BAS_ULONG($1)", DEF_SEG } /* 23 */,
+    { &Stmt_SLEEP, "B_StmtSLEEP($*)", SLEEP } /* 24 */,
+    { &Stmt_WIDTH, "B_StmtWIDTH_file($1,$2)", WIDTH } /* 25 */,
+    { &Stmt_COM, "B_StmtCOMn_state($*)", COM } /* 26 */,
+    { &Stmt__SNDRAWOPEN, "B_Stmt_SNDRAWOPEN($*)", extSNDRAWOPEN } /* 27 */,
+    { &Stmt_TIMER, "B_StmtTIMER_state($*)", TIMER } /* 28 */,
+    { &Stmt_POKE, "B_StmtPOKE($*)", POKE } /* 29 */,
+    { &Stmt_FIELD, "B_StmtFIELD($*)", FIELD } /* 30 */,
+    { &Stmt_ERROR, "goto* B_RESUME_Execute(0)", RESUME } /* 31 */,
+    { &Stmt_ON_COM, "B_StmtON_COM($*)", ON_COM } /* 32 */,
+    { &Stmt_END, "B_StmtSYSTEM()", END } /* 33 */,
+    { &Stmt_OPEN, "B_OPEN($3,$2,$*)", OPEN } /* 34 */,
+    { &Stmt_ERROR, "ON_ERROR_GOTO_NOWHERE()", ON_ERROR } /* 35 */,
+    { &Stmt_DATE_S, "B_StmtDATE_S($*)", DATE_S } /* 36 */,
+    { &Stmt_STRIG, "B_StmtSTRIGn_state($*)", STRIG } /* 37 */,
+    { &Stmt_INPUT, "B_StmtINPUT($*)", INPUT } /* 38 */,
+    { &Stmt__DISPLAY, "B_Stmt_DISPLAY($*)", extDISPLAY } /* 39 */,
+    { &Stmt_CLEAR, "B_StmtCLEAR", CLEAR } /* 40 */,
+    { &Stmt__DONTBLEND, "B_Stmt_DONTBLEND($*)", extDONTBLEND } /* 41 */,
+    { &Stmt_MID_S, "B_StmtMID_S($*)", MID_S } /* 42 */,
+    { &Stmt_DRAW, "B_StmtDRAW($*)", DRAW } /* 43 */,
+    { &Stmt_PEN, "B_StmtPEN_state($*)", PEN } /* 44 */,
+    { &Stmt_OUT, "B_StmtOUT($*)", OUT } /* 45 */,
+    { &Stmt_NOISE, "B_StmtNOISE($*)", NOISE } /* 46 */,
+    { &Stmt_ON_STRIG, "B_StmtON_STRIG($*)", ON_STRIG } /* 47 */,
+    { &Stmt_WAIT, "B_StmtWAIT($*)", WAIT } /* 48 */,
+    { &Stmt_CLS, "B_StmtCLS($*)", CLS } /* 49 */,
+    { &Stmt_ERROR, "B_ERROR($1)", ERROR } /* 50 */,
+    { &Stmt_LPRINT, "UsingFormatter($1).DoParam(GET_PRINTER(),$*)", LPRINT } /* 51 */,
+    { &Stmt_RUN, "B_StmtRUN(&&$1)", RUN } /* 52 */,
+    { &Stmt_LINE, "B_StmtLINEINPUT_keep($*)", LINE } /* 53 */,
+    { &Stmt__SNDPLAY, "B_Stmt_SNDPLAY($*)", extSNDPLAY } /* 54 */,
+    { &Stmt_SOUND, "B_StmtSOUND($*)", SOUND } /* 55 */,
+    { &Stmt_READ, "B_StmtREAD($*)", READ } /* 56 */,
+    { &Stmt_RESTORE, "B_DataPtr = 0", RESTORE } /* 57 */,
+    { &Stmt_RETURN, "B_RETURN_TO($1)", RETURN } /* 58 */,
+    { &Stmt_SYSTEM, "B_StmtSYSTEM($*)", SYSTEM } /* 59 */,
+    { &Stmt_SCREEN, "B_StmtSCREEN($*)", SCREEN } /* 60 */,
+    { &Stmt_RANDOMIZE, "B_StmtRANDOMIZE($*)", RANDOMIZE } /* 61 */,
+    { &Stmt_SEEK, "B_StmtSEEK($*)", SEEK } /* 62 */,
+    { &Stmt_CLOSE, "B_StmtCLOSE($*)", CLOSE } /* 63 */,
+    { &Stmt_SHELL, "B_StmtSHELL($*)", SHELL } /* 64 */,
+    { &Stmt__SNDCLOSE, "B_Stmt_SNDCLOSE($*)", extSNDCLOSE } /* 65 */,
+    { &Stmt__SNDPAUSE, "B_Stmt_SNDPAUSE($*)", extSNDPAUSE } /* 66 */,
+    { &Stmt_BEEP, "B_StmtBEEP($*)", BEEP } /* 67 */,
+    { &Stmt__SNDVOL, "B_Stmt_SNDVOL($*)", extSNDVOL } /* 68 */,
+    { &Stmt__SNDSTOP, "B_Stmt_SNDSTOP($*)", extSNDSTOP } /* 69 */,
+    { &Stmt__SNDPLAYCOPY, "B_Stmt_SNDPLAYCOPY($*)", extSNDPLAYCOPY } /* 70 */,
+    { &Stmt__SNDRAW, "B_Stmt_SNDRAW($*)", extSNDRAW } /* 71 */,
+    { &Stmt__SNDRAWDONE, "B_Stmt_SNDRAWDONE($*)", extSNDRAWDONE } /* 72 */,
+    { &Stmt__SNDBAL, "B_Stmt_SNDBAL($*)", extSNDBAL } /* 73 */,
+    { &Stmt_ON_PEN, "B_StmtON_PEN($*)", ON_PEN } /* 74 */,
+    { &Stmt_ERROR, "B_ERROR(80 /* STOP */)", STOP } /* 75 */,
+    { &Stmt_ON_PLAY, "ON_PLAY_GOSUB_NOWHERE()", ON_PLAY } /* 76 */,
+    { &Stmt_LSET, "B_StmtLSET($*)", LSET } /* 77 */,
+    { &Stmt_COLOR, "B_StmtCOLOR($*)", COLOR } /* 78 */,
+    { &Stmt_COLOR_6, "B_StmtCOLOR($*)", COLOR } /* 79 */,
+    { &Stmt_ERROR, "ON_ERROR_GOTO($1)", ON_ERROR } /* 80 */,
+    { &Stmt_GET_22, "B_StmtGET($*)", GET } /* 81 */,
+    { &Stmt_INPUT, "B_StmtINPUT($*).DoCRLF()", INPUT } /* 82 */,
+    { &Stmt_INPUT_25, "B_StmtINPUT_f($*)", INPUT } /* 83 */,
+    { &Stmt_LINE_27, "B_StmtLINEINPUT($*)", LINE } /* 84 */,
+    { &Stmt_LINE_28, "B_StmtLINEINPUT_keep($*)", LINE } /* 85 */,
+    { &Stmt_LINE_29, "B_StmtLINEINPUT($*)", LINE } /* 86 */,
+    { &Stmt_LINE_30, "B_StmtLINEINPUT_f($*)", LINE } /* 87 */,
+    { &Stmt_KEY_33, "B_StmtKEY($*)", KEY } /* 88 */,
+    { &Stmt_KEY_34, "B_StmtKEYn_state($*)", KEY } /* 89 */,
+    { &Stmt_LINE_37, "B_FilledRectangle($*)", LINE } /* 90 */,
+    { &Stmt_LINE_38, "B_FilledRectangle($*)", LINE } /* 91 */,
+    { &Stmt_LINE_39, "B_Rectangle($*)", LINE } /* 92 */,
+    { &Stmt_LINE_40, "B_Rectangle($*)", LINE } /* 93 */,
+    { &Stmt_LINE_41, "B_StmtLINE($*)", LINE } /* 94 */,
+    { &Stmt_LINE_41, "B_StmtLINE(true,0,0, $*)", LINE } /* 95 */,
+    { &Stmt_LOCATE, "B_StmtLOCATE($*)", LOCATE } /* 96 */,
+    { &Stmt_LOCATE_43, "B_StmtLOCATE($*)", LOCATE } /* 97 */,
+    { &Stmt_LOCATE_44, "B_StmtLOCATE($*)", LOCATE } /* 98 */,
+    { &Stmt_ERROR, "\"\"", LOCATE } /* 99 */,
+    { &Stmt_DEF_SEG, "B_DefSeg = ~BAS_ULONG(0)", DEF_SEG } /* 100 */,
+    { &Stmt_OPEN_49, "B_OPEN($3,$2,$*)", OPEN } /* 101 */,
+    { &Stmt_OPEN, "B_OPEN($1, $4, $2 | $3,$*)", OPEN } /* 102 */,
+    { &Stmt_PAINT, "B_StmtPAINT($*)", PAINT } /* 103 */,
+    { &Stmt_PAINT_51, "B_StmtPAINT($*)", PAINT } /* 104 */,
+    { &Stmt_PALETTE_53, "B_StmtPALETTE($*)", PALETTE } /* 105 */,
+    { &Stmt_PALETTE_54, "B_StmtPALETTE($*)", PALETTE } /* 106 */,
+    { &Stmt_PLAY_58, "B_StmtPLAY($*)", PLAY } /* 107 */,
+    { &Stmt_ON_PLAY_60, "ON_PLAY_GOSUB($1, $2)", ON_PLAY } /* 108 */,
+    { &Stmt_PRESET, "B_StmtPSET($1,$2,$3, $4)", PRESET } /* 109 */,
+    { &Stmt_PRESET, "B_StmtPSET($1,$2,$3, CurScreen->GetBackgroundColor())", PRESET } /* 110 */,
+    { &Stmt_PRINT_65, "UsingFormatter($1).DoParam(GET_STDOUT(),$*)", PRINT } /* 111 */,
+    { &Stmt_PRINT_67, "GET_STREAM_OUTPUT($1) <<$%", PRINT } /* 112 */,
+    { &Stmt_PRINT_68, "GET_STDOUT() <<$%", PRINT } /* 113 */,
+    { &Stmt_LPRINT_69, "GET_PRINTER() <<$%", LPRINT } /* 114 */,
+    { &Stmt_PRESET, "B_StmtPSET($1,$2,$3, $4)", PSET } /* 115 */,
+    { &Stmt_PRESET, "B_StmtPSET($1,$2,$3, CurScreen->GetForegroundColor())", PSET } /* 116 */,
+    { &Stmt_PUT, "B_StmtPUT_XOR($1,$2,$3,$4)", PUT } /* 117 */,
+    { &Stmt_PUT_71, "B_StmtPUT_AND($1,$2,$3,$4)", PUT } /* 118 */,
+    { &Stmt_PUT_72, "B_StmtPUT_OR($1,$2,$3,$4)", PUT } /* 119 */,
+    { &Stmt_PUT_73, "B_StmtPUT_PSET($1,$2,$3,$4)", PUT } /* 120 */,
+    { &Stmt_PUT_74, "B_StmtPUT_PRESET($1,$2,$3,$4)", PUT } /* 121 */,
+    { &Stmt_PUT_75, "B_StmtPUT_XOR($1,$2,$3,$4)", PUT } /* 122 */,
+    { &Stmt_PUT_76, "B_StmtPUT($*)", PUT } /* 123 */,
+    { &Stmt_RANDOMIZE_78, "B_StmtRANDOMIZE($*)", RANDOMIZE } /* 124 */,
+    { &Stmt_RESTORE, "B_DataPtr = $1", RESTORE } /* 125 */,
+    { &Stmt_ERROR, "goto* B_RESUME_Execute(1)", RESUME } /* 126 */,
+    { &Stmt_ERROR, "B_RESUME_Execute(2); goto $1", RESUME } /* 127 */,
+    { &Stmt_RETURN_82, "B_StmtRETURN($*)", RETURN } /* 128 */,
+    { &Stmt_RUN_84, "B_StmtRUN($1)", RUN } /* 129 */,
+    { &Stmt_RUN_85, "B_StmtRUN", RUN } /* 130 */,
+    { &Stmt__SNDRAW_97, "B_Stmt_SNDRAW($*)", extSNDRAW } /* 131 */,
+    { &Stmt__SNDRAW_98, "B_Stmt_SNDRAWleft($*)", extSNDRAW } /* 132 */,
+    { &Stmt__SNDRAW_99, "B_Stmt_SNDRAWleft($*)", extSNDRAW } /* 133 */,
+    { &Stmt_MID_S_109, "B_StmtMID_S($*)", MID_S } /* 134 */,
+    { &Stmt_VIEW_117, "B_StmtVIEW_PRINT()", VIEW } /* 135 */,
+    { &Stmt_VIEW_118, "B_StmtVIEW(true, $1,$2, $3,$4, $5,$6)", VIEW } /* 136 */,
+    { &Stmt_VIEW_118, "B_StmtVIEW(false, $1,$2, $3,$4, $5,$6)", VIEW } /* 137 */,
+    { &Stmt_VIEW_119, "B_StmtVIEW()", VIEW } /* 138 */,
+    { &Stmt_WIDTH_121, "B_StmtWIDTH_LPRINT($1)", WIDTH } /* 139 */,
+    { &Stmt_WIDTH_122, "B_StmtWIDTH_device($1,$2)", WIDTH } /* 140 */,
+    { &Stmt_WIDTH_123, "B_StmtWIDTH($*)", WIDTH } /* 141 */,
+    { &Stmt_WIDTH_124, "B_StmtWIDTH_widthonly($1)", WIDTH } /* 142 */,
+    { &Stmt_WIDTH_125, "B_StmtWIDTH_heightonly($1)", WIDTH } /* 143 */,
+    { &Stmt_WINDOW, "B_StmtWINDOW($*)", WINDOW } /* 144 */,
+    { &Stmt_WINDOW_127, "B_StmtWINDOW($*)", WINDOW } /* 145 */,
+    { &Stmt_PRINT_68, "GET_STDOUT() << $% << PrintCRLFtag{}", WRITE } /* 146 */,
 #line 1891 "parse_language_base.cc"
 };
 #endif /* phase 0 */
@@ -440,10 +443,10 @@ p p(scan);
 #endif
 #endif /* phase 1 */
 #if PARSE_PHASE==2
-#line 444 "data/stmt_parser.hh"
+#line 447 "data/stmt_parser.hh"
 case WRITE:
     p.SetExpectation("'#' or numeric expression or string expression");
-    PushAlternative(3975);
+    PushAlternative(3989);
     if(!p.HandleToken(HASHSYM)) goto NextAlternative;
     p.libitem.model = &libmodels[0]; // &Stmt_WRITE, "GET_STREAM_OUTPUT($1) << $% << PrintCRLFtag{}", WRITE
     p.SetExpectation("numeric expression");
@@ -452,35 +455,142 @@ case WRITE:
     if(!p.HandleToken(COMMA)) goto NextAlternative;
     p.libitem.AddStrParam("\"");
     p.SetExpectation("numeric expression or string expression");
-    PushAlternative(3955);
-    goto L3954;
+    PushAlternative(3969);
+    goto L3968;
 case WINDOW:
     p.SetExpectation("SCREEN or '('");
-    PushAlternative(3940);
-    PushAlternative(3936);
+    PushAlternative(3954);
+    PushAlternative(3950);
     if(!p.HandleToken(SCREEN)) goto NextAlternative;
     p.libitem.model = &libmodels[1]; // &Stmt_WINDOW, "B_StmtWINDOW($1,$4,$3,$2)", WINDOW
     p.SetExpectation("'('");
     if(!p.HandleToken(OPENPARENS)) goto NextAlternative;
     p.SetExpectation("numeric expression");
-    goto L3919;
-case ON_TIMER:
-    p.libitem.model = &libmodels[2]; // &Stmt_ON_TIMER, "B_StmtON_TIMER($*)", ON_TIMER
-    p.SetExpectation("'('");
-    goto L3780;
-case TIMER:
-    p.libitem.model = &libmodels[3]; // &Stmt_TIMER, "B_StmtTIMER_state($*)", TIMER
-    p.SetExpectation("OFF or ON or STOP");
-    PushAlternative(3771);
-    PushAlternative(3765);
-    goto L3759;
-case SYSTEM:
-    p.libitem.model = &libmodels[4]; // &Stmt_SYSTEM, "B_StmtSYSTEM($*)", SYSTEM
+    goto L3933;
+case VIEW:
+    p.SetExpectation("PRINT or SCREEN or '('");
+    PushAlternative(3880);
+    PushAlternative(3876);
+    PushAlternative(3855);
+    if(!p.HandleToken(PRINT)) goto NextAlternative;
     p.SetExpectation("numeric expression");
-    PushAlternative(3943);
-    goto L3749;
+    PushAlternative(3832);
+    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
+    p.libitem.model = &libmodels[2]; // &Stmt_VIEW, "B_StmtVIEW_PRINT($1,$2)", VIEW
+    p.SetExpectation("TO");
+    if(!p.HandleToken(TO)) goto NextAlternative;
+    p.SetExpectation("numeric expression");
+    goto L3825;
+case TIME_S:
+    p.libitem.model = &libmodels[3]; // &Stmt_TIME_S, "B_StmtTIME_S($*)", TIME_S
+    p.SetExpectation("'='");
+    goto L3809;
+case ON_TIMER:
+    p.libitem.model = &libmodels[4]; // &Stmt_ON_TIMER, "B_StmtON_TIMER($*)", ON_TIMER
+    p.SetExpectation("'('");
+    goto L3794;
+case LOCATE:
+    p.SetExpectation("numeric expression or ','");
+    PushAlternative(867);
+    PushAlternative(837);
+    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
+    p.SetExpectation("','");
+    PushAlternative(862);
+    goto L835;
+case PALETTE:
+    p.SetExpectation("numeric expression or USING");
+    PushAlternative(2829);
+    PushAlternative(2825);
+    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
+    p.libitem.model = &libmodels[5]; // &Stmt_PALETTE, "B_StmtPALETTE($*)", PALETTE
+    p.SetExpectation("','");
+    goto L827;
+case ON_KEY:
+    p.libitem.model = &libmodels[6]; // &Stmt_ON_KEY, "B_StmtON_KEY($*)", ON_KEY
+    p.SetExpectation("'('");
+    goto L3794;
+case KEY:
+    p.SetExpectation("OFF or ON or LIST or numeric expression or '('");
+    PushAlternative(610);
+    PushAlternative(601);
+    PushAlternative(594);
+    PushAlternative(588);
+    if(!p.HandleToken(OFF)) goto NextAlternative;
+    p.libitem.model = &libmodels[7]; // &Stmt_KEY, "B_StmtKEY_state($*)", KEY
+    goto L3839;
+case IOCTL:
+    p.libitem.model = &libmodels[8]; // &Stmt_IOCTL, "B_StmtIOCTL($*)", IOCTL
+    p.SetExpectation("'#' or numeric expression");
+    PushAlternative(567);
+    if(!p.HandleToken(HASHSYM)) goto NextAlternative;
+    p.SetExpectation("numeric expression");
+    goto L567;
+case ENVIRON:
+    p.libitem.model = &libmodels[9]; // &Stmt_ENVIRON, "B_StmtENVIRON($*)", ENVIRON
+    p.SetExpectation("string expression");
+    goto L3808;
+case SWAP:
+    p.libitem.model = &libmodels[10]; // &Stmt_SWAP, "std::swap($1, $2)", SWAP
+    p.SetExpectation("variable");
+    if(!p.HandleVarTarget(*this)) goto NextAlternative;
+    p.SetExpectation("','");
+    goto L3757;
+case GOSUB:
+    p.libitem.model = &libmodels[11]; // &Stmt_GOSUB, "B_GOSUB($1, gosub_return$+); gosub_return$+:", GOSUB
+    p.SetExpectation("label");
+    goto L3799;
+case GET:
+    p.SetExpectation("STEP or '(' or '#' or numeric expression");
+    PushAlternative(410);
+    PushAlternative(411);
+    PushAlternative(400);
+    if(!p.HandleToken(STEP)) goto NextAlternative;
+    p.libitem.model = &libmodels[12]; // &Stmt_GET, "B_StmtGET($*)", GET
+    p.libitem.AddIntParam(1);
+    p.SetExpectation("'('");
+    goto L397;
+case RSET:
+    p.libitem.model = &libmodels[13]; // &Stmt_RSET, "B_StmtRSET($*)", RSET
+    p.SetExpectation("variable");
+    goto L3604;
+case FILES:
+    p.libitem.model = &libmodels[14]; // &Stmt_FILES, "B_StmtFILES($*)", FILES
+    p.SetExpectation("string expression");
+    PushAlternative(359);
+    goto L3808;
+case PRINT:
+    p.SetExpectation("'#' or USING or SPC or TAB or STR$ or ';' or ',' or numeric expression or string expression");
+    PushAlternative(3100);
+    PushAlternative(3026);
+    if(!p.HandleToken(HASHSYM)) goto NextAlternative;
+    p.SetExpectation("numeric expression");
+    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
+    p.SetExpectation("','");
+    if(!p.HandleToken(COMMA)) goto NextAlternative;
+    p.SetExpectation("USING or SPC or TAB or STR$ or numeric expression or string expression");
+    PushAlternative(3068);
+    if(!p.HandleToken(USING)) goto NextAlternative;
+    p.libitem.model = &libmodels[15]; // &Stmt_PRINT, "UsingFormatter($2).DoParam(GET_STREAM_OUTPUT($1),$*)", PRINT
+    p.SetExpectation("string expression");
+    goto L3009;
+case PLAY:
+    p.SetExpectation("OFF or ON or STOP or string expression");
+    PushAlternative(2896);
+    PushAlternative(2891);
+    PushAlternative(2885);
+    if(!p.HandleToken(OFF)) goto NextAlternative;
+    p.libitem.model = &libmodels[16]; // &Stmt_PLAY, "B_StmtPLAY_state($*)", PLAY
+    goto L3839;
+case KILL:
+    p.libitem.model = &libmodels[17]; // &Stmt_KILL, "B_StmtKILL($*)", KILL
+    p.SetExpectation("string expression");
+    goto L3808;
+case MKDIR:
+    p.libitem.model = &libmodels[18]; // &Stmt_MKDIR, "B_StmtMKDIR($*)", MKDIR
+    p.SetExpectation("string expression");
+    goto L3808;
 case ASC:
-    p.libitem.model = &libmodels[5]; // &Stmt_ASC, "B_StmtASC($*)", ASC
+    p.libitem.model = &libmodels[19]; // &Stmt_ASC, "B_StmtASC($*)", ASC
     p.SetExpectation("'('");
     if(!p.HandleToken(OPENPARENS)) goto NextAlternative;
     p.SetExpectation("variable");
@@ -492,7 +602,154 @@ case ASC:
     p.SetExpectation("')'");
     if(!p.HandleToken(CLOSEPARENS)) goto NextAlternative;
     p.SetExpectation("'='");
-    goto L3679;
+    goto L3693;
+case CIRCLE:
+    p.libitem.model = &libmodels[20]; // &Stmt_CIRCLE, "B_CIRCLE(CurScreen->TranslateCoord($1,$2,$3), $*)", CIRCLE
+    p.SetExpectation("STEP or '('");
+    PushAlternative(27);
+    if(!p.HandleToken(STEP)) goto NextAlternative;
+    p.libitem.AddIntParam(1);
+    p.SetExpectation("'('");
+    goto L24;
+case CHDIR:
+    p.libitem.model = &libmodels[21]; // &Stmt_CHDIR, "B_StmtCHDIR($*)", CHDIR
+    p.SetExpectation("string expression");
+    goto L3808;
+case PAINT:
+    p.SetExpectation("STEP or '('");
+    PushAlternative(2794);
+    if(!p.HandleToken(STEP)) goto NextAlternative;
+    p.libitem.AddIntParam(1);
+    p.SetExpectation("'('");
+    goto L2791;
+case RMDIR:
+    p.libitem.model = &libmodels[22]; // &Stmt_RMDIR, "B_StmtRMDIR($*)", RMDIR
+    p.SetExpectation("string expression");
+    goto L3808;
+case DEF_SEG:
+    p.SetExpectation("'='");
+    PushAlternative(1083);
+    if(!p.HandleToken(EQUALS)) goto NextAlternative;
+    p.libitem.model = &libmodels[23]; // &Stmt_DEF_SEG, "B_DefSeg = BAS_ULONG($1)", DEF_SEG
+    p.SetExpectation("numeric expression");
+    goto L3825;
+case SLEEP:
+    p.libitem.model = &libmodels[24]; // &Stmt_SLEEP, "B_StmtSLEEP($*)", SLEEP
+    p.SetExpectation("numeric expression");
+    PushAlternative(3839);
+    goto L3825;
+case WIDTH:
+    p.SetExpectation("'#' or LPRINT or string expression or numeric expression or ','");
+    PushAlternative(3919);
+    PushAlternative(3908);
+    PushAlternative(3901);
+    PushAlternative(3894);
+    if(!p.HandleToken(HASHSYM)) goto NextAlternative;
+    p.libitem.model = &libmodels[25]; // &Stmt_WIDTH, "B_StmtWIDTH_file($1,$2)", WIDTH
+    p.SetExpectation("numeric expression");
+    goto L828;
+case COM:
+    p.libitem.model = &libmodels[26]; // &Stmt_COM, "B_StmtCOMn_state($*)", COM
+    p.SetExpectation("'('");
+    goto L81;
+case extSNDRAWOPEN:
+    p.libitem.model = &libmodels[27]; // &Stmt__SNDRAWOPEN, "B_Stmt_SNDRAWOPEN($*)", extSNDRAWOPEN
+    p.SetExpectation("numeric expression");
+    goto L3825;
+case TIMER:
+    p.libitem.model = &libmodels[28]; // &Stmt_TIMER, "B_StmtTIMER_state($*)", TIMER
+    p.SetExpectation("OFF or ON or STOP");
+    PushAlternative(625);
+    PushAlternative(616);
+    goto L607;
+case POKE:
+    p.libitem.model = &libmodels[29]; // &Stmt_POKE, "B_StmtPOKE($*)", POKE
+    p.SetExpectation("numeric expression");
+    goto L828;
+case FIELD:
+    p.libitem.model = &libmodels[30]; // &Stmt_FIELD, "B_StmtFIELD($*)", FIELD
+    p.SetExpectation("'#' or numeric expression");
+    PushAlternative(343);
+    if(!p.HandleToken(HASHSYM)) goto NextAlternative;
+    p.SetExpectation("numeric expression");
+    goto L343;
+case RESUME:
+    p.SetExpectation("NEXT or 0 or label");
+    PushAlternative(3308);
+    PushAlternative(3304);
+    PushAlternative(3299);
+    if(!p.HandleToken(NEXT)) goto NextAlternative;
+    p.libitem.model = &libmodels[31]; // &Stmt_ERROR, "goto* B_RESUME_Execute(0)", RESUME
+    goto L3923;
+case ON_COM:
+    p.libitem.model = &libmodels[32]; // &Stmt_ON_COM, "B_StmtON_COM($*)", ON_COM
+    p.SetExpectation("'('");
+    goto L3794;
+case END:
+    p.libitem.model = &libmodels[33]; // &Stmt_END, "B_StmtSYSTEM()", END
+    goto L3923;
+case OPEN:
+    p.SetExpectation("\"I\" or \"O\" or \"R\" or \"A\" or \"B\" or string expression");
+    PushAlternative(1218);
+    PushAlternative(1206);
+    PushAlternative(1193);
+    PushAlternative(1180);
+    PushAlternative(1167);
+    if(!p.HandleThisString(*this, "I")) goto NextAlternative;
+    p.libitem.model = &libmodels[34]; // &Stmt_OPEN, "B_OPEN($3,$2,$*)", OPEN
+    p.libitem.AddIntParam(0x01);
+    p.SetExpectation("','");
+    goto L1152;
+case ON_ERROR:
+    p.SetExpectation("GOTO");
+    if(!p.HandleToken(GOTO)) goto NextAlternative;
+    p.SetExpectation("0 or label");
+    PushAlternative(332);
+    if(!p.HandleThisInteger(0)) goto NextAlternative;
+    p.libitem.model = &libmodels[35]; // &Stmt_ERROR, "ON_ERROR_GOTO_NOWHERE()", ON_ERROR
+    goto L3923;
+case COLOR:
+    p.SetExpectation("numeric expression or ','");
+    PushAlternative(63);
+    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
+    p.SetExpectation("','");
+    PushAlternative(66);
+    PushAlternative(55);
+    goto L61;
+case DATE_S:
+    p.libitem.model = &libmodels[36]; // &Stmt_DATE_S, "B_StmtDATE_S($*)", DATE_S
+    p.SetExpectation("'='");
+    goto L3809;
+case STRIG:
+    p.libitem.model = &libmodels[37]; // &Stmt_STRIG, "B_StmtSTRIGn_state($*)", STRIG
+    p.SetExpectation("'('");
+    goto L81;
+case INPUT:
+    p.SetExpectation("';' or string constant or variable or '#'");
+    PushAlternative(484);
+    PushAlternative(475);
+    PushAlternative(450);
+    if(!p.HandleToken(SEMICOLON)) goto NextAlternative;
+    p.libitem.model = &libmodels[38]; // &Stmt_INPUT, "B_StmtINPUT($*)", INPUT
+    p.SetExpectation("string constant or variable");
+    PushAlternative(466);
+    if(!p.HandleStringConstant(*this)) goto NextAlternative;
+    p.SetExpectation("';' or ','");
+    PushAlternative(438);
+    goto L429;
+case extDISPLAY:
+    p.libitem.model = &libmodels[39]; // &Stmt__DISPLAY, "B_Stmt_DISPLAY($*)", extDISPLAY
+    goto L3923;
+case CLEAR:
+    p.libitem.model = &libmodels[40]; // &Stmt_CLEAR, "B_StmtCLEAR", CLEAR
+    p.SetExpectation("numeric expression or ','");
+    PushAlternative(13);
+    goto L12;
+case extDONTBLEND:
+    p.libitem.model = &libmodels[41]; // &Stmt__DONTBLEND, "B_Stmt_DONTBLEND($*)", extDONTBLEND
+    p.SetExpectation("numeric expression");
+    PushAlternative(3957);
+    goto L3825;
 case MID_S:
     p.SetExpectation("'('");
     if(!p.HandleToken(OPENPARENS)) goto NextAlternative;
@@ -503,147 +760,79 @@ case MID_S:
     p.SetExpectation("numeric expression");
     if(!p.HandleNumericExpression(*this)) goto NextAlternative;
     p.SetExpectation("',' or ')'");
-    PushAlternative(3628);
+    PushAlternative(3642);
     if(!p.HandleToken(COMMA)) goto NextAlternative;
-    p.libitem.model = &libmodels[6]; // &Stmt_MID_S, "B_StmtMID_S($*)", MID_S
+    p.libitem.model = &libmodels[42]; // &Stmt_MID_S, "B_StmtMID_S($*)", MID_S
     p.SetExpectation("numeric expression");
     if(!p.HandleNumericExpression(*this)) goto NextAlternative;
     p.SetExpectation("')'");
     if(!p.HandleToken(CLOSEPARENS)) goto NextAlternative;
     p.SetExpectation("'='");
-    goto L3614;
-case RSET:
-    p.libitem.model = &libmodels[7]; // &Stmt_RSET, "B_StmtRSET($*)", RSET
-    p.SetExpectation("variable");
-    goto L3590;
-case ON_STRIG:
-    p.libitem.model = &libmodels[8]; // &Stmt_ON_STRIG, "B_StmtON_STRIG($*)", ON_STRIG
-    p.SetExpectation("'('");
-    goto L3780;
-case STOP:
-    p.libitem.model = &libmodels[9]; // &Stmt_ERROR, "B_ERROR(80 /* STOP */)", STOP
-    goto L3909;
-case extSNDBAL:
-    p.libitem.model = &libmodels[10]; // &Stmt__SNDBAL, "B_Stmt_SNDBAL($*)", extSNDBAL
-    p.SetExpectation("numeric expression");
-    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
-    p.SetExpectation("','");
-    PushAlternative(3943);
-    if(!p.HandleToken(COMMA)) goto NextAlternative;
-    p.SetExpectation("numeric expression or ','");
-    PushAlternative(3497);
-    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
-    p.SetExpectation("','");
-    PushAlternative(3943);
-    goto L3495;
-case extSNDRAWOPEN:
-    p.libitem.model = &libmodels[11]; // &Stmt__SNDRAWOPEN, "B_Stmt_SNDRAWOPEN($*)", extSNDRAWOPEN
-    p.SetExpectation("numeric expression");
-    goto L3749;
-case extSNDPLAY:
-    p.libitem.model = &libmodels[12]; // &Stmt__SNDPLAY, "B_Stmt_SNDPLAY($*)", extSNDPLAY
-    p.SetExpectation("numeric expression");
-    goto L3749;
-case LSET:
-    p.libitem.model = &libmodels[13]; // &Stmt_LSET, "B_StmtLSET($*)", LSET
-    p.SetExpectation("variable");
-    goto L3590;
-case extSNDCLOSE:
-    p.libitem.model = &libmodels[14]; // &Stmt__SNDCLOSE, "B_Stmt_SNDCLOSE($*)", extSNDCLOSE
-    p.SetExpectation("numeric expression");
-    goto L3749;
-case extSNDRAWDONE:
-    p.libitem.model = &libmodels[15]; // &Stmt__SNDRAWDONE, "B_Stmt_SNDRAWDONE($*)", extSNDRAWDONE
-    goto L3909;
-case SLEEP:
-    p.libitem.model = &libmodels[16]; // &Stmt_SLEEP, "B_StmtSLEEP($*)", SLEEP
-    p.SetExpectation("numeric expression");
-    PushAlternative(3758);
-    goto L3749;
-case TIME_S:
-    p.libitem.model = &libmodels[17]; // &Stmt_TIME_S, "B_StmtTIME_S($*)", TIME_S
-    p.SetExpectation("'='");
-    goto L3614;
-case extSNDSTOP:
-    p.libitem.model = &libmodels[18]; // &Stmt__SNDSTOP, "B_Stmt_SNDSTOP($*)", extSNDSTOP
-    p.SetExpectation("numeric expression");
-    goto L3749;
-case SCREEN:
-    p.libitem.model = &libmodels[19]; // &Stmt_SCREEN, "B_StmtSCREEN($*)", SCREEN
-    p.SetExpectation("numeric expression or ','");
-    PushAlternative(3361);
-    goto L3360;
-case SOUND:
-    p.libitem.model = &libmodels[20]; // &Stmt_SOUND, "B_StmtSOUND($*)", SOUND
-    p.SetExpectation("numeric expression");
-    goto L3513;
-case RESTORE:
-    p.SetExpectation("0 or label");
-    PushAlternative(3289);
-    PushAlternative(3285);
-    if(!p.HandleThisInteger(0)) goto NextAlternative;
-    p.libitem.model = &libmodels[21]; // &Stmt_RESTORE, "B_DataPtr = 0", RESTORE
-    goto L3909;
-case READ:
-    p.libitem.model = &libmodels[22]; // &Stmt_READ, "B_StmtREAD($*)", READ
-    p.SetExpectation("variable");
-    goto L3274;
-case PUT:
-    p.SetExpectation("STEP or '(' or '#' or numeric expression");
-    PushAlternative(3259);
-    PushAlternative(3260);
-    PushAlternative(3171);
-    if(!p.HandleToken(STEP)) goto NextAlternative;
-    p.libitem.AddIntParam(1);
-    p.SetExpectation("'('");
-    goto L3168;
-case ON_ERROR:
-    p.SetExpectation("GOTO");
-    if(!p.HandleToken(GOTO)) goto NextAlternative;
-    p.SetExpectation("0 or label");
-    PushAlternative(332);
-    if(!p.HandleThisInteger(0)) goto NextAlternative;
-    p.libitem.model = &libmodels[23]; // &Stmt_ERROR, "ON_ERROR_GOTO_NOWHERE()", ON_ERROR
-    goto L3909;
-case ENVIRON:
-    p.libitem.model = &libmodels[24]; // &Stmt_ENVIRON, "B_StmtENVIRON($*)", ENVIRON
-    p.SetExpectation("string expression");
-    goto L3613;
+    goto L3809;
 case DRAW:
-    p.libitem.model = &libmodels[25]; // &Stmt_DRAW, "B_StmtDRAW($*)", DRAW
+    p.libitem.model = &libmodels[43]; // &Stmt_DRAW, "B_StmtDRAW($*)", DRAW
     p.SetExpectation("string expression");
-    goto L3613;
-case extSNDPLAYCOPY:
-    p.libitem.model = &libmodels[26]; // &Stmt__SNDPLAYCOPY, "B_Stmt_SNDPLAYCOPY($*)", extSNDPLAYCOPY
+    goto L3808;
+case PEN:
+    p.libitem.model = &libmodels[44]; // &Stmt_PEN, "B_StmtPEN_state($*)", PEN
+    p.SetExpectation("OFF or ON or STOP");
+    PushAlternative(625);
+    PushAlternative(616);
+    goto L607;
+case OUT:
+    p.libitem.model = &libmodels[45]; // &Stmt_OUT, "B_StmtOUT($*)", OUT
     p.SetExpectation("numeric expression");
-    goto L3354;
-case CHDIR:
-    p.libitem.model = &libmodels[27]; // &Stmt_CHDIR, "B_StmtCHDIR($*)", CHDIR
-    p.SetExpectation("string expression");
-    goto L3613;
-case PAINT:
-    p.SetExpectation("STEP or '('");
-    PushAlternative(2794);
-    if(!p.HandleToken(STEP)) goto NextAlternative;
-    p.libitem.AddIntParam(1);
+    goto L828;
+case NOISE:
+    p.libitem.model = &libmodels[46]; // &Stmt_NOISE, "B_StmtNOISE($*)", NOISE
+    p.SetExpectation("numeric expression or ','");
+    PushAlternative(1141);
+    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
+    p.SetExpectation("','");
+    goto L1139;
+case ON_STRIG:
+    p.libitem.model = &libmodels[47]; // &Stmt_ON_STRIG, "B_StmtON_STRIG($*)", ON_STRIG
     p.SetExpectation("'('");
-    goto L2791;
+    goto L3794;
 case WAIT:
-    p.libitem.model = &libmodels[28]; // &Stmt_WAIT, "B_StmtWAIT($*)", WAIT
+    p.libitem.model = &libmodels[48]; // &Stmt_WAIT, "B_StmtWAIT($*)", WAIT
     p.SetExpectation("numeric expression");
     if(!p.HandleNumericExpression(*this)) goto NextAlternative;
     p.SetExpectation("','");
     if(!p.HandleToken(COMMA)) goto NextAlternative;
     p.SetExpectation("numeric expression");
-    goto L2962;
-case COLOR:
-    p.SetExpectation("numeric expression or ','");
-    PushAlternative(63);
-    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
-    p.SetExpectation("','");
-    PushAlternative(66);
-    PushAlternative(55);
-    goto L61;
+    goto L1137;
+case CLS:
+    p.libitem.model = &libmodels[49]; // &Stmt_CLS, "B_StmtCLS($*)", CLS
+    p.SetExpectation("numeric expression");
+    PushAlternative(3839);
+    goto L3825;
+case ERROR:
+    p.libitem.model = &libmodels[50]; // &Stmt_ERROR, "B_ERROR($1)", ERROR
+    p.SetExpectation("numeric expression");
+    goto L3825;
+case PRESET:
+    p.SetExpectation("STEP or '('");
+    PushAlternative(2985);
+    if(!p.HandleToken(STEP)) goto NextAlternative;
+    p.libitem.AddIntParam(1);
+    p.SetExpectation("'('");
+    goto L2982;
+case LPRINT:
+    p.SetExpectation("USING or SPC or TAB or STR$ or ';' or ',' or numeric expression or string expression");
+    PushAlternative(3129);
+    if(!p.HandleToken(USING)) goto NextAlternative;
+    p.libitem.model = &libmodels[51]; // &Stmt_LPRINT, "UsingFormatter($1).DoParam(GET_PRINTER(),$*)", LPRINT
+    p.SetExpectation("string expression");
+    goto L3009;
+case RUN:
+    p.SetExpectation("label or string expression");
+    PushAlternative(3349);
+    PushAlternative(3345);
+    if(!anylabeltarget.parse(scan)) { goto NextAlternative; }
+    p.libitem.AddCurrentLblParam();
+    p.libitem.model = &libmodels[52]; // &Stmt_RUN, "B_StmtRUN(&&$1)", RUN
+    goto L3923;
 case LINE:
     p.SetExpectation("INPUT or STEP or '(' or '-'");
     PushAlternative(720);
@@ -658,207 +847,9 @@ case LINE:
     p.SetExpectation("string constant or variable");
     PushAlternative(506);
     if(!p.HandleStringConstant(*this)) goto NextAlternative;
-    p.libitem.model = &libmodels[29]; // &Stmt_LINE, "B_StmtLINEINPUT_keep($*)", LINE
+    p.libitem.model = &libmodels[53]; // &Stmt_LINE, "B_StmtLINEINPUT_keep($*)", LINE
     p.SetExpectation("';'");
     goto L490;
-case extSNDPAUSE:
-    p.libitem.model = &libmodels[30]; // &Stmt__SNDPAUSE, "B_Stmt_SNDPAUSE($*)", extSNDPAUSE
-    p.SetExpectation("numeric expression");
-    goto L3749;
-case MKDIR:
-    p.libitem.model = &libmodels[31]; // &Stmt_MKDIR, "B_StmtMKDIR($*)", MKDIR
-    p.SetExpectation("string expression");
-    goto L3613;
-case BEEP:
-    p.libitem.model = &libmodels[32]; // &Stmt_BEEP, "B_StmtBEEP($*)", BEEP
-    goto L3909;
-case RMDIR:
-    p.libitem.model = &libmodels[33]; // &Stmt_RMDIR, "B_StmtRMDIR($*)", RMDIR
-    p.SetExpectation("string expression");
-    goto L3613;
-case FIELD:
-    p.libitem.model = &libmodels[34]; // &Stmt_FIELD, "B_StmtFIELD($*)", FIELD
-    p.SetExpectation("'#' or numeric expression");
-    PushAlternative(343);
-    if(!p.HandleToken(HASHSYM)) goto NextAlternative;
-    p.SetExpectation("numeric expression");
-    goto L343;
-case extDONTBLEND:
-    p.libitem.model = &libmodels[35]; // &Stmt__DONTBLEND, "B_Stmt_DONTBLEND($*)", extDONTBLEND
-    p.SetExpectation("numeric expression");
-    PushAlternative(3943);
-    goto L3749;
-case STRIG:
-    p.libitem.model = &libmodels[36]; // &Stmt_STRIG, "B_StmtSTRIGn_state($*)", STRIG
-    p.SetExpectation("'('");
-    goto L3533;
-case COM:
-    p.libitem.model = &libmodels[37]; // &Stmt_COM, "B_StmtCOMn_state($*)", COM
-    p.SetExpectation("'('");
-    goto L3533;
-case GET:
-    p.SetExpectation("STEP or '(' or '#' or numeric expression");
-    PushAlternative(410);
-    PushAlternative(411);
-    PushAlternative(400);
-    if(!p.HandleToken(STEP)) goto NextAlternative;
-    p.libitem.model = &libmodels[38]; // &Stmt_GET, "B_StmtGET($*)", GET
-    p.libitem.AddIntParam(1);
-    p.SetExpectation("'('");
-    goto L397;
-case PRESET:
-    p.SetExpectation("STEP or '('");
-    PushAlternative(2985);
-    if(!p.HandleToken(STEP)) goto NextAlternative;
-    p.libitem.AddIntParam(1);
-    p.SetExpectation("'('");
-    goto L2982;
-case RESUME:
-    p.SetExpectation("NEXT or 0 or label");
-    PushAlternative(3308);
-    PushAlternative(3304);
-    PushAlternative(3299);
-    if(!p.HandleToken(NEXT)) goto NextAlternative;
-    p.libitem.model = &libmodels[39]; // &Stmt_ERROR, "goto* B_RESUME_Execute(0)", RESUME
-    goto L3909;
-case FILES:
-    p.libitem.model = &libmodels[40]; // &Stmt_FILES, "B_StmtFILES($*)", FILES
-    p.SetExpectation("string expression");
-    PushAlternative(2780);
-    goto L3613;
-case DEF_SEG:
-    p.SetExpectation("'='");
-    PushAlternative(1083);
-    if(!p.HandleToken(EQUALS)) goto NextAlternative;
-    p.libitem.model = &libmodels[41]; // &Stmt_DEF_SEG, "B_DefSeg = BAS_ULONG($1)", DEF_SEG
-    p.SetExpectation("numeric expression");
-    goto L3749;
-case CLOSE:
-    p.libitem.model = &libmodels[42]; // &Stmt_CLOSE, "B_StmtCLOSE($*)", CLOSE
-    p.SetExpectation("'#' or numeric expression");
-    PushAlternative(3943);
-    PushAlternative(44);
-    goto L45;
-case extSNDRAW:
-    p.SetExpectation("numeric expression");
-    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
-    p.SetExpectation("','");
-    PushAlternative(3477);
-    if(!p.HandleToken(COMMA)) goto NextAlternative;
-    p.SetExpectation("numeric expression or ','");
-    PushAlternative(3471);
-    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
-    p.SetExpectation("','");
-    PushAlternative(3462);
-    if(!p.HandleToken(COMMA)) goto NextAlternative;
-    p.libitem.model = &libmodels[43]; // &Stmt__SNDRAW, "B_Stmt_SNDRAW($*)", extSNDRAW
-    p.SetExpectation("numeric expression");
-    goto L3749;
-case ON_COM:
-    p.libitem.model = &libmodels[44]; // &Stmt_ON_COM, "B_StmtON_COM($*)", ON_COM
-    p.SetExpectation("'('");
-    goto L3780;
-case VIEW:
-    p.SetExpectation("PRINT or SCREEN or '('");
-    PushAlternative(3866);
-    PushAlternative(3862);
-    PushAlternative(3841);
-    if(!p.HandleToken(PRINT)) goto NextAlternative;
-    p.SetExpectation("numeric expression");
-    PushAlternative(3818);
-    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
-    p.libitem.model = &libmodels[45]; // &Stmt_VIEW, "B_StmtVIEW_PRINT($1,$2)", VIEW
-    p.SetExpectation("TO");
-    if(!p.HandleToken(TO)) goto NextAlternative;
-    p.SetExpectation("numeric expression");
-    goto L3749;
-case END:
-    p.libitem.model = &libmodels[46]; // &Stmt_END, "B_StmtEND($*)", END
-    goto L3909;
-case extSNDVOL:
-    p.libitem.model = &libmodels[47]; // &Stmt__SNDVOL, "B_Stmt_SNDVOL($*)", extSNDVOL
-    p.SetExpectation("numeric expression");
-    goto L3513;
-case SHELL:
-    p.libitem.model = &libmodels[48]; // &Stmt_SHELL, "B_StmtSHELL($*)", SHELL
-    p.SetExpectation("string expression");
-    PushAlternative(2780);
-    goto L3613;
-case ERROR:
-    p.libitem.model = &libmodels[49]; // &Stmt_ERROR, "B_ERROR($1)", ERROR
-    p.SetExpectation("numeric expression");
-    goto L3749;
-case DATE_S:
-    p.libitem.model = &libmodels[50]; // &Stmt_DATE_S, "B_StmtDATE_S($*)", DATE_S
-    p.SetExpectation("'='");
-    goto L3614;
-case POKE:
-    p.libitem.model = &libmodels[51]; // &Stmt_POKE, "B_StmtPOKE($*)", POKE
-    p.SetExpectation("numeric expression");
-    goto L3513;
-case RETURN:
-    p.SetExpectation("label");
-    PushAlternative(3317);
-    if(!anylabeltarget.parse(scan)) { goto NextAlternative; }
-    p.libitem.AddCurrentLblParam();
-    p.libitem.model = &libmodels[52]; // &Stmt_RETURN, "B_RETURN_TO($1)", RETURN
-    goto L3909;
-case CIRCLE:
-    p.libitem.model = &libmodels[53]; // &Stmt_CIRCLE, "B_CIRCLE(CurScreen->TranslateCoord($1,$2,$3), $*)", CIRCLE
-    p.SetExpectation("STEP or '('");
-    PushAlternative(27);
-    if(!p.HandleToken(STEP)) goto NextAlternative;
-    p.libitem.AddIntParam(1);
-    p.SetExpectation("'('");
-    goto L24;
-case CLS:
-    p.libitem.model = &libmodels[54]; // &Stmt_CLS, "B_StmtCLS($*)", CLS
-    p.SetExpectation("numeric expression");
-    PushAlternative(3758);
-    goto L3749;
-case SWAP:
-    p.libitem.model = &libmodels[55]; // &Stmt_SWAP, "std::swap($1, $2)", SWAP
-    p.SetExpectation("variable");
-    if(!p.HandleVarTarget(*this)) goto NextAlternative;
-    p.SetExpectation("','");
-    goto L3255;
-case CLEAR:
-    p.libitem.model = &libmodels[56]; // &Stmt_CLEAR, "B_StmtCLEAR", CLEAR
-    p.SetExpectation("numeric expression or ','");
-    PushAlternative(3358);
-    goto L3357;
-case INPUT:
-    p.SetExpectation("';' or string constant or variable or '#'");
-    PushAlternative(484);
-    PushAlternative(475);
-    PushAlternative(450);
-    if(!p.HandleToken(SEMICOLON)) goto NextAlternative;
-    p.libitem.model = &libmodels[57]; // &Stmt_INPUT, "B_StmtINPUT($*)", INPUT
-    p.SetExpectation("string constant or variable");
-    PushAlternative(466);
-    if(!p.HandleStringConstant(*this)) goto NextAlternative;
-    p.SetExpectation("';' or ','");
-    PushAlternative(438);
-    goto L429;
-case RANDOMIZE:
-    p.SetExpectation("numeric expression");
-    PushAlternative(3269);
-    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
-    p.libitem.model = &libmodels[58]; // &Stmt_RANDOMIZE, "B_StmtRANDOMIZE($*)", RANDOMIZE
-    goto L3909;
-case KEY:
-    p.SetExpectation("OFF or ON or LIST or numeric expression or '('");
-    PushAlternative(610);
-    PushAlternative(601);
-    PushAlternative(594);
-    PushAlternative(588);
-    if(!p.HandleToken(OFF)) goto NextAlternative;
-    p.libitem.model = &libmodels[59]; // &Stmt_KEY, "B_StmtKEY_state($*)", KEY
-    goto L3758;
-case ON_KEY:
-    p.libitem.model = &libmodels[60]; // &Stmt_ON_KEY, "B_StmtON_KEY($*)", ON_KEY
-    p.SetExpectation("'('");
-    goto L3780;
 case PSET:
     p.SetExpectation("STEP or '('");
     PushAlternative(3143);
@@ -866,84 +857,136 @@ case PSET:
     p.libitem.AddIntParam(1);
     p.SetExpectation("'('");
     goto L3140;
-case KILL:
-    p.libitem.model = &libmodels[61]; // &Stmt_KILL, "B_StmtKILL($*)", KILL
-    p.SetExpectation("string expression");
-    goto L3613;
-case OUT:
-    p.libitem.model = &libmodels[62]; // &Stmt_OUT, "B_StmtOUT($*)", OUT
+case extSNDPLAY:
+    p.libitem.model = &libmodels[54]; // &Stmt__SNDPLAY, "B_Stmt_SNDPLAY($*)", extSNDPLAY
     p.SetExpectation("numeric expression");
-    goto L3513;
-case GOSUB:
-    p.libitem.model = &libmodels[63]; // &Stmt_GOSUB, "B_GOSUB($1, gosub_return$+); gosub_return$+:", GOSUB
+    goto L3825;
+case SOUND:
+    p.libitem.model = &libmodels[55]; // &Stmt_SOUND, "B_StmtSOUND($*)", SOUND
+    p.SetExpectation("numeric expression");
+    goto L828;
+case PUT:
+    p.SetExpectation("STEP or '(' or '#' or numeric expression");
+    PushAlternative(3259);
+    PushAlternative(3260);
+    PushAlternative(3171);
+    if(!p.HandleToken(STEP)) goto NextAlternative;
+    p.libitem.AddIntParam(1);
+    p.SetExpectation("'('");
+    goto L3168;
+case READ:
+    p.libitem.model = &libmodels[56]; // &Stmt_READ, "B_StmtREAD($*)", READ
+    p.SetExpectation("variable");
+    goto L463;
+case RESTORE:
+    p.SetExpectation("0 or label");
+    PushAlternative(3289);
+    PushAlternative(3285);
+    if(!p.HandleThisInteger(0)) goto NextAlternative;
+    p.libitem.model = &libmodels[57]; // &Stmt_RESTORE, "B_DataPtr = 0", RESTORE
+    goto L3923;
+case RETURN:
     p.SetExpectation("label");
-    goto L3785;
-case LOCATE:
+    PushAlternative(3317);
+    if(!anylabeltarget.parse(scan)) { goto NextAlternative; }
+    p.libitem.AddCurrentLblParam();
+    p.libitem.model = &libmodels[58]; // &Stmt_RETURN, "B_RETURN_TO($1)", RETURN
+    goto L3923;
+case SYSTEM:
+    p.libitem.model = &libmodels[59]; // &Stmt_SYSTEM, "B_StmtSYSTEM($*)", SYSTEM
+    p.SetExpectation("numeric expression");
+    PushAlternative(3957);
+    goto L3825;
+case SCREEN:
+    p.libitem.model = &libmodels[60]; // &Stmt_SCREEN, "B_StmtSCREEN($*)", SCREEN
     p.SetExpectation("numeric expression or ','");
-    PushAlternative(867);
-    PushAlternative(837);
-    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
-    p.SetExpectation("','");
-    PushAlternative(862);
-    goto L835;
-case OPEN:
-    p.SetExpectation("\"I\" or \"O\" or \"R\" or \"A\" or \"B\" or string expression");
-    PushAlternative(1218);
-    PushAlternative(1206);
-    PushAlternative(1193);
-    PushAlternative(1180);
-    PushAlternative(1167);
-    if(!p.HandleThisString(*this, "I")) goto NextAlternative;
-    p.libitem.model = &libmodels[64]; // &Stmt_OPEN, "B_OPEN($3,$2,$*)", OPEN
-    p.libitem.AddIntParam(0x01);
-    p.SetExpectation("','");
-    goto L1152;
-case WIDTH:
-    p.SetExpectation("'#' or LPRINT or string expression or numeric expression or ','");
-    PushAlternative(3905);
-    PushAlternative(3894);
-    PushAlternative(3887);
-    PushAlternative(3880);
-    if(!p.HandleToken(HASHSYM)) goto NextAlternative;
-    p.libitem.model = &libmodels[65]; // &Stmt_WIDTH, "B_StmtWIDTH_file($1,$2)", WIDTH
+    PushAlternative(16);
+    goto L15;
+case RANDOMIZE:
     p.SetExpectation("numeric expression");
-    goto L3513;
-case PALETTE:
-    p.SetExpectation("numeric expression or USING");
-    PushAlternative(2829);
-    PushAlternative(2825);
+    PushAlternative(3269);
     if(!p.HandleNumericExpression(*this)) goto NextAlternative;
-    p.libitem.model = &libmodels[66]; // &Stmt_PALETTE, "B_StmtPALETTE($*)", PALETTE
-    p.SetExpectation("','");
-    goto L3492;
-case IOCTL:
-    p.libitem.model = &libmodels[67]; // &Stmt_IOCTL, "B_StmtIOCTL($*)", IOCTL
-    p.SetExpectation("'#' or numeric expression");
-    PushAlternative(567);
-    if(!p.HandleToken(HASHSYM)) goto NextAlternative;
-    p.SetExpectation("numeric expression");
-    goto L567;
-case PEN:
-    p.libitem.model = &libmodels[68]; // &Stmt_PEN, "B_StmtPEN_state($*)", PEN
-    p.SetExpectation("OFF or ON or STOP");
-    PushAlternative(3771);
-    PushAlternative(3765);
-    goto L3759;
-case PLAY:
-    p.SetExpectation("OFF or ON or STOP or string expression");
-    PushAlternative(2896);
-    PushAlternative(2891);
-    PushAlternative(2885);
-    if(!p.HandleToken(OFF)) goto NextAlternative;
-    p.libitem.model = &libmodels[69]; // &Stmt_PLAY, "B_StmtPLAY_state($*)", PLAY
-    goto L3758;
+    p.libitem.model = &libmodels[61]; // &Stmt_RANDOMIZE, "B_StmtRANDOMIZE($*)", RANDOMIZE
+    goto L3923;
 case SEEK:
-    p.libitem.model = &libmodels[70]; // &Stmt_SEEK, "B_StmtSEEK($*)", SEEK
+    p.libitem.model = &libmodels[62]; // &Stmt_SEEK, "B_StmtSEEK($*)", SEEK
     p.SetExpectation("'#' or numeric expression");
-    PushAlternative(3513);
+    PushAlternative(828);
     if(!p.HandleToken(HASHSYM)) goto NextAlternative;
     p.SetExpectation("numeric expression");
-    goto L3513;
+    goto L828;
+case CLOSE:
+    p.libitem.model = &libmodels[63]; // &Stmt_CLOSE, "B_StmtCLOSE($*)", CLOSE
+    p.SetExpectation("'#' or numeric expression");
+    PushAlternative(3957);
+    PushAlternative(44);
+    goto L45;
+case SHELL:
+    p.libitem.model = &libmodels[64]; // &Stmt_SHELL, "B_StmtSHELL($*)", SHELL
+    p.SetExpectation("string expression");
+    PushAlternative(359);
+    goto L3808;
+case extSNDCLOSE:
+    p.libitem.model = &libmodels[65]; // &Stmt__SNDCLOSE, "B_Stmt_SNDCLOSE($*)", extSNDCLOSE
+    p.SetExpectation("numeric expression");
+    goto L3825;
+case extSNDPAUSE:
+    p.libitem.model = &libmodels[66]; // &Stmt__SNDPAUSE, "B_Stmt_SNDPAUSE($*)", extSNDPAUSE
+    p.SetExpectation("numeric expression");
+    goto L3825;
+case BEEP:
+    p.libitem.model = &libmodels[67]; // &Stmt_BEEP, "B_StmtBEEP($*)", BEEP
+    goto L3923;
+case extSNDVOL:
+    p.libitem.model = &libmodels[68]; // &Stmt__SNDVOL, "B_Stmt_SNDVOL($*)", extSNDVOL
+    p.SetExpectation("numeric expression");
+    goto L828;
+case extSNDSTOP:
+    p.libitem.model = &libmodels[69]; // &Stmt__SNDSTOP, "B_Stmt_SNDSTOP($*)", extSNDSTOP
+    p.SetExpectation("numeric expression");
+    goto L3825;
+case extSNDPLAYCOPY:
+    p.libitem.model = &libmodels[70]; // &Stmt__SNDPLAYCOPY, "B_Stmt_SNDPLAYCOPY($*)", extSNDPLAYCOPY
+    p.SetExpectation("numeric expression");
+    goto L3841;
+case extSNDRAW:
+    p.SetExpectation("numeric expression");
+    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
+    p.SetExpectation("','");
+    PushAlternative(3491);
+    if(!p.HandleToken(COMMA)) goto NextAlternative;
+    p.SetExpectation("numeric expression or ','");
+    PushAlternative(3485);
+    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
+    p.SetExpectation("','");
+    PushAlternative(3476);
+    if(!p.HandleToken(COMMA)) goto NextAlternative;
+    p.libitem.model = &libmodels[71]; // &Stmt__SNDRAW, "B_Stmt_SNDRAW($*)", extSNDRAW
+    p.SetExpectation("numeric expression");
+    goto L3825;
+case extSNDRAWDONE:
+    p.libitem.model = &libmodels[72]; // &Stmt__SNDRAWDONE, "B_Stmt_SNDRAWDONE($*)", extSNDRAWDONE
+    goto L3923;
+case extSNDBAL:
+    p.libitem.model = &libmodels[73]; // &Stmt__SNDBAL, "B_Stmt_SNDBAL($*)", extSNDBAL
+    p.SetExpectation("numeric expression");
+    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
+    p.SetExpectation("','");
+    PushAlternative(3957);
+    if(!p.HandleToken(COMMA)) goto NextAlternative;
+    p.SetExpectation("numeric expression or ','");
+    PushAlternative(3511);
+    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
+    p.SetExpectation("','");
+    PushAlternative(3957);
+    goto L3509;
+case ON_PEN:
+    p.libitem.model = &libmodels[74]; // &Stmt_ON_PEN, "B_StmtON_PEN($*)", ON_PEN
+    p.SetExpectation("GOSUB");
+    goto L3791;
+case STOP:
+    p.libitem.model = &libmodels[75]; // &Stmt_ERROR, "B_ERROR(80 /* STOP */)", STOP
+    goto L3923;
 case ON_PLAY:
     p.SetExpectation("'('");
     if(!p.HandleToken(OPENPARENS)) goto NextAlternative;
@@ -956,44 +999,12 @@ case ON_PLAY:
     p.SetExpectation("0 or label");
     PushAlternative(2911);
     if(!p.HandleThisInteger(0)) goto NextAlternative;
-    p.libitem.model = &libmodels[71]; // &Stmt_ON_PLAY, "ON_PLAY_GOSUB_NOWHERE()", ON_PLAY
-    goto L3909;
-case extDISPLAY:
-    p.libitem.model = &libmodels[72]; // &Stmt__DISPLAY, "B_Stmt_DISPLAY($*)", extDISPLAY
-    goto L3909;
-case NOISE:
-    p.libitem.model = &libmodels[73]; // &Stmt_NOISE, "B_StmtNOISE($*)", NOISE
-    p.SetExpectation("numeric expression or ','");
-    PushAlternative(1141);
-    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
-    p.SetExpectation("','");
-    goto L1139;
-case PRINT:
-    p.SetExpectation("'#' or USING or SPC or TAB or STR$ or ';' or ',' or numeric expression or string expression");
-    PushAlternative(3100);
-    PushAlternative(3026);
-    if(!p.HandleToken(HASHSYM)) goto NextAlternative;
-    p.SetExpectation("numeric expression");
-    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
-    p.SetExpectation("','");
-    if(!p.HandleToken(COMMA)) goto NextAlternative;
-    p.SetExpectation("USING or SPC or TAB or STR$ or numeric expression or string expression");
-    PushAlternative(3068);
-    if(!p.HandleToken(USING)) goto NextAlternative;
-    p.libitem.model = &libmodels[74]; // &Stmt_PRINT, "UsingFormatter($2).DoParam(GET_STREAM_OUTPUT($1),$*)", PRINT
-    p.SetExpectation("string expression");
-    goto L3009;
-case ON_PEN:
-    p.libitem.model = &libmodels[75]; // &Stmt_ON_PEN, "B_StmtON_PEN($*)", ON_PEN
-    p.SetExpectation("GOSUB");
-    goto L3777;
-case LPRINT:
-    p.SetExpectation("USING or SPC or TAB or STR$ or ';' or ',' or numeric expression or string expression");
-    PushAlternative(3129);
-    if(!p.HandleToken(USING)) goto NextAlternative;
-    p.libitem.model = &libmodels[76]; // &Stmt_LPRINT, "UsingFormatter($1).DoParam(GET_PRINTER(),$*)", LPRINT
-    p.SetExpectation("string expression");
-    goto L3009;
+    p.libitem.model = &libmodels[76]; // &Stmt_ON_PLAY, "ON_PLAY_GOSUB_NOWHERE()", ON_PLAY
+    goto L3923;
+case LSET:
+    p.libitem.model = &libmodels[77]; // &Stmt_LSET, "B_StmtLSET($*)", LSET
+    p.SetExpectation("variable");
+    goto L3604;
 #endif /* phase 2 */
 #if PARSE_PHASE==3
 #line 1753 "parse_language_base.cc"
@@ -1004,7 +1015,52 @@ AltSwitch:
     switch(p.libitem.alternative_num)
     #endif
     {
-#line 1008 "data/stmt_parser.hh"
+#line 1019 "data/stmt_parser.hh"
+#if USE_COMPUTED_GOTO==0
+case 12:
+#endif
+L12:
+    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
+    p.SetExpectation("','");
+    PushAlternative(3957);
+    goto L3843;
+// break; not necessary
+#if USE_COMPUTED_GOTO==0
+case 13:
+#endif
+L13:
+    p.libitem.AddIntParam(-1);
+    p.SetExpectation("','");
+    PushAlternative(3957);
+    goto L3843;
+// break; not necessary
+#if USE_COMPUTED_GOTO==0
+case 14:
+#endif
+L14:
+    if(!p.HandleToken(COMMA)) goto NextAlternative;
+    p.SetExpectation("numeric expression or ','");
+    PushAlternative(13);
+    goto L12;
+// break; not necessary
+#if USE_COMPUTED_GOTO==0
+case 15:
+#endif
+L15:
+    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
+    p.SetExpectation("','");
+    PushAlternative(3957);
+    goto L14;
+// break; not necessary
+#if USE_COMPUTED_GOTO==0
+case 16:
+#endif
+L16:
+    p.libitem.AddIntParam(-1);
+    p.SetExpectation("','");
+    PushAlternative(3957);
+    goto L14;
+// break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 24:
 #endif
@@ -1023,11 +1079,11 @@ L24:
     p.SetExpectation("numeric expression");
     if(!p.HandleNumericExpression(*this)) goto NextAlternative;
     p.SetExpectation("','");
-    PushAlternative(3943);
+    PushAlternative(3957);
     if(!p.HandleToken(COMMA)) goto NextAlternative;
     p.SetExpectation("numeric expression or ','");
-    PushAlternative(3361);
-    goto L3360;
+    PushAlternative(16);
+    goto L15;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 27:
@@ -1043,7 +1099,7 @@ case 44:
 L44:
     if(!p.HandleNumericExpression(*this)) goto NextAlternative;
     p.SetExpectation("','");
-    PushAlternative(3943);
+    PushAlternative(3957);
     if(!p.HandleToken(COMMA)) goto NextAlternative;
     p.SetExpectation("'#' or numeric expression");
     PushAlternative(44);
@@ -1061,7 +1117,7 @@ L45:
 case 55:
 #endif
 L55:
-    p.libitem.model = &libmodels[77]; // &Stmt_COLOR, "B_StmtCOLOR($*)", COLOR
+    p.libitem.model = &libmodels[78]; // &Stmt_COLOR, "B_StmtCOLOR($*)", COLOR
     goto Accepted;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
@@ -1069,10 +1125,10 @@ case 58:
 #endif
 L58:
     if(!p.HandleToken(COMMA)) goto NextAlternative;
-    p.libitem.model = &libmodels[77]; // &Stmt_COLOR, "B_StmtCOLOR($*)", COLOR
+    p.libitem.model = &libmodels[78]; // &Stmt_COLOR, "B_StmtCOLOR($*)", COLOR
     p.SetExpectation("numeric expression");
     if(!p.HandleNumericExpression(*this)) goto NextAlternative;
-    PushAlternative(3943);
+    PushAlternative(3957);
     goto L55;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
@@ -1102,16 +1158,24 @@ L63:
 case 66:
 #endif
 L66:
-    p.libitem.model = &libmodels[78]; // &Stmt_COLOR_6, "B_StmtCOLOR($*)", COLOR
+    p.libitem.model = &libmodels[79]; // &Stmt_COLOR_6, "B_StmtCOLOR($*)", COLOR
     goto Accepted;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 67:
 #endif
 L67:
-    p.libitem.model = &libmodels[78]; // &Stmt_COLOR_6, "B_StmtCOLOR($*)", COLOR
-    PushAlternative(3943);
+    p.libitem.model = &libmodels[79]; // &Stmt_COLOR_6, "B_StmtCOLOR($*)", COLOR
+    PushAlternative(3957);
     goto L66;
+// break; not necessary
+#if USE_COMPUTED_GOTO==0
+case 81:
+#endif
+L81:
+    if(!p.HandleToken(OPENPARENS)) goto NextAlternative;
+    p.SetExpectation("numeric expression");
+    goto L609;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 332:
@@ -1119,8 +1183,8 @@ case 332:
 L332:
     if(!anylabeltarget.parse(scan)) { goto NextAlternative; }
     p.libitem.AddCurrentLblParam();
-    p.libitem.model = &libmodels[79]; // &Stmt_ERROR, "ON_ERROR_GOTO($1)", ON_ERROR
-    goto L3909;
+    p.libitem.model = &libmodels[80]; // &Stmt_ERROR, "ON_ERROR_GOTO($1)", ON_ERROR
+    goto L3923;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 340:
@@ -1132,7 +1196,7 @@ L340:
     p.SetExpectation("variable");
     if(!p.HandleVarTarget(*this)) goto NextAlternative;
     p.SetExpectation("','");
-    PushAlternative(3943);
+    PushAlternative(3957);
     if(!p.HandleToken(COMMA)) goto NextAlternative;
     p.SetExpectation("numeric expression");
     goto L340;
@@ -1148,11 +1212,11 @@ L343:
     goto L340;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
-case 382:
+case 359:
 #endif
-L382:
-    if(!p.HandleArrayIdentifier()) goto NextAlternative;
-    goto L3909;
+L359:
+    p.libitem.AddStrParam("");
+    goto L3923;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 388:
@@ -1170,7 +1234,7 @@ L388:
     p.SetExpectation("','");
     if(!p.HandleToken(COMMA)) goto NextAlternative;
     p.SetExpectation("array identifier");
-    goto L382;
+    goto L2824;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 397:
@@ -1199,26 +1263,38 @@ case 400:
 #endif
 L400:
     p.libitem.AddIntParam(0);
-    p.libitem.model = &libmodels[38]; // &Stmt_GET, "B_StmtGET($*)", GET
+    p.libitem.model = &libmodels[12]; // &Stmt_GET, "B_StmtGET($*)", GET
     p.SetExpectation("'('");
     goto L397;
+// break; not necessary
+#if USE_COMPUTED_GOTO==0
+case 409:
+#endif
+L409:
+    if(!p.HandleToken(COMMA)) goto NextAlternative;
+    p.SetExpectation("numeric expression or ','");
+    PushAlternative(408);
+    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
+    p.SetExpectation("','");
+    PushAlternative(3957);
+    goto L3757;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 410:
 #endif
 L410:
     if(!p.HandleNumericExpression(*this)) goto NextAlternative;
-    p.libitem.model = &libmodels[80]; // &Stmt_GET_22, "B_StmtGET($*)", GET
+    p.libitem.model = &libmodels[81]; // &Stmt_GET_22, "B_StmtGET($*)", GET
     p.SetExpectation("','");
-    PushAlternative(3943);
-    goto L3258;
+    PushAlternative(3957);
+    goto L409;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 411:
 #endif
 L411:
     if(!p.HandleToken(HASHSYM)) goto NextAlternative;
-    p.libitem.model = &libmodels[80]; // &Stmt_GET_22, "B_StmtGET($*)", GET
+    p.libitem.model = &libmodels[81]; // &Stmt_GET_22, "B_StmtGET($*)", GET
     p.SetExpectation("numeric expression");
     goto L410;
 // break; not necessary
@@ -1235,17 +1311,28 @@ case 438:
 L438:
     if(!p.HandleToken(COMMA)) goto NextAlternative;
     p.SetExpectation("variable");
-    goto L3274;
+    goto L463;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 450:
 #endif
 L450:
     if(!p.HandleStringConstant(*this)) goto NextAlternative;
-    p.libitem.model = &libmodels[81]; // &Stmt_INPUT, "B_StmtINPUT($*).DoCRLF()", INPUT
+    p.libitem.model = &libmodels[82]; // &Stmt_INPUT, "B_StmtINPUT($*).DoCRLF()", INPUT
     p.SetExpectation("';' or ','");
     PushAlternative(438);
     goto L429;
+// break; not necessary
+#if USE_COMPUTED_GOTO==0
+case 463:
+#endif
+L463:
+    if(!p.HandleVarTarget(*this)) goto NextAlternative;
+    p.SetExpectation("','");
+    PushAlternative(3957);
+    if(!p.HandleToken(COMMA)) goto NextAlternative;
+    p.SetExpectation("variable");
+    goto L463;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 465:
@@ -1253,7 +1340,7 @@ case 465:
 L465:
     p.CompactStringConstants();
     p.SetExpectation("variable");
-    goto L3274;
+    goto L463;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 466:
@@ -1268,7 +1355,7 @@ case 475:
 #endif
 L475:
     p.libitem.AddStrParam("? ");
-    p.libitem.model = &libmodels[81]; // &Stmt_INPUT, "B_StmtINPUT($*).DoCRLF()", INPUT
+    p.libitem.model = &libmodels[82]; // &Stmt_INPUT, "B_StmtINPUT($*).DoCRLF()", INPUT
     p.SetExpectation("variable");
     goto L465;
 // break; not necessary
@@ -1277,7 +1364,7 @@ case 484:
 #endif
 L484:
     if(!p.HandleToken(HASHSYM)) goto NextAlternative;
-    p.libitem.model = &libmodels[82]; // &Stmt_INPUT_25, "B_StmtINPUT_f($*)", INPUT
+    p.libitem.model = &libmodels[83]; // &Stmt_INPUT_25, "B_StmtINPUT_f($*)", INPUT
     p.SetExpectation("numeric expression");
     if(!p.HandleNumericExpression(*this)) goto NextAlternative;
     p.SetExpectation("','");
@@ -1289,14 +1376,14 @@ case 490:
 L490:
     if(!p.HandleToken(SEMICOLON)) goto NextAlternative;
     p.SetExpectation("variable");
-    goto L3254;
+    goto L3756;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 500:
 #endif
 L500:
     if(!p.HandleStringConstant(*this)) goto NextAlternative;
-    p.libitem.model = &libmodels[83]; // &Stmt_LINE_27, "B_StmtLINEINPUT($*)", LINE
+    p.libitem.model = &libmodels[84]; // &Stmt_LINE_27, "B_StmtLINEINPUT($*)", LINE
     p.SetExpectation("';'");
     goto L490;
 // break; not necessary
@@ -1305,27 +1392,27 @@ case 506:
 #endif
 L506:
     if(!p.HandleVarTarget(*this)) goto NextAlternative;
-    p.libitem.model = &libmodels[84]; // &Stmt_LINE_28, "B_StmtLINEINPUT_keep($*)", LINE
-    goto L3909;
+    p.libitem.model = &libmodels[85]; // &Stmt_LINE_28, "B_StmtLINEINPUT_keep($*)", LINE
+    goto L3923;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 513:
 #endif
 L513:
     if(!p.HandleVarTarget(*this)) goto NextAlternative;
-    p.libitem.model = &libmodels[85]; // &Stmt_LINE_29, "B_StmtLINEINPUT($*)", LINE
-    goto L3909;
+    p.libitem.model = &libmodels[86]; // &Stmt_LINE_29, "B_StmtLINEINPUT($*)", LINE
+    goto L3923;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 522:
 #endif
 L522:
     if(!p.HandleToken(HASHSYM)) goto NextAlternative;
-    p.libitem.model = &libmodels[86]; // &Stmt_LINE_30, "B_StmtLINEINPUT_f($*)", LINE
+    p.libitem.model = &libmodels[87]; // &Stmt_LINE_30, "B_StmtLINEINPUT_f($*)", LINE
     p.SetExpectation("numeric expression");
     if(!p.HandleNumericExpression(*this)) goto NextAlternative;
     p.SetExpectation("','");
-    goto L3255;
+    goto L3757;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 567:
@@ -1336,21 +1423,28 @@ L567:
     goto L600;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
+case 587:
+#endif
+L587:
+    p.libitem.AddIntParam(1);
+    goto L3923;
+// break; not necessary
+#if USE_COMPUTED_GOTO==0
 case 588:
 #endif
 L588:
     if(!p.HandleToken(ON)) goto NextAlternative;
-    p.libitem.model = &libmodels[59]; // &Stmt_KEY, "B_StmtKEY_state($*)", KEY
-    goto L3764;
+    p.libitem.model = &libmodels[7]; // &Stmt_KEY, "B_StmtKEY_state($*)", KEY
+    goto L587;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 594:
 #endif
 L594:
     if(!p.HandleToken(LIST)) goto NextAlternative;
-    p.libitem.model = &libmodels[59]; // &Stmt_KEY, "B_StmtKEY_state($*)", KEY
+    p.libitem.model = &libmodels[7]; // &Stmt_KEY, "B_StmtKEY_state($*)", KEY
     p.libitem.AddIntParam(2);
-    goto L3909;
+    goto L3923;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 600:
@@ -1358,25 +1452,65 @@ case 600:
 L600:
     if(!p.HandleToken(COMMA)) goto NextAlternative;
     p.SetExpectation("string expression");
-    goto L3613;
+    goto L3808;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 601:
 #endif
 L601:
     if(!p.HandleNumericExpression(*this)) goto NextAlternative;
-    p.libitem.model = &libmodels[87]; // &Stmt_KEY_33, "B_StmtKEY($*)", KEY
+    p.libitem.model = &libmodels[88]; // &Stmt_KEY_33, "B_StmtKEY($*)", KEY
     p.SetExpectation("','");
     goto L600;
+// break; not necessary
+#if USE_COMPUTED_GOTO==0
+case 607:
+#endif
+L607:
+    if(!p.HandleToken(OFF)) goto NextAlternative;
+    goto L3839;
+// break; not necessary
+#if USE_COMPUTED_GOTO==0
+case 609:
+#endif
+L609:
+    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
+    p.SetExpectation("')'");
+    if(!p.HandleToken(CLOSEPARENS)) goto NextAlternative;
+    p.SetExpectation("OFF or ON or STOP");
+    PushAlternative(625);
+    PushAlternative(616);
+    goto L607;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 610:
 #endif
 L610:
     if(!p.HandleToken(OPENPARENS)) goto NextAlternative;
-    p.libitem.model = &libmodels[88]; // &Stmt_KEY_34, "B_StmtKEYn_state($*)", KEY
+    p.libitem.model = &libmodels[89]; // &Stmt_KEY_34, "B_StmtKEYn_state($*)", KEY
     p.SetExpectation("numeric expression");
-    goto L3532;
+    goto L609;
+// break; not necessary
+#if USE_COMPUTED_GOTO==0
+case 616:
+#endif
+L616:
+    if(!p.HandleToken(ON)) goto NextAlternative;
+    goto L587;
+// break; not necessary
+#if USE_COMPUTED_GOTO==0
+case 624:
+#endif
+L624:
+    p.libitem.AddIntParam(0);
+    goto L3923;
+// break; not necessary
+#if USE_COMPUTED_GOTO==0
+case 625:
+#endif
+L625:
+    if(!p.HandleToken(STOP)) goto NextAlternative;
+    goto L624;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 680:
@@ -1388,10 +1522,10 @@ L680:
     PushAlternative(774);
     PushAlternative(727);
     if(!p.HandleThisID("BF")) goto NextAlternative;
-    p.libitem.model = &libmodels[89]; // &Stmt_LINE_37, "B_FilledRectangle($*)", LINE
+    p.libitem.model = &libmodels[90]; // &Stmt_LINE_37, "B_FilledRectangle($*)", LINE
     p.SetExpectation("','");
-    PushAlternative(3943);
-    goto L3492;
+    PushAlternative(3957);
+    goto L827;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 688:
@@ -1465,10 +1599,10 @@ L708:
     PushAlternative(801);
     PushAlternative(755);
     if(!p.HandleThisID("BF")) goto NextAlternative;
-    p.libitem.model = &libmodels[90]; // &Stmt_LINE_38, "B_FilledRectangle($*)", LINE
+    p.libitem.model = &libmodels[91]; // &Stmt_LINE_38, "B_FilledRectangle($*)", LINE
     p.SetExpectation("','");
-    PushAlternative(3943);
-    goto L3492;
+    PushAlternative(3957);
+    goto L827;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 716:
@@ -1510,26 +1644,26 @@ case 727:
 #endif
 L727:
     if(!p.HandleThisID("B")) goto NextAlternative;
-    p.libitem.model = &libmodels[91]; // &Stmt_LINE_39, "B_Rectangle($*)", LINE
+    p.libitem.model = &libmodels[92]; // &Stmt_LINE_39, "B_Rectangle($*)", LINE
     p.SetExpectation("','");
-    PushAlternative(3943);
-    goto L3492;
+    PushAlternative(3957);
+    goto L827;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 755:
 #endif
 L755:
     if(!p.HandleThisID("B")) goto NextAlternative;
-    p.libitem.model = &libmodels[92]; // &Stmt_LINE_40, "B_Rectangle($*)", LINE
+    p.libitem.model = &libmodels[93]; // &Stmt_LINE_40, "B_Rectangle($*)", LINE
     p.SetExpectation("','");
-    PushAlternative(3943);
-    goto L3492;
+    PushAlternative(3957);
+    goto L827;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 771:
 #endif
 L771:
-    p.libitem.model = &libmodels[93]; // &Stmt_LINE_41, "B_StmtLINE($*)", LINE
+    p.libitem.model = &libmodels[94]; // &Stmt_LINE_41, "B_StmtLINE($*)", LINE
     goto Accepted;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
@@ -1537,17 +1671,17 @@ case 774:
 #endif
 L774:
     if(!p.HandleToken(COMMA)) goto NextAlternative;
-    p.libitem.model = &libmodels[93]; // &Stmt_LINE_41, "B_StmtLINE($*)", LINE
+    p.libitem.model = &libmodels[94]; // &Stmt_LINE_41, "B_StmtLINE($*)", LINE
     p.SetExpectation("numeric expression");
     if(!p.HandleNumericExpression(*this)) goto NextAlternative;
-    PushAlternative(3943);
+    PushAlternative(3957);
     goto L771;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 798:
 #endif
 L798:
-    p.libitem.model = &libmodels[94]; // &Stmt_LINE_41, "B_StmtLINE(true,0,0, $*)", LINE
+    p.libitem.model = &libmodels[95]; // &Stmt_LINE_41, "B_StmtLINE(true,0,0, $*)", LINE
     goto Accepted;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
@@ -1555,20 +1689,36 @@ case 801:
 #endif
 L801:
     if(!p.HandleToken(COMMA)) goto NextAlternative;
-    p.libitem.model = &libmodels[94]; // &Stmt_LINE_41, "B_StmtLINE(true,0,0, $*)", LINE
+    p.libitem.model = &libmodels[95]; // &Stmt_LINE_41, "B_StmtLINE(true,0,0, $*)", LINE
     p.SetExpectation("numeric expression");
     if(!p.HandleNumericExpression(*this)) goto NextAlternative;
-    PushAlternative(3943);
+    PushAlternative(3957);
     goto L798;
+// break; not necessary
+#if USE_COMPUTED_GOTO==0
+case 827:
+#endif
+L827:
+    if(!p.HandleToken(COMMA)) goto NextAlternative;
+    p.SetExpectation("numeric expression");
+    goto L3825;
+// break; not necessary
+#if USE_COMPUTED_GOTO==0
+case 828:
+#endif
+L828:
+    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
+    p.SetExpectation("','");
+    goto L827;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 829:
 #endif
 L829:
     if(!p.HandleToken(COMMA)) goto NextAlternative;
-    p.libitem.model = &libmodels[95]; // &Stmt_LOCATE, "B_StmtLOCATE($*)", LOCATE
+    p.libitem.model = &libmodels[96]; // &Stmt_LOCATE, "B_StmtLOCATE($*)", LOCATE
     p.SetExpectation("numeric expression");
-    goto L3513;
+    goto L828;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 832:
@@ -1606,29 +1756,37 @@ L837:
 case 841:
 #endif
 L841:
-    p.libitem.model = &libmodels[96]; // &Stmt_LOCATE_43, "B_StmtLOCATE($*)", LOCATE
-    goto L3943;
+    p.libitem.model = &libmodels[97]; // &Stmt_LOCATE_43, "B_StmtLOCATE($*)", LOCATE
+    goto L3957;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 862:
 #endif
 L862:
-    p.libitem.model = &libmodels[97]; // &Stmt_LOCATE_44, "B_StmtLOCATE($*)", LOCATE
-    goto L3943;
+    p.libitem.model = &libmodels[98]; // &Stmt_LOCATE_44, "B_StmtLOCATE($*)", LOCATE
+    goto L3957;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 867:
 #endif
 L867:
-    p.libitem.model = &libmodels[98]; // &Stmt_ERROR, "\"\"", LOCATE
-    goto L3943;
+    p.libitem.model = &libmodels[99]; // &Stmt_ERROR, "\"\"", LOCATE
+    goto L3957;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 1083:
 #endif
 L1083:
-    p.libitem.model = &libmodels[99]; // &Stmt_DEF_SEG, "B_DefSeg = ~BAS_ULONG(0)", DEF_SEG
-    goto L3943;
+    p.libitem.model = &libmodels[100]; // &Stmt_DEF_SEG, "B_DefSeg = ~BAS_ULONG(0)", DEF_SEG
+    goto L3957;
+// break; not necessary
+#if USE_COMPUTED_GOTO==0
+case 1137:
+#endif
+L1137:
+    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
+    p.SetExpectation("','");
+    goto L3840;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 1139:
@@ -1637,7 +1795,7 @@ L1139:
     if(!p.HandleToken(COMMA)) goto NextAlternative;
     p.SetExpectation("numeric expression or ','");
     PushAlternative(1138);
-    goto L2962;
+    goto L1137;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 1141:
@@ -1657,8 +1815,8 @@ L1150:
     p.SetExpectation("string expression");
     if(!p.HandleStringExpression(*this)) goto NextAlternative;
     p.SetExpectation("','");
-    PushAlternative(3943);
-    goto L3492;
+    PushAlternative(3957);
+    goto L827;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 1151:
@@ -1682,7 +1840,7 @@ case 1167:
 #endif
 L1167:
     if(!p.HandleThisString(*this, "O")) goto NextAlternative;
-    p.libitem.model = &libmodels[64]; // &Stmt_OPEN, "B_OPEN($3,$2,$*)", OPEN
+    p.libitem.model = &libmodels[34]; // &Stmt_OPEN, "B_OPEN($3,$2,$*)", OPEN
     p.libitem.AddIntParam(0x12);
     p.SetExpectation("','");
     goto L1152;
@@ -1692,7 +1850,7 @@ case 1180:
 #endif
 L1180:
     if(!p.HandleThisString(*this, "R")) goto NextAlternative;
-    p.libitem.model = &libmodels[64]; // &Stmt_OPEN, "B_OPEN($3,$2,$*)", OPEN
+    p.libitem.model = &libmodels[34]; // &Stmt_OPEN, "B_OPEN($3,$2,$*)", OPEN
     p.libitem.AddIntParam(0x23);
     p.SetExpectation("','");
     goto L1152;
@@ -1702,7 +1860,7 @@ case 1193:
 #endif
 L1193:
     if(!p.HandleThisString(*this, "A")) goto NextAlternative;
-    p.libitem.model = &libmodels[64]; // &Stmt_OPEN, "B_OPEN($3,$2,$*)", OPEN
+    p.libitem.model = &libmodels[34]; // &Stmt_OPEN, "B_OPEN($3,$2,$*)", OPEN
     p.libitem.AddIntParam(0x32);
     p.SetExpectation("','");
     goto L1152;
@@ -1712,7 +1870,7 @@ case 1206:
 #endif
 L1206:
     if(!p.HandleThisString(*this, "B")) goto NextAlternative;
-    p.libitem.model = &libmodels[64]; // &Stmt_OPEN, "B_OPEN($3,$2,$*)", OPEN
+    p.libitem.model = &libmodels[34]; // &Stmt_OPEN, "B_OPEN($3,$2,$*)", OPEN
     p.libitem.AddIntParam(0x53);
     p.SetExpectation("','");
     goto L1152;
@@ -1725,7 +1883,7 @@ L1218:
     p.SetExpectation("',' or FOR");
     PushAlternative(1238);
     if(!p.HandleToken(COMMA)) goto NextAlternative;
-    p.libitem.model = &libmodels[100]; // &Stmt_OPEN_49, "B_OPEN($3,$2,$*)", OPEN
+    p.libitem.model = &libmodels[101]; // &Stmt_OPEN_49, "B_OPEN($3,$2,$*)", OPEN
     p.SetExpectation("'#' or numeric expression");
     PushAlternative(1150);
     goto L1151;
@@ -1756,7 +1914,7 @@ case 1238:
 #endif
 L1238:
     if(!p.HandleToken(FOR)) goto NextAlternative;
-    p.libitem.model = &libmodels[101]; // &Stmt_OPEN, "B_OPEN($1, $4, $2 | $3,$*)", OPEN
+    p.libitem.model = &libmodels[102]; // &Stmt_OPEN, "B_OPEN($1, $4, $2 | $3,$*)", OPEN
     p.SetExpectation("INPUT or OUTPUT or RANDOM or APPEND or BINARY");
     PushAlternative(2426);
     PushAlternative(2152);
@@ -1836,10 +1994,10 @@ case 1417:
 L1417:
     if(!p.HandleNumericExpression(*this)) goto NextAlternative;
     p.SetExpectation("LEN");
-    PushAlternative(3943);
+    PushAlternative(3957);
     if(!p.HandleToken(LEN)) goto NextAlternative;
     p.SetExpectation("'='");
-    goto L3679;
+    goto L3693;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 1418:
@@ -2038,20 +2196,13 @@ L2426:
     goto L1783;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
-case 2780:
-#endif
-L2780:
-    p.libitem.AddStrParam("");
-    goto L3909;
-// break; not necessary
-#if USE_COMPUTED_GOTO==0
 case 2781:
 #endif
 L2781:
     if(!p.HandleToken(COMMA)) goto NextAlternative;
     p.SetExpectation("string expression");
-    PushAlternative(2780);
-    goto L3613;
+    PushAlternative(359);
+    goto L3808;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 2791:
@@ -2073,15 +2224,15 @@ L2791:
     PushAlternative(2803);
     PushAlternative(2802);
     if(!p.HandleStringExpression(*this)) goto NextAlternative;
-    p.libitem.model = &libmodels[102]; // &Stmt_PAINT, "B_StmtPAINT($*)", PAINT
+    p.libitem.model = &libmodels[103]; // &Stmt_PAINT, "B_StmtPAINT($*)", PAINT
     p.SetExpectation("','");
-    PushAlternative(3943);
+    PushAlternative(3957);
     if(!p.HandleToken(COMMA)) goto NextAlternative;
     p.SetExpectation("numeric expression or ','");
     PushAlternative(2783);
     if(!p.HandleNumericExpression(*this)) goto NextAlternative;
     p.SetExpectation("','");
-    PushAlternative(3943);
+    PushAlternative(3957);
     goto L2781;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
@@ -2096,14 +2247,14 @@ L2794:
 case 2797:
 #endif
 L2797:
-    p.libitem.model = &libmodels[103]; // &Stmt_PAINT_51, "B_StmtPAINT($*)", PAINT
+    p.libitem.model = &libmodels[104]; // &Stmt_PAINT_51, "B_StmtPAINT($*)", PAINT
     goto Accepted;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 2798:
 #endif
 L2798:
-    PushAlternative(3943);
+    PushAlternative(3957);
     goto L2797;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
@@ -2121,7 +2272,7 @@ case 2802:
 #endif
 L2802:
     if(!p.HandleNumericExpression(*this)) goto NextAlternative;
-    p.libitem.model = &libmodels[103]; // &Stmt_PAINT_51, "B_StmtPAINT($*)", PAINT
+    p.libitem.model = &libmodels[104]; // &Stmt_PAINT_51, "B_StmtPAINT($*)", PAINT
     p.SetExpectation("','");
     PushAlternative(2797);
     goto L2801;
@@ -2131,51 +2282,58 @@ case 2803:
 #endif
 L2803:
     p.libitem.AddIntParam(-1);
-    p.libitem.model = &libmodels[103]; // &Stmt_PAINT_51, "B_StmtPAINT($*)", PAINT
+    p.libitem.model = &libmodels[104]; // &Stmt_PAINT_51, "B_StmtPAINT($*)", PAINT
     p.SetExpectation("','");
     PushAlternative(2797);
     goto L2801;
+// break; not necessary
+#if USE_COMPUTED_GOTO==0
+case 2824:
+#endif
+L2824:
+    if(!p.HandleArrayIdentifier()) goto NextAlternative;
+    goto L3923;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 2825:
 #endif
 L2825:
     if(!p.HandleToken(USING)) goto NextAlternative;
-    p.libitem.model = &libmodels[104]; // &Stmt_PALETTE_53, "B_StmtPALETTE($*)", PALETTE
+    p.libitem.model = &libmodels[105]; // &Stmt_PALETTE_53, "B_StmtPALETTE($*)", PALETTE
     p.SetExpectation("array identifier");
-    goto L382;
+    goto L2824;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 2829:
 #endif
 L2829:
-    p.libitem.model = &libmodels[105]; // &Stmt_PALETTE_54, "B_StmtPALETTE($*)", PALETTE
-    goto L3943;
+    p.libitem.model = &libmodels[106]; // &Stmt_PALETTE_54, "B_StmtPALETTE($*)", PALETTE
+    goto L3957;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 2885:
 #endif
 L2885:
     if(!p.HandleToken(ON)) goto NextAlternative;
-    p.libitem.model = &libmodels[69]; // &Stmt_PLAY, "B_StmtPLAY_state($*)", PLAY
-    goto L3764;
+    p.libitem.model = &libmodels[16]; // &Stmt_PLAY, "B_StmtPLAY_state($*)", PLAY
+    goto L587;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 2891:
 #endif
 L2891:
     if(!p.HandleToken(STOP)) goto NextAlternative;
-    p.libitem.model = &libmodels[69]; // &Stmt_PLAY, "B_StmtPLAY_state($*)", PLAY
-    goto L3770;
+    p.libitem.model = &libmodels[16]; // &Stmt_PLAY, "B_StmtPLAY_state($*)", PLAY
+    goto L624;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 2896:
 #endif
 L2896:
     if(!p.HandleStringExpression(*this)) goto NextAlternative;
-    p.libitem.model = &libmodels[106]; // &Stmt_PLAY_58, "B_StmtPLAY($*)", PLAY
+    p.libitem.model = &libmodels[107]; // &Stmt_PLAY_58, "B_StmtPLAY($*)", PLAY
     p.SetExpectation("','");
-    PushAlternative(3943);
+    PushAlternative(3957);
     if(!p.HandleToken(COMMA)) goto NextAlternative;
     p.SetExpectation("string expression");
     goto L2896;
@@ -2186,16 +2344,8 @@ case 2911:
 L2911:
     if(!anylabeltarget.parse(scan)) { goto NextAlternative; }
     p.libitem.AddCurrentLblParam();
-    p.libitem.model = &libmodels[107]; // &Stmt_ON_PLAY_60, "ON_PLAY_GOSUB($1, $2)", ON_PLAY
-    goto L3909;
-// break; not necessary
-#if USE_COMPUTED_GOTO==0
-case 2962:
-#endif
-L2962:
-    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
-    p.SetExpectation("','");
-    goto L3353;
+    p.libitem.model = &libmodels[108]; // &Stmt_ON_PLAY_60, "ON_PLAY_GOSUB($1, $2)", ON_PLAY
+    goto L3923;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 2982:
@@ -2213,9 +2363,9 @@ L2982:
     p.SetExpectation("','");
     PushAlternative(2989);
     if(!p.HandleToken(COMMA)) goto NextAlternative;
-    p.libitem.model = &libmodels[108]; // &Stmt_PRESET, "B_StmtPSET($1,$2,$3, $4)", PRESET
+    p.libitem.model = &libmodels[109]; // &Stmt_PRESET, "B_StmtPSET($1,$2,$3, $4)", PRESET
     p.SetExpectation("numeric expression");
-    goto L3749;
+    goto L3825;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 2985:
@@ -2229,14 +2379,14 @@ L2985:
 case 2989:
 #endif
 L2989:
-    p.libitem.model = &libmodels[109]; // &Stmt_PRESET, "B_StmtPSET($1,$2,$3, CurScreen->GetBackgroundColor())", PRESET
-    goto L3943;
+    p.libitem.model = &libmodels[110]; // &Stmt_PRESET, "B_StmtPSET($1,$2,$3, CurScreen->GetBackgroundColor())", PRESET
+    goto L3957;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 3002:
 #endif
 L3002:
-    goto L3909;
+    goto L3923;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 3003:
@@ -2300,7 +2450,7 @@ case 3026:
 #endif
 L3026:
     if(!p.HandleToken(USING)) goto NextAlternative;
-    p.libitem.model = &libmodels[110]; // &Stmt_PRINT_65, "UsingFormatter($1).DoParam(GET_STDOUT(),$*)", PRINT
+    p.libitem.model = &libmodels[111]; // &Stmt_PRINT_65, "UsingFormatter($1).DoParam(GET_STDOUT(),$*)", PRINT
     p.SetExpectation("string expression");
     goto L3009;
 // break; not necessary
@@ -2457,7 +2607,7 @@ L3067:
 case 3068:
 #endif
 L3068:
-    p.libitem.model = &libmodels[111]; // &Stmt_PRINT_67, "GET_STREAM_OUTPUT($1) <<$%", PRINT
+    p.libitem.model = &libmodels[112]; // &Stmt_PRINT_67, "GET_STREAM_OUTPUT($1) <<$%", PRINT
     p.SetExpectation("SPC or TAB or STR$ or numeric expression or string expression");
     PushAlternative(3066);
     PushAlternative(3065);
@@ -2476,7 +2626,7 @@ case 3076:
 #endif
 L3076:
     p.CompactStringConstants();
-    goto L3909;
+    goto L3923;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 3081:
@@ -2623,7 +2773,7 @@ L3099:
 case 3100:
 #endif
 L3100:
-    p.libitem.model = &libmodels[112]; // &Stmt_PRINT_68, "GET_STDOUT() <<$%", PRINT
+    p.libitem.model = &libmodels[113]; // &Stmt_PRINT_68, "GET_STDOUT() <<$%", PRINT
     p.SetExpectation("SPC or TAB or STR$ or ';' or ',' or numeric expression or string expression");
     PushAlternative(3099);
     PushAlternative(3098);
@@ -2638,7 +2788,7 @@ L3100:
 case 3129:
 #endif
 L3129:
-    p.libitem.model = &libmodels[113]; // &Stmt_LPRINT_69, "GET_PRINTER() <<$%", LPRINT
+    p.libitem.model = &libmodels[114]; // &Stmt_LPRINT_69, "GET_PRINTER() <<$%", LPRINT
     p.SetExpectation("SPC or TAB or STR$ or ';' or ',' or numeric expression or string expression");
     PushAlternative(3099);
     PushAlternative(3098);
@@ -2665,9 +2815,9 @@ L3140:
     p.SetExpectation("','");
     PushAlternative(3147);
     if(!p.HandleToken(COMMA)) goto NextAlternative;
-    p.libitem.model = &libmodels[114]; // &Stmt_PRESET, "B_StmtPSET($1,$2,$3, $4)", PSET
+    p.libitem.model = &libmodels[115]; // &Stmt_PRESET, "B_StmtPSET($1,$2,$3, $4)", PSET
     p.SetExpectation("numeric expression");
-    goto L3749;
+    goto L3825;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 3143:
@@ -2681,8 +2831,8 @@ L3143:
 case 3147:
 #endif
 L3147:
-    p.libitem.model = &libmodels[115]; // &Stmt_PRESET, "B_StmtPSET($1,$2,$3, CurScreen->GetForegroundColor())", PSET
-    goto L3943;
+    p.libitem.model = &libmodels[116]; // &Stmt_PRESET, "B_StmtPSET($1,$2,$3, CurScreen->GetForegroundColor())", PSET
+    goto L3957;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 3168:
@@ -2710,8 +2860,8 @@ L3168:
     PushAlternative(3192);
     PushAlternative(3176);
     if(!p.HandleToken(XOR)) goto NextAlternative;
-    p.libitem.model = &libmodels[116]; // &Stmt_PUT, "B_StmtPUT_XOR($1,$2,$3,$4)", PUT
-    goto L3909;
+    p.libitem.model = &libmodels[117]; // &Stmt_PUT, "B_StmtPUT_XOR($1,$2,$3,$4)", PUT
+    goto L3923;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 3171:
@@ -2726,83 +2876,56 @@ case 3176:
 #endif
 L3176:
     if(!p.HandleToken(AND)) goto NextAlternative;
-    p.libitem.model = &libmodels[117]; // &Stmt_PUT_71, "B_StmtPUT_AND($1,$2,$3,$4)", PUT
-    goto L3909;
+    p.libitem.model = &libmodels[118]; // &Stmt_PUT_71, "B_StmtPUT_AND($1,$2,$3,$4)", PUT
+    goto L3923;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 3192:
 #endif
 L3192:
     if(!p.HandleToken(OR)) goto NextAlternative;
-    p.libitem.model = &libmodels[118]; // &Stmt_PUT_72, "B_StmtPUT_OR($1,$2,$3,$4)", PUT
-    goto L3909;
+    p.libitem.model = &libmodels[119]; // &Stmt_PUT_72, "B_StmtPUT_OR($1,$2,$3,$4)", PUT
+    goto L3923;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 3208:
 #endif
 L3208:
     if(!p.HandleToken(PSET)) goto NextAlternative;
-    p.libitem.model = &libmodels[119]; // &Stmt_PUT_73, "B_StmtPUT_PSET($1,$2,$3,$4)", PUT
-    goto L3909;
+    p.libitem.model = &libmodels[120]; // &Stmt_PUT_73, "B_StmtPUT_PSET($1,$2,$3,$4)", PUT
+    goto L3923;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 3224:
 #endif
 L3224:
     if(!p.HandleToken(PRESET)) goto NextAlternative;
-    p.libitem.model = &libmodels[120]; // &Stmt_PUT_74, "B_StmtPUT_PRESET($1,$2,$3,$4)", PUT
-    goto L3909;
+    p.libitem.model = &libmodels[121]; // &Stmt_PUT_74, "B_StmtPUT_PRESET($1,$2,$3,$4)", PUT
+    goto L3923;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 3239:
 #endif
 L3239:
-    p.libitem.model = &libmodels[121]; // &Stmt_PUT_75, "B_StmtPUT_XOR($1,$2,$3,$4)", PUT
-    goto L3943;
-// break; not necessary
-#if USE_COMPUTED_GOTO==0
-case 3254:
-#endif
-L3254:
-    if(!p.HandleVarTarget(*this)) goto NextAlternative;
-    goto L3909;
-// break; not necessary
-#if USE_COMPUTED_GOTO==0
-case 3255:
-#endif
-L3255:
-    if(!p.HandleToken(COMMA)) goto NextAlternative;
-    p.SetExpectation("variable");
-    goto L3254;
-// break; not necessary
-#if USE_COMPUTED_GOTO==0
-case 3258:
-#endif
-L3258:
-    if(!p.HandleToken(COMMA)) goto NextAlternative;
-    p.SetExpectation("numeric expression or ','");
-    PushAlternative(3257);
-    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
-    p.SetExpectation("','");
-    PushAlternative(3943);
-    goto L3255;
+    p.libitem.model = &libmodels[122]; // &Stmt_PUT_75, "B_StmtPUT_XOR($1,$2,$3,$4)", PUT
+    goto L3957;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 3259:
 #endif
 L3259:
     if(!p.HandleNumericExpression(*this)) goto NextAlternative;
-    p.libitem.model = &libmodels[122]; // &Stmt_PUT_76, "B_StmtPUT($*)", PUT
+    p.libitem.model = &libmodels[123]; // &Stmt_PUT_76, "B_StmtPUT($*)", PUT
     p.SetExpectation("','");
-    PushAlternative(3943);
-    goto L3258;
+    PushAlternative(3957);
+    goto L409;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 3260:
 #endif
 L3260:
     if(!p.HandleToken(HASHSYM)) goto NextAlternative;
-    p.libitem.model = &libmodels[122]; // &Stmt_PUT_76, "B_StmtPUT($*)", PUT
+    p.libitem.model = &libmodels[123]; // &Stmt_PUT_76, "B_StmtPUT($*)", PUT
     p.SetExpectation("numeric expression");
     goto L3259;
 // break; not necessary
@@ -2810,19 +2933,8 @@ L3260:
 case 3269:
 #endif
 L3269:
-    p.libitem.model = &libmodels[123]; // &Stmt_RANDOMIZE_78, "B_StmtRANDOMIZE($*)", RANDOMIZE
-    goto L3943;
-// break; not necessary
-#if USE_COMPUTED_GOTO==0
-case 3274:
-#endif
-L3274:
-    if(!p.HandleVarTarget(*this)) goto NextAlternative;
-    p.SetExpectation("','");
-    PushAlternative(3943);
-    if(!p.HandleToken(COMMA)) goto NextAlternative;
-    p.SetExpectation("variable");
-    goto L3274;
+    p.libitem.model = &libmodels[124]; // &Stmt_RANDOMIZE_78, "B_StmtRANDOMIZE($*)", RANDOMIZE
+    goto L3957;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 3285:
@@ -2831,23 +2943,23 @@ L3285:
     if(!anylabeltarget.parse(scan)) { goto NextAlternative; }
     (dynamic_cast<expr_label*>(&*ctx.exp_result))->set_restore();
     p.libitem.AddCurrentLblParam();
-    p.libitem.model = &libmodels[124]; // &Stmt_RESTORE, "B_DataPtr = $1", RESTORE
-    goto L3909;
+    p.libitem.model = &libmodels[125]; // &Stmt_RESTORE, "B_DataPtr = $1", RESTORE
+    goto L3923;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 3289:
 #endif
 L3289:
-    p.libitem.model = &libmodels[21]; // &Stmt_RESTORE, "B_DataPtr = 0", RESTORE
-    goto L3943;
+    p.libitem.model = &libmodels[57]; // &Stmt_RESTORE, "B_DataPtr = 0", RESTORE
+    goto L3957;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 3299:
 #endif
 L3299:
     if(!p.HandleThisInteger(0)) goto NextAlternative;
-    p.libitem.model = &libmodels[125]; // &Stmt_ERROR, "goto* B_RESUME_Execute(1)", RESUME
-    goto L3909;
+    p.libitem.model = &libmodels[126]; // &Stmt_ERROR, "goto* B_RESUME_Execute(1)", RESUME
+    goto L3923;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 3304:
@@ -2855,411 +2967,219 @@ case 3304:
 L3304:
     if(!anylabeltarget.parse(scan)) { goto NextAlternative; }
     p.libitem.AddCurrentLblParam();
-    p.libitem.model = &libmodels[126]; // &Stmt_ERROR, "B_RESUME_Execute(2); goto $1", RESUME
-    goto L3909;
+    p.libitem.model = &libmodels[127]; // &Stmt_ERROR, "B_RESUME_Execute(2); goto $1", RESUME
+    goto L3923;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 3308:
 #endif
 L3308:
-    p.libitem.model = &libmodels[125]; // &Stmt_ERROR, "goto* B_RESUME_Execute(1)", RESUME
-    goto L3943;
+    p.libitem.model = &libmodels[126]; // &Stmt_ERROR, "goto* B_RESUME_Execute(1)", RESUME
+    goto L3957;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 3317:
 #endif
 L3317:
-    p.libitem.model = &libmodels[127]; // &Stmt_RETURN_82, "B_StmtRETURN($*)", RETURN
-    goto L3943;
+    p.libitem.model = &libmodels[128]; // &Stmt_RETURN_82, "B_StmtRETURN($*)", RETURN
+    goto L3957;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
-case 3353:
+case 3345:
 #endif
-L3353:
+L3345:
+    if(!p.HandleStringExpression(*this)) goto NextAlternative;
+    p.libitem.model = &libmodels[129]; // &Stmt_RUN_84, "B_StmtRUN($1)", RUN
+    goto L3923;
+// break; not necessary
+#if USE_COMPUTED_GOTO==0
+case 3349:
+#endif
+L3349:
+    p.libitem.model = &libmodels[130]; // &Stmt_RUN_85, "B_StmtRUN", RUN
+    goto L3957;
+// break; not necessary
+#if USE_COMPUTED_GOTO==0
+case 3476:
+#endif
+L3476:
+    p.libitem.model = &libmodels[131]; // &Stmt__SNDRAW_97, "B_Stmt_SNDRAW($*)", extSNDRAW
+    goto L3957;
+// break; not necessary
+#if USE_COMPUTED_GOTO==0
+case 3485:
+#endif
+L3485:
     if(!p.HandleToken(COMMA)) goto NextAlternative;
+    p.libitem.model = &libmodels[132]; // &Stmt__SNDRAW_98, "B_Stmt_SNDRAWleft($*)", extSNDRAW
     p.SetExpectation("numeric expression");
-    PushAlternative(3758);
-    goto L3749;
+    goto L3825;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
-case 3354:
+case 3491:
 #endif
-L3354:
-    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
-    p.SetExpectation("','");
-    PushAlternative(3943);
-    goto L3353;
+L3491:
+    p.libitem.model = &libmodels[133]; // &Stmt__SNDRAW_99, "B_Stmt_SNDRAWleft($*)", extSNDRAW
+    goto L3957;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
-case 3356:
+case 3509:
 #endif
-L3356:
+L3509:
     if(!p.HandleToken(COMMA)) goto NextAlternative;
     p.SetExpectation("numeric expression or ','");
-    PushAlternative(3355);
-    goto L3354;
-// break; not necessary
-#if USE_COMPUTED_GOTO==0
-case 3357:
-#endif
-L3357:
+    PushAlternative(3508);
     if(!p.HandleNumericExpression(*this)) goto NextAlternative;
     p.SetExpectation("','");
-    PushAlternative(3943);
-    goto L3356;
+    PushAlternative(3957);
+    goto L827;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
-case 3358:
+case 3511:
 #endif
-L3358:
-    p.libitem.AddIntParam(-1);
-    p.SetExpectation("','");
-    PushAlternative(3943);
-    goto L3356;
-// break; not necessary
-#if USE_COMPUTED_GOTO==0
-case 3359:
-#endif
-L3359:
-    if(!p.HandleToken(COMMA)) goto NextAlternative;
-    p.SetExpectation("numeric expression or ','");
-    PushAlternative(3358);
-    goto L3357;
-// break; not necessary
-#if USE_COMPUTED_GOTO==0
-case 3360:
-#endif
-L3360:
-    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
-    p.SetExpectation("','");
-    PushAlternative(3943);
-    goto L3359;
-// break; not necessary
-#if USE_COMPUTED_GOTO==0
-case 3361:
-#endif
-L3361:
-    p.libitem.AddIntParam(-1);
-    p.SetExpectation("','");
-    PushAlternative(3943);
-    goto L3359;
-// break; not necessary
-#if USE_COMPUTED_GOTO==0
-case 3462:
-#endif
-L3462:
-    p.libitem.model = &libmodels[128]; // &Stmt__SNDRAW_94, "B_Stmt_SNDRAW($*)", extSNDRAW
-    goto L3943;
-// break; not necessary
-#if USE_COMPUTED_GOTO==0
-case 3471:
-#endif
-L3471:
-    if(!p.HandleToken(COMMA)) goto NextAlternative;
-    p.libitem.model = &libmodels[129]; // &Stmt__SNDRAW_95, "B_Stmt_SNDRAWleft($*)", extSNDRAW
-    p.SetExpectation("numeric expression");
-    goto L3749;
-// break; not necessary
-#if USE_COMPUTED_GOTO==0
-case 3477:
-#endif
-L3477:
-    p.libitem.model = &libmodels[130]; // &Stmt__SNDRAW_96, "B_Stmt_SNDRAWleft($*)", extSNDRAW
-    goto L3943;
-// break; not necessary
-#if USE_COMPUTED_GOTO==0
-case 3492:
-#endif
-L3492:
-    if(!p.HandleToken(COMMA)) goto NextAlternative;
-    p.SetExpectation("numeric expression");
-    goto L3749;
-// break; not necessary
-#if USE_COMPUTED_GOTO==0
-case 3495:
-#endif
-L3495:
-    if(!p.HandleToken(COMMA)) goto NextAlternative;
-    p.SetExpectation("numeric expression or ','");
-    PushAlternative(3494);
-    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
-    p.SetExpectation("','");
-    PushAlternative(3943);
-    goto L3492;
-// break; not necessary
-#if USE_COMPUTED_GOTO==0
-case 3497:
-#endif
-L3497:
+L3511:
     p.libitem.AddIntParam(0);
     p.SetExpectation("','");
-    PushAlternative(3943);
-    goto L3495;
+    PushAlternative(3957);
+    goto L3509;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
-case 3513:
+case 3604:
 #endif
-L3513:
-    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
-    p.SetExpectation("','");
-    goto L3492;
-// break; not necessary
-#if USE_COMPUTED_GOTO==0
-case 3532:
-#endif
-L3532:
-    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
-    p.SetExpectation("')'");
-    if(!p.HandleToken(CLOSEPARENS)) goto NextAlternative;
-    p.SetExpectation("OFF or ON or STOP");
-    PushAlternative(3771);
-    PushAlternative(3765);
-    goto L3759;
-// break; not necessary
-#if USE_COMPUTED_GOTO==0
-case 3533:
-#endif
-L3533:
-    if(!p.HandleToken(OPENPARENS)) goto NextAlternative;
-    p.SetExpectation("numeric expression");
-    goto L3532;
-// break; not necessary
-#if USE_COMPUTED_GOTO==0
-case 3590:
-#endif
-L3590:
+L3604:
     if(!p.HandleVarTarget(*this)) goto NextAlternative;
     p.SetExpectation("'='");
-    goto L3614;
+    goto L3809;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
-case 3613:
+case 3642:
 #endif
-L3613:
-    if(!p.HandleStringExpression(*this)) goto NextAlternative;
-    goto L3909;
-// break; not necessary
-#if USE_COMPUTED_GOTO==0
-case 3614:
-#endif
-L3614:
-    if(!p.HandleToken(EQUALS)) goto NextAlternative;
-    p.SetExpectation("string expression");
-    goto L3613;
-// break; not necessary
-#if USE_COMPUTED_GOTO==0
-case 3628:
-#endif
-L3628:
+L3642:
     if(!p.HandleToken(CLOSEPARENS)) goto NextAlternative;
-    p.libitem.model = &libmodels[131]; // &Stmt_MID_S_106, "B_StmtMID_S($*)", MID_S
+    p.libitem.model = &libmodels[134]; // &Stmt_MID_S_109, "B_StmtMID_S($*)", MID_S
     p.SetExpectation("'='");
-    goto L3614;
+    goto L3809;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
-case 3679:
+case 3693:
 #endif
-L3679:
+L3693:
     if(!p.HandleToken(EQUALS)) goto NextAlternative;
     p.SetExpectation("numeric expression");
-    goto L3749;
+    goto L3825;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
-case 3749:
+case 3756:
 #endif
-L3749:
-    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
-    goto L3909;
+L3756:
+    if(!p.HandleVarTarget(*this)) goto NextAlternative;
+    goto L3923;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
-case 3758:
+case 3757:
 #endif
-L3758:
-    p.libitem.AddIntParam(-1);
-    goto L3909;
+L3757:
+    if(!p.HandleToken(COMMA)) goto NextAlternative;
+    p.SetExpectation("variable");
+    goto L3756;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
-case 3759:
+case 3791:
 #endif
-L3759:
-    if(!p.HandleToken(OFF)) goto NextAlternative;
-    goto L3758;
-// break; not necessary
-#if USE_COMPUTED_GOTO==0
-case 3764:
-#endif
-L3764:
-    p.libitem.AddIntParam(1);
-    goto L3909;
-// break; not necessary
-#if USE_COMPUTED_GOTO==0
-case 3765:
-#endif
-L3765:
-    if(!p.HandleToken(ON)) goto NextAlternative;
-    goto L3764;
-// break; not necessary
-#if USE_COMPUTED_GOTO==0
-case 3770:
-#endif
-L3770:
-    p.libitem.AddIntParam(0);
-    goto L3909;
-// break; not necessary
-#if USE_COMPUTED_GOTO==0
-case 3771:
-#endif
-L3771:
-    if(!p.HandleToken(STOP)) goto NextAlternative;
-    goto L3770;
-// break; not necessary
-#if USE_COMPUTED_GOTO==0
-case 3777:
-#endif
-L3777:
+L3791:
     if(!p.HandleToken(GOSUB)) goto NextAlternative;
     p.SetExpectation("0 or label");
-    PushAlternative(3785);
+    PushAlternative(3799);
     if(!p.HandleThisInteger(0)) goto NextAlternative;
-    goto L3909;
+    goto L3923;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
-case 3780:
+case 3794:
 #endif
-L3780:
+L3794:
     if(!p.HandleToken(OPENPARENS)) goto NextAlternative;
     p.SetExpectation("numeric expression");
     if(!p.HandleNumericExpression(*this)) goto NextAlternative;
     p.SetExpectation("')'");
     if(!p.HandleToken(CLOSEPARENS)) goto NextAlternative;
     p.SetExpectation("GOSUB");
-    goto L3777;
+    goto L3791;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
-case 3785:
+case 3799:
 #endif
-L3785:
+L3799:
     if(!anylabeltarget.parse(scan)) { goto NextAlternative; }
     p.libitem.AddCurrentLblParam();
-    goto L3909;
+    goto L3923;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
-case 3818:
+case 3808:
 #endif
-L3818:
-    p.libitem.model = &libmodels[132]; // &Stmt_VIEW_114, "B_StmtVIEW_PRINT()", VIEW
-    goto L3943;
+L3808:
+    if(!p.HandleStringExpression(*this)) goto NextAlternative;
+    goto L3923;
+// break; not necessary
+#if USE_COMPUTED_GOTO==0
+case 3809:
+#endif
+L3809:
+    if(!p.HandleToken(EQUALS)) goto NextAlternative;
+    p.SetExpectation("string expression");
+    goto L3808;
+// break; not necessary
+#if USE_COMPUTED_GOTO==0
+case 3825:
+#endif
+L3825:
+    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
+    goto L3923;
+// break; not necessary
+#if USE_COMPUTED_GOTO==0
+case 3832:
+#endif
+L3832:
+    p.libitem.model = &libmodels[135]; // &Stmt_VIEW_117, "B_StmtVIEW_PRINT()", VIEW
+    goto L3957;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 3839:
 #endif
 L3839:
-    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
-    p.SetExpectation("','");
+    p.libitem.AddIntParam(-1);
+    goto L3923;
+// break; not necessary
+#if USE_COMPUTED_GOTO==0
+case 3840:
+#endif
+L3840:
     if(!p.HandleToken(COMMA)) goto NextAlternative;
     p.SetExpectation("numeric expression");
-    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
-    p.SetExpectation("')'");
-    if(!p.HandleToken(CLOSEPARENS)) goto NextAlternative;
-    p.SetExpectation("'-'");
-    if(!p.HandleToken(MINUS)) goto NextAlternative;
-    p.SetExpectation("'('");
-    if(!p.HandleToken(OPENPARENS)) goto NextAlternative;
-    p.SetExpectation("numeric expression");
-    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
-    p.SetExpectation("','");
-    if(!p.HandleToken(COMMA)) goto NextAlternative;
-    p.SetExpectation("numeric expression");
-    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
-    p.SetExpectation("')'");
-    if(!p.HandleToken(CLOSEPARENS)) goto NextAlternative;
-    p.SetExpectation("','");
-    PushAlternative(3943);
-    goto L3356;
+    PushAlternative(3839);
+    goto L3825;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 3841:
 #endif
 L3841:
-    if(!p.HandleToken(SCREEN)) goto NextAlternative;
-    p.libitem.model = &libmodels[133]; // &Stmt_VIEW_115, "B_StmtVIEW(true, $1,$2, $3,$4, $5,$6)", VIEW
-    p.SetExpectation("'('");
-    if(!p.HandleToken(OPENPARENS)) goto NextAlternative;
-    p.SetExpectation("numeric expression");
-    goto L3839;
-// break; not necessary
-#if USE_COMPUTED_GOTO==0
-case 3862:
-#endif
-L3862:
-    if(!p.HandleToken(OPENPARENS)) goto NextAlternative;
-    p.libitem.model = &libmodels[134]; // &Stmt_VIEW_115, "B_StmtVIEW(false, $1,$2, $3,$4, $5,$6)", VIEW
-    p.SetExpectation("numeric expression");
-    goto L3839;
-// break; not necessary
-#if USE_COMPUTED_GOTO==0
-case 3866:
-#endif
-L3866:
-    p.libitem.model = &libmodels[135]; // &Stmt_VIEW_116, "B_StmtVIEW()", VIEW
-    goto L3943;
-// break; not necessary
-#if USE_COMPUTED_GOTO==0
-case 3880:
-#endif
-L3880:
-    if(!p.HandleToken(LPRINT)) goto NextAlternative;
-    p.libitem.model = &libmodels[136]; // &Stmt_WIDTH_118, "B_StmtWIDTH_LPRINT($1)", WIDTH
-    p.SetExpectation("numeric expression");
-    goto L3749;
-// break; not necessary
-#if USE_COMPUTED_GOTO==0
-case 3887:
-#endif
-L3887:
-    if(!p.HandleStringExpression(*this)) goto NextAlternative;
-    p.libitem.model = &libmodels[137]; // &Stmt_WIDTH_119, "B_StmtWIDTH_device($1,$2)", WIDTH
-    p.SetExpectation("','");
-    goto L3492;
-// break; not necessary
-#if USE_COMPUTED_GOTO==0
-case 3894:
-#endif
-L3894:
     if(!p.HandleNumericExpression(*this)) goto NextAlternative;
     p.SetExpectation("','");
-    PushAlternative(3898);
+    PushAlternative(3957);
+    goto L3840;
+// break; not necessary
+#if USE_COMPUTED_GOTO==0
+case 3843:
+#endif
+L3843:
     if(!p.HandleToken(COMMA)) goto NextAlternative;
-    p.libitem.model = &libmodels[138]; // &Stmt_WIDTH_120, "B_StmtWIDTH($*)", WIDTH
-    p.SetExpectation("numeric expression");
-    goto L3749;
+    p.SetExpectation("numeric expression or ','");
+    PushAlternative(3842);
+    goto L3841;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
-case 3898:
+case 3853:
 #endif
-L3898:
-    p.libitem.model = &libmodels[139]; // &Stmt_WIDTH_121, "B_StmtWIDTH_widthonly($1)", WIDTH
-    goto L3943;
-// break; not necessary
-#if USE_COMPUTED_GOTO==0
-case 3905:
-#endif
-L3905:
-    if(!p.HandleToken(COMMA)) goto NextAlternative;
-    p.libitem.model = &libmodels[140]; // &Stmt_WIDTH_122, "B_StmtWIDTH_heightonly($1)", WIDTH
-    p.SetExpectation("numeric expression");
-    goto L3749;
-// break; not necessary
-#if USE_COMPUTED_GOTO==0
-case 3909:
-#endif
-L3909:
-    goto L3943;
-// break; not necessary
-#if USE_COMPUTED_GOTO==0
-case 3919:
-#endif
-L3919:
+L3853:
     if(!p.HandleNumericExpression(*this)) goto NextAlternative;
     p.SetExpectation("','");
     if(!p.HandleToken(COMMA)) goto NextAlternative;
@@ -3279,87 +3199,193 @@ L3919:
     if(!p.HandleNumericExpression(*this)) goto NextAlternative;
     p.SetExpectation("')'");
     if(!p.HandleToken(CLOSEPARENS)) goto NextAlternative;
-    goto L3909;
+    p.SetExpectation("','");
+    PushAlternative(3957);
+    goto L3843;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
-case 3936:
+case 3855:
 #endif
-L3936:
+L3855:
+    if(!p.HandleToken(SCREEN)) goto NextAlternative;
+    p.libitem.model = &libmodels[136]; // &Stmt_VIEW_118, "B_StmtVIEW(true, $1,$2, $3,$4, $5,$6)", VIEW
+    p.SetExpectation("'('");
     if(!p.HandleToken(OPENPARENS)) goto NextAlternative;
-    p.libitem.model = &libmodels[141]; // &Stmt_WINDOW, "B_StmtWINDOW($*)", WINDOW
     p.SetExpectation("numeric expression");
-    goto L3919;
+    goto L3853;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
-case 3940:
+case 3876:
 #endif
-L3940:
-    p.libitem.model = &libmodels[142]; // &Stmt_WINDOW_124, "B_StmtWINDOW($*)", WINDOW
-    goto L3943;
+L3876:
+    if(!p.HandleToken(OPENPARENS)) goto NextAlternative;
+    p.libitem.model = &libmodels[137]; // &Stmt_VIEW_118, "B_StmtVIEW(false, $1,$2, $3,$4, $5,$6)", VIEW
+    p.SetExpectation("numeric expression");
+    goto L3853;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
-case 3943:
+case 3880:
 #endif
-L3943:
-    goto Accepted;
+L3880:
+    p.libitem.model = &libmodels[138]; // &Stmt_VIEW_119, "B_StmtVIEW()", VIEW
+    goto L3957;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
-case 3946:
+case 3894:
 #endif
-L3946:
-    p.libitem.AddStrParam("\"");
+L3894:
+    if(!p.HandleToken(LPRINT)) goto NextAlternative;
+    p.libitem.model = &libmodels[139]; // &Stmt_WIDTH_121, "B_StmtWIDTH_LPRINT($1)", WIDTH
+    p.SetExpectation("numeric expression");
+    goto L3825;
+// break; not necessary
+#if USE_COMPUTED_GOTO==0
+case 3901:
+#endif
+L3901:
+    if(!p.HandleStringExpression(*this)) goto NextAlternative;
+    p.libitem.model = &libmodels[140]; // &Stmt_WIDTH_122, "B_StmtWIDTH_device($1,$2)", WIDTH
     p.SetExpectation("','");
-    p.CompactStringConstants();
-    p.SetExpectation("','");
-    PushAlternative(3943);
-    if(!p.HandleToken(COMMA)) goto NextAlternative;
-    goto L3949;
+    goto L827;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
-case 3949:
+case 3908:
 #endif
-L3949:
-    p.libitem.AddStrParam(",\"");
-    p.SetExpectation("numeric expression or string expression");
-    PushAlternative(3948);
+L3908:
     if(!p.HandleNumericExpression(*this)) goto NextAlternative;
-    goto L3946;
+    p.SetExpectation("','");
+    PushAlternative(3912);
+    if(!p.HandleToken(COMMA)) goto NextAlternative;
+    p.libitem.model = &libmodels[141]; // &Stmt_WIDTH_123, "B_StmtWIDTH($*)", WIDTH
+    p.SetExpectation("numeric expression");
+    goto L3825;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
-case 3953:
+case 3912:
 #endif
-L3953:
-    p.libitem.AddStrParam("\"");
-    p.SetExpectation("','");
-    p.CompactStringConstants();
-    p.SetExpectation("','");
-    PushAlternative(3943);
+L3912:
+    p.libitem.model = &libmodels[142]; // &Stmt_WIDTH_124, "B_StmtWIDTH_widthonly($1)", WIDTH
+    goto L3957;
+// break; not necessary
+#if USE_COMPUTED_GOTO==0
+case 3919:
+#endif
+L3919:
     if(!p.HandleToken(COMMA)) goto NextAlternative;
-    goto L3949;
+    p.libitem.model = &libmodels[143]; // &Stmt_WIDTH_125, "B_StmtWIDTH_heightonly($1)", WIDTH
+    p.SetExpectation("numeric expression");
+    goto L3825;
+// break; not necessary
+#if USE_COMPUTED_GOTO==0
+case 3923:
+#endif
+L3923:
+    goto L3957;
+// break; not necessary
+#if USE_COMPUTED_GOTO==0
+case 3933:
+#endif
+L3933:
+    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
+    p.SetExpectation("','");
+    if(!p.HandleToken(COMMA)) goto NextAlternative;
+    p.SetExpectation("numeric expression");
+    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
+    p.SetExpectation("')'");
+    if(!p.HandleToken(CLOSEPARENS)) goto NextAlternative;
+    p.SetExpectation("'-'");
+    if(!p.HandleToken(MINUS)) goto NextAlternative;
+    p.SetExpectation("'('");
+    if(!p.HandleToken(OPENPARENS)) goto NextAlternative;
+    p.SetExpectation("numeric expression");
+    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
+    p.SetExpectation("','");
+    if(!p.HandleToken(COMMA)) goto NextAlternative;
+    p.SetExpectation("numeric expression");
+    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
+    p.SetExpectation("')'");
+    if(!p.HandleToken(CLOSEPARENS)) goto NextAlternative;
+    goto L3923;
+// break; not necessary
+#if USE_COMPUTED_GOTO==0
+case 3950:
+#endif
+L3950:
+    if(!p.HandleToken(OPENPARENS)) goto NextAlternative;
+    p.libitem.model = &libmodels[144]; // &Stmt_WINDOW, "B_StmtWINDOW($*)", WINDOW
+    p.SetExpectation("numeric expression");
+    goto L3933;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 3954:
 #endif
 L3954:
-    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
-    goto L3953;
+    p.libitem.model = &libmodels[145]; // &Stmt_WINDOW_127, "B_StmtWINDOW($*)", WINDOW
+    goto L3957;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
-case 3955:
+case 3957:
 #endif
-L3955:
-    if(!p.HandleStringExpression(*this)) goto NextAlternative;
-    goto L3953;
+L3957:
+    goto Accepted;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
-case 3975:
+case 3960:
 #endif
-L3975:
+L3960:
     p.libitem.AddStrParam("\"");
-    p.libitem.model = &libmodels[143]; // &Stmt_PRINT_68, "GET_STDOUT() << $% << PrintCRLFtag{}", WRITE
+    p.SetExpectation("','");
+    p.CompactStringConstants();
+    p.SetExpectation("','");
+    PushAlternative(3957);
+    if(!p.HandleToken(COMMA)) goto NextAlternative;
+    goto L3963;
+// break; not necessary
+#if USE_COMPUTED_GOTO==0
+case 3963:
+#endif
+L3963:
+    p.libitem.AddStrParam(",\"");
     p.SetExpectation("numeric expression or string expression");
-    PushAlternative(3955);
-    goto L3954;
+    PushAlternative(3962);
+    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
+    goto L3960;
+// break; not necessary
+#if USE_COMPUTED_GOTO==0
+case 3967:
+#endif
+L3967:
+    p.libitem.AddStrParam("\"");
+    p.SetExpectation("','");
+    p.CompactStringConstants();
+    p.SetExpectation("','");
+    PushAlternative(3957);
+    if(!p.HandleToken(COMMA)) goto NextAlternative;
+    goto L3963;
+// break; not necessary
+#if USE_COMPUTED_GOTO==0
+case 3968:
+#endif
+L3968:
+    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
+    goto L3967;
+// break; not necessary
+#if USE_COMPUTED_GOTO==0
+case 3969:
+#endif
+L3969:
+    if(!p.HandleStringExpression(*this)) goto NextAlternative;
+    goto L3967;
+// break; not necessary
+#if USE_COMPUTED_GOTO==0
+case 3989:
+#endif
+L3989:
+    p.libitem.AddStrParam("\"");
+    p.libitem.model = &libmodels[146]; // &Stmt_PRINT_68, "GET_STDOUT() << $% << PrintCRLFtag{}", WRITE
+    p.SetExpectation("numeric expression or string expression");
+    PushAlternative(3969);
+    goto L3968;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 60:
@@ -3378,6 +3404,15 @@ L391:
     p.libitem.AddIntParam(0);
     p.SetExpectation("'('");
     goto L388;
+// break; not necessary
+#if USE_COMPUTED_GOTO==0
+case 408:
+#endif
+L408:
+    p.libitem.AddIntParam(-1);
+    p.SetExpectation("','");
+    PushAlternative(3957);
+    goto L3757;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 682:
@@ -3437,7 +3472,7 @@ case 1138:
 L1138:
     p.libitem.AddIntParam(-1);
     p.SetExpectation("','");
-    goto L3353;
+    goto L3840;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 2783:
@@ -3445,7 +3480,7 @@ case 2783:
 L2783:
     p.libitem.AddIntParam(-1);
     p.SetExpectation("','");
-    PushAlternative(3943);
+    PushAlternative(3957);
     goto L2781;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
@@ -3456,38 +3491,29 @@ L2800:
     goto L2798;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
-case 3257:
+case 3508:
 #endif
-L3257:
-    p.libitem.AddIntParam(-1);
-    p.SetExpectation("','");
-    PushAlternative(3943);
-    goto L3255;
-// break; not necessary
-#if USE_COMPUTED_GOTO==0
-case 3355:
-#endif
-L3355:
-    p.libitem.AddIntParam(-1);
-    p.SetExpectation("','");
-    PushAlternative(3943);
-    goto L3353;
-// break; not necessary
-#if USE_COMPUTED_GOTO==0
-case 3494:
-#endif
-L3494:
+L3508:
     p.libitem.AddIntParam(0);
     p.SetExpectation("','");
-    PushAlternative(3943);
-    goto L3492;
+    PushAlternative(3957);
+    goto L827;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
-case 3948:
+case 3842:
 #endif
-L3948:
+L3842:
+    p.libitem.AddIntParam(-1);
+    p.SetExpectation("','");
+    PushAlternative(3957);
+    goto L3840;
+// break; not necessary
+#if USE_COMPUTED_GOTO==0
+case 3962:
+#endif
+L3962:
     if(!p.HandleStringExpression(*this)) goto NextAlternative;
-    goto L3946;
+    goto L3960;
 // break; not necessary
 #line 1782 "parse_language_base.cc"
     }

@@ -173,24 +173,24 @@ struct p
         alternatives.clear();
         return true;
     }
-#line 1476 "parse_language_base.cc"
-    template<typename T>
-    bool HandleNumericExpression(T& parser)
-    {
-        if(!parser.ParseExpr(scan)) { if(RealizationGosub(-1)) return false; libitem.AddIntParam(-1); }
-        else { if(IsCurrentStr())    { if(RealizationGosub(1)) return false; }
-        else   if(IsCurrentNotNum()) { if(RealizationGosub(0)) return false; }
-        libitem.AddCurrentNumParam(); }
-        return true;
-    }
 #line 1463 "parse_language_base.cc"
     template<typename T>
     bool HandleStringExpression(T& parser)
     {
         if(!parser.ParseExpr(scan)) { if(RealizationGosub(-1)) return false; libitem.AddStrParam(""); }
-        else { if(IsCurrentNum())    { if(RealizationGosub(3)) return false; }
-        else   if(IsCurrentNotStr()) { if(RealizationGosub(2)) return false; }
+        else { if(IsCurrentNum())    { if(RealizationGosub(1)) return false; }
+        else   if(IsCurrentNotStr()) { if(RealizationGosub(0)) return false; }
         libitem.AddCurrentStrParam(); }
+        return true;
+    }
+#line 1476 "parse_language_base.cc"
+    template<typename T>
+    bool HandleNumericExpression(T& parser)
+    {
+        if(!parser.ParseExpr(scan)) { if(RealizationGosub(-1)) return false; libitem.AddIntParam(-1); }
+        else { if(IsCurrentStr())    { if(RealizationGosub(3)) return false; }
+        else   if(IsCurrentNotNum()) { if(RealizationGosub(2)) return false; }
+        libitem.AddCurrentNumParam(); }
         return true;
     }
 #line 1380 "parse_language_base.cc"
@@ -218,10 +218,10 @@ struct p
         {
 #line 220 "data/func_parser.hh"
             case 4: realization = scan.GetInfo().str; break;
-            case 3: realization = "numeric expression"; break;
-            case 2: realization = "non-string expression"; break;
-            case 1: realization = "string expression"; break;
-            case 0: realization = "non-numeric expression"; break;
+            case 3: realization = "string expression"; break;
+            case 2: realization = "non-numeric expression"; break;
+            case 0: realization = "non-string expression"; break;
+            case 1: realization = "numeric expression"; break;
 #line 1867 "parse_language_base.cc"
             default:
                 Realize(true);
@@ -242,111 +242,111 @@ const LibModel libmodels[108] =
     { &Func_VAL, "B_FuncVAL($*)", VAL, false } /* 0 */,
     { &Func_TIME_S, "B_FuncTIME_S($*)", TIME_S, true } /* 1 */,
     { &Func_TIMER, "B_FuncTIMER($*)", TIMER, false } /* 2 */,
-    { &Func_SIN, "std::tanh($1)", extTANH, false } /* 3 */,
-    { &Func_SIN, "std::cosh($1)", extCOSH, false } /* 4 */,
-    { &Func_SIN, "std::sinh($1)", extSINH, false } /* 5 */,
-    { &Func_SIN, "std::tan($1)", TAN, false } /* 6 */,
-    { &Func_PMAP, "B_FuncPMAP($*)", PMAP, false } /* 7 */,
-    { &Func_STR_S, "B_FuncSTR_S($*)", STR_S, true } /* 8 */,
-    { &Func_INSTR, "B_FuncINSTR($*)", INSTR, false } /* 9 */,
-    { &Func__BIN_S, "B_Func_BIN_S($*)", extBIN_S, true } /* 10 */,
-    { &Stmt_ERROR, "B_ERR_VALUE", ERR, false } /* 11 */,
-    { &Func_CVS, "B_FuncCVS($*)", CVS, false } /* 12 */,
-    { &Func__KEYDOWN, "B_Func_KEYDOWN($*)", extKEYDOWN, false } /* 13 */,
-    { &Func_LPOS, "GET_PRINTER().GetXpos()", LPOS, false } /* 14 */,
-    { &Func_OCT_S, "B_FuncOCT_S($*)", OCT_S, true } /* 15 */,
-    { &Func_SIN, "std::atan($1)", ATN, false } /* 16 */,
-    { &Func_MKI_S, "B_FuncMKI_S($*)", MKI_S, true } /* 17 */,
-    { &Func_MKD_S, "B_FuncMKD_S($*)", MKD_S, true } /* 18 */,
-    { &Func_CVI, "B_FuncCVI($*)", CVI, false } /* 19 */,
-    { &Func_SIN, "std::cos($1)", COS, false } /* 20 */,
-    { &Stmt_ERROR, "BAS_SNG($1)", CSNG, false } /* 21 */,
-    { &Func_CVSMBF, "B_FuncCVSMBF($*)", CVSMBF, false } /* 22 */,
-    { &Func_INPUT_S, "B_FuncINPUT_S($*)", INPUT_S, true } /* 23 */,
-    { &Func_MKS_S, "B_FuncMKS_S($*)", MKS_S, true } /* 24 */,
-    { &Func_CVL, "B_FuncCVL($*)", CVL, false } /* 25 */,
-    { &Func_ASC, "B_FuncASC($*)", ASC, false } /* 26 */,
-    { &Func_ERDEV, "B_FuncERDEV($*)", ERDEV, false } /* 27 */,
-    { &Func_LEFT_S, "B_FuncLEFT_S($*)", LEFT_S, true } /* 28 */,
-    { &Func_STRING_S, "B_FuncSTRING_S($*)", STRING_S, true } /* 29 */,
-    { &Func__SNDRATE, "mixer.GetMaxQueueSeconds()", extSNDRAWLEN, false } /* 30 */,
-    { &Func_SIN, "std::asin($1)", extASIN, false } /* 31 */,
-    { &Func_FRE, "B_FuncFRE($*)", FRE, false } /* 32 */,
-    { &Func_SIN, "std::log2($1)", extLOG2, false } /* 33 */,
-    { &Func_CVDMBF, "B_FuncCVDMBF($*)", CVDMBF, false } /* 34 */,
-    { &Func_LOC, "B_FuncLOC($*)", LOC, false } /* 35 */,
-    { &Func_ERDEV_S, "B_FuncERDEV_S($*)", ERDEV_S, true } /* 36 */,
-    { &Func_CHR_S, "B_FuncCHR_S($*)", CHR_S, true } /* 37 */,
-    { &Func_FILEATTR, "B_FuncFILEATTR($*)", FILEATTR, false } /* 38 */,
-    { &Func_MKL_S, "B_FuncMKL_S($*)", MKL_S, true } /* 39 */,
-    { &Func_POS, "B_FuncPOS($*)", POS, false } /* 40 */,
-    { &Func_HEX_S, "B_FuncHEX_S($*)", HEX_S, true } /* 41 */,
-    { &Func_SIN, "std::asinh($1)", extASINH, false } /* 42 */,
-    { &Func_MKSMBF_S, "B_FuncMKSMBF_S($*)", MKSMBF_S, true } /* 43 */,
-    { &Func_MKDMBF_S, "B_FuncMKDMBF_S($*)", MKDMBF_S, true } /* 44 */,
-    { &Func_IOCTL_S, "B_FuncIOCTL_S($*)", IOCTL_S, true } /* 45 */,
-    { &Func_COMMAND_S, "B_CmdLine", COMMAND_S, true } /* 46 */,
-    { &Func_SIN, "std::trunc($1)", FIX, false } /* 47 */,
-    { &Stmt_ERROR, "B_ERL_VALUE", ERL, false } /* 48 */,
-    { &Func_SIN, "std::exp($1)", EXP, false } /* 49 */,
-    { &Func_ENVIRON_S, "B_FuncENVIRON_S($*)", ENVIRON_S, true } /* 50 */,
-    { &Func_LOF, "B_FuncLOF($*)", LOF, false } /* 51 */,
-    { &Func_SPACE_S, "B_FuncSPACE_S($*)", SPACE_S, true } /* 52 */,
-    { &Func_DATE_S, "B_FuncDATE_S($*)", DATE_S, true } /* 53 */,
-    { &Func_qbEOF, "B_FuncEOF($*)", qbEOF, false } /* 54 */,
-    { &Func_RIGHT_S, "B_FuncRIGHT_S($*)", RIGHT_S, true } /* 55 */,
-    { &Func_SGN, "B_FuncSGN($*)", SGN, false } /* 56 */,
-    { &Func_SIN, "std::acosh($1)", extACOSH, false } /* 57 */,
-    { &Func_INKEY_S, "CurScreen->Inkeys(false)", INKEY_S, true } /* 58 */,
-    { &Func__SNDOPEN, "B_Func_SNDOPEN($*)", extSNDOPEN, false } /* 59 */,
-    { &Func_SIN, "std::atanh($1)", extATANH, false } /* 60 */,
-    { &Func_SIN, "std::atan2($1, $2)", extATAN2, false } /* 61 */,
-    { &Func_SIN, "std::sqrt($1)", SQR, false } /* 62 */,
-    { &Func_RTRIM_S, "B_FuncRTRIM_S($*)", RTRIM_S, true } /* 63 */,
-    { &Func_LEN, "B_FuncLEN($*)", LEN, false } /* 64 */,
-    { &Func_SIN, "std::log($1)", LOG, false } /* 65 */,
-    { &Func__SNDPAUSED, "B_Func_SNDPAUSED($*)", extSNDPAUSED, false } /* 66 */,
-    { &Func_SIN, "std::log10($1)", extLOG10, false } /* 67 */,
-    { &Func_SIN, "std::exp2($1)", extEXP2, false } /* 68 */,
-    { &Func_ABS, "B_FuncABS($*)", ABS, false } /* 69 */,
-    { &Func_SIN, "std::floor($1)", INT, false } /* 70 */,
-    { &Func_SIN, "BAS_INT(std::round($1))", CINT, false } /* 71 */,
-    { &Func_VARSEG, "B_FuncVARSEG($*)", VARSEG, false } /* 72 */,
-    { &Func_SIN, "BAS_LNG(std::round($1))", CLNG, false } /* 73 */,
-    { &Func_CSRLIN, "B_FuncCSRLIN($*)", CSRLIN, false } /* 74 */,
+    { &Func_STR_S, "B_FuncSTR_S($*)", STR_S, true } /* 3 */,
+    { &Func_ASC, "B_FuncASC($*)", ASC, false } /* 4 */,
+    { &Func_CHR_S, "B_FuncCHR_S($*)", CHR_S, true } /* 5 */,
+    { &Func_LTRIM_S, "B_FuncLTRIM_S($*)", LTRIM_S, true } /* 6 */,
+    { &Func_MID_S, "B_FuncMID_S($*)", MID_S, true } /* 7 */,
+    { &Func_RIGHT_S, "B_FuncRIGHT_S($*)", RIGHT_S, true } /* 8 */,
+    { &Func_LPOS, "GET_PRINTER().GetXpos()", LPOS, false } /* 9 */,
+    { &Func_SIN, "std::tan($1)", TAN, false } /* 10 */,
+    { &Func_LEN, "B_FuncLEN($*)", LEN, false } /* 11 */,
+    { &Func__KEYDOWN, "B_Func_KEYDOWN($*)", extKEYDOWN, false } /* 12 */,
+    { &Func_SIN, "BAS_INT(std::round($1))", CINT, false } /* 13 */,
+    { &Func_INKEY_S, "CurScreen->Inkeys(false)", INKEY_S, true } /* 14 */,
+    { &Func_LEFT_S, "B_FuncLEFT_S($*)", LEFT_S, true } /* 15 */,
+    { &Func_SIN, "std::sinh($1)", extSINH, false } /* 16 */,
+    { &Func_SIN, "std::log($1)", LOG, false } /* 17 */,
+    { &Func_FRE, "B_FuncFRE($*)", FRE, false } /* 18 */,
+    { &Func_FILEATTR, "B_FuncFILEATTR($*)", FILEATTR, false } /* 19 */,
+    { &Func__SNDCOPY, "B_Func_SNDCOPY($*)", extSNDCOPY, false } /* 20 */,
+    { &Func_OCT_S, "B_FuncOCT_S($*)", OCT_S, true } /* 21 */,
+    { &Func_INPUT_S, "B_FuncINPUT_S($*)", INPUT_S, true } /* 22 */,
+    { &Func_ERDEV_S, "B_FuncERDEV_S($*)", ERDEV_S, true } /* 23 */,
+    { &Func_CVI, "B_FuncCVI($*)", CVI, false } /* 24 */,
+    { &Func_SIN, "std::exp($1)", EXP, false } /* 25 */,
+    { &Func_qbEOF, "B_FuncEOF($*)", qbEOF, false } /* 26 */,
+    { &Func_LCASE_S, "B_FuncLCASE_S($*)", LCASE_S, true } /* 27 */,
+    { &Stmt_ERROR, "B_ERL_VALUE", ERL, false } /* 28 */,
+    { &Func_ENVIRON_S, "B_FuncENVIRON_S($*)", ENVIRON_S, true } /* 29 */,
+    { &Func_HEX_S, "B_FuncHEX_S($*)", HEX_S, true } /* 30 */,
+    { &Func_SIN, "std::acos($1)", extACOS, false } /* 31 */,
+    { &Func_STRING_S, "B_FuncSTRING_S($*)", STRING_S, true } /* 32 */,
+    { &Func_INSTR, "B_FuncINSTR($*)", INSTR, false } /* 33 */,
+    { &Func__STR_S, "B_Func_STR_S($*)", extSTR_S, true } /* 34 */,
+    { &Func_CVDMBF, "B_FuncCVDMBF($*)", CVDMBF, false } /* 35 */,
+    { &Func_CVS, "B_FuncCVS($*)", CVS, false } /* 36 */,
+    { &Func_LOF, "B_FuncLOF($*)", LOF, false } /* 37 */,
+    { &Func__SNDPLAYING, "B_Func_SNDPLAYING($*)", extSNDPLAYING, false } /* 38 */,
+    { &Func_MKI_S, "B_FuncMKI_S($*)", MKI_S, true } /* 39 */,
+    { &Func_MKS_S, "B_FuncMKS_S($*)", MKS_S, true } /* 40 */,
+    { &Func_IOCTL_S, "B_FuncIOCTL_S($*)", IOCTL_S, true } /* 41 */,
+    { &Func_SIN, "std::log2($1)", extLOG2, false } /* 42 */,
+    { &Func_INP, "B_FuncINP($*)", INP, false } /* 43 */,
+    { &Func_CSRLIN, "B_FuncCSRLIN($*)", CSRLIN, false } /* 44 */,
+    { &Func__BIN_S, "B_Func_BIN_S($*)", extBIN_S, true } /* 45 */,
+    { &Stmt_ERROR, "BAS_SNG($1)", CSNG, false } /* 46 */,
+    { &Func__SNDRATE, "mixer.GetMaxQueueSeconds()", extSNDRAWLEN, false } /* 47 */,
+    { &Func_MKSMBF_S, "B_FuncMKSMBF_S($*)", MKSMBF_S, true } /* 48 */,
+    { &Func_COMMAND_S, "B_CmdLine", COMMAND_S, true } /* 49 */,
+    { &Func_SGN, "B_FuncSGN($*)", SGN, false } /* 50 */,
+    { &Func_SIN, "std::exp2($1)", extEXP2, false } /* 51 */,
+    { &Stmt_ERROR, "B_ERR_VALUE", ERR, false } /* 52 */,
+    { &Func_MKDMBF_S, "B_FuncMKDMBF_S($*)", MKDMBF_S, true } /* 53 */,
+    { &Func_POINT, "B_FuncPOINT($*)", POINT, false } /* 54 */,
+    { &Func_STRIG, "B_FuncSTRIG($*)", STRIG, false } /* 55 */,
+    { &Func_FREEFILE, "B_FuncFREEFILE($*)", FREEFILE, false } /* 56 */,
+    { &Func__SNDOPEN, "B_Func_SNDOPEN($*)", extSNDOPEN, false } /* 57 */,
+    { &Func_CVSMBF, "B_FuncCVSMBF($*)", CVSMBF, false } /* 58 */,
+    { &Func_PEEK, "B_FuncPEEK($*)", PEEK, false } /* 59 */,
+    { &Func_PMAP, "B_FuncPMAP($*)", PMAP, false } /* 60 */,
+    { &Func_CVL, "B_FuncCVL($*)", CVL, false } /* 61 */,
+    { &Func_SIN, "std::asin($1)", extASIN, false } /* 62 */,
+    { &Func_SIN, "std::cos($1)", COS, false } /* 63 */,
+    { &Func_SIN, "std::trunc($1)", FIX, false } /* 64 */,
+    { &Func_SIN, "std::atan($1)", ATN, false } /* 65 */,
+    { &Func_DATE_S, "B_FuncDATE_S($*)", DATE_S, true } /* 66 */,
+    { &Func_SIN, "std::cosh($1)", extCOSH, false } /* 67 */,
+    { &Func_LOC, "B_FuncLOC($*)", LOC, false } /* 68 */,
+    { &Func_SIN, "std::asinh($1)", extASINH, false } /* 69 */,
+    { &Func_POS, "B_FuncPOS($*)", POS, false } /* 70 */,
+    { &Func_MKL_S, "B_FuncMKL_S($*)", MKL_S, true } /* 71 */,
+    { &Func_SIN, "std::acosh($1)", extACOSH, false } /* 72 */,
+    { &Func_ERDEV, "B_FuncERDEV($*)", ERDEV, false } /* 73 */,
+    { &Func_SIN, "std::atanh($1)", extATANH, false } /* 74 */,
     { &Func_UCASE_S, "B_FuncUCASE_S($*)", UCASE_S, true } /* 75 */,
-    { &Func_PEEK, "B_FuncPEEK($*)", PEEK, false } /* 76 */,
-    { &Func_VARPTR_S, "B_FuncVARPTR_S($*)", VARPTR_S, true } /* 77 */,
-    { &Func__NEWIMAGE, "B_Func_NEWIMAGE($*)", extNEWIMAGE, false } /* 78 */,
-    { &Func_PEN, "B_FuncPEN($*)", PEN, false } /* 79 */,
-    { &Func_PLAY, "B_FuncPLAY($*)", PLAY, false } /* 80 */,
-    { &Func_POINT, "B_FuncPOINT($*)", POINT, false } /* 81 */,
-    { &Stmt_ERROR, "BAS_DBL($1)", CDBL, false } /* 82 */,
-    { &Func_FREEFILE, "B_FuncFREEFILE($*)", FREEFILE, false } /* 83 */,
-    { &Func_INP, "B_FuncINP($*)", INP, false } /* 84 */,
-    { &Func_RND, "B_FuncRND($*)", RND, false } /* 85 */,
-    { &Func_SCREEN, "B_FuncSCREEN($*)", SCREEN, false } /* 86 */,
-    { &Func__SNDRATE, "mixer.GetRate()", extSNDRATE, false } /* 87 */,
-    { &Func__SNDCOPY, "B_Func_SNDCOPY($*)", extSNDCOPY, false } /* 88 */,
-    { &Func__SNDPLAYING, "B_Func_SNDPLAYING($*)", extSNDPLAYING, false } /* 89 */,
-    { &Func_CVD, "B_FuncCVD($*)", CVD, false } /* 90 */,
-    { &Func_SIN, "std::sin($1)", SIN, false } /* 91 */,
-    { &Func_STRIG, "B_FuncSTRIG($*)", STRIG, false } /* 92 */,
-    { &Func_MID_S, "B_FuncMID_S($*)", MID_S, true } /* 93 */,
-    { &Func_VARPTR, "B_FuncVARPTR($*)", VARPTR, false } /* 94 */,
-    { &Func_LTRIM_S, "B_FuncLTRIM_S($*)", LTRIM_S, true } /* 95 */,
-    { &Func_LCASE_S, "B_FuncLCASE_S($*)", LCASE_S, true } /* 96 */,
-    { &Func_SIN, "std::acos($1)", extACOS, false } /* 97 */,
-    { &Func__STR_S, "B_Func_STR_S($*)", extSTR_S, true } /* 98 */,
-    { &Func_ENVIRON_S_145, "B_FuncENVIRON_S($*)", ENVIRON_S, true } /* 99 */,
-    { &Func_FRE_151, "B_FuncFRE($*)", FRE, false } /* 100 */,
-    { &Func_INPUT_S_155, "B_FuncINPUT_S($*)", INPUT_S, true } /* 101 */,
+    { &Func_SIN, "std::atan2($1, $2)", extATAN2, false } /* 76 */,
+    { &Func_SIN, "std::sqrt($1)", SQR, false } /* 77 */,
+    { &Func_SPACE_S, "B_FuncSPACE_S($*)", SPACE_S, true } /* 78 */,
+    { &Func_ABS, "B_FuncABS($*)", ABS, false } /* 79 */,
+    { &Func_RTRIM_S, "B_FuncRTRIM_S($*)", RTRIM_S, true } /* 80 */,
+    { &Func_SIN, "BAS_LNG(std::round($1))", CLNG, false } /* 81 */,
+    { &Func_SIN, "std::log10($1)", extLOG10, false } /* 82 */,
+    { &Func_CVD, "B_FuncCVD($*)", CVD, false } /* 83 */,
+    { &Stmt_ERROR, "BAS_DBL($1)", CDBL, false } /* 84 */,
+    { &Func_VARPTR, "B_FuncVARPTR($*)", VARPTR, false } /* 85 */,
+    { &Func_VARPTR_S, "B_FuncVARPTR_S($*)", VARPTR_S, true } /* 86 */,
+    { &Func_VARSEG, "B_FuncVARSEG($*)", VARSEG, false } /* 87 */,
+    { &Func_SIN, "std::sin($1)", SIN, false } /* 88 */,
+    { &Func__NEWIMAGE, "B_Func_NEWIMAGE($*)", extNEWIMAGE, false } /* 89 */,
+    { &Func__SNDPAUSED, "B_Func_SNDPAUSED($*)", extSNDPAUSED, false } /* 90 */,
+    { &Func_SIN, "std::tanh($1)", extTANH, false } /* 91 */,
+    { &Func_PEN, "B_FuncPEN($*)", PEN, false } /* 92 */,
+    { &Func_PLAY, "B_FuncPLAY($*)", PLAY, false } /* 93 */,
+    { &Func_RND, "B_FuncRND($*)", RND, false } /* 94 */,
+    { &Func_MKD_S, "B_FuncMKD_S($*)", MKD_S, true } /* 95 */,
+    { &Func_SCREEN, "B_FuncSCREEN($*)", SCREEN, false } /* 96 */,
+    { &Func_SIN, "std::floor($1)", INT, false } /* 97 */,
+    { &Func__SNDRATE, "mixer.GetRate()", extSNDRATE, false } /* 98 */,
+    { &Func_ENVIRON_S_148, "B_FuncENVIRON_S($*)", ENVIRON_S, true } /* 99 */,
+    { &Func_FRE_154, "B_FuncFRE($*)", FRE, false } /* 100 */,
+    { &Func_INPUT_S_158, "B_FuncINPUT_S($*)", INPUT_S, true } /* 101 */,
     { &Func_INSTR, "B_FuncINSTR(1, $1, $2)", INSTR, false } /* 102 */,
-    { &Func_LEN_160, "B_FuncLEN($*)", LEN, false } /* 103 */,
-    { &Func_POINT_176, "B_FuncPOINT($*)", POINT, false } /* 104 */,
-    { &Func_RND_180, "B_FuncRND($*)", RND, false } /* 105 */,
-    { &Func_MID_S_192, "B_FuncMID_S($*)", MID_S, true } /* 106 */,
-    { &Func_STRING_S_200, "B_FuncSTRING_S($*)", STRING_S, true } /* 107 */,
+    { &Func_LEN_163, "B_FuncLEN($*)", LEN, false } /* 103 */,
+    { &Func_POINT_179, "B_FuncPOINT($*)", POINT, false } /* 104 */,
+    { &Func_RND_183, "B_FuncRND($*)", RND, false } /* 105 */,
+    { &Func_MID_S_195, "B_FuncMID_S($*)", MID_S, true } /* 106 */,
+    { &Func_STRING_S_203, "B_FuncSTRING_S($*)", STRING_S, true } /* 107 */,
 #line 1891 "parse_language_base.cc"
 };
 #endif /* phase 0 */
@@ -365,424 +365,29 @@ p p(scan);
 case VAL:
     p.libitem.model = &libmodels[0]; // &Func_VAL, "B_FuncVAL($*)", VAL, false
     p.SetExpectation("'('");
-    goto L3806;
+    goto L3820;
 case TIME_S:
     p.libitem.model = &libmodels[1]; // &Func_TIME_S, "B_FuncTIME_S($*)", TIME_S, true
-    goto L3803;
+    goto L3817;
 case TIMER:
     p.libitem.model = &libmodels[2]; // &Func_TIMER, "B_FuncTIMER($*)", TIMER, false
-    goto L3803;
-case extTANH:
-    p.libitem.model = &libmodels[3]; // &Func_SIN, "std::tanh($1)", extTANH, false
-    p.SetExpectation("'('");
-    goto L945;
-case extCOSH:
-    p.libitem.model = &libmodels[4]; // &Func_SIN, "std::cosh($1)", extCOSH, false
-    p.SetExpectation("'('");
-    goto L945;
-case extSINH:
-    p.libitem.model = &libmodels[5]; // &Func_SIN, "std::sinh($1)", extSINH, false
-    p.SetExpectation("'('");
-    goto L945;
-case TAN:
-    p.libitem.model = &libmodels[6]; // &Func_SIN, "std::tan($1)", TAN, false
-    p.SetExpectation("'('");
-    goto L945;
-case PMAP:
-    p.libitem.model = &libmodels[7]; // &Func_PMAP, "B_FuncPMAP($*)", PMAP, false
-    p.SetExpectation("'('");
-    goto L2924;
+    goto L3817;
 case STR_S:
-    p.libitem.model = &libmodels[8]; // &Func_STR_S, "B_FuncSTR_S($*)", STR_S, true
+    p.libitem.model = &libmodels[3]; // &Func_STR_S, "B_FuncSTR_S($*)", STR_S, true
     p.SetExpectation("'('");
-    goto L945;
-case INSTR:
-    p.SetExpectation("'('");
-    if(!p.HandleToken(OPENPARENS)) goto NextAlternative;
-    p.SetExpectation("numeric expression or string expression");
-    PushAlternative(559);
-    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
-    p.libitem.model = &libmodels[9]; // &Func_INSTR, "B_FuncINSTR($*)", INSTR, false
-    p.SetExpectation("','");
-    if(!p.HandleToken(COMMA)) goto NextAlternative;
-    p.SetExpectation("string expression");
-    if(!p.HandleStringExpression(*this)) goto NextAlternative;
-    p.SetExpectation("','");
-    goto L547;
-case extBIN_S:
-    p.libitem.model = &libmodels[10]; // &Func__BIN_S, "B_Func_BIN_S($*)", extBIN_S, true
-    p.SetExpectation("'('");
-    goto L945;
-case ERR:
-    p.libitem.model = &libmodels[11]; // &Stmt_ERROR, "B_ERR_VALUE", ERR, false
-    goto L3803;
-case CVS:
-    p.libitem.model = &libmodels[12]; // &Func_CVS, "B_FuncCVS($*)", CVS, false
-    p.SetExpectation("'('");
-    goto L3806;
-case extKEYDOWN:
-    p.libitem.model = &libmodels[13]; // &Func__KEYDOWN, "B_Func_KEYDOWN($*)", extKEYDOWN, false
-    p.SetExpectation("'('");
-    goto L945;
-case LPOS:
-    p.libitem.model = &libmodels[14]; // &Func_LPOS, "GET_PRINTER().GetXpos()", LPOS, false
-    p.SetExpectation("'('");
-    goto L945;
-case OCT_S:
-    p.libitem.model = &libmodels[15]; // &Func_OCT_S, "B_FuncOCT_S($*)", OCT_S, true
-    p.SetExpectation("'('");
-    goto L945;
-case ATN:
-    p.libitem.model = &libmodels[16]; // &Func_SIN, "std::atan($1)", ATN, false
-    p.SetExpectation("'('");
-    goto L945;
-case MKI_S:
-    p.libitem.model = &libmodels[17]; // &Func_MKI_S, "B_FuncMKI_S($*)", MKI_S, true
-    p.SetExpectation("'('");
-    goto L945;
-case MKD_S:
-    p.libitem.model = &libmodels[18]; // &Func_MKD_S, "B_FuncMKD_S($*)", MKD_S, true
-    p.SetExpectation("'('");
-    goto L945;
-case CVI:
-    p.libitem.model = &libmodels[19]; // &Func_CVI, "B_FuncCVI($*)", CVI, false
-    p.SetExpectation("'('");
-    goto L3806;
-case COS:
-    p.libitem.model = &libmodels[20]; // &Func_SIN, "std::cos($1)", COS, false
-    p.SetExpectation("'('");
-    goto L945;
-case CSNG:
-    p.libitem.model = &libmodels[21]; // &Stmt_ERROR, "BAS_SNG($1)", CSNG, false
-    p.SetExpectation("'('");
-    goto L945;
-case CVSMBF:
-    p.libitem.model = &libmodels[22]; // &Func_CVSMBF, "B_FuncCVSMBF($*)", CVSMBF, false
-    p.SetExpectation("'('");
-    goto L3806;
-case INPUT_S:
-    p.SetExpectation("'('");
-    if(!p.HandleToken(OPENPARENS)) goto NextAlternative;
-    p.SetExpectation("numeric expression");
-    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
-    p.SetExpectation("',' or ')'");
-    PushAlternative(538);
-    if(!p.HandleToken(COMMA)) goto NextAlternative;
-    p.libitem.model = &libmodels[23]; // &Func_INPUT_S, "B_FuncINPUT_S($*)", INPUT_S, true
-    p.SetExpectation("'#' or numeric expression");
-    PushAlternative(944);
-    goto L530;
-case MKS_S:
-    p.libitem.model = &libmodels[24]; // &Func_MKS_S, "B_FuncMKS_S($*)", MKS_S, true
-    p.SetExpectation("'('");
-    goto L945;
-case CVL:
-    p.libitem.model = &libmodels[25]; // &Func_CVL, "B_FuncCVL($*)", CVL, false
-    p.SetExpectation("'('");
-    goto L3806;
+    goto L3744;
 case ASC:
-    p.libitem.model = &libmodels[26]; // &Func_ASC, "B_FuncASC($*)", ASC, false
+    p.libitem.model = &libmodels[4]; // &Func_ASC, "B_FuncASC($*)", ASC, false
     p.SetExpectation("'('");
-    goto L3806;
-case ERDEV:
-    p.libitem.model = &libmodels[27]; // &Func_ERDEV, "B_FuncERDEV($*)", ERDEV, false
-    goto L3803;
-case LEFT_S:
-    p.libitem.model = &libmodels[28]; // &Func_LEFT_S, "B_FuncLEFT_S($*)", LEFT_S, true
-    p.SetExpectation("'('");
-    goto L3599;
-case STRING_S:
-    p.SetExpectation("'('");
-    if(!p.HandleToken(OPENPARENS)) goto NextAlternative;
-    p.SetExpectation("numeric expression");
-    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
-    p.SetExpectation("','");
-    if(!p.HandleToken(COMMA)) goto NextAlternative;
-    p.SetExpectation("numeric expression or string expression");
-    PushAlternative(3720);
-    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
-    p.libitem.model = &libmodels[29]; // &Func_STRING_S, "B_FuncSTRING_S($*)", STRING_S, true
-    p.SetExpectation("')'");
-    goto L3804;
-case extSNDRAWLEN:
-    p.libitem.model = &libmodels[30]; // &Func__SNDRATE, "mixer.GetMaxQueueSeconds()", extSNDRAWLEN, false
-    goto L3803;
-case extASIN:
-    p.libitem.model = &libmodels[31]; // &Func_SIN, "std::asin($1)", extASIN, false
-    p.SetExpectation("'('");
-    goto L945;
-case FRE:
-    p.SetExpectation("'('");
-    if(!p.HandleToken(OPENPARENS)) goto NextAlternative;
-    p.SetExpectation("string expression or numeric expression");
-    PushAlternative(372);
-    if(!p.HandleStringExpression(*this)) goto NextAlternative;
-    p.libitem.model = &libmodels[32]; // &Func_FRE, "B_FuncFRE($*)", FRE, false
-    p.SetExpectation("')'");
-    goto L3804;
-case extLOG2:
-    p.libitem.model = &libmodels[33]; // &Func_SIN, "std::log2($1)", extLOG2, false
-    p.SetExpectation("'('");
-    goto L945;
-case CVDMBF:
-    p.libitem.model = &libmodels[34]; // &Func_CVDMBF, "B_FuncCVDMBF($*)", CVDMBF, false
-    p.SetExpectation("'('");
-    goto L3806;
-case LOC:
-    p.libitem.model = &libmodels[35]; // &Func_LOC, "B_FuncLOC($*)", LOC, false
-    p.SetExpectation("'('");
-    goto L945;
-case ERDEV_S:
-    p.libitem.model = &libmodels[36]; // &Func_ERDEV_S, "B_FuncERDEV_S($*)", ERDEV_S, true
-    goto L3803;
+    goto L3820;
 case CHR_S:
-    p.libitem.model = &libmodels[37]; // &Func_CHR_S, "B_FuncCHR_S($*)", CHR_S, true
+    p.libitem.model = &libmodels[5]; // &Func_CHR_S, "B_FuncCHR_S($*)", CHR_S, true
     p.SetExpectation("'('");
-    goto L945;
-case FILEATTR:
-    p.libitem.model = &libmodels[38]; // &Func_FILEATTR, "B_FuncFILEATTR($*)", FILEATTR, false
+    goto L3744;
+case LTRIM_S:
+    p.libitem.model = &libmodels[6]; // &Func_LTRIM_S, "B_FuncLTRIM_S($*)", LTRIM_S, true
     p.SetExpectation("'('");
-    goto L2924;
-case MKL_S:
-    p.libitem.model = &libmodels[39]; // &Func_MKL_S, "B_FuncMKL_S($*)", MKL_S, true
-    p.SetExpectation("'('");
-    goto L945;
-case POS:
-    p.libitem.model = &libmodels[40]; // &Func_POS, "B_FuncPOS($*)", POS, false
-    p.SetExpectation("'('");
-    goto L945;
-case HEX_S:
-    p.libitem.model = &libmodels[41]; // &Func_HEX_S, "B_FuncHEX_S($*)", HEX_S, true
-    p.SetExpectation("'('");
-    goto L945;
-case extASINH:
-    p.libitem.model = &libmodels[42]; // &Func_SIN, "std::asinh($1)", extASINH, false
-    p.SetExpectation("'('");
-    goto L945;
-case MKSMBF_S:
-    p.libitem.model = &libmodels[43]; // &Func_MKSMBF_S, "B_FuncMKSMBF_S($*)", MKSMBF_S, true
-    p.SetExpectation("'('");
-    goto L945;
-case MKDMBF_S:
-    p.libitem.model = &libmodels[44]; // &Func_MKDMBF_S, "B_FuncMKDMBF_S($*)", MKDMBF_S, true
-    p.SetExpectation("'('");
-    goto L945;
-case IOCTL_S:
-    p.libitem.model = &libmodels[45]; // &Func_IOCTL_S, "B_FuncIOCTL_S($*)", IOCTL_S, true
-    p.SetExpectation("'('");
-    goto L576;
-case COMMAND_S:
-    p.libitem.model = &libmodels[46]; // &Func_COMMAND_S, "B_CmdLine", COMMAND_S, true
-    goto L3803;
-case FIX:
-    p.libitem.model = &libmodels[47]; // &Func_SIN, "std::trunc($1)", FIX, false
-    p.SetExpectation("'('");
-    goto L945;
-case ERL:
-    p.libitem.model = &libmodels[48]; // &Stmt_ERROR, "B_ERL_VALUE", ERL, false
-    goto L3803;
-case EXP:
-    p.libitem.model = &libmodels[49]; // &Func_SIN, "std::exp($1)", EXP, false
-    p.SetExpectation("'('");
-    goto L945;
-case ENVIRON_S:
-    p.SetExpectation("'('");
-    if(!p.HandleToken(OPENPARENS)) goto NextAlternative;
-    p.SetExpectation("string expression or numeric expression");
-    PushAlternative(286);
-    if(!p.HandleStringExpression(*this)) goto NextAlternative;
-    p.libitem.model = &libmodels[50]; // &Func_ENVIRON_S, "B_FuncENVIRON_S($*)", ENVIRON_S, true
-    p.SetExpectation("')'");
-    goto L3804;
-case LOF:
-    p.libitem.model = &libmodels[51]; // &Func_LOF, "B_FuncLOF($*)", LOF, false
-    p.SetExpectation("'('");
-    goto L576;
-case SPACE_S:
-    p.libitem.model = &libmodels[52]; // &Func_SPACE_S, "B_FuncSPACE_S($*)", SPACE_S, true
-    p.SetExpectation("'('");
-    goto L945;
-case DATE_S:
-    p.libitem.model = &libmodels[53]; // &Func_DATE_S, "B_FuncDATE_S($*)", DATE_S, true
-    goto L3803;
-case qbEOF:
-    p.libitem.model = &libmodels[54]; // &Func_qbEOF, "B_FuncEOF($*)", qbEOF, false
-    p.SetExpectation("'('");
-    goto L576;
-case RIGHT_S:
-    p.libitem.model = &libmodels[55]; // &Func_RIGHT_S, "B_FuncRIGHT_S($*)", RIGHT_S, true
-    p.SetExpectation("'('");
-    goto L3599;
-case SGN:
-    p.libitem.model = &libmodels[56]; // &Func_SGN, "B_FuncSGN($*)", SGN, false
-    p.SetExpectation("'('");
-    goto L945;
-case extACOSH:
-    p.libitem.model = &libmodels[57]; // &Func_SIN, "std::acosh($1)", extACOSH, false
-    p.SetExpectation("'('");
-    goto L945;
-case INKEY_S:
-    p.libitem.model = &libmodels[58]; // &Func_INKEY_S, "CurScreen->Inkeys(false)", INKEY_S, true
-    goto L3803;
-case extSNDOPEN:
-    p.libitem.model = &libmodels[59]; // &Func__SNDOPEN, "B_Func_SNDOPEN($*)", extSNDOPEN, false
-    p.SetExpectation("'('");
-    if(!p.HandleToken(OPENPARENS)) goto NextAlternative;
-    p.SetExpectation("string expression");
-    if(!p.HandleStringExpression(*this)) goto NextAlternative;
-    p.SetExpectation("',' or ')'");
-    PushAlternative(3804);
-    if(!p.HandleToken(COMMA)) goto NextAlternative;
-    p.SetExpectation("string expression or ')'");
-    PushAlternative(3392);
-    goto L3805;
-case extATANH:
-    p.libitem.model = &libmodels[60]; // &Func_SIN, "std::atanh($1)", extATANH, false
-    p.SetExpectation("'('");
-    goto L945;
-case extATAN2:
-    p.libitem.model = &libmodels[61]; // &Func_SIN, "std::atan2($1, $2)", extATAN2, false
-    p.SetExpectation("'('");
-    goto L2924;
-case SQR:
-    p.libitem.model = &libmodels[62]; // &Func_SIN, "std::sqrt($1)", SQR, false
-    p.SetExpectation("'('");
-    goto L945;
-case RTRIM_S:
-    p.libitem.model = &libmodels[63]; // &Func_RTRIM_S, "B_FuncRTRIM_S($*)", RTRIM_S, true
-    p.SetExpectation("'('");
-    goto L3806;
-case LEN:
-    p.SetExpectation("'('");
-    if(!p.HandleToken(OPENPARENS)) goto NextAlternative;
-    p.SetExpectation("string expression or variable");
-    PushAlternative(671);
-    if(!p.HandleStringExpression(*this)) goto NextAlternative;
-    p.libitem.model = &libmodels[64]; // &Func_LEN, "B_FuncLEN($*)", LEN, false
-    p.SetExpectation("')'");
-    goto L3804;
-case LOG:
-    p.libitem.model = &libmodels[65]; // &Func_SIN, "std::log($1)", LOG, false
-    p.SetExpectation("'('");
-    goto L945;
-case extSNDPAUSED:
-    p.libitem.model = &libmodels[66]; // &Func__SNDPAUSED, "B_Func_SNDPAUSED($*)", extSNDPAUSED, false
-    p.SetExpectation("'('");
-    goto L945;
-case extLOG10:
-    p.libitem.model = &libmodels[67]; // &Func_SIN, "std::log10($1)", extLOG10, false
-    p.SetExpectation("'('");
-    goto L945;
-case extEXP2:
-    p.libitem.model = &libmodels[68]; // &Func_SIN, "std::exp2($1)", extEXP2, false
-    p.SetExpectation("'('");
-    goto L945;
-case ABS:
-    p.libitem.model = &libmodels[69]; // &Func_ABS, "B_FuncABS($*)", ABS, false
-    p.SetExpectation("'('");
-    goto L945;
-case INT:
-    p.libitem.model = &libmodels[70]; // &Func_SIN, "std::floor($1)", INT, false
-    p.SetExpectation("'('");
-    goto L945;
-case CINT:
-    p.libitem.model = &libmodels[71]; // &Func_SIN, "BAS_INT(std::round($1))", CINT, false
-    p.SetExpectation("'('");
-    goto L945;
-case VARSEG:
-    p.libitem.model = &libmodels[72]; // &Func_VARSEG, "B_FuncVARSEG($*)", VARSEG, false
-    p.SetExpectation("'('");
-    goto L1118;
-case CLNG:
-    p.libitem.model = &libmodels[73]; // &Func_SIN, "BAS_LNG(std::round($1))", CLNG, false
-    p.SetExpectation("'('");
-    goto L945;
-case CSRLIN:
-    p.libitem.model = &libmodels[74]; // &Func_CSRLIN, "B_FuncCSRLIN($*)", CSRLIN, false
-    goto L3803;
-case UCASE_S:
-    p.libitem.model = &libmodels[75]; // &Func_UCASE_S, "B_FuncUCASE_S($*)", UCASE_S, true
-    p.SetExpectation("'('");
-    goto L3806;
-case PEEK:
-    p.libitem.model = &libmodels[76]; // &Func_PEEK, "B_FuncPEEK($*)", PEEK, false
-    p.SetExpectation("'('");
-    goto L945;
-case VARPTR_S:
-    p.libitem.model = &libmodels[77]; // &Func_VARPTR_S, "B_FuncVARPTR_S($*)", VARPTR_S, true
-    p.SetExpectation("'('");
-    goto L1118;
-case extNEWIMAGE:
-    p.libitem.model = &libmodels[78]; // &Func__NEWIMAGE, "B_Func_NEWIMAGE($*)", extNEWIMAGE, false
-    p.SetExpectation("'('");
-    goto L1129;
-case PEN:
-    p.libitem.model = &libmodels[79]; // &Func_PEN, "B_FuncPEN($*)", PEN, false
-    p.SetExpectation("'('");
-    goto L945;
-case PLAY:
-    p.libitem.model = &libmodels[80]; // &Func_PLAY, "B_FuncPLAY($*)", PLAY, false
-    p.SetExpectation("'('");
-    goto L945;
-case POINT:
-    p.SetExpectation("'('");
-    if(!p.HandleToken(OPENPARENS)) goto NextAlternative;
-    p.SetExpectation("numeric expression");
-    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
-    p.SetExpectation("',' or ')'");
-    PushAlternative(2938);
-    if(!p.HandleToken(COMMA)) goto NextAlternative;
-    p.libitem.model = &libmodels[81]; // &Func_POINT, "B_FuncPOINT($*)", POINT, false
-    p.SetExpectation("numeric expression");
-    goto L944;
-case CDBL:
-    p.libitem.model = &libmodels[82]; // &Stmt_ERROR, "BAS_DBL($1)", CDBL, false
-    p.SetExpectation("'('");
-    goto L945;
-case FREEFILE:
-    p.libitem.model = &libmodels[83]; // &Func_FREEFILE, "B_FuncFREEFILE($*)", FREEFILE, false
-    goto L3803;
-case INP:
-    p.libitem.model = &libmodels[84]; // &Func_INP, "B_FuncINP($*)", INP, false
-    p.SetExpectation("'('");
-    goto L945;
-case RND:
-    p.SetExpectation("'('");
-    PushAlternative(3335);
-    if(!p.HandleToken(OPENPARENS)) goto NextAlternative;
-    p.SetExpectation("1 or numeric expression");
-    PushAlternative(3330);
-    if(!p.HandleThisInteger(1)) goto NextAlternative;
-    p.libitem.model = &libmodels[85]; // &Func_RND, "B_FuncRND($*)", RND, false
-    p.SetExpectation("')'");
-    goto L3804;
-case SCREEN:
-    p.libitem.model = &libmodels[86]; // &Func_SCREEN, "B_FuncSCREEN($*)", SCREEN, false
-    p.SetExpectation("'('");
-    goto L1129;
-case extSNDRATE:
-    p.libitem.model = &libmodels[87]; // &Func__SNDRATE, "mixer.GetRate()", extSNDRATE, false
-    goto L3803;
-case extSNDCOPY:
-    p.libitem.model = &libmodels[88]; // &Func__SNDCOPY, "B_Func_SNDCOPY($*)", extSNDCOPY, false
-    p.SetExpectation("'('");
-    goto L945;
-case extSNDPLAYING:
-    p.libitem.model = &libmodels[89]; // &Func__SNDPLAYING, "B_Func_SNDPLAYING($*)", extSNDPLAYING, false
-    p.SetExpectation("'('");
-    goto L945;
-case CVD:
-    p.libitem.model = &libmodels[90]; // &Func_CVD, "B_FuncCVD($*)", CVD, false
-    p.SetExpectation("'('");
-    goto L3806;
-case SIN:
-    p.libitem.model = &libmodels[91]; // &Func_SIN, "std::sin($1)", SIN, false
-    p.SetExpectation("'('");
-    goto L945;
-case STRIG:
-    p.libitem.model = &libmodels[92]; // &Func_STRIG, "B_FuncSTRIG($*)", STRIG, false
-    p.SetExpectation("'('");
-    goto L945;
+    goto L3820;
 case MID_S:
     p.SetExpectation("'('");
     if(!p.HandleToken(OPENPARENS)) goto NextAlternative;
@@ -793,31 +398,426 @@ case MID_S:
     p.SetExpectation("numeric expression");
     if(!p.HandleNumericExpression(*this)) goto NextAlternative;
     p.SetExpectation("',' or ')'");
-    PushAlternative(3648);
+    PushAlternative(3662);
     if(!p.HandleToken(COMMA)) goto NextAlternative;
-    p.libitem.model = &libmodels[93]; // &Func_MID_S, "B_FuncMID_S($*)", MID_S, true
+    p.libitem.model = &libmodels[7]; // &Func_MID_S, "B_FuncMID_S($*)", MID_S, true
     p.SetExpectation("numeric expression");
-    goto L944;
-case VARPTR:
-    p.libitem.model = &libmodels[94]; // &Func_VARPTR, "B_FuncVARPTR($*)", VARPTR, false
+    goto L3743;
+case RIGHT_S:
+    p.libitem.model = &libmodels[8]; // &Func_RIGHT_S, "B_FuncRIGHT_S($*)", RIGHT_S, true
     p.SetExpectation("'('");
-    goto L1118;
-case LTRIM_S:
-    p.libitem.model = &libmodels[95]; // &Func_LTRIM_S, "B_FuncLTRIM_S($*)", LTRIM_S, true
+    goto L3622;
+case LPOS:
+    p.libitem.model = &libmodels[9]; // &Func_LPOS, "GET_PRINTER().GetXpos()", LPOS, false
     p.SetExpectation("'('");
-    goto L3806;
+    goto L3744;
+case TAN:
+    p.libitem.model = &libmodels[10]; // &Func_SIN, "std::tan($1)", TAN, false
+    p.SetExpectation("'('");
+    goto L3744;
+case LEN:
+    p.SetExpectation("'('");
+    if(!p.HandleToken(OPENPARENS)) goto NextAlternative;
+    p.SetExpectation("string expression or variable");
+    PushAlternative(671);
+    if(!p.HandleStringExpression(*this)) goto NextAlternative;
+    p.libitem.model = &libmodels[11]; // &Func_LEN, "B_FuncLEN($*)", LEN, false
+    p.SetExpectation("')'");
+    goto L3818;
+case extKEYDOWN:
+    p.libitem.model = &libmodels[12]; // &Func__KEYDOWN, "B_Func_KEYDOWN($*)", extKEYDOWN, false
+    p.SetExpectation("'('");
+    goto L3744;
+case CINT:
+    p.libitem.model = &libmodels[13]; // &Func_SIN, "BAS_INT(std::round($1))", CINT, false
+    p.SetExpectation("'('");
+    goto L3744;
+case INKEY_S:
+    p.libitem.model = &libmodels[14]; // &Func_INKEY_S, "CurScreen->Inkeys(false)", INKEY_S, true
+    goto L3817;
+case LEFT_S:
+    p.libitem.model = &libmodels[15]; // &Func_LEFT_S, "B_FuncLEFT_S($*)", LEFT_S, true
+    p.SetExpectation("'('");
+    goto L3622;
+case extSINH:
+    p.libitem.model = &libmodels[16]; // &Func_SIN, "std::sinh($1)", extSINH, false
+    p.SetExpectation("'('");
+    goto L3744;
+case LOG:
+    p.libitem.model = &libmodels[17]; // &Func_SIN, "std::log($1)", LOG, false
+    p.SetExpectation("'('");
+    goto L3744;
+case FRE:
+    p.SetExpectation("'('");
+    if(!p.HandleToken(OPENPARENS)) goto NextAlternative;
+    p.SetExpectation("string expression or numeric expression");
+    PushAlternative(372);
+    if(!p.HandleStringExpression(*this)) goto NextAlternative;
+    p.libitem.model = &libmodels[18]; // &Func_FRE, "B_FuncFRE($*)", FRE, false
+    p.SetExpectation("')'");
+    goto L3818;
+case FILEATTR:
+    p.libitem.model = &libmodels[19]; // &Func_FILEATTR, "B_FuncFILEATTR($*)", FILEATTR, false
+    p.SetExpectation("'('");
+    goto L353;
+case extSNDCOPY:
+    p.libitem.model = &libmodels[20]; // &Func__SNDCOPY, "B_Func_SNDCOPY($*)", extSNDCOPY, false
+    p.SetExpectation("'('");
+    goto L3744;
+case OCT_S:
+    p.libitem.model = &libmodels[21]; // &Func_OCT_S, "B_FuncOCT_S($*)", OCT_S, true
+    p.SetExpectation("'('");
+    goto L3744;
+case INPUT_S:
+    p.SetExpectation("'('");
+    if(!p.HandleToken(OPENPARENS)) goto NextAlternative;
+    p.SetExpectation("numeric expression");
+    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
+    p.SetExpectation("',' or ')'");
+    PushAlternative(538);
+    if(!p.HandleToken(COMMA)) goto NextAlternative;
+    p.libitem.model = &libmodels[22]; // &Func_INPUT_S, "B_FuncINPUT_S($*)", INPUT_S, true
+    p.SetExpectation("'#' or numeric expression");
+    PushAlternative(3743);
+    goto L530;
+case ERDEV_S:
+    p.libitem.model = &libmodels[23]; // &Func_ERDEV_S, "B_FuncERDEV_S($*)", ERDEV_S, true
+    goto L3817;
+case CVI:
+    p.libitem.model = &libmodels[24]; // &Func_CVI, "B_FuncCVI($*)", CVI, false
+    p.SetExpectation("'('");
+    goto L3820;
+case EXP:
+    p.libitem.model = &libmodels[25]; // &Func_SIN, "std::exp($1)", EXP, false
+    p.SetExpectation("'('");
+    goto L3744;
+case qbEOF:
+    p.libitem.model = &libmodels[26]; // &Func_qbEOF, "B_FuncEOF($*)", qbEOF, false
+    p.SetExpectation("'('");
+    goto L300;
 case LCASE_S:
-    p.libitem.model = &libmodels[96]; // &Func_LCASE_S, "B_FuncLCASE_S($*)", LCASE_S, true
+    p.libitem.model = &libmodels[27]; // &Func_LCASE_S, "B_FuncLCASE_S($*)", LCASE_S, true
     p.SetExpectation("'('");
-    goto L3806;
+    goto L3820;
+case ERL:
+    p.libitem.model = &libmodels[28]; // &Stmt_ERROR, "B_ERL_VALUE", ERL, false
+    goto L3817;
+case ENVIRON_S:
+    p.SetExpectation("'('");
+    if(!p.HandleToken(OPENPARENS)) goto NextAlternative;
+    p.SetExpectation("string expression or numeric expression");
+    PushAlternative(286);
+    if(!p.HandleStringExpression(*this)) goto NextAlternative;
+    p.libitem.model = &libmodels[29]; // &Func_ENVIRON_S, "B_FuncENVIRON_S($*)", ENVIRON_S, true
+    p.SetExpectation("')'");
+    goto L3818;
+case HEX_S:
+    p.libitem.model = &libmodels[30]; // &Func_HEX_S, "B_FuncHEX_S($*)", HEX_S, true
+    p.SetExpectation("'('");
+    goto L3744;
 case extACOS:
-    p.libitem.model = &libmodels[97]; // &Func_SIN, "std::acos($1)", extACOS, false
+    p.libitem.model = &libmodels[31]; // &Func_SIN, "std::acos($1)", extACOS, false
     p.SetExpectation("'('");
-    goto L945;
+    goto L3744;
+case STRING_S:
+    p.SetExpectation("'('");
+    if(!p.HandleToken(OPENPARENS)) goto NextAlternative;
+    p.SetExpectation("numeric expression");
+    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
+    p.SetExpectation("','");
+    if(!p.HandleToken(COMMA)) goto NextAlternative;
+    p.SetExpectation("numeric expression or string expression");
+    PushAlternative(3734);
+    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
+    p.libitem.model = &libmodels[32]; // &Func_STRING_S, "B_FuncSTRING_S($*)", STRING_S, true
+    p.SetExpectation("')'");
+    goto L3818;
+case INSTR:
+    p.SetExpectation("'('");
+    if(!p.HandleToken(OPENPARENS)) goto NextAlternative;
+    p.SetExpectation("numeric expression or string expression");
+    PushAlternative(559);
+    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
+    p.libitem.model = &libmodels[33]; // &Func_INSTR, "B_FuncINSTR($*)", INSTR, false
+    p.SetExpectation("','");
+    if(!p.HandleToken(COMMA)) goto NextAlternative;
+    p.SetExpectation("string expression");
+    if(!p.HandleStringExpression(*this)) goto NextAlternative;
+    p.SetExpectation("','");
+    goto L547;
 case extSTR_S:
-    p.libitem.model = &libmodels[98]; // &Func__STR_S, "B_Func_STR_S($*)", extSTR_S, true
+    p.libitem.model = &libmodels[34]; // &Func__STR_S, "B_Func_STR_S($*)", extSTR_S, true
     p.SetExpectation("'('");
-    goto L945;
+    goto L3744;
+case CVDMBF:
+    p.libitem.model = &libmodels[35]; // &Func_CVDMBF, "B_FuncCVDMBF($*)", CVDMBF, false
+    p.SetExpectation("'('");
+    goto L3820;
+case CVS:
+    p.libitem.model = &libmodels[36]; // &Func_CVS, "B_FuncCVS($*)", CVS, false
+    p.SetExpectation("'('");
+    goto L3820;
+case LOF:
+    p.libitem.model = &libmodels[37]; // &Func_LOF, "B_FuncLOF($*)", LOF, false
+    p.SetExpectation("'('");
+    goto L300;
+case extSNDPLAYING:
+    p.libitem.model = &libmodels[38]; // &Func__SNDPLAYING, "B_Func_SNDPLAYING($*)", extSNDPLAYING, false
+    p.SetExpectation("'('");
+    goto L3744;
+case MKI_S:
+    p.libitem.model = &libmodels[39]; // &Func_MKI_S, "B_FuncMKI_S($*)", MKI_S, true
+    p.SetExpectation("'('");
+    goto L3744;
+case MKS_S:
+    p.libitem.model = &libmodels[40]; // &Func_MKS_S, "B_FuncMKS_S($*)", MKS_S, true
+    p.SetExpectation("'('");
+    goto L3744;
+case IOCTL_S:
+    p.libitem.model = &libmodels[41]; // &Func_IOCTL_S, "B_FuncIOCTL_S($*)", IOCTL_S, true
+    p.SetExpectation("'('");
+    goto L300;
+case extLOG2:
+    p.libitem.model = &libmodels[42]; // &Func_SIN, "std::log2($1)", extLOG2, false
+    p.SetExpectation("'('");
+    goto L3744;
+case INP:
+    p.libitem.model = &libmodels[43]; // &Func_INP, "B_FuncINP($*)", INP, false
+    p.SetExpectation("'('");
+    goto L3744;
+case CSRLIN:
+    p.libitem.model = &libmodels[44]; // &Func_CSRLIN, "B_FuncCSRLIN($*)", CSRLIN, false
+    goto L3817;
+case extBIN_S:
+    p.libitem.model = &libmodels[45]; // &Func__BIN_S, "B_Func_BIN_S($*)", extBIN_S, true
+    p.SetExpectation("'('");
+    goto L3744;
+case CSNG:
+    p.libitem.model = &libmodels[46]; // &Stmt_ERROR, "BAS_SNG($1)", CSNG, false
+    p.SetExpectation("'('");
+    goto L3744;
+case extSNDRAWLEN:
+    p.libitem.model = &libmodels[47]; // &Func__SNDRATE, "mixer.GetMaxQueueSeconds()", extSNDRAWLEN, false
+    goto L3817;
+case MKSMBF_S:
+    p.libitem.model = &libmodels[48]; // &Func_MKSMBF_S, "B_FuncMKSMBF_S($*)", MKSMBF_S, true
+    p.SetExpectation("'('");
+    goto L3744;
+case COMMAND_S:
+    p.libitem.model = &libmodels[49]; // &Func_COMMAND_S, "B_CmdLine", COMMAND_S, true
+    goto L3817;
+case SGN:
+    p.libitem.model = &libmodels[50]; // &Func_SGN, "B_FuncSGN($*)", SGN, false
+    p.SetExpectation("'('");
+    goto L3744;
+case extEXP2:
+    p.libitem.model = &libmodels[51]; // &Func_SIN, "std::exp2($1)", extEXP2, false
+    p.SetExpectation("'('");
+    goto L3744;
+case ERR:
+    p.libitem.model = &libmodels[52]; // &Stmt_ERROR, "B_ERR_VALUE", ERR, false
+    goto L3817;
+case MKDMBF_S:
+    p.libitem.model = &libmodels[53]; // &Func_MKDMBF_S, "B_FuncMKDMBF_S($*)", MKDMBF_S, true
+    p.SetExpectation("'('");
+    goto L3744;
+case POINT:
+    p.SetExpectation("'('");
+    if(!p.HandleToken(OPENPARENS)) goto NextAlternative;
+    p.SetExpectation("numeric expression");
+    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
+    p.SetExpectation("',' or ')'");
+    PushAlternative(2938);
+    if(!p.HandleToken(COMMA)) goto NextAlternative;
+    p.libitem.model = &libmodels[54]; // &Func_POINT, "B_FuncPOINT($*)", POINT, false
+    p.SetExpectation("numeric expression");
+    goto L3743;
+case STRIG:
+    p.libitem.model = &libmodels[55]; // &Func_STRIG, "B_FuncSTRIG($*)", STRIG, false
+    p.SetExpectation("'('");
+    goto L3744;
+case FREEFILE:
+    p.libitem.model = &libmodels[56]; // &Func_FREEFILE, "B_FuncFREEFILE($*)", FREEFILE, false
+    goto L3817;
+case extSNDOPEN:
+    p.libitem.model = &libmodels[57]; // &Func__SNDOPEN, "B_Func_SNDOPEN($*)", extSNDOPEN, false
+    p.SetExpectation("'('");
+    if(!p.HandleToken(OPENPARENS)) goto NextAlternative;
+    p.SetExpectation("string expression");
+    if(!p.HandleStringExpression(*this)) goto NextAlternative;
+    p.SetExpectation("',' or ')'");
+    PushAlternative(3818);
+    if(!p.HandleToken(COMMA)) goto NextAlternative;
+    p.SetExpectation("string expression or ')'");
+    PushAlternative(3406);
+    goto L3819;
+case CVSMBF:
+    p.libitem.model = &libmodels[58]; // &Func_CVSMBF, "B_FuncCVSMBF($*)", CVSMBF, false
+    p.SetExpectation("'('");
+    goto L3820;
+case PEEK:
+    p.libitem.model = &libmodels[59]; // &Func_PEEK, "B_FuncPEEK($*)", PEEK, false
+    p.SetExpectation("'('");
+    goto L3744;
+case PMAP:
+    p.libitem.model = &libmodels[60]; // &Func_PMAP, "B_FuncPMAP($*)", PMAP, false
+    p.SetExpectation("'('");
+    goto L353;
+case CVL:
+    p.libitem.model = &libmodels[61]; // &Func_CVL, "B_FuncCVL($*)", CVL, false
+    p.SetExpectation("'('");
+    goto L3820;
+case extASIN:
+    p.libitem.model = &libmodels[62]; // &Func_SIN, "std::asin($1)", extASIN, false
+    p.SetExpectation("'('");
+    goto L3744;
+case COS:
+    p.libitem.model = &libmodels[63]; // &Func_SIN, "std::cos($1)", COS, false
+    p.SetExpectation("'('");
+    goto L3744;
+case FIX:
+    p.libitem.model = &libmodels[64]; // &Func_SIN, "std::trunc($1)", FIX, false
+    p.SetExpectation("'('");
+    goto L3744;
+case ATN:
+    p.libitem.model = &libmodels[65]; // &Func_SIN, "std::atan($1)", ATN, false
+    p.SetExpectation("'('");
+    goto L3744;
+case DATE_S:
+    p.libitem.model = &libmodels[66]; // &Func_DATE_S, "B_FuncDATE_S($*)", DATE_S, true
+    goto L3817;
+case extCOSH:
+    p.libitem.model = &libmodels[67]; // &Func_SIN, "std::cosh($1)", extCOSH, false
+    p.SetExpectation("'('");
+    goto L3744;
+case LOC:
+    p.libitem.model = &libmodels[68]; // &Func_LOC, "B_FuncLOC($*)", LOC, false
+    p.SetExpectation("'('");
+    goto L3744;
+case extASINH:
+    p.libitem.model = &libmodels[69]; // &Func_SIN, "std::asinh($1)", extASINH, false
+    p.SetExpectation("'('");
+    goto L3744;
+case POS:
+    p.libitem.model = &libmodels[70]; // &Func_POS, "B_FuncPOS($*)", POS, false
+    p.SetExpectation("'('");
+    goto L3744;
+case MKL_S:
+    p.libitem.model = &libmodels[71]; // &Func_MKL_S, "B_FuncMKL_S($*)", MKL_S, true
+    p.SetExpectation("'('");
+    goto L3744;
+case extACOSH:
+    p.libitem.model = &libmodels[72]; // &Func_SIN, "std::acosh($1)", extACOSH, false
+    p.SetExpectation("'('");
+    goto L3744;
+case ERDEV:
+    p.libitem.model = &libmodels[73]; // &Func_ERDEV, "B_FuncERDEV($*)", ERDEV, false
+    goto L3817;
+case extATANH:
+    p.libitem.model = &libmodels[74]; // &Func_SIN, "std::atanh($1)", extATANH, false
+    p.SetExpectation("'('");
+    goto L3744;
+case UCASE_S:
+    p.libitem.model = &libmodels[75]; // &Func_UCASE_S, "B_FuncUCASE_S($*)", UCASE_S, true
+    p.SetExpectation("'('");
+    goto L3820;
+case extATAN2:
+    p.libitem.model = &libmodels[76]; // &Func_SIN, "std::atan2($1, $2)", extATAN2, false
+    p.SetExpectation("'('");
+    goto L353;
+case SQR:
+    p.libitem.model = &libmodels[77]; // &Func_SIN, "std::sqrt($1)", SQR, false
+    p.SetExpectation("'('");
+    goto L3744;
+case SPACE_S:
+    p.libitem.model = &libmodels[78]; // &Func_SPACE_S, "B_FuncSPACE_S($*)", SPACE_S, true
+    p.SetExpectation("'('");
+    goto L3744;
+case ABS:
+    p.libitem.model = &libmodels[79]; // &Func_ABS, "B_FuncABS($*)", ABS, false
+    p.SetExpectation("'('");
+    goto L3744;
+case RTRIM_S:
+    p.libitem.model = &libmodels[80]; // &Func_RTRIM_S, "B_FuncRTRIM_S($*)", RTRIM_S, true
+    p.SetExpectation("'('");
+    goto L3820;
+case CLNG:
+    p.libitem.model = &libmodels[81]; // &Func_SIN, "BAS_LNG(std::round($1))", CLNG, false
+    p.SetExpectation("'('");
+    goto L3744;
+case extLOG10:
+    p.libitem.model = &libmodels[82]; // &Func_SIN, "std::log10($1)", extLOG10, false
+    p.SetExpectation("'('");
+    goto L3744;
+case CVD:
+    p.libitem.model = &libmodels[83]; // &Func_CVD, "B_FuncCVD($*)", CVD, false
+    p.SetExpectation("'('");
+    goto L3820;
+case CDBL:
+    p.libitem.model = &libmodels[84]; // &Stmt_ERROR, "BAS_DBL($1)", CDBL, false
+    p.SetExpectation("'('");
+    goto L3744;
+case VARPTR:
+    p.libitem.model = &libmodels[85]; // &Func_VARPTR, "B_FuncVARPTR($*)", VARPTR, false
+    p.SetExpectation("'('");
+    goto L1104;
+case VARPTR_S:
+    p.libitem.model = &libmodels[86]; // &Func_VARPTR_S, "B_FuncVARPTR_S($*)", VARPTR_S, true
+    p.SetExpectation("'('");
+    goto L1104;
+case VARSEG:
+    p.libitem.model = &libmodels[87]; // &Func_VARSEG, "B_FuncVARSEG($*)", VARSEG, false
+    p.SetExpectation("'('");
+    goto L1104;
+case SIN:
+    p.libitem.model = &libmodels[88]; // &Func_SIN, "std::sin($1)", SIN, false
+    p.SetExpectation("'('");
+    goto L3744;
+case extNEWIMAGE:
+    p.libitem.model = &libmodels[89]; // &Func__NEWIMAGE, "B_Func_NEWIMAGE($*)", extNEWIMAGE, false
+    p.SetExpectation("'('");
+    goto L1129;
+case extSNDPAUSED:
+    p.libitem.model = &libmodels[90]; // &Func__SNDPAUSED, "B_Func_SNDPAUSED($*)", extSNDPAUSED, false
+    p.SetExpectation("'('");
+    goto L3744;
+case extTANH:
+    p.libitem.model = &libmodels[91]; // &Func_SIN, "std::tanh($1)", extTANH, false
+    p.SetExpectation("'('");
+    goto L3744;
+case PEN:
+    p.libitem.model = &libmodels[92]; // &Func_PEN, "B_FuncPEN($*)", PEN, false
+    p.SetExpectation("'('");
+    goto L3744;
+case PLAY:
+    p.libitem.model = &libmodels[93]; // &Func_PLAY, "B_FuncPLAY($*)", PLAY, false
+    p.SetExpectation("'('");
+    goto L3744;
+case RND:
+    p.SetExpectation("'('");
+    PushAlternative(3335);
+    if(!p.HandleToken(OPENPARENS)) goto NextAlternative;
+    p.SetExpectation("1 or numeric expression");
+    PushAlternative(3330);
+    if(!p.HandleThisInteger(1)) goto NextAlternative;
+    p.libitem.model = &libmodels[94]; // &Func_RND, "B_FuncRND($*)", RND, false
+    p.SetExpectation("')'");
+    goto L3818;
+case MKD_S:
+    p.libitem.model = &libmodels[95]; // &Func_MKD_S, "B_FuncMKD_S($*)", MKD_S, true
+    p.SetExpectation("'('");
+    goto L3744;
+case SCREEN:
+    p.libitem.model = &libmodels[96]; // &Func_SCREEN, "B_FuncSCREEN($*)", SCREEN, false
+    p.SetExpectation("'('");
+    goto L1129;
+case INT:
+    p.libitem.model = &libmodels[97]; // &Func_SIN, "std::floor($1)", INT, false
+    p.SetExpectation("'('");
+    goto L3744;
+case extSNDRATE:
+    p.libitem.model = &libmodels[98]; // &Func__SNDRATE, "mixer.GetRate()", extSNDRATE, false
+    goto L3817;
 #endif /* phase 2 */
 #if PARSE_PHASE==3
 #line 1753 "parse_language_base.cc"
@@ -834,18 +834,37 @@ case 286:
 #endif
 L286:
     if(!p.HandleNumericExpression(*this)) goto NextAlternative;
-    p.libitem.model = &libmodels[99]; // &Func_ENVIRON_S_145, "B_FuncENVIRON_S($*)", ENVIRON_S, true
+    p.libitem.model = &libmodels[99]; // &Func_ENVIRON_S_148, "B_FuncENVIRON_S($*)", ENVIRON_S, true
     p.SetExpectation("')'");
-    goto L3804;
+    goto L3818;
+// break; not necessary
+#if USE_COMPUTED_GOTO==0
+case 300:
+#endif
+L300:
+    if(!p.HandleToken(OPENPARENS)) goto NextAlternative;
+    p.SetExpectation("'#' or numeric expression");
+    PushAlternative(3743);
+    goto L530;
+// break; not necessary
+#if USE_COMPUTED_GOTO==0
+case 353:
+#endif
+L353:
+    if(!p.HandleToken(OPENPARENS)) goto NextAlternative;
+    p.SetExpectation("numeric expression");
+    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
+    p.SetExpectation("','");
+    goto L3620;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 372:
 #endif
 L372:
     if(!p.HandleNumericExpression(*this)) goto NextAlternative;
-    p.libitem.model = &libmodels[100]; // &Func_FRE_151, "B_FuncFRE($*)", FRE, false
+    p.libitem.model = &libmodels[100]; // &Func_FRE_154, "B_FuncFRE($*)", FRE, false
     p.SetExpectation("')'");
-    goto L3804;
+    goto L3818;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 530:
@@ -853,15 +872,15 @@ case 530:
 L530:
     if(!p.HandleToken(HASHSYM)) goto NextAlternative;
     p.SetExpectation("numeric expression");
-    goto L944;
+    goto L3743;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 538:
 #endif
 L538:
     if(!p.HandleToken(CLOSEPARENS)) goto NextAlternative;
-    p.libitem.model = &libmodels[101]; // &Func_INPUT_S_155, "B_FuncINPUT_S($*)", INPUT_S, true
-    goto L3803;
+    p.libitem.model = &libmodels[101]; // &Func_INPUT_S_158, "B_FuncINPUT_S($*)", INPUT_S, true
+    goto L3817;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 547:
@@ -869,7 +888,7 @@ case 547:
 L547:
     if(!p.HandleToken(COMMA)) goto NextAlternative;
     p.SetExpectation("string expression");
-    goto L3805;
+    goto L3819;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 559:
@@ -881,48 +900,23 @@ L559:
     goto L547;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
-case 576:
-#endif
-L576:
-    if(!p.HandleToken(OPENPARENS)) goto NextAlternative;
-    p.SetExpectation("'#' or numeric expression");
-    PushAlternative(944);
-    goto L530;
-// break; not necessary
-#if USE_COMPUTED_GOTO==0
 case 671:
 #endif
 L671:
     if(!p.HandleVarTarget(*this)) goto NextAlternative;
-    p.libitem.model = &libmodels[103]; // &Func_LEN_160, "B_FuncLEN($*)", LEN, false
+    p.libitem.model = &libmodels[103]; // &Func_LEN_163, "B_FuncLEN($*)", LEN, false
     p.SetExpectation("')'");
-    goto L3804;
+    goto L3818;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
-case 944:
+case 1104:
 #endif
-L944:
-    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
-    p.SetExpectation("')'");
-    goto L3804;
-// break; not necessary
-#if USE_COMPUTED_GOTO==0
-case 945:
-#endif
-L945:
-    if(!p.HandleToken(OPENPARENS)) goto NextAlternative;
-    p.SetExpectation("numeric expression");
-    goto L944;
-// break; not necessary
-#if USE_COMPUTED_GOTO==0
-case 1118:
-#endif
-L1118:
+L1104:
     if(!p.HandleToken(OPENPARENS)) goto NextAlternative;
     p.SetExpectation("variable");
     if(!p.HandleVarTarget(*this)) goto NextAlternative;
     p.SetExpectation("')'");
-    goto L3804;
+    goto L3818;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 1129:
@@ -936,120 +930,126 @@ L1129:
     p.SetExpectation("numeric expression");
     if(!p.HandleNumericExpression(*this)) goto NextAlternative;
     p.SetExpectation("',' or ')'");
-    PushAlternative(3804);
-    goto L2922;
-// break; not necessary
-#if USE_COMPUTED_GOTO==0
-case 2922:
-#endif
-L2922:
-    if(!p.HandleToken(COMMA)) goto NextAlternative;
-    p.SetExpectation("numeric expression");
-    goto L944;
-// break; not necessary
-#if USE_COMPUTED_GOTO==0
-case 2924:
-#endif
-L2924:
-    if(!p.HandleToken(OPENPARENS)) goto NextAlternative;
-    p.SetExpectation("numeric expression");
-    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
-    p.SetExpectation("','");
-    goto L2922;
+    PushAlternative(3818);
+    goto L3620;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 2938:
 #endif
 L2938:
     if(!p.HandleToken(CLOSEPARENS)) goto NextAlternative;
-    p.libitem.model = &libmodels[104]; // &Func_POINT_176, "B_FuncPOINT($*)", POINT, false
-    goto L3803;
+    p.libitem.model = &libmodels[104]; // &Func_POINT_179, "B_FuncPOINT($*)", POINT, false
+    goto L3817;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 3330:
 #endif
 L3330:
     if(!p.HandleNumericExpression(*this)) goto NextAlternative;
-    p.libitem.model = &libmodels[105]; // &Func_RND_180, "B_FuncRND($*)", RND, false
+    p.libitem.model = &libmodels[105]; // &Func_RND_183, "B_FuncRND($*)", RND, false
     p.SetExpectation("')'");
-    goto L3804;
+    goto L3818;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
 case 3335:
 #endif
 L3335:
-    p.libitem.model = &libmodels[85]; // &Func_RND, "B_FuncRND($*)", RND, false
-    goto L3802;
+    p.libitem.model = &libmodels[94]; // &Func_RND, "B_FuncRND($*)", RND, false
+    goto L3816;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
-case 3392:
+case 3406:
 #endif
-L3392:
+L3406:
     p.libitem.AddStrParam("");
     p.SetExpectation("')'");
-    goto L3804;
+    goto L3818;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
-case 3599:
+case 3620:
 #endif
-L3599:
+L3620:
+    if(!p.HandleToken(COMMA)) goto NextAlternative;
+    p.SetExpectation("numeric expression");
+    goto L3743;
+// break; not necessary
+#if USE_COMPUTED_GOTO==0
+case 3622:
+#endif
+L3622:
     if(!p.HandleToken(OPENPARENS)) goto NextAlternative;
     p.SetExpectation("string expression");
     if(!p.HandleStringExpression(*this)) goto NextAlternative;
     p.SetExpectation("','");
-    goto L2922;
+    goto L3620;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
-case 3648:
+case 3662:
 #endif
-L3648:
+L3662:
     if(!p.HandleToken(CLOSEPARENS)) goto NextAlternative;
-    p.libitem.model = &libmodels[106]; // &Func_MID_S_192, "B_FuncMID_S($*)", MID_S, true
-    goto L3803;
+    p.libitem.model = &libmodels[106]; // &Func_MID_S_195, "B_FuncMID_S($*)", MID_S, true
+    goto L3817;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
-case 3720:
+case 3734:
 #endif
-L3720:
+L3734:
     if(!p.HandleStringExpression(*this)) goto NextAlternative;
-    p.libitem.model = &libmodels[107]; // &Func_STRING_S_200, "B_FuncSTRING_S($*)", STRING_S, true
+    p.libitem.model = &libmodels[107]; // &Func_STRING_S_203, "B_FuncSTRING_S($*)", STRING_S, true
     p.SetExpectation("')'");
-    goto L3804;
+    goto L3818;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
-case 3802:
+case 3743:
 #endif
-L3802:
+L3743:
+    if(!p.HandleNumericExpression(*this)) goto NextAlternative;
+    p.SetExpectation("')'");
+    goto L3818;
+// break; not necessary
+#if USE_COMPUTED_GOTO==0
+case 3744:
+#endif
+L3744:
+    if(!p.HandleToken(OPENPARENS)) goto NextAlternative;
+    p.SetExpectation("numeric expression");
+    goto L3743;
+// break; not necessary
+#if USE_COMPUTED_GOTO==0
+case 3816:
+#endif
+L3816:
     goto Accepted;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
-case 3803:
+case 3817:
 #endif
-L3803:
-    goto L3802;
+L3817:
+    goto L3816;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
-case 3804:
+case 3818:
 #endif
-L3804:
+L3818:
     if(!p.HandleToken(CLOSEPARENS)) goto NextAlternative;
-    goto L3803;
+    goto L3817;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
-case 3805:
+case 3819:
 #endif
-L3805:
+L3819:
     if(!p.HandleStringExpression(*this)) goto NextAlternative;
     p.SetExpectation("')'");
-    goto L3804;
+    goto L3818;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
-case 3806:
+case 3820:
 #endif
-L3806:
+L3820:
     if(!p.HandleToken(OPENPARENS)) goto NextAlternative;
     p.SetExpectation("string expression");
-    goto L3805;
+    goto L3819;
 // break; not necessary
 #line 1782 "parse_language_base.cc"
     }

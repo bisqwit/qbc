@@ -1222,6 +1222,13 @@ std::string stmt_select::Compile() const
         out << "switch(";
         if(string_case)
         {
+            #if __cplusplus >= 201700L
+                << "auto i = " << hashmapname << ".find(";
+            out << (!testvar_name.empty() ? testvar_name : CompileExpr(&*ref, exprdef_nothingparticular));
+            out << "); "
+                << " (i == " << hashmapname << ".end() ? " << num_string_keys
+                << " : i->second)";
+            #else
             /* [&](){auto i = map.find(expr); return i == map.end() ? type(n) : i->second;}() */
             out << "[&]()->" << hashkeytype
                 << "{auto i = " << hashmapname << ".find(";
@@ -1231,6 +1238,7 @@ std::string stmt_select::Compile() const
                 << " : i->second;}()";
             //out << "likely(" << hashitname << " != " << hashmapname << ".end()) ? " << hashitname << "->second"
             //       " : " << hashkeytype << "(" << num_string_keys << ")";
+            #endif
         }
         else
             out << (!testvar_name.empty()
@@ -1572,10 +1580,15 @@ static std::string CompileFunctionCall
     {
         // special case
         bool in_sub = &*GetCurrentScope() != &*GetRootScope();
-        if(in_sub)
-            s += "<true>($1,$2,$3)";
-        else
-            s += "<false>($1,$2,$3)";
+        s += in_sub ? "<true>" : "<false>";
+        s += "($1,$2,$3)";
+    }
+    if(s == "B_StmtRUN")
+    {
+        // special case
+        bool in_sub = &*GetCurrentScope() != &*GetRootScope();
+        s += in_sub ? "<true>" : "<false>";
+        s += params.empty() ? "()" : "($1)";
     }
 
     bool used_counter = false;

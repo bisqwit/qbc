@@ -129,6 +129,7 @@ case RMDIR:          return "RMDIR";
 case RND:            return "RND";
 case RSET:           return "RSET";
 case RTRIM_S:        return "RTRIM$";
+case RUN:            return "RUN";
 case SCREEN:         return "SCREEN";
 case SEEK:           return "SEEK";
 case SEG:            return "SEG";

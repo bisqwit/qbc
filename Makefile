@@ -93,7 +93,7 @@ CPPFLAGS   += `sdl-config --cflags`
 LIB_LDLIBS += `sdl-config --libs` -lslang
 
 CXXFLAGS += -g
-CPPFLAGS += -std=c++11
+CPPFLAGS += -std=c++1z
 CXXFLAGS += -ffunction-sections
 
 AR = ar

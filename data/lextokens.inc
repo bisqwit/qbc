@@ -127,6 +127,7 @@
     { "RND",          RND },
     { "RSET",         RSET },
     { "RTRIM$",       RTRIM_S },
+    { "RUN",          RUN },
     { "SCREEN",       SCREEN },
     { "SEEK",         SEEK },
     { "SEG",          SEG },
