@@ -2641,7 +2641,25 @@ namespace
     if(Data_Required) //!global_data.empty())
     {
         out << "static constexpr std::size_t DATA_COUNT = " << global_data.size() << ";\n";
-        out << "const char* const DATA_TABLE[DATA_COUNT] = {\n";
+        std::size_t longest_data_item = 0, total_data_size = 0;
+        for(const auto& s: global_data)
+        {
+            std::size_t length = s.size()+1; // include '\0'
+            total_data_size += length;
+            longest_data_item = std::max(longest_data_item, length);
+        }
+        std::size_t pointer_size = 4; // guess
+        std::size_t size_as_table    = longest_data_item * global_data.size();
+        std::size_t size_as_pointers = total_data_size  + global_data.size() * pointer_size;
+        if(size_as_table <= size_as_pointers)
+        {
+            out << "const char DATA_TABLE[DATA_COUNT][" << longest_data_item << "]";
+        }
+        else
+        {
+            out << "const char* const DATA_TABLE[DATA_COUNT]";
+        }
+        out << " = {\n";
         unsigned line_length = 0;
         for(std::size_t a=0; a<global_data.size(); ++a)
         {
