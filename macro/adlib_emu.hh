@@ -5,7 +5,6 @@
 
 #include "macro/mixer.hh"
 #include "macro/dbopl.hh"
-#include "macro/likely.hh"
 
     void AdlibMonoAudio(Bitu,Bit32s*);
     void AdlibStereoAudio(Bitu,Bit32s*);
@@ -21,7 +20,7 @@
     private:
         void Initialize()
         {
-            if(unlikely(sound_channel == std::size_t(-1)))
+            if(sound_channel == std::size_t(-1)) [[unlikely]]
             {
                 sound_channel = mixer.GetStereoChannel();
                 opl.Init(mixer.GetRate());

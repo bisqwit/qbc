@@ -2,7 +2,6 @@
 
 #include "macro/dynarray.hh"
 #include "macro/magicarray.hh"
-#include "macro/likely.hh"
 
     template<typename T, unsigned numdims>
     class Magic_DynWrapper: public MagicBase<T>
@@ -30,7 +29,7 @@
         {
             std::size_t start       = 0;
             unsigned    which_index = 0;
-            if(unlikely(indexes.end() - indexes.begin() != numdims)) B_ERROR(9); // subscript out of range
+            if(indexes.end() - indexes.begin() != numdims) [[unlikely]] B_ERROR(9); // subscript out of range
             for(int index: indexes)
             {
                 std::size_t offs = index - data.begin[which_index]; // unsigned result
@@ -38,7 +37,7 @@
                 start += offs;
                 ++which_index;
             }
-            if(unlikely(start >= data.container.size())) B_ERROR(9); // subscript out of range
+            if(start >= data.container.size()) [[unlikely]] B_ERROR(9); // subscript out of range
             return data.container[start];
         }
 
@@ -46,7 +45,7 @@
         {
             std::size_t start       = 0;
             unsigned    which_index = 0;
-            if(unlikely(indexes.end() - indexes.begin() != numdims)) B_ERROR(9); // subscript out of range
+            if(indexes.end() - indexes.begin() != numdims) [[unlikely]] B_ERROR(9); // subscript out of range
             for(int index: indexes)
             {
                 std::size_t offs = index - data.begin[which_index]; // unsigned result
@@ -54,7 +53,7 @@
                 start += offs;
                 ++which_index;
             }
-            if(unlikely(start >= data.container.size())) B_ERROR(9); // subscript out of range
+            if(start >= data.container.size()) [[unlikely]] B_ERROR(9); // subscript out of range
             return data.container[start];
         }
     private:

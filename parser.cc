@@ -685,6 +685,7 @@ public:
                     case LESSOREQUAL:
                     case GREATEROREQUAL:
                         comptok = tok;
+                        [[fallthrough]];
                         // passthru to IS. IS is implied.
                     case IS:
                     {
@@ -1361,7 +1362,7 @@ public:
                 // unary NOT
                 case EQUALS:
                     if(stop_at_equals_sign) break;
-                    // passthru
+                    [[fallthrough]];
                 case NOTEQUAL: case LESSOREQUAL: case GREATEROREQUAL:
                 case GREATERTHAN: case LESSTHAN:
                           BINARY_OP(7, opr, loc); goto Continues;

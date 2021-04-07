@@ -1,5 +1,4 @@
 //$TOKEN    REDIM
-#include "macro/likely.hh"
     template<typename T, unsigned numdims>
     class B_DYNARRAY
     {
@@ -58,24 +57,24 @@
         int Lbound(int which_index=1) const __attribute__((regparm(2)))
         {
             std::size_t i = which_index - 1; // unsigned result
-            if(unlikely(i >= numdims)) B_ERROR(9); // subscript out of range
+            if(i >= numdims) [[unlikely]] B_ERROR(9); // subscript out of range
             return begin[i];
         }
         int Ubound(int which_index=1) const __attribute__((regparm(2)))
         {
             std::size_t i = which_index - 1; // unsigned result
-            if(unlikely(i >= numdims)) B_ERROR(9); // subscript out of range
+            if(i >= numdims) [[unlikely]] B_ERROR(9); // subscript out of range
             return begin[i] + length[i] - 1;
         }
     private:
         T& Index(std::size_t start,unsigned) __attribute__((regparm(6)))
         {
-            //if(unlikely(start >= container.size())) B_ERROR(9);
+            //if(start >= container.size()) [[unlikely]] B_ERROR(9);
             return container[start];
         }
         const T& Index(std::size_t start,unsigned) const __attribute__((regparm(6)))
         {
-            //if(unlikely(start >= container.size())) B_ERROR(9);
+            //if(start >= container.size()) [[unlikely]] B_ERROR(9);
             return container[start];
         }
     public:
@@ -83,7 +82,7 @@
         inline T& Index(std::size_t start, unsigned which_index, int index, U&&... rest)
         {
             std::size_t offs = index - begin[which_index]; // unsigned result
-            if(unlikely(offs >= length[which_index])) B_ERROR(9);
+            if(offs >= length[which_index]) [[unlikely]] B_ERROR(9);
             if(which_index != 0) offs *= factor[which_index-1];
             return Index(start + offs, which_index+1, std::forward<U>(rest)...);
         }
@@ -92,7 +91,7 @@
         const inline T& Index(std::size_t start, unsigned which_index, int index, U&&... rest) const
         {
             std::size_t offs = index - begin[which_index]; // unsigned result
-            if(unlikely(offs >= length[which_index])) B_ERROR(9);
+            if(offs >= length[which_index]) [[unlikely]] B_ERROR(9);
             if(which_index != 0) offs *= factor[which_index-1];
             return Index(start + offs, which_index+1, std::forward<U>(rest)...);
         }

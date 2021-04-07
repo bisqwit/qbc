@@ -1,5 +1,4 @@
 #include "macro/mixer.hh"
-#include "macro/likely.hh"
 
     struct SN76496
     {
@@ -78,7 +77,7 @@
     private:
         void Initialize()
         {
-            if(unlikely(sound_channel == std::size_t(-1)))
+            if(sound_channel == std::size_t(-1)) [[unlikely]]
             {
                 sound_channel = mixer.GetMonoChannel();
                 SN76496::Initialize( mixer.GetRate() );

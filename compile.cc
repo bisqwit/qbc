@@ -1223,7 +1223,7 @@ std::string stmt_select::Compile() const
         if(string_case)
         {
             #if __cplusplus >= 201700L
-                << "auto i = " << hashmapname << ".find(";
+            out << "auto i = " << hashmapname << ".find(";
             out << (!testvar_name.empty() ? testvar_name : CompileExpr(&*ref, exprdef_nothingparticular));
             out << "); "
                 << " (i == " << hashmapname << ".end() ? " << num_string_keys

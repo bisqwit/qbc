@@ -1,6 +1,5 @@
 //$TOKEN ON
 
-#include "macro/likely.hh"
 #include "macro/gosubpush.hh"
 
     void* EventPointer   = nullptr;
@@ -15,7 +14,7 @@
     void* B_GetEvent(void* gosub_push) __attribute__((regparm(1)));
     void* B_GetEvent(void* gosub_push)
     {
-        if(likely(gosub_push)) B_GOSUB_Push(gosub_push);
+        if(gosub_push) [[likely]] B_GOSUB_Push(gosub_push);
 
         void* result = EventPointer;
         EventTriggered = false;
@@ -23,7 +22,7 @@
     }
 
     #define B_CHECK_EVENTS(event_end) do { \
-        if(unlikely(EventTriggered)) { \
+        if(EventTriggered) [[unlikely]] { \
                                          EventReturn = &&event_end; \
                                          goto B_Event_Dispatch; \
                                      } \

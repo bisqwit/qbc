@@ -6,8 +6,6 @@
 #include <SDL_audio.h>
 //#include <SDL_mixer.h>
 
-#include "macro/likely.hh"
-
     static const unsigned PreferredFrequency = 44100;
     static const unsigned PreferredChunkSize = 2048;
 
@@ -121,7 +119,7 @@
         {
             AudioLock lock;
             auto i = channels.find(channel);
-            if(unlikely(i == channels.end()))
+            if(i == channels.end()) [[unlikely]]
                 B_ERROR(51); // Internal error
 
             i->second.Feed(data, num_samples);
@@ -175,9 +173,7 @@
 
         void Initialize()
         {
-            if(likely(initialized)) return;
-
-            if(initialized) return;
+            if(initialized) [[likely]] return;
 
             initialized = true;
 

@@ -1,4 +1,3 @@
-#include "macro/likely.hh"
     /*
      *  Copyright (C) 2002-2010  The DOSBox Team
      *
@@ -651,9 +650,9 @@
             break;
         case DECAY:
             vol += RateForward( decayAdd );
-            if ( unlikely(vol >= sustainLevel) ) {
+            if ( vol >= sustainLevel) [[unlikely]] {
                 //Check if we didn't overshoot max attenuation, then just go off
-                if ( unlikely(vol >= ENV_MAX) ) {
+                if ( vol >= ENV_MAX) [[unlikely]] {
                     volume = ENV_MAX;
                     SetState( OFF );
                     return ENV_MAX;
@@ -670,7 +669,7 @@
             //In sustain phase, but not sustaining, do regular release
         case RELEASE: 
             vol += RateForward( releaseAdd );;
-            if ( unlikely(vol >= ENV_MAX) ) {
+            if ( vol >= ENV_MAX) [[unlikely]] {
                 volume = ENV_MAX;
                 SetState( OFF );
                 return ENV_MAX;
@@ -1549,7 +1548,7 @@
                     count += guessAdd;
                     Bit32s change = count >> RATE_SH;
                     count &= RATE_MASK;
-                    if ( unlikely(change) ) { // less than 1 % 
+                    if ( change) [[unlikely]] { // less than 1 % 
                         volume += ( ~volume * change ) >> 3;
                     }
                     samples++;
@@ -1792,7 +1791,7 @@
                             void(*AddSamples_s32)(Bitu,Bit32s*),
                             Bitu samples ) {
         Bit32s buffer[ 512 * 2 ];
-        if ( unlikely(samples > 512) )
+        if ( samples > 512 ) [[unlikely]]
             samples = 512;
         if ( !chip.opl3Active ) {
             chip.GenerateBlock2( samples, buffer );

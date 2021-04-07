@@ -1,6 +1,5 @@
 #include "macro/mixer.hh"
 #include "macro/Blip_Buffer.hh"
-#include "macro/likely.hh"
 
     static constexpr unsigned long PITrate = 0x1234DD;
 
@@ -34,7 +33,7 @@
         void FlushAudio()
         {
             long count = Blip.samples_avail();
-            if(likely(count <= 0)) return;
+            if(count <= 0) [[likely]] return;
 
             std::vector<blip_sample_t> Audio(count);
             Blip.read_samples(&Audio[0], count);
@@ -59,7 +58,7 @@
             {
                 Synth.update(time, amplitude);
 
-                if(unlikely(time >= flush_time))
+                if(time >= flush_time) [[unlikely]]
                 {
                     Blip.end_frame(time);
                     end_time -= time;
@@ -82,7 +81,7 @@
 
         std::size_t GetMixerHandle()
         {
-            if(unlikely(sound_channel == std::size_t(-1)))
+            if(sound_channel == std::size_t(-1)) [[unlikely]]
                 sound_channel = mixer.GetMonoChannel();
 
             return sound_channel;

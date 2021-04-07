@@ -1,5 +1,3 @@
-#include "macro/likely.hh"
-
     template<typename CharP>
     void SkipSpace(CharP& input)
     {
@@ -46,7 +44,7 @@
         else if(*input == '0' && (input[1] == 'B' || input[1] == 'b'))
             { integer_base =  2; definitely_integer = true; input += 2; }
 
-        if(unlikely(!*input)) { err: if(TrapErrors) B_ERROR(2); return; } // SYNTAX ERROR
+        if(!*input) [[unlikely]] { err: if(TrapErrors) B_ERROR(2); return; } // SYNTAX ERROR
 
         char*end = 0;
         longlong_result = std::strtoll(input, &end, integer_base);
@@ -104,19 +102,19 @@
         {
             case 0: // not negative, not integer
                 target = longdouble_result;
-                if(TrapErrors && unlikely(!FloatType && longdouble_result > maxvalue)) B_ERROR(6); // overflow
+                if(TrapErrors && !FloatType && longdouble_result > maxvalue) [[unlikely]] B_ERROR(6); // overflow
                 break;
             case 1: // not negative, integer
                 target = longlong_result;
-                if(TrapErrors && unlikely(!FloatType && longlong_result > maxvalue)) B_ERROR(6); // overflow
+                if(TrapErrors && !FloatType && longlong_result > maxvalue) [[unlikely]] B_ERROR(6); // overflow
                 break;
             case 2: // negative, not integer
                 target = -longdouble_result;
-                if(TrapErrors && unlikely(!FloatType && longdouble_result > -minvalue)) B_ERROR(6); // overflow
+                if(TrapErrors && !FloatType && longdouble_result > -minvalue) [[unlikely]] B_ERROR(6); // overflow
                 break;
             case 3: // negative, integer
                 target = (-(long long)longlong_result);
-                if(TrapErrors && unlikely(!FloatType && longlong_result > -minvalue)) B_ERROR(6); // overflow
+                if(TrapErrors && !FloatType && longlong_result > -minvalue) [[unlikely]] B_ERROR(6); // overflow
                 break;
             default: __builtin_unreachable();
         }

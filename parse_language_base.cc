@@ -19,14 +19,6 @@
 #include "printf.hh"
 #include "lib/zopfli/zlib_container.h"
 
-#ifdef __GNUC__
-# define likely(x)       __builtin_expect(!!(x), 1)
-# define unlikely(x)     __builtin_expect(!!(x), 0)
-#else
-# define likely(x)   (x)
-# define unlikely(x) (x)
-#endif
-
 namespace { // begin anonymous namespace
 
 struct PatternElement
@@ -118,7 +110,7 @@ std::string MakeCString(const std::string& s)
             case '\r': result += "\\r"; break;
             case '\t': result += "\\t"; break;
             case '\\':
-            case '\"': result += '\\'; // passthru
+            case '\"': result += '\\'; [[fallthrough]];
             default: result += c; break;
         }
     result += '"';
@@ -203,17 +195,18 @@ namespace PatternElements
 
             if(GetHash() != other.GetHash()) return false;
             // Don't compare "id"
-            return likely(type == other.type)
-                && likely(extra == other.extra)
-                && likely(jumps_backwards == other.jumps_backwards);
+            if(type == other.type
+            && extra == other.extra
+            && jumps_backwards == other.jumps_backwards) [[likely]] return true;
+            return false;
         }
         bool TreeIdentical(const Base& other, unsigned recursion=0) const
         {
             if(next.size() != other.next.size()) return false;
             if(GetRecursiveHash() != other.GetRecursiveHash()) return false;
 
-            if(unlikely(!SelfIdentical(other))) return false;
-            if(unlikely(itemdescription != other.itemdescription)) return false;
+            if(!SelfIdentical(other)) [[unlikely]] return false;
+            if(itemdescription != other.itemdescription) [[unlikely]] return false;
 
             if(!jumps_backwards)
             {
@@ -238,7 +231,7 @@ namespace PatternElements
 
         std::size_t GetHash() const
         {
-            if(likely(hash_set)) return hash;
+            if(hash_set) [[likely]] return hash;
             hash_set = true;
             hash = unsigned(type)*0x51aa2u; // Don't hash "id"
             if(jumps_backwards) hash = ~hash;
@@ -247,7 +240,7 @@ namespace PatternElements
         }
         std::size_t GetRecursiveHash(unsigned recursion=0) const
         {
-            if(likely(recursive_hash_set)) return recursive_hash;
+            if(recursive_hash_set) [[likely]] return recursive_hash;
             recursive_hash_set = true;
             recursive_hash = GetHash();
             recursive_hash ^= std::hash<std::string>()(itemdescription);
