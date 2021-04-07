@@ -7,7 +7,7 @@
 //$STATEMENT    N,N
 
 #include "macro/adlib_emu.hh"
-#include "macro/screen_base.hh"
+#include "macro/screen.hh"
 #include "macro/ioperm.hh"
 #include "macro/tweakmode.hh"
 #include "language/newimage.hh"
@@ -58,6 +58,8 @@
             case 0x388: case 0x389: case 0x38A: case 0x38B: // AdLib
                 AdlibEmulator.Output(port&3, value);
                 return;
+
+            /* TODO: Add support for PIT to change the default 18.2 clockrate */
         }
         GetIOperm(port);
         outportb(port, value);

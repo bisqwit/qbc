@@ -1,8 +1,11 @@
 #include <vector>
 
+/* Linux-specific: */
 #include <sys/io.h>
-# define inportb(x) inb(x)
-# define outportb(p,x) outb(x,p)
+
+#define inportb(x)    inb(x)
+#define outportb(p,x) outb(x,p)
+
 #if defined(__BORLANDC__) || defined(DJGPP)
 # include <dos.h>
 #endif
@@ -16,8 +19,12 @@
         {
             return;
         }
+
         int i = ioperm(port, 1, 1);
         if(i == -1)
+        {
             B_ERROR_Errno();
+        }
+
         permissions[port] = true;
     }

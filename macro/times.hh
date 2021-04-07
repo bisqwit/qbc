@@ -5,7 +5,6 @@
     {
         // hh:mm:ss
         std::time_t t = std::time(0);
-        char Buf[512];
-        std::strftime(Buf, 512, "%H:%M:%S", std::localtime(&t));
-        return Buf;
+        char Buf[32];
+        return std::string(Buf, std::strftime(Buf, sizeof(Buf), "%H:%M:%S", std::localtime(&t)));
     }

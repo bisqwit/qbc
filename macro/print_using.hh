@@ -252,7 +252,7 @@ private:
             OutputNonscientific(out, value, tmpformat);
 
             char expo[512];
-            sprintf(expo, "%c%+0*d", ExpChar, 1 + format.scientific, L);
+            std::sprintf(expo, "%c%+0*d", ExpChar, 1 + format.scientific, L);
 
             out << expo;
 

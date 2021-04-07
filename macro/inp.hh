@@ -1,5 +1,5 @@
 #include "macro/adlib_emu.hh"
-#include "macro/screen_base.hh"
+#include "macro/screen.hh"
 #include "macro/ioperm.hh"
 
 //#include "macro/console_input_text.hh"

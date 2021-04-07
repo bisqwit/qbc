@@ -1,6 +1,6 @@
 #include "macro/printstreambase.hh"
 #include "macro/inputstreambase.hh"
-#include "macro/screen_base.hh"
+#include "macro/screen.hh"
 #include "macro/inkeys.hh"
 
     /* Console I/O */

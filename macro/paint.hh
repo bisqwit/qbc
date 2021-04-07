@@ -1,4 +1,4 @@
-#include "macro/screen_base.hh"
+#include "macro/screen.hh"
 
     void Screen::FloodFill_Recurse(int x,int y, unsigned color,int edge, unsigned forbid_dirs=0)
     {

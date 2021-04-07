@@ -1,5 +1,5 @@
 #include "macro/console_input_graphics.hh"
-#include "macro/screen_terminal.hh"
+//#include "macro/screen_terminal.hh"
 
     std::string TerminalScreen::Inkeys(bool wait)
     {

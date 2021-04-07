@@ -5,11 +5,11 @@
 #include <cmath>      /* for std::floor */
 #include <ctime>      /* for std::mktime */
 
-#include "macro/screen_terminal.hh"
+#include "macro/screen.hh"
 
     BAS_SNG B_FuncTIMER()
     {
-        B_RerenderTextScreen();
+        CurScreen->GraphicsQueueFlush();
 
         struct timeval tv;
         gettimeofday(&tv, 0);

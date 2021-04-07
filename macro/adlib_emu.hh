@@ -44,7 +44,7 @@
                 auto previous = timer.now();
                 for(;;)
                 {
-                    SDL_Delay(10); // run 100 times in second
+                    std::this_thread::sleep_for(std::milliseconds(10)); // run 100 times in second
 
                     auto current = timer.now();
                     auto elapsed = current - previous;

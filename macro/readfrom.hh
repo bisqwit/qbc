@@ -118,5 +118,6 @@
                 target = (-(long long)longlong_result);
                 if(TrapErrors && unlikely(!FloatType && longlong_result > -minvalue)) B_ERROR(6); // overflow
                 break;
+            default: __builtin_unreachable();
         }
     }

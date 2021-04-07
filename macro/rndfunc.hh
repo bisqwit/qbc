@@ -1,8 +1,10 @@
+//#include <cmath>
 #include "macro/randseed.hh"
 
     BAS_SNG  B_RND_current()
     {
         // QB45 compatibility: Divide by 1<<24, thereby making SINGLE
+        //return std::ldexp(BAS_SNG(B_RandomSeed), -24);
         return B_RandomSeed / BAS_SNG(1 << 24);
     }
 

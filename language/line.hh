@@ -2,7 +2,7 @@
 //$STATEMENT    [<STEP>](N,N) - [<STEP>](N,N),n,'BF'?,N
 //$NAME         B_FilledRectangle($*)
 
-#include "macro/screen_base.hh"
+#include "macro/screen.hh"
 
     void B_FilledRectangle(bool step1, double x1,double y1,
                            bool step2, double x2,double y2,
@@ -22,7 +22,7 @@
 //$STATEMENT                  - [<STEP>](N,N),n,'BF'?,N
 //$NAME         B_FilledRectangle($*)
 
-#include "macro/screen_base.hh"
+#include "macro/screen.hh"
 
     void B_FilledRectangle(bool step2, double x2,double y2,
                            int color=-1, int=0)

@@ -38,7 +38,7 @@
 //$TOKEN        WIDTH
 //$STATEMENT    N,N
 
-#include "macro/screen_base.hh"
+#include "macro/screen.hh"
 
     void B_StmtWIDTH(int w,int h)
     {
@@ -49,7 +49,7 @@
 //$STATEMENT    N
 //$NAME         B_StmtWIDTH_widthonly($1)
 
-#include "macro/screen_base.hh"
+#include "macro/screen.hh"
 
     void B_StmtWIDTH_widthonly(int w)
     {
@@ -60,7 +60,7 @@
 //$STATEMENT    ,N
 //$NAME         B_StmtWIDTH_heightonly($1)
 
-#include "macro/screen_base.hh"
+#include "macro/screen.hh"
 
     void B_StmtWIDTH_heightonly(int h)
     {

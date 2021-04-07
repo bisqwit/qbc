@@ -1,7 +1,7 @@
 //$TOKEN        SCREEN
 //$NUM_FUNCTION (N,N?,N)
 
-#include "macro/screen_base.hh"
+#include "macro/screen.hh"
 
     int B_FuncSCREEN(int y,int x, int colorflag=0)
     {
@@ -14,7 +14,7 @@
 //$TOKEN        SCREEN
 //$STATEMENT    n?,n?,n?,n
 
-#include "macro/screen_base.hh"
+#include "macro/screen.hh"
 
     void B_StmtSCREEN(int mode,int color=-1,int apage=-1,int vpage=-1)
     {

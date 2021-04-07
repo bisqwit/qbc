@@ -14,7 +14,7 @@
 //$NUM_FUNCTION (N)
 
 #include "macro/defseg.hh"
-#include "macro/screen_base.hh"
+#include "macro/screen.hh"
 #include "macro/tweakmode.hh"
 
     int B_FuncPEEK(BAS_ULONG addr)
@@ -56,6 +56,8 @@
                 int x = offs % 320, y = offs / 320;
                 return CurScreen->GetPixel(x,y);
             }
+
+            // TODO: 0040:006C for timer
         }
 
         std::size_t real_address = B_DefSeg;
@@ -68,7 +70,7 @@
 //$STATEMENT    N,N
 
 #include "macro/defseg.hh"
-#include "macro/screen_base.hh"
+#include "macro/screen.hh"
 #include "macro/tweakmode.hh"
 
     void B_StmtPOKE(BAS_ULONG addr, int value)

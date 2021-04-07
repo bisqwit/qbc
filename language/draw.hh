@@ -5,7 +5,7 @@
 #include <cmath>
 #include "macro/varptr_readnum.hh"
 #include "macro/varptr_readstr.hh"
-#include "macro/screen_base.hh"
+#include "macro/screen.hh"
 #include "macro/screen_line.hh"
 
     struct DrawInfo
@@ -78,6 +78,7 @@
                 { Move:
                     int sign = 0, amount = DrawGetInt(commands, a, sign) * info.Scale;
                     if(sign != 0) B_ERROR(5);
+                    // sign is 0. We can ignore it from now on.
                     movex *= amount;
                     movey *= amount;
 

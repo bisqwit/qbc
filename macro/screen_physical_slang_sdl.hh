@@ -5,6 +5,7 @@
 #include <cstdio>
 
 #include "macro/screen_graphics.hh"
+#include "language/sound.hh"
 
     #ifdef TCGETA
       struct   termio back;
@@ -220,6 +221,11 @@
         for(; nbytes; --nbytes,++buffer)
             switch(*buffer)
             {
+                case '\a': // beep
+                {
+                    B_StmtSOUND(400, 6); // Does WaitSound (pause), too
+                    break;
+                }
                 case '\r': case '\n': // both do a cr+lf in QB
                 {
                 CRLF:

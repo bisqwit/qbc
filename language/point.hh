@@ -18,6 +18,8 @@
             case 1: // physical y coordinate
             case 2: // current view x coordinate
             case 3: // current view y coordinate
-                ;
+                // TODO
+                return 0;
+            default: B_ERROR(5); // Illegal function call
         }
     }

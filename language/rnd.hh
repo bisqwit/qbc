@@ -22,7 +22,7 @@
         static_assert(sizeof(n)==4, "BAS_SNG should be 4 bytes long");
 
         const unsigned char* bytes = (const unsigned char*) &n;
-        unsigned dword = bytes[0] | (256*bytes[1]) | (65536*bytes[2]);
+        unsigned dword = bytes[0] + (256u*bytes[1]) + (65536u*bytes[2]);
         // QB45 compatible formula.
         B_RandomSeed = (dword + (dword >> 24)) & 0xFFFFFF;
         return B_FuncRND();

@@ -1,4 +1,4 @@
-#include "macro/screen_base.hh"
+#include "macro/screen.hh"
 
     void Screen::Rectangle(int x1,int y1, int x2,int y2, unsigned color, int style)
     {

@@ -1,7 +1,7 @@
 //$TOKEN        POS
 //$NUM_FUNCTION (N)
 
-#include "macro/screen_base.hh"
+#include "macro/screen.hh"
 
     // Note: POS() always returns the cursor position for screen,
     //       even when STDOUT is redirected.

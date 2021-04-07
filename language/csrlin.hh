@@ -1,7 +1,7 @@
 //$TOKEN        CSRLIN
 //$NUM_FUNCTION 
 
-#include "macro/screen_base.hh"
+#include "macro/screen.hh"
 
     int B_FuncCSRLIN()
     {

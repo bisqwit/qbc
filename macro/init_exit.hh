@@ -5,8 +5,9 @@
 #ifdef CMDLINE_REQUIRED
         for(int a=1; a<argc; ++a) { if(a>1) B_CmdLine += ' '; B_CmdLine += argv[a]; }
 #else
-        argc=argc;
-        argv=argv;
+        // Suppress compiler warning about unused parameters
+        argc = argc;
+        argv = argv;
 #endif
 
 #ifdef GFX_INIT_REQUIRED

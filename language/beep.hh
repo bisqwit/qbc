@@ -1,9 +1,13 @@
 //$TOKEN        BEEP
 //$STATEMENT    
 
-#include "language/sound.hh"
+#include "macro/consolestream.hh"
 
     void B_StmtBEEP()
     {
-        B_StmtSOUND(400, 6);
+        // Should we maybe instead PRINT CHR$(7); ?
+        char beep = '\a';
+        // Always write to physical console,
+        // rather than to whatever stdout is redirected.
+        cons.Write(&beep, 1);
     }

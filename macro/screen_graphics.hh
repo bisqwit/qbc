@@ -115,6 +115,7 @@
             auto* tgt = &gp[ (y+yp+border) * stride + (x+border) ];
 
             unsigned byte = cell[yp] << 8;
+            // VGA-style duplicating of 9th column from 8th
             if(chr >= 0xC0 && chr < 0xE0 && (byte & 0x100)) byte |= 0x80;
 
             if(with_cursor)

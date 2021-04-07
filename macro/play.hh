@@ -4,8 +4,8 @@
 #include "macro/varptr_readnum.hh"
 #include "macro/varptr_readstr.hh"
 
-#include <SDL_timer.h> // for SDL_Delay
-
+#include <chrono>
+#include <thread>
 #include <list>
 
     void* PlayHandler = 0;
@@ -340,6 +340,8 @@
 
     void WaitSound()
     {
+        CurScreen->GraphicsQueueFlush();
+
         // TODO: Wait until mixer is done playing the samples
         //while(mixer.GetMaxQueueBytes() > mixer.GetRate())
         //    SDL_Delay(50);
@@ -358,8 +360,9 @@
         {
             // TODO: Add notification when mixer has processed enough samples
             while(mixer.GetMaxQueueBytes() >= mixer.GetRate() * 2)
-                SDL_Delay(50);
-
+            {
+                std::this_thread::sleep_for(std::milliseconds(50));
+            }
             // FIXME: Conflicts with adlib
         }
         else

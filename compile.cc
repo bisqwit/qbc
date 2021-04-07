@@ -1576,19 +1576,11 @@ static std::string CompileFunctionCall
         s = "B_UnknownFunction($*)";
     }
 
-    if(s == "B_StmtCLEAR")
+    if(s == "B_StmtCLEAR" || s == "B_StmtRUN")
     {
         // special case
         bool in_sub = &*GetCurrentScope() != &*GetRootScope();
-        s += in_sub ? "<true>" : "<false>";
-        s += "($1,$2,$3)";
-    }
-    if(s == "B_StmtRUN")
-    {
-        // special case
-        bool in_sub = &*GetCurrentScope() != &*GetRootScope();
-        s += in_sub ? "<true>" : "<false>";
-        s += params.empty() ? "()" : "($1)";
+        s += in_sub ? "<true>($*)" : "<false>($*)";
     }
 
     bool used_counter = false;
@@ -1637,14 +1629,14 @@ static std::string CompileFunctionCall
                     }
                 }
                 else if(s[a] == '*')
-                    for(std::size_t m=0,n=0; n<params.size(); ++n)
+                    for(std::size_t m=0,n=0; n<params.size(); ++n) // All params delimited by ', '
                     {
                         if(explicitly_done[n]) continue;
                         if(m++) out << ',';
                         DoParam(params[n], paramdefs[n], n);
                     }
                 else if(s[a] == '%')
-                    for(std::size_t m=0,n=0; n<params.size(); ++n)
+                    for(std::size_t m=0,n=0; n<params.size(); ++n) // All params delimited by ' << '
                     {
                         if(explicitly_done[n]) continue;
                         if(m++) out << " << ";
@@ -2543,17 +2535,17 @@ void Compile(
 
     // Select the error messages
     if(TinyErrorMessages)
-        AddLibraryCode(Macro_OPTION); // Tiny error messages
+        AddLibraryCode(Macro_OPTION); // Tiny error messages (macro/error_messages_tiny.hh)
     else
-        AddLibraryCode(Macro_DATA); // Normal error messages
+        AddLibraryCode(Macro_DATA); // Normal error messages (macro/error_messages_normal.hh)
 
     // Select one of the three error handler frameworks:
     if(!DoResumeHandling.is_true())
-        AddLibraryCode(Macro_REM); // No error handling
+        AddLibraryCode(Macro_REM); // No error handling (macro/error_framework_none.hh)
     else if(DoERLhandling.is_true())
-        AddLibraryCode(Macro_ERL); // Full error handling
+        AddLibraryCode(Macro_ERL); // Full error handling (macro/error_framework_full.hh)
     else
-        AddLibraryCode(Macro_ERR); // Brief error handling
+        AddLibraryCode(Macro_ERR); // Brief error handling (macro/error_framework_brief.hh)
 
     std::ostringstream mout;
 
@@ -2635,7 +2627,7 @@ void Compile(
 
     mout << "\n\n";
 
-    AddLibraryCode(Macro_EXIT); // Lastly, add B_LibInit and B_LibExit,
+    AddLibraryCode(Macro_EXIT); // Lastly, add B_LibInit and B_LibExit, (macro/init_exit.hh)
     // because their actual content depends on #defines set up by other code.
 
     /* FILE HEADER */
@@ -2651,7 +2643,7 @@ namespace
         if(s.find("DATA_COUNT") != s.npos)
             { Data_Required = true; break; }
 
-    if(Data_Required) //!global_data.empty())
+    if(Data_Required)
     {
         out << "static constexpr std::size_t DATA_COUNT = " << global_data.size() << ";\n";
         std::size_t longest_data_item = 0, total_data_size = 0;
@@ -2689,6 +2681,10 @@ namespace
         if(line_length) out << "\n";
         out << "};\n";
     }
+    else if(!global_data.empty())
+    {
+        dprintf(dp_warnings, "Warning: DATA supplied but never used\n");
+    }
 
     for(const auto& s: SystemCode) out << s << std::endl;
 
@@ -2713,8 +2709,10 @@ namespace
 
     for(const auto& s: SystemInclude)
     {
-        if(s.find("SDL.h") != s.npos)    sdl_was_used = true;
-        if(s.find("slang.h") != s.npos)  slang_was_used = true;
+        if(s.find("SDL.h")       != s.npos) sdl_was_used = true;
+        if(s.find("SDL_audio.h") != s.npos) sdl_was_used = true;
+        if(s.find("SDL_mixer.h") != s.npos) sdl_was_used = true;
+        if(s.find("slang.h") != s.npos)     slang_was_used = true;
     }
 }
 
