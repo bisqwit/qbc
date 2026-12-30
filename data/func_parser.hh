@@ -338,15 +338,15 @@ const LibModel libmodels[108] =
     { &Func_SIN, "std::log($1)", LOG, false } /* 96 */,
     { &Func_SIN, "std::exp($1)", EXP, false } /* 97 */,
     { &Func_SIN, "std::floor($1)", INT, false } /* 98 */,
-    { &Func_ENVIRON_S_147, "B_FuncENVIRON_S($*)", ENVIRON_S, true } /* 99 */,
-    { &Func_FRE_153, "B_FuncFRE($*)", FRE, false } /* 100 */,
-    { &Func_INPUT_S_157, "B_FuncINPUT_S($*)", INPUT_S, true } /* 101 */,
+    { &Func_ENVIRON_S_144, "B_FuncENVIRON_S($*)", ENVIRON_S, true } /* 99 */,
+    { &Func_FRE_150, "B_FuncFRE($*)", FRE, false } /* 100 */,
+    { &Func_INPUT_S_154, "B_FuncINPUT_S($*)", INPUT_S, true } /* 101 */,
     { &Func_INSTR, "B_FuncINSTR(1, $1, $2)", INSTR, false } /* 102 */,
-    { &Func_LEN_162, "B_FuncLEN($*)", LEN, false } /* 103 */,
-    { &Func_POINT_178, "B_FuncPOINT($*)", POINT, false } /* 104 */,
-    { &Func_RND_182, "B_FuncRND($*)", RND, false } /* 105 */,
-    { &Func_MID_S_194, "B_FuncMID_S($*)", MID_S, true } /* 106 */,
-    { &Func_STRING_S_202, "B_FuncSTRING_S($*)", STRING_S, true } /* 107 */,
+    { &Func_LEN_159, "B_FuncLEN($*)", LEN, false } /* 103 */,
+    { &Func_POINT_175, "B_FuncPOINT($*)", POINT, false } /* 104 */,
+    { &Func_RND_179, "B_FuncRND($*)", RND, false } /* 105 */,
+    { &Func_MID_S_191, "B_FuncMID_S($*)", MID_S, true } /* 106 */,
+    { &Func_STRING_S_199, "B_FuncSTRING_S($*)", STRING_S, true } /* 107 */,
 #line 1872 "parse_language_base.cc"
 };
 #endif /* phase 0 */
@@ -834,7 +834,7 @@ case 286:
 #endif
 L286:
     if(!p.HandleNumericExpression(*this)) goto NextAlternative;
-    p.libitem.model = &libmodels[99]; // &Func_ENVIRON_S_147, "B_FuncENVIRON_S($*)", ENVIRON_S, true
+    p.libitem.model = &libmodels[99]; // &Func_ENVIRON_S_144, "B_FuncENVIRON_S($*)", ENVIRON_S, true
     p.SetExpectation("')'");
     goto L3797;
 // break; not necessary
@@ -852,7 +852,7 @@ case 372:
 #endif
 L372:
     if(!p.HandleNumericExpression(*this)) goto NextAlternative;
-    p.libitem.model = &libmodels[100]; // &Func_FRE_153, "B_FuncFRE($*)", FRE, false
+    p.libitem.model = &libmodels[100]; // &Func_FRE_150, "B_FuncFRE($*)", FRE, false
     p.SetExpectation("')'");
     goto L3797;
 // break; not necessary
@@ -869,7 +869,7 @@ case 538:
 #endif
 L538:
     if(!p.HandleToken(CLOSEPARENS)) goto NextAlternative;
-    p.libitem.model = &libmodels[101]; // &Func_INPUT_S_157, "B_FuncINPUT_S($*)", INPUT_S, true
+    p.libitem.model = &libmodels[101]; // &Func_INPUT_S_154, "B_FuncINPUT_S($*)", INPUT_S, true
     goto L3796;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
@@ -894,7 +894,7 @@ case 671:
 #endif
 L671:
     if(!p.HandleVarTarget(*this)) goto NextAlternative;
-    p.libitem.model = &libmodels[103]; // &Func_LEN_162, "B_FuncLEN($*)", LEN, false
+    p.libitem.model = &libmodels[103]; // &Func_LEN_159, "B_FuncLEN($*)", LEN, false
     p.SetExpectation("')'");
     goto L3797;
 // break; not necessary
@@ -923,7 +923,7 @@ case 2938:
 #endif
 L2938:
     if(!p.HandleToken(CLOSEPARENS)) goto NextAlternative;
-    p.libitem.model = &libmodels[104]; // &Func_POINT_178, "B_FuncPOINT($*)", POINT, false
+    p.libitem.model = &libmodels[104]; // &Func_POINT_175, "B_FuncPOINT($*)", POINT, false
     goto L3796;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
@@ -931,7 +931,7 @@ case 3309:
 #endif
 L3309:
     if(!p.HandleNumericExpression(*this)) goto NextAlternative;
-    p.libitem.model = &libmodels[105]; // &Func_RND_182, "B_FuncRND($*)", RND, false
+    p.libitem.model = &libmodels[105]; // &Func_RND_179, "B_FuncRND($*)", RND, false
     p.SetExpectation("')'");
     goto L3797;
 // break; not necessary
@@ -988,7 +988,7 @@ case 3641:
 #endif
 L3641:
     if(!p.HandleToken(CLOSEPARENS)) goto NextAlternative;
-    p.libitem.model = &libmodels[106]; // &Func_MID_S_194, "B_FuncMID_S($*)", MID_S, true
+    p.libitem.model = &libmodels[106]; // &Func_MID_S_191, "B_FuncMID_S($*)", MID_S, true
     goto L3796;
 // break; not necessary
 #if USE_COMPUTED_GOTO==0
@@ -996,7 +996,7 @@ case 3713:
 #endif
 L3713:
     if(!p.HandleStringExpression(*this)) goto NextAlternative;
-    p.libitem.model = &libmodels[107]; // &Func_STRING_S_202, "B_FuncSTRING_S($*)", STRING_S, true
+    p.libitem.model = &libmodels[107]; // &Func_STRING_S_199, "B_FuncSTRING_S($*)", STRING_S, true
     p.SetExpectation("')'");
     goto L3797;
 // break; not necessary
