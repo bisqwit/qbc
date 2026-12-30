@@ -14,6 +14,8 @@
 
         inline ~Magic_StaticWrapper() {}
 
+        std::pair<T*,std::size_t> Storage() override { return {data,totalsize}; }
+
         virtual void Erase()
         {
             for(std::size_t a=0; a<totalsize; ++a) data[a] = T();

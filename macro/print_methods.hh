@@ -1,3 +1,4 @@
+#include "macro/number_text.hh"
 #include "macro/printstreambase.hh"
 
     void PrintStreamBase::DoSPC(int count)
@@ -28,6 +29,13 @@
         int xpos = GetXpos();
         int columnpos   = xpos % ColumnWidth;
         int need_spaces = ColumnWidth - columnpos;
+        // The next 14-column zone must fit in full on the screen.
+        unsigned width = GetZoneWidth();
+        if(width && xpos + need_spaces + ColumnWidth > width)
+        {
+            DoCRLF();
+            return;
+        }
         if(CheckFit(need_spaces))
             Write(SpaceBuf, need_spaces);
     }
@@ -75,12 +83,7 @@
     {
         if constexpr(std::is_arithmetic_v<T>)
         {
-            std::ostringstream stream;
-            stream << +item; // numeric bytes must not print as characters
-            std::string text=stream.str();
-            if(text.empty() || text.front()!='-') text.insert(0,1,' ');
-            text+=' ';
-            return text;
+            return B_SignedText(item) + ' ';
         }
         else return item;
     }

@@ -10,8 +10,21 @@
 #include "macro/screen.hh"
 #include "macro/ioperm.hh"
 #include "macro/tweakmode.hh"
-#include "language/newimage.hh"
-#include "language/screen.hh"
+#include "macro/sdlvideo.hh"
+
+    // OUT programs a visible VGA mode, not a QB64 offscreen image.
+    static void B_TweakVGA(int width, int height)
+    {
+        if(width < 8 || height < 8) B_ERROR(5);
+        auto next = std::make_shared<Screen>();
+        next->ReconfigureGraphics(width,height,8,8,0,ColorMode::S13);
+        next->SetForegroundColor(15);
+        next->dirty = true;
+        B_Video.open(width,height);
+        CurScreen = std::move(next);
+        B_VideoPump = [](bool force){ B_Video.pump(force); };
+        B_ServiceUI(true);
+    }
 
     void B_StmtOUT(int port, int value)
     {
@@ -19,16 +32,17 @@
         switch(port)
         {
             case 0x3C8:
-                palette_color_index=value;
+                palette_color_index=value & 255;
                 subindex=0;
                 palette_value=0;
                 return;
             case 0x3C9:
-                palette_value |= ( (value&63) << (subindex*8) );
+                palette_value = (palette_value << 8) | ((value & 63) * 255 / 63);
                 if(++subindex >= 3)
                 {
                     subindex=0;
-                    CurScreen->SetPalette(palette_color_index++, palette_value);
+                    CurScreen->SetPalette(palette_color_index, palette_value);
+                    palette_color_index = (palette_color_index + 1) & 255;
                     palette_value=0;
                 }
                 return;
@@ -42,13 +56,13 @@
                         if(index_3D4 == 0x13)
                         {
                             std::fprintf(stderr, "Changing to %dx%d mode\n", value*8, tweak_height); fflush(stderr);
-                            B_StmtSCREEN(B_Func_NEWIMAGE( tweak_width=value*8, tweak_height, 13));
+                            B_TweakVGA(tweak_width=(value&255)*8, tweak_height);
                             return;
                         }
                         if(index_3D4 == 0x12)
                         {
                             std::fprintf(stderr, "Changing to %dx%d mode\n", tweak_width, ((value+256)+1)/2); fflush(stderr);
-                            B_StmtSCREEN(B_Func_NEWIMAGE( tweak_width, tweak_height=((value+256)+1)/2, 13));
+                            B_TweakVGA(tweak_width, tweak_height=((value&255)+257)/2);
                             return;
                         }
                         return;

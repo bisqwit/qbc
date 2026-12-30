@@ -10,11 +10,11 @@ function make_test()
 	cpp_varname="$5"
 	cpp_varvalue="$6"
 	
-	testfn="$testname".test
+	testfn="$testname"
 
 	cat > "$testfn" <<EOF
 ' \$Test name "$bas_typename variables (implicit)"
-' \$Test do-copile
+' \$Test do-compile
 ' \$Test grep-cpp "$cpp_typename $cpp_varname"
 ' \$Test grep-cpp "$cpp_varname = $cpp_varvalue"
 $bas_varname = $bas_varvalue

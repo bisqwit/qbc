@@ -61,11 +61,29 @@
         std::string Inkeys(bool wait);
 
         // Scancode input.
-        int RawInput() { return 0; }
+        int RawInput()
+        {
+            B_ServiceUI(true);
+            static int last = 0;
+            if(!B_ScanBytes.empty())
+            {
+                last = B_ScanBytes.front();
+                B_ScanBytes.pop_front();
+            }
+            return last;
+        }
 
         void ClearTextLine(int line);
 
-        void SetPalette(int /*index */, int /*color */) {}
+        void SetPalette(int index, int color)
+        {
+            if(unsigned(index) >= Palette.size()) return;
+            Palette[index] = color;
+            dirty = true;
+        }
+
+        class CircleRenderer;
+        void Paint(std::pair<int,int> coord, int color, int edge);
 
         // Graphics primitives: None of these do any bound checking. They do validate the color though.
         // They also do not do window translation.
@@ -141,6 +159,17 @@
         if(x<1 || y<1 || x>w || y>h) B_ERROR(5);
         auto cell=pages[active_page].TextBuffer[(y-1)*w+x-1];
         return {cell.ch, int((cell.b<<4) | (cell.f&15))};
+    }
+
+    void Screen::ScreenPOKE(int x,int y,bool colorflag,int value)
+    {
+        auto [w,h] = TextDimensions;
+        if(x<1 || x>w || y<1 || y>h) return;
+        auto& cell = pages[active_page].TextBuffer[(y-1)*w+x-1];
+        if(colorflag) { cell.f = value & 15; cell.b = (value >> 4) & 15; }
+        else cell.ch = value;
+        if(paint) paint(*this,x-1,y-1,cell);
+        dirty = true;
     }
 
     void Screen::SetCursorPos(const std::pair<int,int>& pos)

@@ -14,7 +14,7 @@
 //$NUM_FUNCTION (N)
 
 #include "macro/defseg.hh"
-#include "macro/screen.hh"
+#include "macro/screen_graphics.hh"
 #include "macro/tweakmode.hh"
 
     int B_FuncPEEK(BAS_ULONG addr)
@@ -57,6 +57,7 @@
                 return CurScreen->GetPixel(x,y);
             }
 
+            if(LegacyAddr == 0x417) return B_KeyboardFlags;
             // TODO: 0040:006C for timer
         }
 
@@ -70,7 +71,7 @@
 //$STATEMENT    N,N
 
 #include "macro/defseg.hh"
-#include "macro/screen.hh"
+#include "macro/screen_graphics.hh"
 #include "macro/tweakmode.hh"
 
     void B_StmtPOKE(BAS_ULONG addr, int value)
@@ -79,6 +80,7 @@
         if(temp >= -0x8000 && temp < 0x10000)
         {
             BAS_ULONG LegacyAddr = addr + BAS_UINT(B_DefSeg) * 16;
+            if(LegacyAddr == 0x417) { B_KeyboardFlags = value; return; }
 
             // VGA TEXTMODE emulation
             if(LegacyAddr >= 0xB8000 && LegacyAddr <= 0xBAFFF)
@@ -110,17 +112,17 @@
                 {
                     int offs = LegacyAddr - 0xA0000;
                     int x = offs % 320, y = offs / 320;
-                    CurScreen->ScreenPOKE(x, y, false, value);
+                    CurScreen->SetPixel(x, y, value & 255);
                 }
                 else
                 {
                     // Assume unchained mode!
                     int offs = LegacyAddr - 0xA0000;
                     int x = (offs % 80)*4, y = offs / 80;
-                    if(outp::tweak_planes & 1) CurScreen->ScreenPOKE(x+0, y, false, value);
-                    if(outp::tweak_planes & 2) CurScreen->ScreenPOKE(x+1, y, false, value);
-                    if(outp::tweak_planes & 4) CurScreen->ScreenPOKE(x+2, y, false, value);
-                    if(outp::tweak_planes & 8) CurScreen->ScreenPOKE(x+3, y, false, value);
+                    if(outp::tweak_planes & 1) CurScreen->SetPixel(x+0, y, value & 255);
+                    if(outp::tweak_planes & 2) CurScreen->SetPixel(x+1, y, value & 255);
+                    if(outp::tweak_planes & 4) CurScreen->SetPixel(x+2, y, value & 255);
+                    if(outp::tweak_planes & 8) CurScreen->SetPixel(x+3, y, value & 255);
                 }
                 return;
             }

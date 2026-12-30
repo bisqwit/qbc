@@ -7,7 +7,7 @@
     t(VARPTR_TAG_DBL,  8, BAS_DBL) \
     t(VARPTR_TAG_LNG, 20, BAS_LNG)  t(VARPTR_TAG_ULONG, 148, BAS_ULONG)
 #define VARPTR_TAG_List_Str(t) \
-    t(VARPTR_TAG_STR,  3, BAS_STR)
+    t(VARPTR_TAG_STR,  3, std::string)
 
 enum {
       #define t(t,v,type) t = v,

@@ -53,7 +53,7 @@ EOF
 ' \$Test do-compile
 ' \$Test grep-cpp "$cpp_typename $cpp_varname\\\[$dim\\\]"
 ' \$Test grep-cpp "$cpp_varname\\\[3-$option_base\\\] = $cpp_varvalue"
-'$STATIC
+'\$STATIC
 OPTION BASE $option_base
 ${bas_varname}${bas_suffix}(3) = $bas_varvalue
 EOF
@@ -66,7 +66,7 @@ EOF
 ' \$Test do-compile
 ' \$Test grep-cpp "$cpp_typename $cpp_varname\\\[$dim\\\]"
 ' \$Test grep-cpp "$cpp_varname\\\[3-$option_base\\\]\\\[5-$option_base\\\] = $cpp_varvalue"
-'$STATIC
+'\$STATIC
 OPTION BASE $option_base
 ${bas_varname}${bas_suffix}(3,5) = $bas_varvalue
 EOF
@@ -84,7 +84,7 @@ EOF
 ' \$Test do-compile
 ' \$Test grep-cpp "BAS_DYNARRAY<$cpp_typename,1> $cpp_varname($option_base,$dim)"
 ' \$Test grep-cpp "$cpp_varname.Index(0,0,3) = $cpp_varvalue"
-'$DYNAMIC
+'\$DYNAMIC
 OPTION BASE $option_base
 ${bas_varname}${bas_suffix}(3) = $bas_varvalue
 EOF
@@ -97,7 +97,7 @@ EOF
 ' \$Test do-compile
 ' \$Test grep-cpp "BAS_DYNARRAY<$cpp_typename,2> $cpp_varname($option_base,$dim, $option_base,$dim)"
 ' \$Test grep-cpp "$cpp_varname.Index(0,0,3,1,5) = $cpp_varvalue"
-'$DYNAMIC
+'\$DYNAMIC
 OPTION BASE $option_base
 ${bas_varname}${bas_suffix}(3,5) = $bas_varvalue
 EOF
@@ -115,7 +115,7 @@ EOF
 ' \$Test do-compile
 ' \$Test grep-cpp "$cpp_typename $cpp_varname\\\[$dim\\\]"
 ' \$Test grep-cpp "$cpp_varname\\\[3-$option_base\\\] = $cpp_varvalue"
-'$STATIC
+'\$STATIC
 OPTION BASE $option_base
 DIM ${bas_varname}${bas_suffix}(10)
 ${bas_varname}${bas_suffix}(3) = $bas_varvalue
@@ -129,7 +129,7 @@ EOF
 ' \$Test do-compile
 ' \$Test grep-cpp "$cpp_typename $cpp_varname\\\[$dim\\\]"
 ' \$Test grep-cpp "$cpp_varname\\\[3-$option_base\\\]\\\[5-$option_base\\\] = $cpp_varvalue"
-'$STATIC
+'\$STATIC
 OPTION BASE $option_base
 DIM ${bas_varname}${bas_suffix}(10,10)
 ${bas_varname}${bas_suffix}(3,5) = $bas_varvalue
@@ -148,7 +148,7 @@ EOF
 ' \$Test do-compile
 ' \$Test grep-cpp "BAS_DYNARRAY<$cpp_typename,1> $cpp_varname($option_base,$dim)"
 ' \$Test grep-cpp "$cpp_varname.Index(0,0,3) = $cpp_varvalue"
-'$DYNAMIC
+'\$DYNAMIC
 OPTION BASE $option_base
 DIM ${bas_varname}${bas_suffix}(10)
 ${bas_varname}${bas_suffix}(3) = $bas_varvalue
@@ -162,7 +162,7 @@ EOF
 ' \$Test do-compile
 ' \$Test grep-cpp "BAS_DYNARRAY<$cpp_typename,2> $cpp_varname($option_base,$dim, $option_base,$dim)"
 ' \$Test grep-cpp "$cpp_varname.Index(0,0,3,1,5) = $cpp_varvalue"
-'$DYNAMIC
+'\$DYNAMIC
 OPTION BASE $option_base
 DIM ${bas_varname}${bas_suffix}(10,10)
 ${bas_varname}${bas_suffix}(3,5) = $bas_varvalue
@@ -181,7 +181,7 @@ EOF
 ' \$Test do-compile
 ' \$Test grep-cpp "$cpp_typename $cpp_varname\\\[$dim\\\]"
 ' \$Test grep-cpp "$cpp_varname\\\[3-$option_base\\\] = $cpp_varvalue"
-'$STATIC
+'\$STATIC
 OPTION BASE $option_base
 DIM ${bas_varname}(10) AS $bas_typename
 ${bas_varname}(3) = $bas_varvalue
@@ -195,7 +195,7 @@ EOF
 ' \$Test do-compile
 ' \$Test grep-cpp "$cpp_typename $cpp_varname\\\[$dim\\\]"
 ' \$Test grep-cpp "$cpp_varname\\\[3-$option_base\\\]\\\[5-$option_base\\\] = $cpp_varvalue"
-'$STATIC
+'\$STATIC
 OPTION BASE $option_base
 DIM ${bas_varname}(10,10) AS $bas_typename
 ${bas_varname}(3,5) = $bas_varvalue
@@ -214,7 +214,7 @@ EOF
 ' \$Test do-compile
 ' \$Test grep-cpp "BAS_DYNARRAY<$cpp_typename,1> $cpp_varname($option_base,$dim)"
 ' \$Test grep-cpp "$cpp_varname.Index(0,0,3) = $cpp_varvalue"
-'$DYNAMIC
+'\$DYNAMIC
 OPTION BASE $option_base
 DIM ${bas_varname}(10) AS $bas_typename
 ${bas_varname}(3) = $bas_varvalue
@@ -228,7 +228,7 @@ EOF
 ' \$Test do-compile
 ' \$Test grep-cpp "BAS_DYNARRAY<$cpp_typename,2> $cpp_varname($option_base,$dim, $option_base,$dim)"
 ' \$Test grep-cpp "$cpp_varname.Index(0,0,3,1,5) = $cpp_varvalue"
-'$DYNAMIC
+'\$DYNAMIC
 OPTION BASE $option_base
 DIM ${bas_varname}(10,10) AS $bas_typename
 ${bas_varname}(3,5) = $bas_varvalue

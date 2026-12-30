@@ -1,44 +1,38 @@
 //$TOKEN        PUT
 //$STATEMENT    [<STEP>] (N,N),A, <XOR>
-//$NAME         B_StmtPUT_XOR($1,$2,$3,$4)
+//$NAME         B_PutImage($1,$2,$3,$4,B_Blit::Xor)
 
-    template<typename Data> void B_StmtPUT_XOR(bool step, double x,double y, Data& data) { }
-    #warning "FIXME: PUT ..., XOR is not implemented"
+#include "macro/graphics_image.hh"
 
 //$TOKEN        PUT
 //$STATEMENT    [<STEP>] (N,N),A, <AND>
-//$NAME         B_StmtPUT_AND($1,$2,$3,$4)
+//$NAME         B_PutImage($1,$2,$3,$4,B_Blit::And)
 
-    template<typename Data> void B_StmtPUT_AND(bool step, double x,double y, Data& data) { }
-    #warning "FIXME: PUT ..., AND is not implemented"
+#include "macro/graphics_image.hh"
 
 //$TOKEN        PUT
 //$STATEMENT    [<STEP>] (N,N),A, <OR>
-//$NAME         B_StmtPUT_OR($1,$2,$3,$4)
+//$NAME         B_PutImage($1,$2,$3,$4,B_Blit::Or)
 
-    template<typename Data> void B_StmtPUT_OR(bool step, double x,double y, Data& data) { }
-    #warning "FIXME: PUT ..., OR is not implemented"
+#include "macro/graphics_image.hh"
 
 //$TOKEN        PUT
 //$STATEMENT    [<STEP>] (N,N),A, <PSET>
-//$NAME         B_StmtPUT_PSET($1,$2,$3,$4)
+//$NAME         B_PutImage($1,$2,$3,$4,B_Blit::Pset)
 
-    template<typename Data> void B_StmtPUT_PSET(bool step, double x,double y, Data& data) { }
-    #warning "FIXME: PUT ..., PSET is not implemented"
+#include "macro/graphics_image.hh"
 
 //$TOKEN        PUT
 //$STATEMENT    [<STEP>] (N,N),A, <PRESET>
-//$NAME         B_StmtPUT_PRESET($1,$2,$3,$4)
+//$NAME         B_PutImage($1,$2,$3,$4,B_Blit::Preset)
 
-    template<typename Data> void B_StmtPUT_PRESET(bool step, double x,double y, Data& data) { }
-    #warning "FIXME: PUT ..., PRESET is not implemented"
+#include "macro/graphics_image.hh"
 
 //$TOKEN        PUT
 //$STATEMENT    [<STEP>] (N,N),A
-//$NAME         B_StmtPUT_XOR($1,$2,$3,$4)
+//$NAME         B_PutImage($1,$2,$3,$4,B_Blit::Xor)
 
-    template<typename Data> void B_StmtPUT_XOR(bool step, double x,double y, Data& data) { }
-    #warning "FIXME: PUT (graphics) is not implemented"
+#include "macro/graphics_image.hh"
 
 //$TOKEN        PUT
 //$STATEMENT    F?,n?,V

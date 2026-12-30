@@ -13,6 +13,7 @@
         {
             return B_TtyOutput() ? CurScreen->TextDimensions.first : width;
         }
+        unsigned GetZoneWidth() const override { return GetXsize() ? GetXsize() : 80; }
         void SetXsize(unsigned n) override { width=n; }
         void DoCRLF() override { Write("\n",1); }
         void Write(const void* data, std::size_t n) override

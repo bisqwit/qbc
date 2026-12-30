@@ -1,12 +1,8 @@
 //$TOKEN        GET
 //$STATEMENT    [<STEP>](N,N) - [<STEP>](N,N), A
+//$NAME         B_GetImage($1,$2,$3,$4,$5,$6,$7)
 
-    template<typename Data>
-    void B_StmtGET(bool step1, double x1,double y1,
-                   bool step2, double x2,double y2, Data& data)
-    {
-        #warning "FIXME: GET (graphics) is not implemented"
-    }
+#include "macro/graphics_image.hh"
 
 //$TOKEN        GET
 //$STATEMENT    F?,n?,V

@@ -350,7 +350,7 @@
             while(mixer.GetMaxQueueSeconds() >= 0.5)
             {
                 B_ServiceUI();
-                std::this_thread::sleep_for(std::milliseconds(50));
+                std::this_thread::sleep_for(std::chrono::milliseconds(50));
             }
             // FIXME: Conflicts with adlib
         }

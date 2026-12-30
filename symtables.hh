@@ -47,6 +47,7 @@ struct SubRoutine
     struct ParamSpec
     {
         std::string name;
+        std::string suffix; // Preserve explicit type characters when entering the body.
         TypeP       type;
         bool        is_array;
         enum { ByRef, ByVal, Seg } passconvention;

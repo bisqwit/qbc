@@ -6,11 +6,7 @@
     void B_StmtPAINT(bool step, double x,double y, const std::string& paint,
                      int border=-1, const std::string& background = "")
     {
-        if(border == -1) border = CurScreen->GetBGC(); // FIXME: Is this right?
-        std::pair<int,int> coord = CurScreen->TranslateCoord(step,x,y);
-        // FIXME: Place CurScreen->GFXcursor at coord
-        // FIXME: Deal with background
-        CurScreen->Paint(paint, border, {}/*back1*/, {}/*back2*/);
+        B_ERROR(73); // Pattern fills are not implemented.
     }
 
 
@@ -21,10 +17,8 @@
 
     void B_StmtPAINT(bool step, double x,double y, int paint=-1,         int border=-1)
     {
-        if(paint  == -1) paint = CurScreen->GetFGC();
-        if(border == -1) border = CurScreen->GetBGC(); // FIXME: Is this right?
-        std::pair<int,int> coord = CurScreen->TranslateCoord(step,x,y);
-        // FIXME: Place CurScreen->GFXcursor at coord
-        CurScreen->Paint(paint, border);
+        if(paint == -1) paint = CurScreen->GetForegroundColor();
+        if(border == -1) border = paint;
+        CurScreen->Paint(CurScreen->TranslateCoord(step,x,y), paint, border);
     }
 

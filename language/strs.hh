@@ -1,17 +1,13 @@
 //$TOKEN        STR$
 //$STR_FUNCTION (N)
 
-#include <sstream>
+#include "macro/number_text.hh"
 #include <string>
 
     template<typename T>
     std::string B_FuncSTR_S(T n)
     {
-        std::ostringstream s;
-        s << +n; // promote byte types before streaming
-        auto result = s.str();
-        if(!result.empty() && result.front() != '-') result.insert(0, 1, ' ');
-        return result;
+        return B_SignedText(n);
     }
 
 //$TOKEN        _STR$

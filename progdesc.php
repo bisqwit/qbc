@@ -207,7 +207,7 @@ Several ideas are, what this should become.
  <tr><th>GO TO <td>Ok <td>Interpreted as GOTO. \"GO\" is not a reserved word though.
  <tr><th>Control flow: EXIT FOR, EXIT DO, EXIT SUB, EXIT FUNCTION, EXIT DEF <td>Ok <td>EXIT SUB/EXIT FUNCTION/EXIT DEF are interchangeable. WHILE...WEND is transparent to EXIT DO. There is no EXIT SELECT.
  <tr><th>Control flow: STOP, END, SYSTEM <td>Ok
- <tr><th>Logical operators: XOR, OR, AND, NOT <td>Ok 
+ <tr><th>Logical operators: XOR, OR, AND, NOT <td>Ok
  <tr><th>Logical operator: EQV <td>Ok <td>a EQV b is translated to NOT(a XOR b) behind the scenes
  <tr><th>Logical operator: IMP <td>Ok <td>a IMP b is translated to (NOT a)OR(b) behind the scenes
  <tr><th>Logical operators: _SHL, _SHR <td>Ok <td>QBC extensions (arithmetic left and right shifts)
@@ -356,8 +356,8 @@ Requirements:
 <ul>
  <li>GCC or Clang++</li>
  <li>libSDL (often a package called libsdl1.2-dev)</li>
- <li>libSlang (often a package called libslang2-dev)</li>
  <li>GNU make is recommended for building QBC.</li>
+ <li>re2c is required for building.</li>
 </ul>
 
 ", '1. "I want to start programming"' => "

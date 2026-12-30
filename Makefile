@@ -127,17 +127,15 @@ libpieces.o: data/libpieces.cc data/libpieces.hh gunzip.hh
 parse_language_base: parse_language_base.cc printf.o $(ZOPFLI_OBJS)
 	$(CXX) $(CPPDEBUG) -o $@ $^ $(CXXFLAGS) $(CPPFLAGS)
 
-data/lextokens.inc: remake_data ;
-data/lexpairs.inc: remake_data ;
-data/lexlist.inc: remake_data ;
-data/lexnames.inc: remake_data ;
-data/libpieces.cc: remake_data ;
-data/libpieces.hh: remake_data ;
-data/nonstatements.hh: remake_data ;
-data/func_parser.hh: remake_data ;
-data/stmt_parser.hh: remake_data ;
-remake_data: parse_language_base $(MACRO_FILES) $(LANGUAGE_FILES)
+# One generator invocation writes the entire set (GNU make 4.3+).
+GENERATED = data/lextokens.inc data/lexpairs.inc data/lexlist.inc data/lexnames.inc \
+            data/libpieces.cc data/libpieces.hh data/nonstatements.hh \
+            data/func_parser.hh data/stmt_parser.hh
+$(GENERATED) &: parse_language_base $(MACRO_FILES) $(LANGUAGE_FILES)
+	mkdir -p data
 	./"$<" $(MACRO_FILES) $(LANGUAGE_FILES)
+
+remake_data: $(GENERATED)
 
 clean:
 	rm -f $(OBJS)

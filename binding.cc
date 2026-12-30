@@ -415,6 +415,8 @@ const SubRoutine* DefineSubFunc(bool is_declare,
     }
     else
     {
+        if(params.size() != sub.params.size()) return nullptr;
+
         /* Check that the return type still matches */
         if(!returntype != !sub.returntype
         || (returntype && *sub.returntype  != *returntype))
@@ -461,6 +463,7 @@ const SubRoutine* DefineSubFunc(bool is_declare,
         const std::string oldname = sub.params[a].name;
 
         sub.params[a].name = UCase(StripTypeSuffix(params[a].name));
+        sub.params[a].suffix = CalcTypeSuffix(params[a].name, false);
 
         if(!first_def && oldname != sub.params[a].name && !oldname.empty())
         {
@@ -565,7 +568,7 @@ void EnterSubFuncScope(const std::string& name, bool everything_is_shared)
     {
         const SubRoutine::ParamSpec& p = subdata.params[a];
         // name, type.. ignore passconvention
-        ExplicitlyDefine_C(LexLocation(), p.name, p.type, false, false, false, int(a));
+        ExplicitlyDefine_C(LexLocation(), p.name + p.suffix, p.type, false, false, false, int(a));
     }
 }
 

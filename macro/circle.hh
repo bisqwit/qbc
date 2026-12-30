@@ -1,3 +1,5 @@
+#include "macro/screen_line.hh"
+
     class Screen::CircleRenderer
     {
         bool scaling_x;
@@ -20,7 +22,7 @@
         CircleRenderer(int cx,int cy, int rad, Screen* s)
             : scaling_x(false),
               integ_aspect(256.0),
-              num_points( (int)(0.5 + radius * (sqrt(2) / 2.0)) ),
+              num_points( (int)(0.5 + rad * (sqrt(2) / 2.0)) ),
               centerline_from_start(0),
               centerline_from_end(0),
               centerx(cx), centery(cy),
@@ -29,7 +31,7 @@
               radius(rad),
               scrn(s)
         {
-            SetAspect( s->GetAspect() );
+            SetAspect(4.f * s->GraphicsDimensions.second / (3.f * s->GraphicsDimensions.first));
         }
 
         void SetBeginAngle(float start)
@@ -47,19 +49,14 @@
         }
         void SetAspect(float aspect)
         {
-            scaling_x = aspect > 1.0;
-            if(scaling_x) aspect = 1.0 / aspect;
-
-            integ_aspect = int(256.0 / aspect);
-            if((integ_aspect & 0xFF) == 0 && (integ_aspect & 0xFF00))
-                integ_aspect = 0x100 + (integ_aspect & 0xFF);
-            else
-                integ_aspect &= 0xFF; // aspectr
+            if(!(aspect > 0)) B_ERROR(5);
+            scaling_x = aspect <= 1.f;
+            integ_aspect = std::lround(256.f * (scaling_x ? aspect : 1.f/aspect));
         }
         void Render(unsigned color)
         {
             if(radius < 0) B_ERROR(5);
-            scrn->ValidateColor(color);
+            scrn->VerifyColor(color);
 
             // if window scaling is used, radius will be scaled by X coordinate
             //   i.e. multiplied by viewwidth / windowwidth
@@ -95,7 +92,7 @@
             {
                 CirclePlot8(x,y, color);
                 if(y >= x) break;
-                if(sum > 0) { sum -= 2*(x-1); }
+                if(sum >= 0) { sum += 2*(y-x) + 5; --x; }
                 else        { sum += 2*y + 3; }
             }
         }
@@ -105,7 +102,7 @@
             if(flag == 0) return true; // normal point
             if(flag == 2) return false; // already plotted
             flag = 2;
-            scrn->Line(centerx, centery, pointx,pointy, color);
+            B_DrawLine(centerx, centery, pointx,pointy, color);
             return false; // don't need to plot anymore
         }
 
@@ -213,11 +210,12 @@
 
     void B_CIRCLE(std::pair<int,int> coord, float radius, int color=-1, float start=-1.f,float end=-1.f,float aspect=-1.f)
     {
-        int scaled_radius = radius;
+        if(!(radius >= 0 && radius <= 32767)) B_ERROR(5);
+        int scaled_radius = std::lround(radius);
         Screen::CircleRenderer r(coord.first,coord.second, scaled_radius, &*CurScreen);
         if(start  != -1.f) r.SetBeginAngle(start);
         if(end    != -1.f) r.SetEndAngle(end);
         if(aspect != -1.f) r.SetAspect(aspect);
-        if(color==-1) color=CurScreen->GetFGC();
+        if(color==-1) color=CurScreen->GetForegroundColor();
         r.Render(color);
     }

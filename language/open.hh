@@ -34,8 +34,8 @@
 
 // B_OPEN(filename,filenumber, mode)
 // B_OPEN(filename,filenumber, mode,     reclen)
-// B_OPEN(filename,filenumber, mode_str)
-// B_OPEN(filename,filenumber, mode_str, reclen)
+// B_OPEN_OLD(filename,filenumber, mode_str)
+// B_OPEN_OLD(filename,filenumber, mode_str, reclen)
 
 // reclen is a runtime parsed integer expression
 // mode_str is a runtime parsed string variable, expect "I","O","R","A","B"
@@ -84,8 +84,33 @@
 
 //$TOKEN      OPEN
 //$STATEMENT  S,F,S?,N
-//$NAME       B_OPEN($3,$2,$*)
+//$NAME       B_OPEN_OLD($3,$2,$*)
 #include "macro/open_old.hh"
+
+//$TOKEN      OPEN
+//$STATEMENT  S <FOR> <INPUT> +0x0 <ACCESS> <WRITE>        <LOCK> <READ> <WRITE> <AS> +0xE F ? <LEN> = N
+//$NAME B_OPEN($1, $4, $2 | $3,$*)
+#include "macro/open.hh"
+
+//$TOKEN      OPEN
+//$STATEMENT  S <FOR> <INPUT> +0x0 <ACCESS> <WRITE>        <LOCK> <READ>         <AS> +0x6 F ? <LEN> = N
+//$NAME B_OPEN($1, $4, $2 | $3,$*)
+#include "macro/open.hh"
+
+//$TOKEN      OPEN
+//$STATEMENT  S <FOR> <INPUT> +0x0 <ACCESS> <WRITE>        <LOCK> <WRITE>        <AS> +0xA F ? <LEN> = N
+//$NAME B_OPEN($1, $4, $2 | $3,$*)
+#include "macro/open.hh"
+
+//$TOKEN      OPEN
+//$STATEMENT  S <FOR> <INPUT> +0x0 <ACCESS> <WRITE>        <SHARED>              <AS> +0x2 F ? <LEN> = N
+//$NAME B_OPEN($1, $4, $2 | $3,$*)
+#include "macro/open.hh"
+
+//$TOKEN      OPEN
+//$STATEMENT  S <FOR> <INPUT> +0x0 <ACCESS> <WRITE>                              <AS> +0x2 F ? <LEN> = N
+//$NAME B_OPEN($1, $4, $2 | $3,$*)
+#include "macro/open.hh"
 
 //$TOKEN      OPEN
 //$STATEMENT  S <FOR> <INPUT>  +0x0 <ACCESS> <READ> <WRITE> <LOCK> <READ> <WRITE> <AS> +0xF F ? <LEN> = N
@@ -138,27 +163,52 @@
 #include "macro/open.hh"
 
 //$TOKEN      OPEN
-//$STATEMENT  S <FOR> <INPUT>  +0x0                         <LOCK> <READ> <WRITE> <AS> +0xF F ? <LEN> = N
+//$STATEMENT  S <FOR> <INPUT>  +0x0                         <LOCK> <READ> <WRITE> <AS> +0xD F ? <LEN> = N
 //$NAME B_OPEN($1, $4, $2 | $3,$*)
 #include "macro/open.hh"
 
 //$TOKEN      OPEN
-//$STATEMENT  S <FOR> <INPUT>  +0x0                         <LOCK> <READ>         <AS> +0x7 F ? <LEN> = N
+//$STATEMENT  S <FOR> <INPUT>  +0x0                         <LOCK> <READ>         <AS> +0x5 F ? <LEN> = N
 //$NAME B_OPEN($1, $4, $2 | $3,$*)
 #include "macro/open.hh"
 
 //$TOKEN      OPEN
-//$STATEMENT  S <FOR> <INPUT>  +0x0                         <LOCK> <WRITE>        <AS> +0xB F ? <LEN> = N
+//$STATEMENT  S <FOR> <INPUT>  +0x0                         <LOCK> <WRITE>        <AS> +0x9 F ? <LEN> = N
 //$NAME B_OPEN($1, $4, $2 | $3,$*)
 #include "macro/open.hh"
 
 //$TOKEN      OPEN
-//$STATEMENT  S <FOR> <INPUT>  +0x0                         <SHARED>              <AS> +0x3 F ? <LEN> = N
+//$STATEMENT  S <FOR> <INPUT>  +0x0                         <SHARED>              <AS> +0x1 F ? <LEN> = N
 //$NAME B_OPEN($1, $4, $2 | $3,$*)
 #include "macro/open.hh"
 
 //$TOKEN      OPEN
-//$STATEMENT  S <FOR> <INPUT>  +0x0                                               <AS> +0x3 F ? <LEN> = N
+//$STATEMENT  S <FOR> <INPUT>  +0x0                                               <AS> +0x1 F ? <LEN> = N
+//$NAME B_OPEN($1, $4, $2 | $3,$*)
+#include "macro/open.hh"
+
+//$TOKEN      OPEN
+//$STATEMENT  S <FOR> <OUTPUT> +0x10 <ACCESS> <READ>         <LOCK> <READ> <WRITE> <AS> +0xD F ? <LEN> = N
+//$NAME B_OPEN($1, $4, $2 | $3,$*)
+#include "macro/open.hh"
+
+//$TOKEN      OPEN
+//$STATEMENT  S <FOR> <OUTPUT> +0x10 <ACCESS> <READ>         <LOCK> <READ>         <AS> +0x5 F ? <LEN> = N
+//$NAME B_OPEN($1, $4, $2 | $3,$*)
+#include "macro/open.hh"
+
+//$TOKEN      OPEN
+//$STATEMENT  S <FOR> <OUTPUT> +0x10 <ACCESS> <READ>         <LOCK> <WRITE>        <AS> +0x9 F ? <LEN> = N
+//$NAME B_OPEN($1, $4, $2 | $3,$*)
+#include "macro/open.hh"
+
+//$TOKEN      OPEN
+//$STATEMENT  S <FOR> <OUTPUT> +0x10 <ACCESS> <READ>         <SHARED>              <AS> +0x1 F ? <LEN> = N
+//$NAME B_OPEN($1, $4, $2 | $3,$*)
+#include "macro/open.hh"
+
+//$TOKEN      OPEN
+//$STATEMENT  S <FOR> <OUTPUT> +0x10 <ACCESS> <READ>                               <AS> +0x1 F ? <LEN> = N
 //$NAME B_OPEN($1, $4, $2 | $3,$*)
 #include "macro/open.hh"
 
@@ -213,27 +263,27 @@
 #include "macro/open.hh"
 
 //$TOKEN      OPEN
-//$STATEMENT  S <FOR> <OUTPUT> +0x10                         <LOCK> <READ> <WRITE> <AS> +0xF F ? <LEN> = N
+//$STATEMENT  S <FOR> <OUTPUT> +0x10                         <LOCK> <READ> <WRITE> <AS> +0xE F ? <LEN> = N
 //$NAME B_OPEN($1, $4, $2 | $3,$*)
 #include "macro/open.hh"
 
 //$TOKEN      OPEN
-//$STATEMENT  S <FOR> <OUTPUT> +0x10                         <LOCK> <READ>         <AS> +0x7 F ? <LEN> = N
+//$STATEMENT  S <FOR> <OUTPUT> +0x10                         <LOCK> <READ>         <AS> +0x6 F ? <LEN> = N
 //$NAME B_OPEN($1, $4, $2 | $3,$*)
 #include "macro/open.hh"
 
 //$TOKEN      OPEN
-//$STATEMENT  S <FOR> <OUTPUT> +0x10                         <LOCK> <WRITE>        <AS> +0xB F ? <LEN> = N
+//$STATEMENT  S <FOR> <OUTPUT> +0x10                         <LOCK> <WRITE>        <AS> +0xA F ? <LEN> = N
 //$NAME B_OPEN($1, $4, $2 | $3,$*)
 #include "macro/open.hh"
 
 //$TOKEN      OPEN
-//$STATEMENT  S <FOR> <OUTPUT> +0x10                         <SHARED>              <AS> +0x3 F ? <LEN> = N
+//$STATEMENT  S <FOR> <OUTPUT> +0x10                         <SHARED>              <AS> +0x2 F ? <LEN> = N
 //$NAME B_OPEN($1, $4, $2 | $3,$*)
 #include "macro/open.hh"
 
 //$TOKEN      OPEN
-//$STATEMENT  S <FOR> <OUTPUT> +0x10                                               <AS> +0x3 F ? <LEN> = N
+//$STATEMENT  S <FOR> <OUTPUT> +0x10                                               <AS> +0x2 F ? <LEN> = N
 //$NAME B_OPEN($1, $4, $2 | $3,$*)
 #include "macro/open.hh"
 
@@ -338,6 +388,31 @@
 #include "macro/open.hh"
 
 //$TOKEN      OPEN
+//$STATEMENT  S <FOR> <APPEND> +0x30 <ACCESS> <READ>         <LOCK> <READ> <WRITE> <AS> +0xD F ? <LEN> = N
+//$NAME B_OPEN($1, $4, $2 | $3,$*)
+#include "macro/open.hh"
+
+//$TOKEN      OPEN
+//$STATEMENT  S <FOR> <APPEND> +0x30 <ACCESS> <READ>         <LOCK> <READ>         <AS> +0x5 F ? <LEN> = N
+//$NAME B_OPEN($1, $4, $2 | $3,$*)
+#include "macro/open.hh"
+
+//$TOKEN      OPEN
+//$STATEMENT  S <FOR> <APPEND> +0x30 <ACCESS> <READ>         <LOCK> <WRITE>        <AS> +0x9 F ? <LEN> = N
+//$NAME B_OPEN($1, $4, $2 | $3,$*)
+#include "macro/open.hh"
+
+//$TOKEN      OPEN
+//$STATEMENT  S <FOR> <APPEND> +0x30 <ACCESS> <READ>         <SHARED>              <AS> +0x1 F ? <LEN> = N
+//$NAME B_OPEN($1, $4, $2 | $3,$*)
+#include "macro/open.hh"
+
+//$TOKEN      OPEN
+//$STATEMENT  S <FOR> <APPEND> +0x30 <ACCESS> <READ>                               <AS> +0x1 F ? <LEN> = N
+//$NAME B_OPEN($1, $4, $2 | $3,$*)
+#include "macro/open.hh"
+
+//$TOKEN      OPEN
 //$STATEMENT  S <FOR> <APPEND> +0x30 <ACCESS> <READ> <WRITE> <LOCK> <READ> <WRITE> <AS> +0xF F ? <LEN> = N
 //$NAME B_OPEN($1, $4, $2 | $3,$*)
 #include "macro/open.hh"
@@ -388,27 +463,27 @@
 #include "macro/open.hh"
 
 //$TOKEN      OPEN
-//$STATEMENT  S <FOR> <APPEND> +0x30                         <LOCK> <READ> <WRITE> <AS> +0xF F ? <LEN> = N
+//$STATEMENT  S <FOR> <APPEND> +0x30                         <LOCK> <READ> <WRITE> <AS> +0xE F ? <LEN> = N
 //$NAME B_OPEN($1, $4, $2 | $3,$*)
 #include "macro/open.hh"
 
 //$TOKEN      OPEN
-//$STATEMENT  S <FOR> <APPEND> +0x30                         <LOCK> <READ>         <AS> +0x7 F ? <LEN> = N
+//$STATEMENT  S <FOR> <APPEND> +0x30                         <LOCK> <READ>         <AS> +0x6 F ? <LEN> = N
 //$NAME B_OPEN($1, $4, $2 | $3,$*)
 #include "macro/open.hh"
 
 //$TOKEN      OPEN
-//$STATEMENT  S <FOR> <APPEND> +0x30                         <LOCK> <WRITE>        <AS> +0xB F ? <LEN> = N
+//$STATEMENT  S <FOR> <APPEND> +0x30                         <LOCK> <WRITE>        <AS> +0xA F ? <LEN> = N
 //$NAME B_OPEN($1, $4, $2 | $3,$*)
 #include "macro/open.hh"
 
 //$TOKEN      OPEN
-//$STATEMENT  S <FOR> <APPEND> +0x30                         <SHARED>              <AS> +0x3 F ? <LEN> = N
+//$STATEMENT  S <FOR> <APPEND> +0x30                         <SHARED>              <AS> +0x2 F ? <LEN> = N
 //$NAME B_OPEN($1, $4, $2 | $3,$*)
 #include "macro/open.hh"
 
 //$TOKEN      OPEN
-//$STATEMENT  S <FOR> <APPEND> +0x30                                               <AS> +0x3 F ? <LEN> = N
+//$STATEMENT  S <FOR> <APPEND> +0x30                                               <AS> +0x2 F ? <LEN> = N
 //$NAME B_OPEN($1, $4, $2 | $3,$*)
 #include "macro/open.hh"
 

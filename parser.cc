@@ -429,8 +429,7 @@ public:
                     got_end_delimiter   = true;
                     first_statement_on_line = true;
                     // After a CRLF, a label can be parsed.
-                    if(ParseLabels(scan))
-                        got_end_delimiter = false;
+                    ParseLabels(scan); // A line label does not consume the preceding delimiter.
                     break;
 
                 case COLONCHAR:
@@ -2462,7 +2461,14 @@ no_params:;
 
         auto sub = DefineSubFunc(is_declare, subname, returntype, params, is_static, is_cdecl, alias);
         if(!sub)
-            yyerror("Duplicate definition of %s"_f % subname, lexloc);
+        {
+            const auto* prior = FindSubFunc(subname);
+            if(prior && prior->params.size() != params.size())
+                yyerror("Parameter count does not match declaration of %s"_f % subname, identifier_lexlocation);
+            else
+                yyerror("Conflicting definition of %s"_f % subname, identifier_lexlocation);
+            return;
+        }
 
         if(is_declare)
             (const_cast<SubRoutine*>(sub))->declared_at = identifier_lexlocation;

@@ -28,11 +28,50 @@
         }
     };
 
+    // A terminal can split a CSI or SS3 arrow over several polls. Only a
+    // complete sequence is an extended key. Preserve unrelated input.
+    static std::string B_Escape;
+    static std::chrono::steady_clock::time_point B_EscapeUntil;
+    static void B_FlushEscape()
+    {
+        for(char c: B_Escape) B_Keys.emplace_back(1,c);
+        B_Escape.clear();
+    }
+    static void B_TerminalByte(char c)
+    {
+        if(B_Escape.empty())
+        {
+            if(c != 27) { B_Keys.emplace_back(1,c); return; }
+            B_EscapeUntil = std::chrono::steady_clock::now() + std::chrono::milliseconds(40);
+        }
+        else if(B_Escape.size()==1)
+        {
+            if(c!='[' && c!='O') { B_FlushEscape(); B_TerminalByte(c); return; }
+        }
+        else if(c>='A' && c<='D')
+        {
+            std::string key(2, '\0');
+            key[1] = "HPMK"[c-'A'];
+            B_Keys.push_back(key);
+            B_Escape.clear();
+            return;
+        }
+        else if(B_Escape.size() >= 12 || !((c>='0' && c<='9') || c==';'))
+        {
+            B_FlushEscape();
+            B_TerminalByte(c);
+            return;
+        }
+        B_Escape += c;
+    }
+
     // SLEEP tests readiness without consuming the key. Keep pumping SDL
     // while waiting, including when there is no terminal attached.
     bool B_KeyReady(int timeout)
     {
         B_ServiceUI(true);
+        if(!B_Escape.empty() && std::chrono::steady_clock::now() >= B_EscapeUntil)
+            B_FlushEscape();
         if(!B_Keys.empty()) return true;
         pollfd fd{STDIN_FILENO, POLLIN, 0};
         if(B_VideoPump && !isatty(fd.fd)) fd.fd = -1;
@@ -48,7 +87,7 @@
         QbTerminalMode mode;
         do
         {
-            if(!B_KeyReady(wait ? 10 : 0)) continue;
+            if(!B_KeyReady(wait ? 10 : 0)) { if(wait) continue; return {}; }
             if(!B_Keys.empty())
             {
                 auto key = std::move(B_Keys.front());
@@ -60,7 +99,9 @@
             if(n < 0 && errno == EINTR) continue;
             if(n < 0) B_ERROR_Errno();
             if(n == 0) break;
-            return std::string(1, char(c == '\n' ? '\r' : c == 127 ? '\b' : c));
-        } while(wait);
+            char byte = char(c == '\n' ? '\r' : c == 127 ? '\b' : c);
+            if(!isatty(STDIN_FILENO)) return std::string(1,byte);
+            B_TerminalByte(byte);
+        } while(wait || !B_Keys.empty() || !B_Escape.empty());
         return {};
     }

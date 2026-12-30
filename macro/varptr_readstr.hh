@@ -11,7 +11,7 @@
         }
         switch(s[0])
         {
-            #define t(t,v,type) case t: return *reinterpret_cast<const v*>(offs);
+            #define t(t,v,type) case t: return *reinterpret_cast<const type*>(offs);
             VARPTR_TAG_List_Str(t)
             #undef t
         }

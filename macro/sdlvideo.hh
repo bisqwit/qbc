@@ -1,4 +1,5 @@
 #include <SDL.h>
+#include "macro/console_input_graphics.hh"
 #include "macro/screen_graphics.hh"
 
     // Called only on the BASIC program's thread.
@@ -37,7 +38,18 @@
                     for(const char* p=e.text.text; *p; ++p)
                         if((unsigned char)*p<128) B_Keys.emplace_back(1,*p);
                 }
+                if(e.type==SDL_KEYDOWN || e.type==SDL_KEYUP) B_ScanEvent(e.key);
                 if(e.type!=SDL_KEYDOWN) continue;
+                if(!(e.key.keysym.mod & KMOD_NUM))
+                {
+                    switch(e.key.keysym.sym)
+                    {
+                        case SDLK_KP_8: B_Keys.emplace_back("\0H",2); continue;
+                        case SDLK_KP_2: B_Keys.emplace_back("\0P",2); continue;
+                        case SDLK_KP_4: B_Keys.emplace_back("\0K",2); continue;
+                        case SDLK_KP_6: B_Keys.emplace_back("\0M",2); continue;
+                    }
+                }
                 switch(e.key.keysym.sym)
                 {
                     case SDLK_UP:    B_Keys.emplace_back("\0H",2); break;

@@ -1,5 +1,6 @@
 #include <ostream>
 #include <sstream>
+#include <unordered_set>
 
 #include "typenameof.hh"
 #include "stmt.hh"
@@ -89,7 +90,7 @@ static bool IsEntirelyIntegerCase(expr* exp)
     TypeP type = exp->GetType();
     return type && type->is_integer();
 }
-static bool IsEntirelyStringCase(expr* exp)
+static bool IsEntirelyStringCase(expr* exp, std::unordered_set<std::string>& seen)
 {
     if(!exp) return false;
 
@@ -99,20 +100,21 @@ static bool IsEntirelyStringCase(expr* exp)
     }
     if(auto e = dynamic_cast<expr_caseor*>(exp))
     {
-        return IsEntirelyStringCase(e->a.get()) && IsEntirelyStringCase(e->b.get());
+        return IsEntirelyStringCase(e->a.get(), seen) && IsEntirelyStringCase(e->b.get(), seen);
     }
     if(auto e = dynamic_cast<expr_caseis*>(exp))
     {
         if(e->token != EQUALS) return false;
-        return IsEntirelyStringCase(e->ref.get());
+        return IsEntirelyStringCase(e->ref.get(), seen);
     }
     if(/***/ dynamic_cast<expr_caserange*>(exp))
     {
         return false;
     }
 
-    if(/***/ dynamic_cast<expr_string*>(exp))
-        return true;
+    // Repeated keys require first-match semantics. Use ordered comparisons.
+    if(auto s = dynamic_cast<expr_string*>(exp))
+        return seen.insert(s->get()).second;
 
     return false;
 }
@@ -146,9 +148,10 @@ bool stmt_select::IsEntirelyIntegerCase() const
 
 bool stmt_select::IsEntirelyStringCase() const
 {
+    std::unordered_set<std::string> seen;
     for(const auto& c: cases)
     {
-        if(!::IsEntirelyStringCase(c.first.get())) return false;
+        if(!::IsEntirelyStringCase(c.first.get(), seen)) return false;
     }
     return true;
 }

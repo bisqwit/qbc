@@ -1,5 +1,6 @@
 //$TOKEN    BYVAL
 
+#include <utility>
 #include <memory> // shared_ptr
 
     /* Magical arrays are arrays that have the following properties:
@@ -24,6 +25,7 @@
     public:
         virtual ~MagicBase() { }
         virtual void Erase() = 0;
+        virtual std::pair<T*,std::size_t> Storage() = 0;
         virtual int Lbound(int which_index) const = 0;
         virtual int Ubound(int which_index) const = 0;
 
@@ -45,6 +47,7 @@
         const T& Index(std::initializer_list<long>&& indexes) const { return impl->Index( std::move(indexes) ); }
 
         void Erase()                     { impl->Erase(); }
+        auto Storage() const             { return impl->Storage(); }
         int Lbound(int dimindex=1) const { return impl->Lbound(dimindex); }
         int Ubound(int dimindex=1) const { return impl->Ubound(dimindex); }
 

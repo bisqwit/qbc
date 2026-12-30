@@ -31,3 +31,4 @@
 //$NUM_FUNCTION (N)
 
     #warning "FIXME: STRIG function is unimplemented"
+    int B_FuncSTRIG(int) { B_ERROR(73); }

@@ -472,14 +472,22 @@ yyc_INITIAL:
       }
     }
 
-    if(exponent == 'd') goto explicit_double;
+    if(exponent == 'd' || exponent == 'D') goto explicit_double;
+    // Count significant mantissa digits before rounding to SINGLE.
+    if(!exponent && s.back() != '!' && s.back() != '#')
+    {
+      unsigned digits = 0;
+      for(char c: s)
+        if(c >= '0' && c <= '9' && (digits || c != '0')) ++digits;
+      if(digits > 7) goto explicit_double;
+    }
     errno = 0;
     yylval.number  = (std::strtof(yytext,&endp));
     yylval.numtype = "!"; // single
     if(errno == ERANGE)
     {
       if(std::string(endp) == "!") goto float_out_of_range;
-      if(exponent == 'e') goto explicit_float;
+      if(exponent == 'e' || exponent == 'E') goto explicit_float;
     explicit_double:;
       errno = 0;
       yylval.number  = (std::strtod(yytext,&endp));

@@ -2,8 +2,6 @@
 #include "macro/screen.hh"
 #include "macro/ioperm.hh"
 
-//#include "macro/console_input_text.hh"
-#include "macro/console_input_graphics.hh"
 
     int B_FuncINP(int port)
     {

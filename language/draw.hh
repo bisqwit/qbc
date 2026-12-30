@@ -5,7 +5,7 @@
 #include <cmath>
 #include "macro/varptr_readnum.hh"
 #include "macro/varptr_readstr.hh"
-#include "macro/screen.hh"
+#include "macro/paint.hh"
 #include "macro/screen_line.hh"
 
     struct DrawInfo
@@ -57,6 +57,8 @@
             B_ERROR(79); // stack overflow
         }
 
+        auto& GFXcursor = CurScreen->last_coord;
+        const auto& GFXview = CurScreen->GetGFXview();
         int movex=0, movey=0;
         char cmd=0;
 
@@ -71,12 +73,17 @@
                 case 'U': movex=0; movey=-1; goto Move;
                 case 'E': movex=1; movey=-1; goto Move;
                 case 'L': movex=-1;movey=0; goto Move;
-                case 'R': movex=-1;movey=0; goto Move;
+                case 'R': movex=1;movey=0; goto Move;
                 case 'G': movex=-1;movey=1; goto Move;
                 case 'D': movex=0; movey=1; goto Move;
                 case 'F': movex=1; movey=1; goto Move;
                 { Move:
-                    int sign = 0, amount = DrawGetInt(commands, a, sign) * info.Scale;
+                    // A direction without a distance advances one unit (e.g. RDLU).
+                    while(a < b && (commands[a]==' ' || commands[a]=='\t')) ++a;
+                    int sign = 0, amount = 1;
+                    if(a < b && (commands[a]=='=' || (commands[a]>='0' && commands[a]<='9')))
+                        amount = DrawGetInt(commands, a, sign);
+                    amount *= info.Scale;
                     if(sign != 0) B_ERROR(5);
                     // sign is 0. We can ignore it from now on.
                     movex *= amount;
@@ -94,7 +101,7 @@
 
                     if(!info.DontDraw)
                     {
-                        Line(GFXcursor.first, GFXcursor.second, endx, endy, info.Color); // FIXME
+                        B_DrawLine(GFXcursor.first, GFXcursor.second, endx, endy, info.Color);
                     }
                     if(!info.MoveAndReturn)
                     {
@@ -108,6 +115,7 @@
                 {
                     int signx = 0, signy = 0;
                     movex = DrawGetInt(commands, a, signx); if(signx < 0) movex = -movex;
+                    if(a == b || commands[a++] != ',') B_ERROR(5);
                     movey = DrawGetInt(commands, a, signy); if(signy < 0) movey = -movey;
                     float mx = movex, my = movey;
                     if(info.Tangle != 0 && info.Tangle != 360 && info.Tangle != -360)
@@ -115,15 +123,15 @@
                         mx = movex * info.msina + movey * info.cosa;
                         my = movex * info.cosa  + movey * info.dsina;
                     }
-                    if(signx) mx += GFXcursor.first;  else if(GFXviewSet && !VIEWscreen) mx += GFXview.first.first;
-                    if(signy) my += GFXcursor.second; else if(GFXviewSet && !VIEWscreen) my += GFXview.first.second;
+                    if(signx) mx += GFXcursor.first;  else if(!CurScreen->gfx_view_screen) mx += GFXview.first.first;
+                    if(signy) my += GFXcursor.second; else if(!CurScreen->gfx_view_screen) my += GFXview.first.second;
 
                     int endx = (int)(mx);
                     int endy = (int)(my);
 
-                    Line(GFXcursor.first, GFXcursor.second, endx, endy, info.Color); // FIXME
-                    GFXcursor.first  = endx;
-                    GFXcursor.second = endy;
+                    if(!info.DontDraw)
+                        B_DrawLine(GFXcursor.first, GFXcursor.second, endx, endy, info.Color);
+                    if(!info.MoveAndReturn) GFXcursor = {endx,endy};
                     info.DontDraw = info.MoveAndReturn = false;
                     break;
                 }
@@ -142,7 +150,8 @@
                     if(info.Tangle != 0 && info.Tangle != 360 && info.Tangle != -360)
                     {
                         const float rad    = angle * float(3.141592653589793 / 360.0);
-                        const float aspect = GetAspect();
+                        const auto [w,h] = CurScreen->GraphicsDimensions;
+                        const float aspect = 4.f*h/(3.f*w);
                         info.cosa  = std::cos(rad);
                         info.msina = -std::sin(rad) * aspect;
                         info.dsina =  std::sin(rad) / aspect;
@@ -166,9 +175,10 @@
                 case 'P':
                 {
                     int sign1 = 0, color1 = DrawGetInt(commands, a, sign1);
+                    if(a == b || commands[a++] != ',') B_ERROR(5);
                     int sign2 = 0, color2 = DrawGetInt(commands, a, sign2);
                     if(sign1 || sign2 || color1 < 0 || color2 < 0) B_ERROR(5);
-                    Paint(color1, color2); // FIXME
+                    CurScreen->Paint(GFXcursor, color1, color2);
                     break;
                 }
                 case 'X':
@@ -232,7 +242,8 @@
          */
         DrawInfo info;
 
-        info.Color = fgc;
+        if(!CurScreen->graphicsmode) B_ERROR(5);
+        info.Color = CurScreen->GetForegroundColor();
         info.Scale = 1;
 
         DoDraw(info, commands);

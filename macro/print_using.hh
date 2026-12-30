@@ -84,30 +84,19 @@ private:
             AlwaysSignRight    // + or -
         };
 
-        enum { Literal, String, Numeric } type;
+        enum { Literal, String, Numeric } type = Literal;
         // For literals
         std::string literal;
         // For strings
-        int         length; // -1=entire string
-        // For numeric
-        union
-        {
-            struct
-            {
-                /* Note: These fields are so constructed that 0 is a sensible
-                 *       default for each field. */
-                unsigned    num_leading_chars       : 8;
-                unsigned    num_trailing_chars      : 8;
-                unsigned    scientific              : 2; // 0, 2 or 3
-                bool        fill_stars              : 1; // 0=spaces, 1=stars
-                bool        decimal_point           : 1;
-                bool        comma_every_third_digit : 1;
-                bool        leading_dollar          : 1; // note: prints $ instead of last space
-                SignType    sign_type               : 2;
-                                            //       note: goes _after_ SignLeft
-            };
-            uint_least32_t numdata;
-        };
+        int length = 0; // -1=entire string
+        unsigned num_leading_chars = 0;
+        unsigned num_trailing_chars = 0;
+        unsigned scientific = 0; // 0, 2 or 3
+        bool fill_stars = false;
+        bool decimal_point = false;
+        bool comma_every_third_digit = false;
+        bool leading_dollar = false;
+        SignType sign_type = NormalSignLeft;
     };
     std::vector<FormatItem> format;
     std::size_t pos;
@@ -386,66 +375,67 @@ private:
                        } while(0)
 
                 // be optimistic, start creating the numeral structure.
-                FormatItem options_definitelynumeric;
-                FormatItem options_maybenumeric;
-                options_definitelynumeric.numdata = 0; // fill all numeric data by zero.
-                options_maybenumeric.numdata = 0;
+                FormatItem field;
+                bool numeric = false;
 
                 if(c == '+') // heading +
                 {
-                    options_maybenumeric.sign_type         = FormatItem::AlwaysSignLeft;
-                    options_maybenumeric.num_leading_chars += 1;
+                    field.sign_type = FormatItem::AlwaysSignLeft;
+                    field.num_leading_chars += 1;
                     RequireNextC(1);
                 }
                 if(c == '$' && remain >= 2 && s[spos+1]=='$')
                 {
-                    options_definitelynumeric.leading_dollar    = true;
-                    options_definitelynumeric.num_leading_chars += 2;
+                    numeric = true;
+                    field.leading_dollar = true;
+                    field.num_leading_chars += 2;
                     AcquireNextC(2);
                 }
                 else if(c == '*' && remain >= 2 && s[spos+1]=='*')
                 {
+                    numeric = true;
                     int n = 2;
                     if(remain >= 3 && s[spos+2]=='$')
                     {
-                        options_definitelynumeric.leading_dollar    = true;
+                        field.leading_dollar = true;
                         n = 3;
                     }
-                    options_definitelynumeric.fill_stars        = true;
-                    options_definitelynumeric.num_leading_chars += n;
+                    field.fill_stars = true;
+                    field.num_leading_chars += n;
                     AcquireNextC(n);
                 }
                 for(;;)
                 {
-                    if(c == ',' && !options_maybenumeric.decimal_point)
+                    if(c == ',' && !field.decimal_point)
                     {
-                        options_maybenumeric.comma_every_third_digit = true;
-                        options_maybenumeric.num_leading_chars += 1;
+                        field.comma_every_third_digit = true;
+                        field.num_leading_chars += 1;
                         AcquireNextC(1);
                     }
-                    else if(c == '.' && !options_maybenumeric.decimal_point && !options_definitelynumeric.scientific)
+                    else if(c == '.' && !field.decimal_point && !field.scientific)
                     {
-                        options_maybenumeric.decimal_point = true;
+                        field.decimal_point = true;
                         AcquireNextC(1);
                     }
-                    else if(c == '-' && options_maybenumeric.sign_type != FormatItem::AlwaysSignLeft)
+                    else if(c == '-' && field.sign_type != FormatItem::AlwaysSignLeft)
                     {
-                        options_maybenumeric.sign_type = FormatItem::NegativeSignRight;
-                        AcquireNextC(1);
-                        break; // end of the sequence.
-                    }
-                    else if(c == '+' && options_maybenumeric.sign_type != FormatItem::AlwaysSignLeft)
-                    {
-                        options_maybenumeric.sign_type = FormatItem::AlwaysSignRight;
+                        field.sign_type = FormatItem::NegativeSignRight;
                         AcquireNextC(1);
                         break; // end of the sequence.
                     }
-                    else if(c == '#' && !options_definitelynumeric.scientific)
+                    else if(c == '+' && field.sign_type != FormatItem::AlwaysSignLeft)
                     {
-                        if(options_maybenumeric.decimal_point)
-                            ++options_definitelynumeric.num_trailing_chars;
+                        field.sign_type = FormatItem::AlwaysSignRight;
+                        AcquireNextC(1);
+                        break; // end of the sequence.
+                    }
+                    else if(c == '#' && !field.scientific)
+                    {
+                        numeric = true;
+                        if(field.decimal_point)
+                            ++field.num_trailing_chars;
                         else
-                            ++options_definitelynumeric.num_leading_chars;
+                            ++field.num_leading_chars;
                         AcquireNextC(1);
                     }
                     else if(remain >= 4 && c         == '^'
@@ -453,9 +443,10 @@ private:
                                         && s[spos+2] == '^'
                                         && s[spos+3] == '^')
                     {
+                        numeric = true;
                         int n = 4;
                         if(remain >= 5 && s[spos+4] == '^') n=5;
-                        options_definitelynumeric.scientific = n-2;
+                        field.scientific = n-2;
                         AcquireNextC(n);
                     }
                     else
@@ -463,18 +454,12 @@ private:
                 }
             DoneNumFmt:;
                 //fprintf(stderr, "DoneNumFmt(%s)\n", s+spos);
-                if(options_definitelynumeric.numdata != 0) // if something was filled
+                if(numeric && (field.num_leading_chars || field.num_trailing_chars))
                 {
-                    FormatItem tmp;
-                    tmp.numdata = options_maybenumeric.numdata | options_definitelynumeric.numdata;
-
-                    if(tmp.num_leading_chars || tmp.num_trailing_chars)
-                    {
-                        FlushLiteral();
-                        tmp.type = FormatItem::Numeric;
-                        format.push_back(tmp);
-                        continue; // accept
-                    }
+                    FlushLiteral();
+                    field.type = FormatItem::Numeric;
+                    format.push_back(field);
+                    continue;
                 }
                 // No numeric field matched. Consume just the literal that
                 // started this attempt, even if lookahead reached the end.
@@ -534,10 +519,11 @@ private:
     {
         std::vector<char> Buffer;
 
-        int bytes_required = snprintf(&Buffer[0], 0,
+        int bytes_required = snprintf(nullptr, 0,
             "%.*f",
                 (int) format.num_trailing_chars,
                 std::fabs( v ));
+        if(bytes_required < 0) B_ERROR(5);
         bytes_required += 8;
 
         Buffer.resize(bytes_required);

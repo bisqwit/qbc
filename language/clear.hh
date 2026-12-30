@@ -6,7 +6,7 @@
 #include "language/close.hh"
 
     template<bool insub>
-    static void B_StmtCLEAR(int,int,int);
+    static void B_StmtCLEAR(int=-1,int=-1,int=-1);
 
     void B_CLEAR(int /*ds_size*/,int,int /*ss_size*/, bool in_sub)
     {
@@ -26,5 +26,5 @@
         ON_ERROR_GOTO_NOWHERE();
 
         /* If within an error handler right now, do "resume next". */
-        if(B_ERR_VALUE) B_Resume_Execute(0);
+        if(B_ERR_VALUE) B_RESUME_Execute(0);
     }

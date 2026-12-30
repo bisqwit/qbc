@@ -206,6 +206,8 @@ static std::string CompileVarDeclaration
     assert(typep);
     const TypeInfo& type = *typep;
 
+    if(type.Type == TypeType::Bit || type.Type == TypeType::UnsignedBit)
+        AddLibraryCode(Macro__BIT);
     const std::pair<std::string, std::string> base = GetTypeBaseNames(type, name);
 
     switch(type.arraytype)
@@ -257,7 +259,6 @@ static std::string CompileVarDeclaration
                         break;
                     case TypeType::Bit:
                     case TypeType::UnsignedBit:
-                        AddLibraryCode(Macro__BIT);
                         out << " = " << base.first << "()";
                         break;
 
@@ -1854,54 +1855,15 @@ static void AcquireSubStringExpression(SubStringExpr& expr)
     const expr_builtin_string* e = dynamic_cast<const expr_builtin_string*>(expr.expression);
     if(!e) return;
 
-    if(e->GetToken() == LEFT_S                              // LEFT$(stringexpr, n)
-    || (e->GetToken() == MID_S && e->GetNumParams() == 2))  // MID$(stringexpr, n)
-    {
-        const expr_number* n1 = dynamic_cast<const expr_number*> (e->GetParam(1).get());
-        if(!n1)
-
-        // At this point, expr.offset and limit should still be 0 and ~0 respectively.
-        expr.expression = e->GetParam(0).get();
-        AcquireSubStringExpression(expr);
-
-        std::size_t limit_expr = std::size_t( n1->get_i() );
-        if(limit_expr > expr.limit)
-        {
-            // TODO: context
-            dprintf(dp_warnings, "Warning: LEFT$() number is out of range\n");
-        }
-        expr.limit = std::min(expr.limit, limit_expr);
-        return;
-    }
-    if(e->GetToken() == MID_S)
-    {
-        const expr_number* n1 = dynamic_cast<const expr_number*> (e->GetParam(1).get());
-        const expr_number* n2 = dynamic_cast<const expr_number*> (e->GetParam(2).get());
-        if(!n1 || !n2)
-        {
-            return;
-        }
-
-        // At this point, expr.offset and limit should still be 0 and ~0 respectively.
-        expr.expression = e->GetParam(0).get();
-        AcquireSubStringExpression(expr);
-
-        std::size_t offset_expr = std::size_t( n1->get_i() - 1);
-        std::size_t limit_expr  = std::size_t( n2->get_i() );
-
-        if(expr.limit != ~std::size_t(0))
-        {
-            if(offset_expr > expr.limit)
-                expr.limit = 0;
-            else
-                expr.limit -= offset_expr;
-        }
-
-        expr.offset += offset_expr;
-        expr.limit = std::min(expr.limit, limit_expr);
-
-        return;
-    }
+    // MID$ beyond the end returns an empty string, whereas compare(pos,...)
+    // throws. Keep MID$ and dynamic or invalid lengths on the runtime path.
+    if(e->GetToken() != LEFT_S || e->GetNumParams() != 2) return;
+    auto n = dynamic_cast<const expr_number*>(e->GetParam(1).get());
+    if(!n || !n->is_int() || n->get_f() < 0 || n->get_f() > 2147483647) return;
+    if(e->GetParam(0)->is_const()) return;
+    expr.expression = e->GetParam(0).get();
+    AcquireSubStringExpression(expr);
+    expr.limit = std::min(expr.limit, std::size_t(n->get_i()));
 }
 
 std::string expr_binary::Compile(ExprCompileDefs defs) const
@@ -2195,7 +2157,7 @@ std::string expr_builtin_function::Compile(ExprCompileDefs defs) const
             break;
         case ASC:
             if(auto r = dynamic_cast<const expr_builtin_function*>(&*params[0]))
-                if(r->GetToken() == MID_S)
+                if(r->GetToken() == MID_S && r->GetNumParams() == 3)
                 {
                     // Check if the third parameter of MID_S is a constant 1
                     const expr_number* p3n = dynamic_cast<const expr_number*>(r->GetParam(2).get());
@@ -2585,8 +2547,6 @@ void Compile(
     CompileVars(mout, scope, true); // shared only
 
     mout << "/* These are local to this module */\n";
-    mout << "template<bool insub>\n";
-    mout << "static void B_StmtCLEAR(int=-1, int=-1, int=-1);\n";
     mout << "void QBmain();\n";
     CompileSubDeclarations(mout, scope);
 
@@ -2729,11 +2689,11 @@ namespace
         if(s.find("void B_CLEAR") != s.npos)
         {
             SetCurrentScope(GetRootScope());
-            out << "template<bool insub>\n";
+            out << "namespace {\ntemplate<bool insub>\n";
             out << "static void B_StmtCLEAR(int ds, int x, int ss)\n{\n";
             EmitClearVars(out, scope);
             out << "B_CLEAR(ds,x,ss, insub);\n";
-            out << "}\n";
+            out << "}\n}\n";
             break;
         }
 

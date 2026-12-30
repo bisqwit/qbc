@@ -11,6 +11,8 @@
 
         inline ~Magic_DynWrapper() {}
 
+        std::pair<T*,std::size_t> Storage() override { return {data.container.data(),data.container.size()}; }
+
         virtual void Erase()
         {
             data.Erase();
@@ -63,5 +65,5 @@
     template<typename T, unsigned numdims>
     inline std::unique_ptr<MagicBase<T>> B_DynamicMagic(B_DYNARRAY<T,numdims>& data)
     {
-        return new Magic_DynWrapper<T,numdims>(data);
+        return std::make_unique<Magic_DynWrapper<T,numdims>>(data);
     }

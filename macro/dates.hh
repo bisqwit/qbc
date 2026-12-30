@@ -1,5 +1,5 @@
 #include <sys/time.h>
-#include "macro/times_dates.hh"
+#include <ctime>
 
     std::string B_FuncDATE_S()
     {

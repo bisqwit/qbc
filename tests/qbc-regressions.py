@@ -39,6 +39,110 @@ retry = b"give number? moi\n\nRedo from start\ngive number?  5\n 5 \n"
 OUT = 'OPEN "out" FOR OUTPUT AS #2\n'
 IN = 'OPEN "in" FOR INPUT AS #1\n'
 CASES = {
+    "numbered-next": Case('10 FOR a% = 1 TO 10\n40 NEXT\n50 PRINT a%', numbers(11), "stdout"),
+    "string-slices": Case('s$="abc"\nn%=2\nPRINT LEFT$(s$,2)="ab"; LEFT$(s$,n%)="ab"\n'
+                          'PRINT MID$(s$,2)="bc"; MID$(s$,7,1)=""; MID$(LEFT$(s$,2),2,3)="b"',
+                          numbers(-1,-1,-1,-1,-1), "stdout"),
+    "sub-arity": Case('DECLARE SUB demo (a%)\nSUB demo (a%, b%)\nEND SUB',
+                      diagnostic=b"Parameter count does not match declaration"),
+    "param-suffix": Case('DECLARE SUB show (s$)\nCALL show("abc")\nSUB show (Text$)\n'
+                         'FOR Text = 1 TO LEN(Text$)\nPRINT MID$(Text$,Text,1);\nNEXT\nEND SUB',
+                         b"abc", "stdout"),
+    "duplicate-case": Case('s$ = ""\nSELECT CASE s$\nCASE "": PRINT "first"\n'
+                           'CASE "": PRINT "second"\nEND SELECT', b"first\n", "stdout"),
+    "clear-main": Case('a%=13\nCLEAR\nPRINT a%', numbers(0), "stdout"),
+    "key-flags": Case('DEF SEG = 0\nPOKE 1047, 32\nPRINT PEEK(1047)', numbers(32), "stdout"),
+    "draw-unit": Case('SCREEN 13\nDRAW "bm24,8"\nDRAW "c15rd2lu2"\n'
+                      'PRINT POINT(25,8);POINT(24,10);POINT(26,8)', numbers(15,15,0), "stdout"),
+    "image-ops": Case("""SCREEN 13
+DIM pic%(3)
+PSET (6,0), 165
+PSET (7,1), 255
+GET (7,1)-(6,0), pic%
+PRINT pic%(0);pic%(1)
+PUT (2,2),pic%,PSET
+PRINT POINT(2,2);POINT(3,3)
+PUT (2,2),pic%
+PRINT POINT(2,2)
+PUT (2,2),pic%,PRESET
+PRINT POINT(2,2)
+PUT (2,2),pic%,OR
+PRINT POINT(2,2)
+PUT (2,2),pic%,AND
+PRINT POINT(2,2)
+PUT (2,2),pic%,XOR
+PRINT POINT(2,2)""", numbers(16,2,165,255,0,90,255,165,0), "stdout"),
+    "image-full": Case("""SCREEN 13
+DIM bg(16383)
+PSET (319,199), 190
+GET (0,0)-(319,199),bg
+CLS
+PUT (0,0),bg
+PRINT POINT(319,199)""",numbers(190),"stdout"),
+    "image-planes": Case("""REDIM img%(20)
+FOR m% = 1 TO 13
+IF m% <> 5 AND m% <> 6 THEN
+SCREEN m%
+PSET (8,1)
+GET (0,0)-(8,1),img%
+PUT (10,2),img%,PSET
+PRINT POINT(18,3);
+END IF
+NEXT""",numbers(3,1,1,1,15,15,15,1,1,15,15),"stdout"),
+    "image-argument": Case("""DECLARE SUB moveimage (pic%())
+DIM one%(10)
+REDIM two%(10)
+SCREEN 13
+PSET (0,0), 75
+CALL moveimage(one%())
+CALL moveimage(two%())
+END
+SUB moveimage (pic%())
+GET (0,0)-(1,1),pic%
+PUT (5,5),pic%,PSET
+PRINT POINT(5,5)
+END SUB""",numbers(75,75),"stdout"),
+    "image-size": Case("""ON ERROR GOTO caught
+SCREEN 13
+DIM pic%(1)
+GET (0,0)-(7,7),pic%
+pic%(0)=64:pic%(1)=8
+PUT (0,0),pic%
+END
+caught:
+PRINT ERR
+RESUME NEXT""",numbers(5,5),"stdout"),
+    "circle-fill": Case('SCREEN 12\nCIRCLE (12,12), 6, 3\nPAINT (12,12), 2, 3\n'
+                        'PRINT POINT(12,12);POINT(18,12);POINT(19,12)', numbers(2,3,0), "stdout"),
+    "open-mode-var": Case('m$="o"\nOPEN m$,2,"out"\nPRINT #2,"ok"\nCLOSE', b"ok\n"),
+    "open-input-missing": Case('ON ERROR GOTO caught\nOPEN "absent" FOR INPUT AS #1\nEND\n'
+                               'caught:\nPRINT ERR\nRESUME done\ndone:\nEND',
+                               numbers(53), "stdout"),
+    "using-qbasic": Case((Path(__file__).resolve().parents[1] / "testcases" / "usingtest.bas")
+                         .read_text(encoding="ascii"), b"""[+1.23D+05]
+[-1.23D+05]
+[+12.35D+04]
+[-12.35D+04]
+[ 12.35D+004]
+[-12.35D+004]
+[123.46D+003+]
+[123.46D+003-]
+[ $1.23D+05]
+[-$1.23D+05]
+[*12.35D+04]
+[-12.35D+04]
+[*$1.23D+05]
+[-$1.23D+05]
+[0.12D+06]
+[-.12D+06]
+[ 123,456]
+[-123,456]
+[123,456]
+[%-123,456]
+[ 123,456.1230000000]
+[-123,456.1230000000]
+aXb
+""", "stdout"),
     "control": Case(OUT + 'PRINT #2, "ok"\nCLOSE', b"ok\n"),
     "binary-control": Case('OPEN "out" FOR BINARY AS #1\nn% = 42\nPUT #1, 1, n%\nCLOSE',
                            lambda b: b.startswith(b"*\0")),
@@ -180,7 +284,7 @@ def run(qbc, name):
             build = subprocess.run([qbc, "case.bas", "-o", "prog"], cwd=root, env=env,
                                    capture_output=True, timeout=60)
             if case.diagnostic:
-                if build.returncode and case.diagnostic in build.stderr and b"case.bas:2:" in build.stderr:
+                if build.returncode == 255 and case.diagnostic in build.stderr and b"case.bas:2:" in build.stderr:
                     return "PASS", "diagnostic"
                 return "DIFF", "missing source diagnostic"
             if build.returncode:
