@@ -1,0 +1,5 @@
+' $Test name "LONG variables (implicit)"
+' $Test do-compile
+' $Test grep-cpp "BAS_LNG A_l"
+' $Test grep-cpp "A_l = 1"
+a& = 1

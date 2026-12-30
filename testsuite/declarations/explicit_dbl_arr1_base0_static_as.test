@@ -1,0 +1,8 @@
+' $Test name "DOUBLE variables (explicit 1-dimension static array, option base 0, AS type)"
+' $Test do-compile
+' $Test grep-cpp "BAS_DBL A_d\\[11\\]"
+' $Test grep-cpp "A_d\\[3-0\\] = 1"
+'
+OPTION BASE 0
+DIM a(10) AS DOUBLE
+a(3) = 1

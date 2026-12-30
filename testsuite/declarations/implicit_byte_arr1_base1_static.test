@@ -1,0 +1,7 @@
+' $Test name "_BYTE variables (implicit 1-dimension static array, option base 1)"
+' $Test do-compile
+' $Test grep-cpp "BAS_BYTE A_y\\[10\\]"
+' $Test grep-cpp "A_y\\[3-1\\] = 1"
+'
+OPTION BASE 1
+a%%(3) = 1

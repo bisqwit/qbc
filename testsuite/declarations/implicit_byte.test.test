@@ -1,0 +1,5 @@
+' $Test name "_BYTE variables (implicit)"
+' $Test do-copile
+' $Test grep-cpp "BAS_BYTE A_y"
+' $Test grep-cpp "A_y = 1"
+a%% = 1

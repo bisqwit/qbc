@@ -1,0 +1,5 @@
+' $Test name "_UNSIGNED INTEGER variables (implicit)"
+' $Test do-copile
+' $Test grep-cpp "BAS_UINT A_I"
+' $Test grep-cpp "A_I = 1"
+a~% = 1

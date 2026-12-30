@@ -1,0 +1,6 @@
+' $Test name "_UNSIGNED INTEGER variables (explicit, AS type)"
+' $Test do-compile
+' $Test grep-cpp "BAS_UINT A_I"
+' $Test grep-cpp "A_I = 1"
+DIM a AS _UNSIGNED INTEGER
+a = 1

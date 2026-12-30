@@ -1,0 +1,6 @@
+' $Test name "INTEGER variables (explicit, AS type)"
+' $Test do-compile
+' $Test grep-cpp "BAS_INT A_i"
+' $Test grep-cpp "A_i = 1"
+DIM a AS INTEGER
+a = 1

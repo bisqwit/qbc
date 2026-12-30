@@ -1,0 +1,6 @@
+' $Test name "_UNSIGNED LONG variables (explicit, AS type)"
+' $Test do-compile
+' $Test grep-cpp "BAS_ULONG A_L"
+' $Test grep-cpp "A_L = 1"
+DIM a AS _UNSIGNED LONG
+a = 1

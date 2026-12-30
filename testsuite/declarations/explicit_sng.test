@@ -1,0 +1,6 @@
+' $Test name "SINGLE variables (explicit, type suffix)"
+' $Test do-compile
+' $Test grep-cpp "BAS_SNG A_z"
+' $Test grep-cpp "A_z = 1"
+DIM a!
+a! = 1

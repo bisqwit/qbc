@@ -1,0 +1,5 @@
+' $Test name "STRING variables (implicit)"
+' $Test do-compile
+' $Test grep-cpp "BAS_STR A_s"
+' $Test grep-cpp "A_s = "test""
+a$ = "test"

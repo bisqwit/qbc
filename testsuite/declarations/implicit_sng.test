@@ -1,0 +1,5 @@
+' $Test name "SINGLE variables (implicit)"
+' $Test do-compile
+' $Test grep-cpp "BAS_SNG A_z"
+' $Test grep-cpp "A_z = 1"
+a! = 1

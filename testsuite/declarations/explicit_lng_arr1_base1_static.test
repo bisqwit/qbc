@@ -1,0 +1,8 @@
+' $Test name "LONG variables (explicit 1-dimension static array, option base 1, type suffix)"
+' $Test do-compile
+' $Test grep-cpp "BAS_LNG A_l\\[10\\]"
+' $Test grep-cpp "A_l\\[3-1\\] = 1"
+'
+OPTION BASE 1
+DIM a&(10)
+a&(3) = 1

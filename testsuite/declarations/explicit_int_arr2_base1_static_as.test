@@ -1,0 +1,8 @@
+' $Test name "INTEGER variables (explicit 2-dimension static array, option base 1, AS type)"
+' $Test do-compile
+' $Test grep-cpp "BAS_INT A_i\\[10\\]"
+' $Test grep-cpp "A_i\\[3-1\\]\\[5-1\\] = 1"
+'
+OPTION BASE 1
+DIM a(10,10) AS INTEGER
+a(3,5) = 1

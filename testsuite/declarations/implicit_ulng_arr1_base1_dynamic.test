@@ -1,0 +1,7 @@
+' $Test name "_UNSIGNED LONG variables (implicit 1-dimension dynamic array, option base 1)"
+' $Test do-compile
+' $Test grep-cpp "BAS_DYNARRAY<BAS_ULONG,1> A_L(1,10)"
+' $Test grep-cpp "A_L.Index(0,0,3) = 1"
+'
+OPTION BASE 1
+a~&(3) = 1

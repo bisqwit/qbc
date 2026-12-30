@@ -1,0 +1,7 @@
+' $Test name "STRING variables (implicit 1-dimension dynamic array, option base 0)"
+' $Test do-compile
+' $Test grep-cpp "BAS_DYNARRAY<BAS_STR,1> A_s(0,11)"
+' $Test grep-cpp "A_s.Index(0,0,3) = "test""
+'
+OPTION BASE 0
+a$(3) = "test"

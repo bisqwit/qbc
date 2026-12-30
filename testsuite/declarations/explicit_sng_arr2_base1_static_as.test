@@ -1,0 +1,8 @@
+' $Test name "SINGLE variables (explicit 2-dimension static array, option base 1, AS type)"
+' $Test do-compile
+' $Test grep-cpp "BAS_SNG A_z\\[10\\]"
+' $Test grep-cpp "A_z\\[3-1\\]\\[5-1\\] = 1"
+'
+OPTION BASE 1
+DIM a(10,10) AS SINGLE
+a(3,5) = 1

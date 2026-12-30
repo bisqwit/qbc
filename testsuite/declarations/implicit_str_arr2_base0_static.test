@@ -1,0 +1,7 @@
+' $Test name "STRING variables (implicit 2-dimension static array, option base 0)"
+' $Test do-compile
+' $Test grep-cpp "BAS_STR A_s\\[11\\]"
+' $Test grep-cpp "A_s\\[3-0\\]\\[5-0\\] = "test""
+'
+OPTION BASE 0
+a$(3,5) = "test"

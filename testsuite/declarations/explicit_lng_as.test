@@ -1,0 +1,6 @@
+' $Test name "LONG variables (explicit, AS type)"
+' $Test do-compile
+' $Test grep-cpp "BAS_LNG A_l"
+' $Test grep-cpp "A_l = 1"
+DIM a AS LONG
+a = 1

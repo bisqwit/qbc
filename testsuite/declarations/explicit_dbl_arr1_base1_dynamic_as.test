@@ -1,0 +1,8 @@
+' $Test name "DOUBLE variables (explicit 1-dimension dynamic array, option base 1, AS type)"
+' $Test do-compile
+' $Test grep-cpp "BAS_DYNARRAY<BAS_DBL,1> A_d(1,10)"
+' $Test grep-cpp "A_d.Index(0,0,3) = 1"
+'
+OPTION BASE 1
+DIM a(10) AS DOUBLE
+a(3) = 1

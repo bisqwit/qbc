@@ -1,0 +1,5 @@
+' $Test name "DOUBLE variables (implicit)"
+' $Test do-copile
+' $Test grep-cpp "BAS_DBL A_d"
+' $Test grep-cpp "A_d = 1"
+a# = 1

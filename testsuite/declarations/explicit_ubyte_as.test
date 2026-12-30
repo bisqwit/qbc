@@ -1,0 +1,6 @@
+' $Test name "_UNSIGNED _BYTE variables (explicit, AS type)"
+' $Test do-compile
+' $Test grep-cpp "BAS_UBYTE A_Y"
+' $Test grep-cpp "A_Y = 1"
+DIM a AS _UNSIGNED _BYTE
+a = 1

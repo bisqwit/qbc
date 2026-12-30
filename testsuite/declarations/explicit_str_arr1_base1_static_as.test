@@ -1,0 +1,8 @@
+' $Test name "STRING variables (explicit 1-dimension static array, option base 1, AS type)"
+' $Test do-compile
+' $Test grep-cpp "BAS_STR A_s\\[10\\]"
+' $Test grep-cpp "A_s\\[3-1\\] = "test""
+'
+OPTION BASE 1
+DIM a(10) AS STRING
+a(3) = "test"

@@ -1,0 +1,8 @@
+' $Test name "_BYTE variables (explicit 2-dimension dynamic array, option base 1, AS type)"
+' $Test do-compile
+' $Test grep-cpp "BAS_DYNARRAY<BAS_BYTE,2> A_y(1,10, 1,10)"
+' $Test grep-cpp "A_y.Index(0,0,3,1,5) = 1"
+'
+OPTION BASE 1
+DIM a(10,10) AS _BYTE
+a(3,5) = 1

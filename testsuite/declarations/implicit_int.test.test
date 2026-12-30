@@ -1,0 +1,5 @@
+' $Test name "INTEGER variables (implicit)"
+' $Test do-copile
+' $Test grep-cpp "BAS_INT A_i"
+' $Test grep-cpp "A_i = 1"
+a% = 1

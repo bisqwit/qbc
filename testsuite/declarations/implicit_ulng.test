@@ -1,0 +1,5 @@
+' $Test name "_UNSIGNED LONG variables (implicit)"
+' $Test do-compile
+' $Test grep-cpp "BAS_ULONG A_L"
+' $Test grep-cpp "A_L = 1"
+a~& = 1

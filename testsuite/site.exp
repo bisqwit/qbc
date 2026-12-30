@@ -1,0 +1,4 @@
+set tool qb
+set srcdir .
+set objdir .
+set all 1

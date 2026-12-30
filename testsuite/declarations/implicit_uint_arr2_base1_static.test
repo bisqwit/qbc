@@ -1,0 +1,7 @@
+' $Test name "_UNSIGNED INTEGER variables (implicit 2-dimension static array, option base 1)"
+' $Test do-compile
+' $Test grep-cpp "BAS_UINT A_I\\[10\\]"
+' $Test grep-cpp "A_I\\[3-1\\]\\[5-1\\] = 1"
+'
+OPTION BASE 1
+a~%(3,5) = 1

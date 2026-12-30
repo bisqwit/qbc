@@ -1,0 +1,8 @@
+' $Test name "_UNSIGNED LONG variables (explicit 1-dimension static array, option base 0, type suffix)"
+' $Test do-compile
+' $Test grep-cpp "BAS_ULONG A_L\\[11\\]"
+' $Test grep-cpp "A_L\\[3-0\\] = 1"
+'
+OPTION BASE 0
+DIM a~&(10)
+a~&(3) = 1
