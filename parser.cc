@@ -2825,6 +2825,7 @@ public:
 
 #include <iostream> // For std::cout
 #include <fstream>
+#include <sstream>
 
 bool ParseAndCompile(const std::string& filename, const std::string& outfilename)
 {
@@ -2842,6 +2843,7 @@ bool ParseAndCompile(const std::string& filename, const std::string& outfilename
         }
     }
 
+    const auto previous_errors = DiagnosticErrorCount;
     yyStartFile(fp, want_stdin ? "<stdin>" : filename.c_str());
 
     Lex<QBtoken> lexer;
@@ -2853,13 +2855,26 @@ bool ParseAndCompile(const std::string& filename, const std::string& outfilename
     if(!scan.eof())
         yyerror("Incomplete parse\n", scan.pos().GetLoc());
 
+    if(DiagnosticErrorCount != previous_errors) return false;
+
+    // Code generation can also diagnose errors (e.g. undefined labels).
+    // Only publish the translation once both phases have succeeded.
+    std::ostringstream generated;
+    Compile(generated, ctx.stm_result.get(), global_data);
+    if(DiagnosticErrorCount != previous_errors || !generated) return false;
+
     if(outfilename.empty() || outfilename == "-")
-        Compile(std::cout, &*ctx.stm_result, global_data);
-    else
     {
-        std::ofstream out;
-        out.open(outfilename, std::ios_base::out | std::ios_base::trunc);
-        Compile(out, &*ctx.stm_result, global_data);
+        std::cout << generated.str() << std::flush;
+        return bool(std::cout);
+    }
+    std::ofstream out(outfilename);
+    out << generated.str();
+    out.close();
+    if(!out)
+    {
+        std::cerr << "Cannot write " << outfilename << '\n';
+        return false;
     }
     return true;
 }

@@ -250,8 +250,23 @@ int main(int argc, char** argv)
 
     std::string cpp_filename = bas_filename.substr(0, period_pos) + "-bas.cc";
 
+    // Temporary output must never overwrite a neighbouring source file.
+    // Keep the traditional name only for explicitly requested C++ output.
+    if(!keep_cpp)
+    {
+        cpp_filename = bas_filename.substr(0, slash_pos) + "qbc-XXXXXX.cc";
+        int fd = mkstemps(cpp_filename.data(), 3);
+        if(fd < 0)
+        {
+            std::perror("mkstemps");
+            return -1;
+        }
+        close(fd);
+    }
+
     if(!ParseAndCompile(bas_filename, cpp_filename))
     {
+        if(!keep_cpp) std::remove(cpp_filename.c_str());
         return -1;
     }
 
@@ -287,7 +302,10 @@ int main(int argc, char** argv)
     int p = 0;
     if(!keep_cpp) p = vfork();
     if(p < 0)
+    {
         std::perror("fork");
+        std::remove(cpp_filename.c_str());
+    }
     else if(!p)
     {
         execvp(cxx, const_cast<char**> (&gcc_args[0]));

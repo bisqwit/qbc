@@ -1008,6 +1008,9 @@ std::string stmt_let::Compile() const
                 break;
             default: break;
         }
+        // C++ compound assignment would truncate instead of rounding.
+        if(target->GetType()->is_integer() && !value->GetType()->is_integer())
+            op.clear();
         if(!op.empty())
         {
             /* Check if the first argument in this expr_binary
@@ -1794,8 +1797,6 @@ std::string expr_unary::Compile(ExprCompileDefs defs) const
     switch(token)
     {
         case NOT:
-            if(defs == exprdef_pure_condition)
-                { prefix = "!"; subdefs=defs; break; }
             prefix = "~";
             subdefs = exprdef_cast_to_int;
             break;
@@ -1900,19 +1901,15 @@ std::string expr_binary::Compile(ExprCompileDefs defs) const
         case extSHL: op = "<<"; goto FinishInteger;
         case extSHR: op = ">>"; goto FinishInteger;
         case OR:
-            if(defs == exprdef_pure_condition && IsComparison())
-                { op = "||"; subdefs=defs; break; }
             op = "|"; goto FinishInteger;
         case AND:
-            if(defs == exprdef_pure_condition && IsComparison())
-                { op = "&&"; subdefs=defs; break; }
             op = "&"; goto FinishInteger;
         case GREATERTHAN:
             op = ">";
         FinishCompare:
-            if(defs == exprdef_pure_condition)
-                subdefs = defs;
-            else
+            // Only the outermost comparison can use C++ bool. Its operands
+            // must keep BASIC values, including -1 for a true comparison.
+            if(defs != exprdef_pure_condition)
             {
                 fucast = "(";
                 finish = ") ? -1 : 0";
@@ -1969,8 +1966,19 @@ std::string expr_binary::Compile(ExprCompileDefs defs) const
                     break;
             }
             break;
-        case CIRCUMFLEX:      funame = "std::pow"; op=","; finish=""; break;
-        case MOD:             op = "%"; goto FinishInteger;
+        case CIRCUMFLEX:
+            AddSystemInclude("cmath");
+            funame = "std::pow"; op=","; break;
+        case MOD:
+            // Evaluate each operand once. A zero divisor must reach B_ERROR
+            // before C++ evaluates the remainder, even for a literal zero.
+            out << "([](auto a, auto b) { if(b == 0) B_ERROR(11); "
+                   "using R = decltype(a % b); "
+                   "if constexpr(std::is_signed_v<R>) { if(R(b) == -1) return R(0); } "
+                   "return a % b; }("
+                << CompileExpr(p0.get(), exprdef_cast_to_int) << ", "
+                << CompileExpr(p1.get(), exprdef_cast_to_int) << "))";
+            return out.str();
         default:
             dprintf(dp_errors, "Internal Error: Unknown expr_binary token: %s\n", GetTokenName(token));
             assert(!"unexpected expr_binary token");
@@ -2137,6 +2145,8 @@ std::string expr_builtin_function::Compile(ExprCompileDefs defs) const
 
     if(model)
         AddLibraryCode(*model);
+    else if(token == extTANH || token == extATANH)
+        AddSystemInclude("cmath"); // Synthesized calls have no library model.
 
     switch(token)
     {

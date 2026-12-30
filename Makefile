@@ -49,17 +49,17 @@ ARCHFILES=\
 	parse_language_base.cc \
 	$(MACRO_FILES) $(LANGUAGE_FILES) \
 	\
-	lib/zopfli/blocksplitter.c lib/zopfli/blocksplitter.h \
-	lib/zopfli/cache.c lib/zopfli/cache.h \
-	lib/zopfli/deflate.c lib/zopfli/deflate.h \
-	lib/zopfli/hash.c lib/zopfli/hash.h \
-	lib/zopfli/katajainen.c lib/zopfli/katajainen.h \
-	lib/zopfli/lz77.c lib/zopfli/lz77.h \
-	lib/zopfli/squeeze.c lib/zopfli/squeeze.h \
-	lib/zopfli/tree.c lib/zopfli/tree.h \
-	lib/zopfli/util.c lib/zopfli/util.h \
-	lib/zopfli/zlib_container.c lib/zopfli/zlib_container.h \
-	lib/zopfli/zopfli.h \
+	lib/zopfli/src/zopfli/blocksplitter.c lib/zopfli/src/zopfli/blocksplitter.h \
+	lib/zopfli/src/zopfli/cache.c lib/zopfli/src/zopfli/cache.h \
+	lib/zopfli/src/zopfli/deflate.c lib/zopfli/src/zopfli/deflate.h \
+	lib/zopfli/src/zopfli/hash.c lib/zopfli/src/zopfli/hash.h \
+	lib/zopfli/src/zopfli/katajainen.c lib/zopfli/src/zopfli/katajainen.h \
+	lib/zopfli/src/zopfli/lz77.c lib/zopfli/src/zopfli/lz77.h \
+	lib/zopfli/src/zopfli/squeeze.c lib/zopfli/src/zopfli/squeeze.h \
+	lib/zopfli/src/zopfli/tree.c lib/zopfli/src/zopfli/tree.h \
+	lib/zopfli/src/zopfli/util.c lib/zopfli/src/zopfli/util.h \
+	lib/zopfli/src/zopfli/zlib_container.c lib/zopfli/src/zopfli/zlib_container.h \
+	lib/zopfli/src/zopfli/zopfli.h \
 	\
 	doc/Statements.txt \
 	doc/ToFigureOut.txt \
@@ -93,7 +93,7 @@ CPPFLAGS   += `sdl-config --cflags`
 LIB_LDLIBS += `sdl-config --libs` -lslang
 
 CXXFLAGS += -g
-CPPFLAGS += -std=c++17
+CPPFLAGS += -std=c++26
 CXXFLAGS += -ffunction-sections
 
 AR = ar
@@ -104,12 +104,12 @@ OBJS = \
 	dprintf.o types.o main.o util.o printf.o \
 	libpieces.o
 
-ZOPFLI_OBJS=lib/zopfli/cache.o lib/zopfli/blocksplitter.o \
-            lib/zopfli/deflate.o \
-            lib/zopfli/hash.o lib/zopfli/katajainen.o \
-            lib/zopfli/lz77.o lib/zopfli/squeeze.o \
-            lib/zopfli/tree.o lib/zopfli/util.o \
-            lib/zopfli/zlib_container.o
+ZOPFLI_OBJS=lib/zopfli/src/zopfli/cache.o lib/zopfli/src/zopfli/blocksplitter.o \
+            lib/zopfli/src/zopfli/deflate.o \
+            lib/zopfli/src/zopfli/hash.o lib/zopfli/src/zopfli/katajainen.o \
+            lib/zopfli/src/zopfli/lz77.o lib/zopfli/src/zopfli/squeeze.o \
+            lib/zopfli/src/zopfli/tree.o lib/zopfli/src/zopfli/util.o \
+            lib/zopfli/src/zopfli/zlib_container.o
 
 qbc: $(OBJS)
 	$(CXX) $(CPPDEBUG) -o $@ $^                   $(LDFLAGS) $(LDLIBS)

@@ -1,16 +1,17 @@
 //$TOKEN        STR$
 //$STR_FUNCTION (N)
 
-//#include <sstream>
+#include <sstream>
 #include <string>
 
     template<typename T>
     std::string B_FuncSTR_S(T n)
     {
-        return std::to_string(n);/*
         std::ostringstream s;
-        s << ' ' << n;
-        return s.str();*/
+        s << +n; // promote byte types before streaming
+        auto result = s.str();
+        if(!result.empty() && result.front() != '-') result.insert(0, 1, ' ');
+        return result;
     }
 
 //$TOKEN        _STR$

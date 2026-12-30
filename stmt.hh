@@ -44,7 +44,7 @@ public:
     void AddBody(stmtp&& thp, std::list<std::pair<exprp, stmtp>>&& elseifp, stmtp&& elsp);
 
     virtual std::string Compile() const;
-    virtual bool MayErr() const { return false; } // Structural statement: Errors are handled separately 
+    virtual bool MayErr() const { return false; } // Structural statement: Errors are handled separately
 
     virtual void ForEachSubStmt(const std::function<void(const stmt*)>& func) const;
     virtual void ForEachSubExpr(const expr_visitor& func) const;
@@ -60,7 +60,7 @@ public:
     stmt_select(const LexLocation& ll, exprp&& r): stmt(ll), ref(std::move(r)) { }
 
     virtual std::string Compile() const;
-    virtual bool MayErr() const { return false; } // Structural statement: Errors are handled separately 
+    virtual bool MayErr() const { return false; } // Structural statement: Errors are handled separately
 
     bool IsEntirelyIntegerCase() const;
     bool IsEntirelyGotoCase() const;
@@ -82,7 +82,7 @@ public:
     stmt_doloop(const LexLocation& ll): stmt(ll), is_while(false) { }
 
     virtual std::string Compile() const;
-    virtual bool MayErr() const { return false; } // Structural statement: Errors are handled separately 
+    virtual bool MayErr() const { return false; } // Structural statement: Errors are handled separately
 
     void SetPostLoc(const LexLocation& ll) { postloc = ll; }
 
@@ -123,7 +123,7 @@ public:
     }
 
     virtual std::string Compile() const;
-    virtual bool MayErr() const { return false; } // Structural statement: Errors are handled separately 
+    virtual bool MayErr() const { return false; } // Structural statement: Errors are handled separately
 
     virtual void ForEachSubStmt(const std::function<void(const stmt*)>& func) const;
     virtual void ForEachSubExpr(const expr_visitor& func) const;
@@ -222,7 +222,7 @@ class stmt_label: public stmt
 {
     std::string label;
 public:
-    stmt_label(const LexLocation& ll) : stmt(ll), label(0) { }
+    stmt_label(const LexLocation& ll) : stmt(ll), label{} { }
     stmt_label(const LexLocation& ll, const std::string& l) : stmt(ll), label(l) { }
 
 public:

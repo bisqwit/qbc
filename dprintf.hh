@@ -5,6 +5,7 @@
 #include "printf.hh"
 
 extern tristate AllowColors;
+extern unsigned DiagnosticErrorCount;
 
 enum dprintf_type
 {

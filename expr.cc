@@ -81,7 +81,11 @@ expr* expr_unary::optimized() &&
     expr_number* n = dynamic_cast<expr_number*> (&*p);
     switch(token)
     {
-        case MINUS: if(n) return (new expr_number(- n->get_i())); break;
+        case MINUS:
+            if(n && !n->GetType()->is_integer())
+                return new expr_number(-n->get_f(), n->GetType());
+            if(n) return new expr_number(-n->get_i());
+            break;
         case NOT:   if(n) return (new expr_number(~ n->get_i())); break;
         default: break;
     }
@@ -294,7 +298,7 @@ expr* expr_binary::optimized() &&
          * This helps gcc in some cases, as it has very efficient
          * code generation for integer-powis.
          */
-        if(p0->IsSameAs(*p1))
+        if(p0->IsSameAs(*p1) && p0->is_num() && p1->is_num())
         {
             token = (token == PLUS ? ASTERISK : CIRCUMFLEX);
             p1.reset( new expr_number(2, TypeUbyte) );
@@ -378,8 +382,9 @@ expr* expr_binary::optimized() &&
                     if((bp0->GetToken() == MINUS && bp0p1->get_f() == 1)
                     || (bp0->GetToken() == PLUS  && bp0p1->get_f() == -1))
                     {
+                        const auto result_type = bp0p0->GetType();
                         exprp subexpr_p0 = std::move(bp0p0->GetParam(0));
-                        exprp subexpr ( new expr_binary(ASTERISK, std::move(subexpr_p0), exprp(new expr_number(0.5, bp0p0->GetType()))) );
+                        exprp subexpr ( new expr_binary(ASTERISK, std::move(subexpr_p0), exprp(new expr_number(0.5, result_type))) );
                         OptimizeExprp(subexpr);
                         auto e = new expr_builtin_numeric(LexLocation(), extTANH, std::move(subexpr), "N");
                         e->set_namepattern("std::tanh($*)");
@@ -442,25 +447,8 @@ expr* expr_binary::optimized() &&
 
         case CIRCUMFLEX:
         {
-            if(n0 && n0->is_int() && n0->get_i() == 2)
-            {
-                if(p1->GetType()->is_integer())
-                {
-                    // Change 2^x into 1 << x
-                    p0.reset(new expr_number(1));
-                    token = extSHL;
-                    return std::move(*this).expr::optimized();
-                }
-                else
-                {
-                    // Change 2^x into EXP2(x)
-                    auto e = new expr_builtin_numeric(LexLocation(), extEXP2, std::move(p1), "N");
-                    e->set_namepattern("std::exp2($*)");
-                    exprp n(e);
-                    OptimizeExprp(n);
-                    return n.release();
-                }
-            }
+            // An integer exponent may be negative or exceed the shift width.
+            // Keep exponentiation in floating point.
             if(n0&&n1) return (new expr_number(std::pow(n0->get_f(), n1->get_f()), GetType())); //break;
         } break;
 
@@ -473,8 +461,11 @@ expr* expr_binary::optimized() &&
 
         case MOD: if(n0&&n1)
         {
-            // FIXME: Avoid division by zero
-            return (new expr_number(n0->get_i() % n1->get_i()));
+            // Preserve the runtime error path, including ON ERROR handlers.
+            const auto divisor = n1->get_i();
+            if(divisor == 0) break;
+            if(divisor == -1) return new expr_number(0);
+            return new expr_number(n0->get_i() % divisor);
         } break;
 
         case XOR: if(n0&&n1) return (new expr_number(n0->get_i() ^ n1->get_i(), GetType())); break;
@@ -759,15 +750,6 @@ expr* expr_builtin_string::optimized() &&
         case LTRIM_S:
         {
             if(s0) return (new expr_string(LTrim(s0->get())));
-
-            // Optimize LTRIM$(STR$(n)) into _STR$(n) which does away with the leading space
-            auto u = dynamic_cast<expr_builtin_string*> (&*params[0]);
-            if(u && u->token == STR_S)
-            {
-                token = extSTR_S; namepattern = "B_Func_STR_S($*)";
-                exprp p = std::move(u->params[0]);
-                params[0] = std::move(p);
-            }
         } break;
 
         case RTRIM_S: if(s0) return (new expr_string(RTrim(s0->get()))); break;
@@ -776,13 +758,13 @@ expr* expr_builtin_string::optimized() &&
 
         case SPACE_S: if(n0 && n0->is_int())
         {
-            if(n0->get_i() <= 64)
+            if(n0->get_i() >= 0 && n0->get_i() <= 64)
                 return new expr_string(std::string( n0->get_i(), ' '));
         } break;
 
         case STRING_S: if(n0 && n0->is_int())
         {
-            if(n0->get_i() <= 64)
+            if(n0->get_i() >= 0 && n0->get_i() <= 64)
             {
                 if(n1 && n1->get_i() >= 0 && n1->get_i() <= 255)
                     return new expr_string(std::string( n0->get_i(), char(n1->get_i())));
@@ -803,12 +785,10 @@ expr* expr_builtin_string::optimized() &&
             return new expr_string(s.str());
         } break;
 
-        case STR_S: if(n0)
+        case STR_S: if(n0 && n0->GetType()->is_integer())
         {
-            if(n0->is_int()) return new expr_string(" " + std::to_string(n0->get_i()));
-            std::ostringstream s;
-            s << ' ' << n0->get_f();
-            return new expr_string(s.str());
+            const auto v = n0->get_i();
+            return new expr_string((v < 0 ? "" : " ") + std::to_string(v));
         } break;
 
         case CHR_S: if(n0)
@@ -829,22 +809,6 @@ expr* expr_builtin_string::optimized() &&
             std::size_t i = n1->get_i();
             if(i <= s0->get().size())
                 return (new expr_string(s0->get().substr(s0->get().size()-i, i)));
-        } break;
-
-        case MID_S:
-        {
-            // Optimize MID$(STR$(n), 2) into _STR$(n) which does away with the leading space
-            if(n1 && params.size() == 2 && n1->get_i() == 2)
-            {
-                auto u = dynamic_cast<expr_builtin_string*> (&*params[0]);
-                if(u && u->token == STR_S)
-                {
-                    token = extSTR_S; namepattern = "B_Func_STR_S($*)";
-                    exprp p = std::move(u->params[0]);
-                    params.clear();
-                    params.push_back( std::move(p) );
-                }
-            }
         } break;
 
         default: break;
@@ -990,6 +954,7 @@ bool expr_builtin_function::IsSameAs(const expr& b) const
 {
     if(auto e = dynamic_cast<const expr_builtin_function*>(&b))
     {
+        if(token != e->token) return false;
         switch(token)
         {
             // Only consider functions that we know don't have side effects
@@ -1041,7 +1006,11 @@ bool expr_binary::MayErr() const
     switch(token)
     {
         // MOD, SLASH and BKSLASH can produce errors if p1can be zero.
-        case MOD: case SLASH: case BKSLASH:
+        case MOD: case BKSLASH:
+            if(auto n = dynamic_cast<const expr_number*>(p1.get()))
+                return n->get_i() == 0;
+            return true;
+        case SLASH:
             if(auto n = dynamic_cast<const expr_number*> (&*p1))
                 return n->get_f() == 0.0;
             return true;

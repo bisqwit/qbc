@@ -1,3 +1,6 @@
 [submodule "TinyDeflate"]
 	path = TinyDeflate
 	url = https://github.com/bisqwit/TinyDeflate
+[submodule "lib/zopfli"]
+	path = lib/zopfli
+	url = https://github.com/google/zopfli

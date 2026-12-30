@@ -88,8 +88,4 @@
             if(InputError) return false;
             return !FinishInput();
         }
-
-    private:
-        InputStreamBase(const InputStreamBase&);
-        void operator=(const InputStreamBase&);
     };

@@ -17,7 +17,7 @@
 #include <assert.h>
 
 #include "printf.hh"
-#include "lib/zopfli/zlib_container.h"
+#include "lib/zopfli/src/zopfli/zlib_container.h"
 
 namespace { // begin anonymous namespace
 

@@ -5,6 +5,7 @@
 #include "dprintf.hh"
 
 tristate AllowColors = maybe;
+unsigned DiagnosticErrorCount = 0;
 
 static const unsigned colors[] =
 {
@@ -68,6 +69,7 @@ static unsigned CreateXtermColor(unsigned rgb)
 
 void dprintf(dprintf_type type,const char* message)
 {
+    if(type == dp_errors) ++DiagnosticErrorCount;
     static const bool terminal = isatty(2);
 
     /*

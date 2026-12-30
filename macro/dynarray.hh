@@ -29,6 +29,8 @@
 
         void Redim(unsigned,std::size_t total_size)
         {
+            // REDIM discards every previous element, including at the same size.
+            container.clear();
             container.resize(total_size);
             //fprintf(stderr, "DYNARRAY at %p: Redim to size=%u, data=%p\n", this,unsigned(total_size),&container[0]);
         }

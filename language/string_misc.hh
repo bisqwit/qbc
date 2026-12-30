@@ -27,15 +27,15 @@
 
     std::string B_FuncLEFT_S(const std::string& s, long count)
     {
-        if(unlikely(count < 0)) B_ERROR(5);
+        if(count < 0) B_ERROR(5);
         if((std::size_t)count >= s.size()) return s;
         return s.substr(0, count);
     }
 
     std::string B_FuncLEFT_S(std::string&& s, long count)
     {
-        if(unlikely(count < 0)) B_ERROR(5);
-        if(likely((std::size_t)count < s.size()))
+        if(count < 0) B_ERROR(5);
+        if((std::size_t)count < s.size())
             s.erase(count);
         return std::move(s);
     }
@@ -45,14 +45,14 @@
 
     std::string B_FuncRIGHT_S(const std::string& s, long count)
     {
-        if(unlikely(count < 0)) B_ERROR(5);
+        if(count < 0) B_ERROR(5);
         if((std::size_t)count >= s.size()) return s;
         return s.substr(s.size()-count, count);
     }
 
     std::string B_FuncRIGHT_S(std::string&& s, long count)
     {
-        if(unlikely(count < 0)) B_ERROR(5);
+        if(count < 0) B_ERROR(5);
         if((std::size_t)count < s.size())
             s.erase(0, s.size()-count);
         return std::move(s);
@@ -61,21 +61,27 @@
 //$TOKEN        MID$
 //$STATEMENT    (V,N,N)=S
 
+#include <algorithm>
+
     void B_StmtMID_S(std::string& target, int offset, int number, const std::string& input)
     {
-        std::size_t offs = offset-1; // unsigned
-        if(number < 0 || std::size_t(offset+number) >= target.size()) B_ERROR(5); // illegal function call
-        target.replace(offs, number, input);
+        if(offset < 1 || std::size_t(offset) > target.size() || number < 0) B_ERROR(5);
+        const std::size_t offs = offset-1;
+        const auto count = std::min({std::size_t(number), target.size()-offs, input.size()});
+        target.replace(offs, count, input, 0, count);
     }
 
 //$TOKEN        MID$
 //$STATEMENT    (V,N)=S
 
+#include <algorithm>
+
     void B_StmtMID_S(std::string& target, int offset, const std::string& input)
     {
-        std::size_t offs = offset-1; // unsigned
-        if(number < 0 || offs >= target.size()) B_ERROR(5); // illegal function call
-        target.replace(offs, number, input);
+        if(offset < 1 || std::size_t(offset) > target.size()) B_ERROR(5);
+        const std::size_t offs = offset-1;
+        const auto count = std::min(target.size()-offs, input.size());
+        target.replace(offs, count, input, 0, count);
     }
 
 //$TOKEN        MID$
@@ -83,18 +89,18 @@
 
     std::string B_FuncMID_S(const std::string& s, int pos, int count)
     {
-        std::size_t p = pos-1; // unsigned
-        if(unlikely(pos <= 0 || count < 0)) B_ERROR(5);
+        if(pos <= 0 || count < 0) B_ERROR(5);
+        std::size_t p = pos-1;
         if(p >= s.size()) return {};
         return s.substr(p, count);
     }
 
     std::string B_FuncMID_S(std::string&& s, int pos, int count)
     {
-        std::size_t p = pos-1; // unsigned
-        if(unlikely(pos <= 0 || count < 0)) B_ERROR(5);
+        if(pos <= 0 || count < 0) B_ERROR(5);
+        std::size_t p = pos-1;
         if(p >= s.size()) return {};
-        s.erase(p+count);
+        if(std::size_t(count) < s.size()-p) s.erase(p+count);
         s.erase(0, p);
         return std::move(s);
     }
@@ -104,16 +110,16 @@
 
     std::string B_FuncMID_S(const std::string& s, int pos)
     {
-        std::size_t p = pos-1; // unsigned
-        if(unlikely(pos <= 0)) B_ERROR(5);
+        if(pos <= 0) B_ERROR(5);
+        std::size_t p = pos-1;
         if(p >= s.size()) return {};
         return s.substr(p);
     }
 
     std::string B_FuncMID_S(std::string&& s, int pos)
     {
-        std::size_t p = pos-1; // unsigned
-        if(unlikely(pos <= 0)) B_ERROR(5);
+        if(pos <= 0) B_ERROR(5);
+        std::size_t p = pos-1;
         s.erase(0, p);
         return std::move(s);
     }
@@ -161,7 +167,7 @@
     std::string B_FuncCHR_S(long n) __attribute__((regparm(2)));
     std::string B_FuncCHR_S(long n)
     {
-        if(unlikely(n < 0 || n > 255)) B_ERROR(5); // illegal function call"
+        if(n < 0 || n > 255) B_ERROR(5); // illegal function call"
         return std::string( std::size_t(1), char(n) );
     }
 
@@ -171,8 +177,8 @@
     void B_StmtASC(std::string& s, int offset, int n) // MID$(s, offset, 1) = CHR$(value) (qb64 extension)
     {
         std::size_t p = offset-1; // produces unsigned
-        if(unlikely(p >= s.size())) B_ERROR(5); // illegal function call
-        if(unlikely(n < 0 || n > 255)) B_ERROR(5); // illegal function call
+        if(p >= s.size()) B_ERROR(5); // illegal function call
+        if(n < 0 || n > 255) B_ERROR(5); // illegal function call
         s[p] = (char)n;
     }
 
@@ -181,7 +187,7 @@
 
     BAS_UBYTE B_FuncASC(const std::string& s)
     {
-        if(unlikely(s.empty())) B_ERROR(5); // illegal function call
+        if(s.empty()) B_ERROR(5); // illegal function call
         return (unsigned char) s[0];
     }
 
