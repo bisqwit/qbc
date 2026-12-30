@@ -1,0 +1,237 @@
+#!/usr/bin/env python3
+"""Run small QuickBASIC programs against a built qbc on a POSIX host.
+
+    python3 tests/qbc-regressions.py ./qbc
+    python3 tests/qbc-regressions.py ./qbc fields close echo-line
+    python3 tests/qbc-regressions.py --list
+
+Each test gets its own temporary directory. No source rewriting or external
+packages. Run from the root of the source tree.
+"""
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+import os
+from pathlib import Path
+import resource
+import subprocess
+import tempfile
+
+
+@dataclass
+class Case:
+    source: str
+    expected: object = None      # bytes, predicate, or None for compile-only
+    output: str = "out"
+    data: bytes = b""           # input file, also redirected to stdin
+    diagnostic: bytes = b""
+    initial: bytes = b""        # preexisting output file, when nonempty
+
+
+def numbers(*values):
+    return lambda b: tuple(map(float, b.split())) == values
+
+
+# Echo the rejected and accepted lines verbatim, including leading space.
+retry = b"give number? moi\n\nRedo from start\ngive number?  5\n 5 \n"
+
+
+OUT = 'OPEN "out" FOR OUTPUT AS #2\n'
+IN = 'OPEN "in" FOR INPUT AS #1\n'
+CASES = {
+    "control": Case(OUT + 'PRINT #2, "ok"\nCLOSE', b"ok\n"),
+    "binary-control": Case('OPEN "out" FOR BINARY AS #1\nn% = 42\nPUT #1, 1, n%\nCLOSE',
+                           lambda b: b.startswith(b"*\0")),
+    "binary-preserve": Case('OPEN "out" FOR BINARY ACCESS WRITE AS #1\nCLOSE #1',
+                            b"keep", initial=b"keep"),
+    "random-preserve": Case('OPEN "out" FOR RANDOM ACCESS WRITE AS #1\nCLOSE #1',
+                            b"keep", initial=b"keep"),
+    "random-put": Case('OPEN "out" FOR RANDOM AS #1 LEN = 512\nn% = 42\nPUT #1, 1, n%\nCLOSE #1',
+                       lambda b: b.startswith(b"*\0")),
+    "close": Case('OPEN "other" FOR OUTPUT AS #1\n' + OUT +
+                  'CLOSE #1\nPRINT #2, "ok"\nCLOSE #2', b"ok\n"),
+    "fields": Case(IN + OUT + 'INPUT #1, x\nINPUT #1, y\nPRINT #2, x; y\nCLOSE',
+                   numbers(12, 345), data=b"12,345\n"),
+    "spaces": Case(IN + OUT + 'INPUT #1, x, y\nPRINT #2, x; y\nCLOSE',
+                   numbers(12, 345), data=b"12 345\n"),
+    "positive": Case(IN + OUT + 'INPUT #1, n%\nPRINT #2, n%\nCLOSE', numbers(5), data=b"5\n"),
+    "negative": Case(IN + OUT + 'INPUT #1, n%\nPRINT #2, n%\nCLOSE', numbers(-1), data=b"-1\n"),
+    "zero": Case(IN + OUT + 'INPUT #1, n%\nPRINT #2, n%\nCLOSE', numbers(0), data=b"0\n"),
+    "eof": Case(IN + OUT + 'PRINT #2, EOF(1)\nINPUT #1, x\nPRINT #2, EOF(1)\nCLOSE',
+                numbers(0, -1), data=b"7\n"),
+    "empty": Case(OUT + 'PRINT #2, ""\nCLOSE', b"\n"),
+    "line-file": Case(IN + OUT + 'LINE INPUT #1, s$\nPRINT #2, s$\nCLOSE',
+                      b"left,right\n", data=b"left,right\r\n"),
+    "metadata": Case(IN + OUT + 'PRINT #2, LOF(1); FILEATTR(1,1)\nCLOSE', numbers(4, 1), data=b"test"),
+    "width": Case(OUT + 'WIDTH #2, 40\nPRINT #2, "ok"\nCLOSE', b"ok\n"),
+    "using-first": Case(OUT + 'PRINT #2, USING "!"; "a"\nCLOSE', b"a\n"),
+    "using-literal": Case(OUT + 'PRINT #2, "prefix"\nPRINT #2, USING "!, !."; "a"; "b"\nCLOSE',
+                          b"prefix\na, b.\n"),
+    "erl": Case('100 ' + OUT + '110 ON ERROR GOTO 300\n200 ERROR 5\n210 END\n'
+                '300 PRINT #2, ERL\n310 RESUME NEXT', numbers(200)),
+    "fixed": Case(OUT + 'DIM s AS STRING * 4\ns = "abcdef"\nPRINT #2, "[";s;"]"\n'
+                  's = "hi"\nPRINT #2, "[";s;"]"\nCLOSE', b"[abcd]\n[hi  ]\n"),
+    "set": Case(OUT + 's$ = "abc"\nLSET s$ = "123456"\nPRINT #2, LEN(s$)\n'
+                's$ = "abc"\nRSET s$ = "123456"\nPRINT #2, LEN(s$)\nCLOSE', numbers(3, 3)),
+    "val": Case(OUT + 'PRINT #2, VAL("1D2"); VAL("1.2D3")\nCLOSE', numbers(100, 1200)),
+    "draw-line": Case('LINE (1,1)-(6,1),2'),
+    "print": Case('PRINT 1', b" 1 \n", "stdout"),
+    "echo-line": Case('LINE INPUT "say words:";s$\nPRINT s$',
+                      b"say words:hello all\nhello all\n", "stdout", b"hello all\n"),
+    "echo-input": Case('INPUT "say words:";s$\nPRINT s$',
+                       b"say words:? hello all\nhello all\n", "stdout", b"hello all\n"),
+    "retry": Case('INPUT "give number";n\nPRINT n', retry, "stdout", b"moi\n 5\n"),
+    "extra": Case('INPUT n\nPRINT n', lambda b: b.count(b"Redo from start") == 1
+                  and b.splitlines()[-1].strip() == b"3", "stdout", b"1,2\n3\n"),
+    "quotes": Case('INPUT a$, b$\nPRINT "[";a$;"][";b$;"]"',
+                   lambda b: b.endswith(b"\n[][  x  ]\n"), "stdout", b'"","  x  "\n'),
+    "output-replace": Case(OUT + 'PRINT #2, "x"\nCLOSE', b"x\n", initial=b"old contents"),
+    "close-list": Case('OPEN "a" FOR OUTPUT AS #1\nOPEN "b" FOR OUTPUT AS #3\n'
+                       + OUT + 'CLOSE #1,#3\nPRINT #2, "live"\nCLOSE', b"live\n"),
+    "roundtrip": Case('OPEN "dat" FOR RANDOM AS #1 LEN = 32\nn% = 42\nPUT #1, 2, n%\n'
+                      'n% = 0\nGET #1, 2, n%\n' + OUT + 'PRINT #2, n%\nCLOSE', numbers(42)),
+    "seek": Case('OPEN "dat" FOR BINARY AS #1\nn% = 42\nPUT #1, 1, n%\n'
+                 'n% = 0\nSEEK #1, 1\nGET #1, , n%\n' + OUT + 'PRINT #2, n%\nCLOSE', numbers(42)),
+    "file-eof": Case(IN + OUT + 'PRINT #2, EOF(1); EOF(1)\nLINE INPUT #1, s$\n'
+                     'PRINT #2, s$\nPRINT #2, EOF(1)\nCLOSE',
+                     lambda b: b.split() == [b"0", b"0", b"last", b"-1"], data=b"last"),
+    "empty-eof": Case(IN + OUT + 'PRINT #2, EOF(1); EOF(1)\nCLOSE', numbers(-1,-1)),
+    "signed-limits": Case(IN + OUT + 'INPUT #1, a%, b%, c%, d%\nPRINT #2, a%; b%; c%; d%\nCLOSE',
+                          numbers(-32768,32767,2,4), data=b"-32768,32767,2.5,3.5\n"),
+    "overflow": Case('INPUT n%\nPRINT n%', b"? 32768\n\nRedo from start\n? -5\n-5 \n",
+                     "stdout", b"32768\n-5\n"),
+    "stdin-eof": Case('ON ERROR GOTO caught\nINPUT n\nEND\ncaught:\nPRINT ERR\nRESUME done\ndone:\nEND',
+                         lambda b: b.count(b"Redo from start") == 1 and b.split()[-1] == b"62",
+                         "stdout", b"oops\n"),
+    "too-few": Case('INPUT a$, b$\nPRINT a$;b$', b"? x\n\nRedo from start\n? a,b\nab\n",
+                    "stdout", b"x\na,b\n"),
+    "keep": Case('LINE INPUT ; "L"; x$\nINPUT ; "I", y$\nPRINT x$; y$',
+                 b"LabcIxyzabcxyz\n", "stdout", b"abc\r\nxyz\r\n"),
+    "raw": Case('PRINT INPUT$(3)', b"abc\n", "stdout", b"abc"),
+    "fixed-ref": Case('DECLARE SUB change (x AS STRING)\nDIM s AS STRING * 4\n'
+                      'CALL change(s)\nPRINT "[";s;"]"\nSUB change (x AS STRING)\n'
+                      'x = "abcdef"\nEND SUB', b"[abcd]\n", "stdout"),
+    "fixed-input": Case('DIM s AS STRING * 4\nLINE INPUT s\nPRINT "[";s;"]"',
+                        b"abcde\n[abcd]\n","stdout",b"abcde\n"),
+    "fixed-default": Case('DIM s AS STRING * 4\nPRINT "[";s;"]"\ns = "hi"\ns = s + "abc"\n'
+                          'PRINT "[";s;"]"', b"[    ]\n[hi  ]\n","stdout"),
+    "fixed-array": Case('DIM s(1) AS STRING * 3\ns(0)="abcde"\nPRINT s(0);s(1)',
+                        b"abc   \n","stdout"),
+    "val-more": Case('PRINT VAL(""); VAL("1d-2"); VAL("&HD"); VAL("&HFFFFFFFF")',
+                     numbers(0,0.01,13,-1),"stdout"),
+    "redim-param": Case('SUB test(a() AS INTEGER)\nREDIM a(3) AS INTEGER\nEND SUB',
+                        diagnostic=b"REDIM of a parameter array"),
+    "pixels": Case('SCREEN 13\nLINE (1,-1)-(5,-1),4\nLINE (-2,1)-(7,1),2\n'
+                   'LINE (3,5)-(3,0),3\nLINE (7,7)-(7,7),6\nLINE (0,10)-(5,15),8\n'
+                   'PRINT POINT(0,1);POINT(3,1);POINT(7,7);POINT(2,0);POINT(3,13)',
+                   numbers(2,3,6,0,8),"stdout"),
+    "box": Case('SCREEN 12\nLINE (-2,-2)-(6,6),4,BF\nLINE (2,2)-(5,5),3,B\n'
+                'PRINT POINT(0,0);POINT(3,2);POINT(4,4);POINT(7,7)', numbers(4,3,4,0),"stdout"),
+    "freefile": Case('OPEN "a" FOR OUTPUT AS #1\nOPEN "b" FOR OUTPUT AS #3\n'
+                     'PRINT FREEFILE\nCLOSE', numbers(2), "stdout"),
+    "retry-atomic": Case('a=41\nb=42\nON ERROR GOTO caught\nINPUT a,b\nEND\ncaught:\n'
+                         'PRINT a;b\nRESUME done\ndone:\nEND',
+                         lambda b: b.count(b"Redo from start") == 1 and b.split()[-2:] == [b"41",b"42"],
+                         "stdout",b"9,bad\n"),
+    "file-quoted": Case(IN + OUT + 'INPUT #1, a$, b$, c$\nPRINT #2, "[";a$;"][";b$;"][";c$;"]"\nCLOSE',
+                        b"[][ x ][a,b]\n", data=b'""," x ","a,b"\n'),
+    "short-get": Case('ON ERROR GOTO caught\nOPEN "in" FOR BINARY AS #1\nGET #1, 1, n%\n'
+                      'END\ncaught:\nPRINT ERR\nRESUME done\ndone:\nCLOSE',
+                      numbers(62), "stdout", b"a"),
+    "erl-implicit": Case('100 ON ERROR GOTO 300\n175 x=1\nERROR 5\nEND\n'
+                         '300 PRINT ERL\nRESUME done\ndone:\nEND',numbers(175),"stdout"),
+    "fixed-read": Case('DIM s AS STRING * 4\nDATA "abcdef"\nREAD s\nPRINT s', b"abcd\n","stdout"),
+    "file-final": Case(IN + OUT + 'INPUT #1, x\nPRINT #2, x;EOF(1)\nCLOSE',
+                       numbers(123,-1), data=b"123"),
+    "inkey": Case('SLEEP 1\nPRINT INKEY$;INPUT$(2)', b"abc\n","stdout",b"abc"),
+    "mixed-input": Case('PRINT INPUT$(2)\nLINE INPUT s$\nPRINT s$',
+                        b"ab\ncde\ncde\n", "stdout", b"abcde"),
+    "screen-input": Case('SCREEN 13\nINPUT n%\nPRINT n%', b"? 42\n 42 \n","stdout",b"42\n"),
+    "screen-modes": Case('\n'.join('SCREEN %d\nPSET (1,1)\nPRINT POINT(1,1)' % m
+                                   for m in (1,2,3,4,7,8,9,10,11,12,13)),
+                         numbers(3,1,1,1,15,15,15,1,1,15,15),"stdout"),
+    "short-input": Case('ON ERROR GOTO caught\n' + IN + 's$=INPUT$(3,#1)\nEND\n'
+                        'caught:\nPRINT ERR\nRESUME done\ndone:\nCLOSE',
+                        numbers(62),"stdout",b"ab"),
+    "clipped-style": Case('SCREEN 13\nLINE (0,0)-(4,0),4,,&HAAAA\n'
+                          'PRINT POINT(0,0);POINT(1,0);POINT(2,0)',numbers(4,0,4),"stdout"),
+}
+
+
+def limit_run():
+    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+    soft, hard = resource.getrlimit(resource.RLIMIT_FSIZE)
+    maximum = 32 * 1024 * 1024
+    if soft == resource.RLIM_INFINITY or soft > maximum:
+        resource.setrlimit(resource.RLIMIT_FSIZE, (maximum, hard))
+
+
+def run(qbc, name):
+    case = CASES[name]
+    with tempfile.TemporaryDirectory(prefix="qbc-" + name + "-") as tmp:
+        root = Path(tmp)
+        (root / "case.bas").write_text(case.source + "\n", encoding="ascii")
+        (root / "in").write_bytes(case.data)
+        if case.initial:
+            (root / "out").write_bytes(case.initial)
+        env = dict(os.environ, TMPDIR=tmp)
+        env.setdefault("SDL_VIDEODRIVER", "dummy")
+        try:
+            build = subprocess.run([qbc, "case.bas", "-o", "prog"], cwd=root, env=env,
+                                   capture_output=True, timeout=60)
+            if case.diagnostic:
+                if build.returncode and case.diagnostic in build.stderr and b"case.bas:2:" in build.stderr:
+                    return "PASS", "diagnostic"
+                return "DIFF", "missing source diagnostic"
+            if build.returncode:
+                lines = build.stderr.decode(errors="replace").splitlines()
+                msg = next((x for x in lines if "error:" in x.lower()), (lines or [""])[-1])
+                return "BUILD", msg[:190]
+            if case.expected is None:
+                return "PASS", "compile only"
+            with (root / "in").open("rb") as inp, (root / "stdout").open("wb") as out:
+                p = subprocess.run(["./prog"], cwd=root, env=env, stdin=inp, stdout=out,
+                                   stderr=subprocess.PIPE, timeout=3)
+            if p.returncode:
+                msg = p.stderr.decode(errors="replace").splitlines()
+                return "RUN", str(p.returncode) + " " + (msg or [""])[0][:150]
+            actual = (root / case.output).read_bytes()
+            if "bin" not in name and name != "random-put":
+                actual = actual.replace(b"\r\n", b"\n")
+            try:
+                ok = case.expected(actual) if callable(case.expected) else actual == case.expected
+            except (ValueError, IndexError):
+                ok = False
+            return ("PASS", "") if ok else ("DIFF", repr(actual[:150]))
+        except (OSError, subprocess.TimeoutExpired) as e:
+            return "ERROR", str(e)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("qbc", nargs="?", default="./qbc")
+    parser.add_argument("names", nargs="*")
+    parser.add_argument("--list", action="store_true")
+    parser.add_argument("-j", type=int, default=1)
+    args = parser.parse_args()
+    if args.list:
+        print(*CASES, sep="\n")
+        return 0
+    qbc = Path(args.qbc).resolve()
+    if not qbc.is_file() or not os.access(qbc, os.X_OK):
+        parser.error("Pass a path to the built qbc executable")
+    names = args.names or list(CASES)
+    if args.j < 1 or any(n not in CASES for n in names):
+        parser.error("Use a positive job count and test names from --list")
+    limit_run()
+    passed = 0
+    with ThreadPoolExecutor(max_workers=args.j) as pool:
+        for name, (status, msg) in zip(names, pool.map(lambda n: run(qbc, n), names)):
+            print(f"{status:5} {name:18} {msg}", flush=True)
+            passed += status == "PASS"
+    print(f"{passed}/{len(names)} passed")
+    return int(passed != len(names))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
