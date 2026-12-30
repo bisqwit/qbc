@@ -18,8 +18,24 @@
             else if(reclen) { buffer.resize(reclen); std::setvbuf(fp, &buffer[0], _IOFBF, reclen); }
         }
 
+        void RequireData()
+        {
+            if(!fp) B_ERROR(52);
+            int c=std::fgetc(fp);
+            if(c==EOF)
+            {
+                if(std::ferror(fp)) B_ERROR_Errno();
+                B_ERROR(62);
+            }
+            std::ungetc(c,fp);
+        }
+
+        // A numbered file keeps any remaining fields for the next INPUT #.
+        bool RequiresWholeLine() const override { return false; }
+
         virtual void ReadLine(std::string& target)
         {
+            RequireData();
             target = "";
             for(;;)
             {
@@ -34,19 +50,18 @@
         {
             InputError = false;
             GotEOL     = false;
-            // File:
-            //   Do nothing. InputTo reads file.
+            RequireData();
         }
 
         virtual std::string Input_N(size_t n)
         {
             std::string buf(n, '\0');
             size_t res = std::fread(&buf[0], 1, n, fp);
-            if(res == 0)
+            if(res!=n)
             {
-                if(std::ferror(fp)) { std::clearerr(fp); B_ERROR_Errno(); }
+                if(std::ferror(fp)) B_ERROR_Errno();
+                B_ERROR(62);
             }
-            buf.erase(buf.begin() + res, buf.end());
             return buf;
         }
 

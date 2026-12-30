@@ -1,5 +1,6 @@
 //$TOKEN        CLS
 //$STATEMENT    n
+#include "macro/screen.hh"
 
     void B_StmtCLS(int type) // clear_level (0/1/2/-1)
     {
@@ -27,10 +28,7 @@
         switch(type==-1 ? (CurScreen->graphicsmode ? 1 : 2) : type)
         {
             case 0:
-                if(CurScreen->graphicsmode)
-                    clear_graphics = { {0,0}, CurScreen->GraphicsDimensions };
-                else
-                    clear_text = CurScreen->TextDimensions;
+                clear_text = {1,CurScreen->TextDimensions.second+1};
                 break;
             case 1:
                 clear_graphics = CurScreen->gfx_view;
@@ -46,13 +44,19 @@
                 B_ERROR(5); // Illegal function call
         }
 
-        for(int y=clear_text.first; y<clear_text.second; ++v) CurScreen->ClearTextLine(y);
+        for(int y=clear_text.first; y<clear_text.second; ++y) CurScreen->ClearTextLine(y);
         if(CurScreen->graphicsmode && clear_graphics.second.first > clear_graphics.first.first)
         {
             int c = CurScreen->GetBackgroundColor();
             for(int y=clear_graphics.first.second; y<clear_graphics.second.second; ++y)
-                CurScreen->Hline(y, clear_graphics.first.first, clear_graphics.second.first-1, c);
+            {
+                auto& s = *CurScreen; /* FIXME: Why not use Hline here? */
+                auto row = s.pages[s.active_page].GraphicsBuffer.begin() + (y+s.border)*s.stride;
+                std::fill(row + s.border + clear_graphics.first.first,
+                          row + s.border + clear_graphics.second.first, c);
+            }
+            CurScreen->dirty=true;
         }
         if(reset_cursor)
-            CurScreen->SetCursorPos(std::pair<int,int> (1, CurScreen->GetViewPrint().first);
+            CurScreen->SetCursorPos(std::pair<int,int> (1, CurScreen->GetViewPrint().first));
     }

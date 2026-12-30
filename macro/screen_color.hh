@@ -1,4 +1,4 @@
-#include "macro/screen_graphics.hh"
+#include "macro/screen.hh"
 
     void B_StmtCOLOR(int fg,int bg=-1)
     {

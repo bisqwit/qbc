@@ -6,9 +6,9 @@
 
     void B_StmtVIEW_PRINT(int y1,int y2)
     {
-        if(y2 < y1 || y1 < 1 || y2 > CurScreen->GetTextScreenSize().second) B_ERROR(5);
+        if(y2 < y1 || y1 < 1 || y2 > CurScreen->TextDimensions.second) B_ERROR(5);
         CurScreen->view_print = {y1,y2};
-        CurScreen->SetCursorPos(1, y1);
+        CurScreen->SetCursorPos({1, y1});
     }
 
 //$TOKEN        VIEW
@@ -20,7 +20,7 @@
     void B_StmtVIEW_PRINT()
     {
         CurScreen->view_print = {1, CurScreen->TextDimensions.second};
-        CurScreen->SetCursorPos(1, y1);
+        CurScreen->SetCursorPos({1, 1});
     }
 
 //$TOKEN        VIEW

@@ -1,0 +1,71 @@
+#include <SDL.h>
+#include "macro/screen_graphics.hh"
+
+    // Called only on the BASIC program's thread.
+    struct QBVideo
+    {
+        SDL_Window* window=nullptr;
+        Uint32 last=0;
+        ~QBVideo()
+        {
+            if(!window) return;
+            SDL_StopTextInput();
+            SDL_DestroyWindow(window);
+            SDL_QuitSubSystem(SDL_INIT_VIDEO);
+        }
+        void open(int w,int h)
+        {
+            if(window) { SDL_SetWindowSize(window,w,h); return; }
+            if(SDL_InitSubSystem(SDL_INIT_VIDEO)<0) B_ERROR(68);
+            window=SDL_CreateWindow("QBC",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,w,h,0);
+            if(!window) { SDL_QuitSubSystem(SDL_INIT_VIDEO); B_ERROR(68); }
+            SDL_StartTextInput();
+        }
+        void pump(bool force)
+        {
+            Uint32 now=SDL_GetTicks();
+            if(!force && now-last<12) return;
+            last=now;
+            Screen& s=*CurScreen;
+            SDL_Event e;
+            while(SDL_PollEvent(&e))
+            {
+                if(e.type==SDL_QUIT) std::exit(0);
+                if(e.type==SDL_WINDOWEVENT && e.window.event==SDL_WINDOWEVENT_EXPOSED) s.dirty=true;
+                if(e.type==SDL_TEXTINPUT)
+                {
+                    for(const char* p=e.text.text; *p; ++p)
+                        if((unsigned char)*p<128) B_Keys.emplace_back(1,*p);
+                }
+                if(e.type!=SDL_KEYDOWN) continue;
+                switch(e.key.keysym.sym)
+                {
+                    case SDLK_UP:    B_Keys.emplace_back("\0H",2); break;
+                    case SDLK_DOWN:  B_Keys.emplace_back("\0P",2); break;
+                    case SDLK_LEFT:  B_Keys.emplace_back("\0K",2); break;
+                    case SDLK_RIGHT: B_Keys.emplace_back("\0M",2); break;
+                    /* FIXME: Add home,end,pagedown,pageup, F1..F12, alt+same, shift+same */
+                    case SDLK_ESCAPE: B_Keys.emplace_back(1,27); break;
+                    case SDLK_TAB: B_Keys.emplace_back(1,9); break;
+                    case SDLK_RETURN: case SDLK_KP_ENTER: B_Keys.emplace_back(1,13); break;
+                    case SDLK_BACKSPACE: B_Keys.emplace_back(1,8); break;
+                }
+            }
+            if(!s.dirty) return;
+            SDL_Surface* dest=SDL_GetWindowSurface(window);
+            if(!dest) B_ERROR(68);
+            auto [w,h]=s.GraphicsDimensions;
+            auto& src=s.pages[s.visible_page].GraphicsBuffer;
+            frame.resize(w*h);
+            for(int y=0;y<h;++y)
+                for(int x=0;x<w;++x)
+                    frame[y*w+x]=s.Palette[src[(y+s.border)*s.stride+x+s.border]];
+            if(SDL_ConvertPixels(w,h,SDL_PIXELFORMAT_RGB888,frame.data(),w*4,
+                                 dest->format->format,dest->pixels,dest->pitch)<0 ||
+               SDL_UpdateWindowSurface(window)<0) B_ERROR(68);
+            s.dirty=false;
+        }
+        std::vector<Uint32> frame;
+    };
+    static QBVideo B_Video;
+    #define B_UI_TICK() B_ServiceUI()

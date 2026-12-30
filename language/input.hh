@@ -12,13 +12,13 @@
 
 //$TOKEN        INPUT
 //$STATEMENT    P ; +"? " << %V
-//$NAME         B_StmtINPUT($*).DoCRLF()
+//$NAME         B_StmtINPUT($*)
 // Do not keep cursor on same line; print question mark after prompt
 #include "macro/input.hh"
 
 //$TOKEN        INPUT
 //$STATEMENT    P , %V
-//$NAME         B_StmtINPUT($*).DoCRLF()
+//$NAME         B_StmtINPUT($*)
 // Do not keep cursor on same line; do not print question mark after prompt
 #include "macro/input.hh"
 
@@ -30,12 +30,12 @@
 
 //$TOKEN        INPUT
 //$STATEMENT    +"? " << %V
-//$NAME         B_StmtINPUT($*).DoCRLF()
+//$NAME         B_StmtINPUT($*)
 // Do not keep cursor on same line; use "?" as prompt
 #include "macro/input.hh"
 
 //$TOKEN        INPUT
-//$STATEMENT    #N , %V 
+//$STATEMENT    #N , %V
 //$NAME         B_StmtINPUT_f($*)
 // Input from file
 
@@ -63,7 +63,8 @@
     void B_StmtLINEINPUT_keep(const std::string& prompt, std::string& target)
     {
         GET_STDOUT() << prompt;
-        GET_STDIN().ReadLine(target);
+        // Note: To be faithful to QB, prompt should be
+        //       outputted even when stdin/stdout are redirected.
     }
 
 //$TOKEN        LINE
@@ -78,8 +79,9 @@
     {
         auto& o = GET_STDOUT();
         o << prompt;
+        // Note: To be faithful to QB, prompt should be
+        //       outputted even when stdin/stdout are redirected.
         GET_STDIN().ReadLine(target);
-        o.DoCRLF();
     }
 
 //$TOKEN        LINE
@@ -104,13 +106,13 @@
     void B_StmtLINEINPUT(std::string& target)
     {
         GET_STDIN().ReadLine(target);
-        GET_STDOUT().DoCRLF();
     }
 
 //$TOKEN        LINE
 //$STATEMENT    <INPUT> #N , V
 //$NAME         B_StmtLINEINPUT_f($*)
 // Input a line from file into string var
+#include "macro/stream_input.hh"
 
 #include "macro/filedescriptor.hh"
 

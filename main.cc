@@ -1,3 +1,4 @@
+#include <sstream>
 #include "compile.hh"
 #include "parser.hh"
 #include "binding.hh" // for ClearParseResults
@@ -32,42 +33,20 @@ namespace
         bool success = false;
         auto Try = [&options,&success](const std::string& cmd)
         {
-            std::string tempfn = "qbc.tmp";
-            std::string s = cmd + " > " + tempfn;
-            std::remove(tempfn.c_str());
-
-            if(verbose_exec)
+            if(verbose_exec) std::fprintf(stderr,"QBC: running %s\\n",cmd.c_str());
+            auto* fp = popen(cmd.c_str(), "r");
+            if(!fp) return;
+            std::string flags;
+            char buf[512];
+            size_t i;
+            while((i = std::fread(buf, 1, sizeof(buf), fp)) > 0) flags.append(buf, buf+i);
+            if(pclose(fp) != 0) return;
+            std::istringstream input(flags);
+            while(input >> flags)
             {
-                std::fprintf(stderr, "QBC: running %s\n", s.c_str());
+                options.push_back(flags);
+                success = true;
             }
-
-            if(std::system(s.c_str()) == 0)
-            {
-                std::FILE* fp = fopen(tempfn.c_str(), "rt");
-                if(fp)
-                {
-                    char Buf[512];
-                    while(std::fgets(Buf, sizeof(Buf), fp))
-                    {
-                        char* begin = Buf;
-                        for(;;)
-                        {
-                            while(*begin == ' ' || *begin == '\t' || *begin == '\r' || *begin == '\n') ++begin;
-                            char* end   = begin;
-                            while(!(*end == ' ' || *end == '\t' || *end == '\r' || *end == '\n' || *end == '\0')) ++end;
-                            if(end > begin)
-                            {
-                                success = true;
-                                options.push_back( std::string(begin,end) );
-                            }
-                            if(*end == '\0') break;
-                            begin = end;
-                        }
-                    }
-                    std::fclose(fp);
-                }
-            }
-            std::remove(tempfn.c_str());
         };
 
         if(!success && !cmdline1.empty()) Try(cmdline1);
@@ -168,7 +147,7 @@ int main(int argc, char** argv)
                 "\n"
                 " The CXX, CXXFLAGS and CPPFLAGS environment variables are honored.\n"
                 " This version of qbc assumes CXX=" << DEFAULT_CXX << " if not specified.\n"
-                " libsdl1.2-dev and libslang2-dev must be installed.\n";
+                " libsdl2-dev is needed for graphics or audio.\n";
             return 0;
         }
         if(s=="-V"||s=="--version")
@@ -275,12 +254,8 @@ int main(int argc, char** argv)
 
     if(sdl_was_used)
     {
-        GuessCompilationOptions(gcc_options, "-lSDL", "sdl-config --libs --cflags", "pkg-config sdl --libs --cflags");
-    }
-
-    if(slang_was_used)
-    {
-        GuessCompilationOptions(gcc_options, "-lslang", "pkg-config slang --libs --cflags", "");
+        GuessCompilationOptions(gcc_options, "-lSDL2", "sdl2-config --libs --cflags",
+                                                       "pkg-config sdl2 --libs --cflags");
     }
 
     std::vector<const char*> gcc_args;

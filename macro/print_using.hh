@@ -1,7 +1,7 @@
 #include <cmath> /* For log10 and fabs */
 #include <vector>
 
-#include "macro/printstreambase.hh"
+#include "macro/print_methods.hh"
 
 /*
                      Characters that format a numeric expression

@@ -1,0 +1,4 @@
+DO
+ PRINT TIMER
+ b$=INKEY$
+LOOP

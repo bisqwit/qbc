@@ -89,9 +89,6 @@ ARCHNAME=qbc-$(VERSION)
 
 CPPFLAGS += -fPIC
 
-CPPFLAGS   += `sdl-config --cflags`
-LIB_LDLIBS += `sdl-config --libs` -lslang
-
 CXXFLAGS += -g
 CPPFLAGS += -std=c++26
 CXXFLAGS += -ffunction-sections

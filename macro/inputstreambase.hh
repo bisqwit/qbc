@@ -1,3 +1,5 @@
+#include <cmath>
+#include <limits>
     class InputStreamBase
     {
     protected:
@@ -43,29 +45,16 @@
          */
 
     public:
-        // Float types
+        // Numeric input
         template<typename T>
-        typename std::enable_if<B_IsFloatType<T>::value,void>::type InputTo(T& target)
+        typename std::enable_if<B_IsFloatType<T>::value || std::is_integral<T>::value,void>::type
+        InputTo(T& target)
         {
-            target = InputLong();
-        }
-
-        template<typename T>
-        typename std::enable_if<std::is_integral<T>::value
-                             && B_IsUnsignedType<T>::value,void>::type InputTo(T& target)
-        {
-            long long l = InputLong();
-            target = l;
-            if(l > B_MaxValue<T>::value) GotOverflow();
-        }
-
-        template<typename T>
-        typename std::enable_if<std::is_integral<T>::value
-                            && !B_IsUnsignedType<T>::value,void>::type InputTo(T& target)
-        {
-            long long l = InputLong();
-            target = l;
-            if(l > B_MaxValue<T>::value || -l > B_MinValue<T>::value) GotOverflow();
+            long double x = InputLong();
+            if constexpr(std::is_integral<T>::value) x=std::nearbyint(x);
+            if(!std::isfinite(x) || x<std::numeric_limits<T>::lowest() ||
+               x>std::numeric_limits<T>::max()) { GotOverflow(); return; }
+            target=static_cast<T>(x);
         }
 
         void InputTo(std::string& target);
@@ -78,7 +67,7 @@
         bool FinishInput();
 
         // EndInputOkp() is called at the end of input to check if the input was successful.
-        // Returns true if InputError was set, or if there remain non-whitespace characters before EOL.
+        virtual bool RequiresWholeLine() const { return true; }
         bool EndInputOkp()
         {
             // Console:
@@ -86,6 +75,6 @@
             //   Return false if buffer is not empty.
             //   Return true otherwise.
             if(InputError) return false;
-            return !FinishInput();
+            return !RequiresWholeLine() || !FinishInput();
         }
     };

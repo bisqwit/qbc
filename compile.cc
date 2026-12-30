@@ -44,7 +44,6 @@ bool MakeFunctionsStatic = false;   // Optimization option -fstatic-functions
 bool TinyErrorMessages = false;     // Option -ferror-messages/-fno-error-messages
 
 bool sdl_was_used = false;
-bool slang_was_used = false;
 
 std::vector<std::string> global_data;
 
@@ -76,7 +75,7 @@ static void AddLibraryCode(const LibraryItem& item)
     }
 }
 
-static const std::pair<std::string, std::string>
+static std::pair<std::string, std::string>
     GetTypeBaseNames(const TypeInfo& type, const std::string& name)
 {
     switch(type.Type)
@@ -126,10 +125,9 @@ static const std::pair<std::string, std::string>
             if(type.fixlength <=64) return std::make_pair("B_BIT<BAS_UOFFS," + std::to_string(type.fixlength)+">", CPP_BIT_NAME(name));
             return GetTypeBaseNames(*TypeUoffs, name);
         }
+        default: __builtin_unreachable();
+            return std::make_pair(CPP_UTYPE_TYPENAME(type.utypename), CPP_UTYPE_NAME(name));
     }
-    /* not reached, but keeps compiler happy */
-    assert(!"not_reached");
-    return std::make_pair(CPP_UTYPE_TYPENAME(type.utypename), CPP_UTYPE_NAME(name));
 }
 
 enum StrCompileDefs
@@ -138,7 +136,7 @@ enum StrCompileDefs
     StrCompilePrinting,
     StrCompileConstOnly
 };
-static const std::string CompileStringConst
+static std::string CompileStringConst
    (const std::string&str,
     StrCompileDefs defs = StrCompileMultipurpose,
     bool CareAboutNuls = true)
@@ -588,6 +586,7 @@ static std::string CompileCode(const stmt* codep)
 
         ErrorHandlerCode errorframe;
         result += errorframe.GetBegin(codep->GetLoc(), codep->MayErr());
+        result += "B_UI_TICK();\n";
         result += codep->Compile();
         result += errorframe.GetEnd();
         result += "\n";
@@ -1638,6 +1637,16 @@ static std::string CompileFunctionCall
                         if(m++) out << ',';
                         DoParam(params[n], paramdefs[n], n);
                     }
+                else if(s[a] == '@') // PRINT items with BASIC numeric padding
+                {
+                    for(std::size_t n=0; n<params.size(); ++n)
+                    {
+                        if(explicitly_done[n]) continue;
+                        out << " << B_PrintItem(";
+                        DoParam(params[n], paramdefs[n], n);
+                        out << ")";
+                    }
+                }
                 else if(s[a] == '%')
                     for(std::size_t m=0,n=0; n<params.size(); ++n) // All params delimited by ' << '
                     {
@@ -2722,7 +2731,6 @@ namespace
         if(s.find("SDL.h")       != s.npos) sdl_was_used = true;
         if(s.find("SDL_audio.h") != s.npos) sdl_was_used = true;
         if(s.find("SDL_mixer.h") != s.npos) sdl_was_used = true;
-        if(s.find("slang.h") != s.npos)     slang_was_used = true;
     }
 }
 

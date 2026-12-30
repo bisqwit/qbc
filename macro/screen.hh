@@ -1,3 +1,7 @@
+#include "macro/tty.hh"
+#include "macro/ui_service.hh"
+#include <vector>
+#include <algorithm>
 #include <memory> // shared_ptr
 #include <utility> // pair
 
@@ -14,14 +18,22 @@
     class Screen
     {
     public:
-        Screen() {}
-        ~Screen() {}
+        Screen()
+        {
+            in_terminal=true;
+            pages.resize(1);
+            TextDimensions={80,25};
+            view_print={1,25};
+            pages[0].cursor_position={1,1};
+            pages[0].TextBuffer.assign(80*25, TextSlot{7,0,' '});
+        }
+        struct TextSlot;
+        void (*paint)(Screen&,int,int,TextSlot) = nullptr;
+        bool dirty=false;
+        bool terminal() const { return in_terminal && B_VT(); }
+        std::pair<int,int> ReadScreen(int x,int y);
 
-        // Configure the screen to render to the current terminal.
-        // The screen will automatically resize itself to accommocate the current terminal.
-        // If terminal support is not available (e.g. Slang is not installed),
-        // ReconfigureTextOnly(80,25) will be called instead.
-        void ReconfigureAutomaticTerminal() { in_terminal = true; }
+        ~Screen() {}
 
         // Configure the screen to render text. Will basically set a graphics mode with text-only support.
         void ReconfigureTextOnly(unsigned width, unsigned height); // always EGA mode
@@ -31,14 +43,6 @@
                                  unsigned fontwidth, unsigned fontheight,
                                  unsigned borderwidth,
                                  ColorMode mode);
-
-        // Attach the abstract window to the physical output device
-        void Tether();
-
-        // Detach the abstract window to the physical output device
-        // When the window is undethered, all updates will be saved
-        // in the GraphicsBuffer but not shown on any physical device.
-        void Untether();
 
         void SetForegroundColor(int c) { fgc = VerifyColor(c); }
         void SetBackgroundColor(int c) { bgc = VerifyColor(c); }
@@ -50,11 +54,11 @@
         void SetCursorPos(const std::pair<int,int>& );
         void SetCursorVisibility(bool visible);
         void SetCursorSize(int start, int stop) { cursor_type = {start,stop}; }
-        void OutS(const char* buffer, std::size_t nbytes);
+        void OutS(const char* buffer, std::size_t nbytes,bool echo=true);
         void ScreenPOKE(int x,int y, bool colorflag, int value);
 
         // DOS-compatible keyboard input.
-        std::string Inkeys(bool wait) { return ""; }
+        std::string Inkeys(bool wait);
 
         // Scancode input.
         int RawInput() { return 0; }
@@ -69,7 +73,7 @@
         void Vline(int /*x*/, int /*y1*/,int /*y2*/, int /*color*/); // y1 <= y2
         void SetPixel(int /*x*/,int /*y*/, int /*color*/);
         int GetPixel(int /*x*/,int /*y*/);
-        void GraphicsQueueFlush();
+        void GraphicsQueueFlush() { B_ServiceUI(true); }
 
         void SetGFXview(const std::pair<std::pair<int,int>, std::pair<int,int> >&);
 
@@ -79,11 +83,11 @@
     private:
         int VerifyColor(int c)
         {
-            if(c < 0 || (!Palette.empty() && c >= Palette.size())) [[unlikely]] B_ERROR(5);
+            if(c < 0 || (in_terminal && c>31) || (!Palette.empty() && unsigned(c) >= Palette.size())) [[unlikely]] B_ERROR(5);
             return c;
         }
         void RenderGraphicsCharacter(int forecolor, int backcolor, int chr, int x,int y, bool with_cursor);
-        void AddModifiedRegion(int x1,int y1, int width,int height);
+        void AddModifiedRegion(int,int,int,int) { dirty=true; }
 
     public:
         void UpdateViewAndWindow();
@@ -114,7 +118,7 @@
         std::pair<float,float> gfx_coordinate_mul, gfx_coordinate_add;
         bool gfx_coordinate_transformation_needed = false;
 
-        bool tethered = false, graphicsmode = false, in_terminal = false;
+        bool graphicsmode = false, in_terminal = false;
         bool cursor_visible = true;
 
         std::vector<uint_least32_t> Palette;
@@ -123,8 +127,99 @@
         ColorMode colormode = ColorMode::EGA;
         const unsigned char* font = nullptr;
         unsigned border, stride; // border width, line width including border
-        unsigned fgc, bgc;  // colors
-        unsigned active_page, visible_page;
+        unsigned fgc=7, bgc=0;  // colors
+        unsigned active_page=0, visible_page=0;
     };
 
-    std::shared_ptr<Screen> CurScreen = nullptr;
+    std::shared_ptr<Screen> CurScreen = std::make_shared<Screen>();
+
+    std::pair<int,int> Screen::GetCursorPos() { return pages[active_page].cursor_position; }
+
+    std::pair<int,int> Screen::ReadScreen(int x,int y)
+    {
+        auto [w,h]=TextDimensions;
+        if(x<1 || y<1 || x>w || y>h) B_ERROR(5);
+        auto cell=pages[active_page].TextBuffer[(y-1)*w+x-1];
+        return {cell.ch, int((cell.b<<4) | (cell.f&15))};
+    }
+
+    void Screen::SetCursorPos(const std::pair<int,int>& pos)
+    {
+        auto [x,y]=pos;
+        if(x<1 || y<1 || x>TextDimensions.first || y>TextDimensions.second) B_ERROR(5);
+        pages[active_page].cursor_position=pos;
+        if(terminal())
+        {
+            char buf[32];
+            int n=std::snprintf(buf,sizeof buf,"\033[%d;%dH",y,x);
+            B_Write(buf,n);
+        }
+    }
+    void Screen::SetCursorVisibility(bool visible)
+    {
+        cursor_visible=visible;
+        if(terminal())
+        {
+            B_Write(visible ? "\033[?25h" : "\033[?25l",6);
+            B_Attrs.hidden=!visible;
+        }
+    }
+    void Screen::ClearTextLine(int y)
+    {
+        auto [w,h]=TextDimensions;
+        if(y<1 || y>h) B_ERROR(5);
+        if(terminal())
+        {
+            B_Attrs.color(fgc,bgc);
+            SetCursorPos({1,y});
+            B_Write("\033[2K",4);
+        }
+        for(int x=0;x<w;++x)
+        {
+            TextSlot blank{fgc,bgc,' '};
+            pages[active_page].TextBuffer[(y-1)*w+x]=blank;
+            if(paint) paint(*this,x,y-1,blank);
+        }
+    }
+
+    void Screen::OutS(const char* bytes, std::size_t n,bool echo)
+    {
+        auto& page=pages[active_page];
+        auto& cells=page.TextBuffer;
+        auto& [x,y]=page.cursor_position;
+        const int w=TextDimensions.first;
+        if(echo && in_terminal && B_TtyOutput())
+        {
+            if(terminal()) B_Attrs.color(fgc,bgc);
+            B_Write(bytes,n);
+        }
+        for(std::size_t i=0;i<n;++i)
+        {
+            unsigned char ch=bytes[i];
+            if(ch=='\r') { x=1; continue; }
+            if(ch=='\b') { if(x>1) --x; continue; }
+            if(ch!='\n')
+            {
+                TextSlot c{fgc,bgc,ch};
+                cells[(y-1)*w+x-1]=c;
+                if(paint) paint(*this,x-1,y-1,c);
+                if(++x<=w) continue;
+            }
+            x=1;
+            if(y<view_print.second) { ++y; continue; }
+            auto first=cells.begin()+(view_print.first-1)*w;
+            auto last=cells.begin()+view_print.second*w;
+            std::move(first+w,last,first);
+            std::fill(last-w,last,TextSlot{fgc,bgc,' '});
+            if(paint)
+            {
+                auto& pixels=page.GraphicsBuffer;
+                unsigned row=stride*FontDimensions.second;
+                auto top=pixels.begin()+(view_print.first-1)*row;
+                auto bottom=pixels.begin()+view_print.second*row;
+                std::move(top+row,bottom,top);
+                std::fill(bottom-row,bottom,bgc);
+                dirty=true;
+            }
+        }
+    }

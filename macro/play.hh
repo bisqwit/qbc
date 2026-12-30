@@ -336,18 +336,6 @@
     };
 
     PlayParser play_parsers[3];
-    SquareWavePlayer sound_player(PITrate);
-
-    void WaitSound()
-    {
-        CurScreen->GraphicsQueueFlush();
-
-        // TODO: Wait until mixer is done playing the samples
-        //while(mixer.GetMaxQueueBytes() > mixer.GetRate())
-        //    SDL_Delay(50);
-
-        // FIXME: Conflicts with adlib
-    }
 
     void IteratePlay()
     {
@@ -359,8 +347,9 @@
         if(Background)
         {
             // TODO: Add notification when mixer has processed enough samples
-            while(mixer.GetMaxQueueBytes() >= mixer.GetRate() * 2)
+            while(mixer.GetMaxQueueSeconds() >= 0.5)
             {
+                B_ServiceUI();
                 std::this_thread::sleep_for(std::milliseconds(50));
             }
             // FIXME: Conflicts with adlib

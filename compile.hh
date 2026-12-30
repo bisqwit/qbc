@@ -31,6 +31,6 @@ extern void Compile(
     const class stmt* main_codep,
     const std::vector<std::string>& global_data);
 
-extern bool sdl_was_used, slang_was_used;
+extern bool sdl_was_used;
 
 void ClearCompileResults();

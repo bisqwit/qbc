@@ -41,9 +41,9 @@
             mixer.AddSamples(GetMixerHandle(), &Audio[0], Audio.size());;
         }
 
-        void Generate(int freq, int duration) // Duration in PIT ticks: running_rate ticks per second. 0=generate pause.
+        void Generate(int freq, blip_time_t duration) // Duration in PIT ticks: running_rate ticks per second. 0=generate pause.
         {
-            int wave_length = duration;
+            blip_time_t wave_length = duration;
             if(freq)
             {
                 wave_length = running_rate / freq;
@@ -53,7 +53,7 @@
 
             blip_time_t flush_time = time + running_rate/8;
             blip_time_t end_time   = time + duration;
-            int wlhalf = wave_length/2;
+            blip_time_t wlhalf = wave_length/2;
             while(time < end_time)
             {
                 Synth.update(time, amplitude);
@@ -65,6 +65,7 @@
                     time = 0;
                     flush_time = time + running_rate/8;
                     FlushAudio();
+                    B_ServiceUI();
                 }
 
                 time += wlhalf;

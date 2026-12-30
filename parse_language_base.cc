@@ -1184,16 +1184,7 @@ void BuildStateMachines()
                             state2.push_back(tab);
                             state5.push_back(tab);
 
-                            auto strs_close = Add<Token>("CLOSEPARENS");
-                            auto strs_expr  = Add<NumberExpr>();        strs_expr->next.push_back(strs_close);
-                            auto strs_open  = Add<Token>("OPENPARENS"); strs_open->next.push_back(strs_expr);
-                            auto strs_autogen = Add<GenString>(" ");    strs_autogen->next.push_back(strs_open);
-                            auto strs       = Add<Token>("STR_S");      strs->next.push_back(strs_autogen);
-                            state0.push_back(strs);
-                            state1.push_back(strs);
-                            state2.push_back(strs);
-                            state5.push_back(strs);
-
+                            // STR$ is a normal string expression, including its sign.
                             auto semicolon = Add<Token>("SEMICOLON");
                             state0.push_back(semicolon);
                             state1.push_back(semicolon);
@@ -1205,13 +1196,12 @@ void BuildStateMachines()
                             state1.push_back(comma);
                             state2.push_back(comma);
 
-                            auto num_expr_end   = Add<GenString>(" ");
-                            auto num_expr       = Add<NumberExpr>();  num_expr->next.push_back(num_expr_end);
-                            auto num_expr_begin = Add<GenString>(" "); num_expr_begin->next.push_back(num_expr);
-                            state0.push_back(num_expr_begin);
-                            state1.push_back(num_expr_begin);
-                            state2.push_back(num_expr_begin);
-                            state5.push_back(num_expr_begin);
+                            // Format sign and trailing space after evaluating the value once.
+                            auto num_expr = Add<NumberExpr>();
+                            state0.push_back(num_expr);
+                            state1.push_back(num_expr);
+                            state2.push_back(num_expr);
+                            state5.push_back(num_expr);
 
                             auto str_expr  = Add<StringExpr>();
                             state0.push_back(str_expr);
@@ -1226,11 +1216,10 @@ void BuildStateMachines()
 
                             tab_end->jumps_backwards = true;
                             spc_end->jumps_backwards = true;
-                            strs_close->jumps_backwards = true;
                             semicolon->jumps_backwards = true;
                             comma_end->jumps_backwards = true;
                             str_expr->jumps_backwards = true;
-                            num_expr_end->jumps_backwards = true;
+                            num_expr->jumps_backwards = true;
 
                             /* FIXME: In state1, generate warning "Run-in expression (expected ';' or ',' between expressions)"
                              *        if SPC,TAB,STR$,stringexpr or numexpr were matched
@@ -1239,9 +1228,8 @@ void BuildStateMachines()
                             tab_end->next    = state2;
                             semicolon->next  = state1;
                             comma_end->next  = state1;
-                            strs_close->next = state2;
                             str_expr->next   = state2;
-                            num_expr_end->next = state2;
+                            num_expr->next = state2;
 
                             if(file.pattern[p].type == PatternElement::print_wp)
                                 roots = std::move(state0); // PRINT

@@ -1,0 +1,2 @@
+10 PRINT "moi"
+20 GOTO 10

@@ -562,7 +562,6 @@
         if ( msec != blip_max_length )
         {
             long s = (new_rate * (msec + 1) + 999) / 1000;
-            std::fprintf(stderr, "s=%ld, new_size=%ld\n", s, (long)new_size);
             if ( s < new_size )
                 new_size = s;
             else

@@ -6,18 +6,17 @@
 //        <PRINT> #N, <USING> S  -> UsingFormatter($2).DoParam(GET_STREAM_OUTPUT($1),$*) -> state 3
 //        <PRINT>     <USING> S  -> UsingFormatter($1).DoParam(GET_STDOUT(),         $*) -> state 3
 //        <LPRINT>    <USING> S  -> UsingFormatter($1).DoParam(GET_PRINTER(),        $*) -> state 3
-//        <PRINT> #N,            -> GET_STREAM_OUTPUT($1) << $% -> state 5 (!)
-//        <PRINT>                -> GET_STDOUT()          << $% -> state 0
-//        <LPRINT>               -> GET_PRINTER()         << $% -> state 0
+//        <PRINT> #N,            -> GET_STREAM_OUTPUT($1)$@ -> state 5 (!)
+//        <PRINT>                -> GET_STDOUT()         $@ -> state 0
+//        <LPRINT>               -> GET_PRINTER()        $@ -> state 0
 //
 //    state 0 (last was begin)
 //        <SPC> ( N )          -> PrintSPCtag{$1}   -> state 2
 //        <TAB> ( N )          -> PrintTABtag{$1}   -> state 2
 //        ;                                         -> state 1
 //        ,                    -> PrintNextTABtag   -> state 1
-//        +" " <STR$> ( N )    -> $1                -> state 2
 //        S                    -> $1                -> state 2
-//        +" " N +" "          -> $1 $2 $3          -> state 2
+//        N                    -> B_PrintItem($1)          -> state 2
 //        else    <<           -> PrintCRLFtag{}    -> end
 //
 //    state 1 (last was delim):
@@ -25,9 +24,8 @@
 //        <TAB> ( N )          -> PrintTABtag{$1}   -> state 2
 //        ;                                         -> state 1
 //        ,                    -> PrintNextTABtag{} -> state 1
-//        +" " <STR$> ( N )    -> $1                -> state 2
 //        S                    -> $1                -> state 2
-//        +" " N +" "          -> $1 $2 $3          -> state 2
+//        N                    -> B_PrintItem($1)          -> state 2
 //        else    <<                                -> end
 //
 //    state 2 (last was expression):
@@ -35,17 +33,15 @@
 //        <TAB> ( N )          -> PrintTABtag{$1}   -> state 2 + WARNING "Run-in expression (expected ';' or ',' between expressions)"
 //        ;                                         -> state 1
 //        ,                    -> PrintNextTABtag{} -> state 1
-//        +" " <STR$> ( N )    -> $1                -> state 2
 //        S                    -> $1                -> state 2 + WARNING "Run-in expression (expected ';' or ',' between expressions)"
-//        +" " N +" "          -> $1 $2 $3          -> state 2 + WARNING "Run-in expression (expected ';' or ',' between expressions)"
+//        N                    -> B_PrintItem($1)          -> state 2 + WARNING "Run-in expression (expected ';' or ',' between expressions)"
 //        else    <<           -> PrintCRLFtag{}    -> end
 //
 //    state 5 (last was comma, needs at least one expression)
 //        <SPC> ( N )          -> PrintSPCtag{$1}   -> state 2
 //        <TAB> ( N )          -> PrintTABtag{$1}   -> state 2
-//        +" " <STR$> ( N )    -> $1                -> state 2
 //        S                    -> $1                -> state 2
-//        +" " N +" "          -> $1 $2 $3          -> state 2
+//        N                    -> B_PrintItem($1)          -> state 2
 //
 //    state 3
 //        ;                                         -> state 4
@@ -82,18 +78,18 @@
 
 //$TOKEN        PRINT
 //$STATEMENT    #N, WF
-//$NAME         GET_STREAM_OUTPUT($1) <<$%
+//$NAME         GET_STREAM_OUTPUT($1)$@
 #include "macro/stream_output.hh"
 #include "macro/print_methods.hh"
 
 //$TOKEN        PRINT
 //$STATEMENT    WP
-//$NAME         GET_STDOUT() <<$%
+//$NAME         GET_STDOUT()$@
 #include "macro/stdout.hh"
 #include "macro/print_methods.hh"
 
 //$TOKEN        LPRINT
 //$STATEMENT    WP
-//$NAME         GET_PRINTER() <<$%
+//$NAME         GET_PRINTER()$@
 #include "macro/stream_printer.hh"
 #include "macro/print_methods.hh"

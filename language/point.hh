@@ -1,9 +1,13 @@
 //$TOKEN        POINT
 //$NUM_FUNCTION (N,N)
 
+#include "macro/screen_graphics.hh"
+
     int B_FuncPOINT(double x,double y)
     {
-        std::pair<int,int> coord = CurScreen->TranslateCoord(false,x,y);
+        auto saved=CurScreen->last_coord;
+        auto coord=CurScreen->TranslateCoord(false,x,y);
+        CurScreen->last_coord=saved;
         return CurScreen->GetPixel(coord.first,coord.second);
     }
 

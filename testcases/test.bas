@@ -1,0 +1,4 @@
+RANDOMIZE TIMER : FOR a% = 1 TO INT(RND*1000) : NEXT : PRINT a%
+
+RANDOMIZE TIMER : a% = 1: WHILE a% <= INT(RND*1000): a% = a% + 1: WEND : PRINT a%
+

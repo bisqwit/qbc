@@ -11,7 +11,7 @@
         auto& r = *i->second;
         if(!r.writable) B_ERROR(54);      // bad file mode
         if(width < 1) B_ERROR(5);
-        r.fpout->SetXsize(width);
+        r.fpout.SetXsize(width);
     }
 
 //$TOKEN        WIDTH
@@ -23,7 +23,7 @@
     void B_StmtWIDTH_LPRINT(int newwidth)
     {
         if(newwidth < 1) B_ERROR(5);
-        GET_PRINTER()->SetXsize(newwidth);
+        GET_PRINTER().SetXsize(newwidth);
     }
 
 //$TOKEN        WIDTH

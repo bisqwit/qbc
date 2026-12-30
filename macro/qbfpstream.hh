@@ -10,9 +10,10 @@
     public:
         FILE* fp;
         unsigned width;
+        unsigned column=0;
         std::vector<char> buffer;
     public:
-        QbFPstream(int fd, unsigned reclen=0) : fp(fd < 0 ? nullptr : fdopen(fd, "w")), width(80)
+        QbFPstream(int fd, unsigned reclen=0) : fp(fd < 0 ? nullptr : fdopen(fd, "w")), width(0)
         {
             if(fd < 0) return;
             if(!fp) std::perror("fdopen(\"w\"\051"); // \051 codes for ')'
@@ -21,7 +22,7 @@
 
         virtual unsigned GetXpos() const
         {
-            return 0;
+            return column;
         }
         virtual unsigned GetXsize() const
         {
@@ -33,13 +34,15 @@
         }
         virtual void DoCRLF()
         {
-            std::fputc('\n', fp);
-            std::fflush(fp);
+            Write("\n",1);
         }
-        virtual void Write(const void* buf, size_t n)
+        void Write(const void* buf, size_t n) override
         {
-            std::size_t res = std::fwrite(buf, 1, n, fp);
-            if(!res) B_ERROR_Errno();
-            std::fflush(fp);
+            if(!n) return;
+            if(!fp) B_ERROR(52);
+            if(std::fwrite(buf,1,n,fp)!=n || std::fflush(fp)) B_ERROR_Errno();
+            auto* p=static_cast<const char*>(buf);
+            for(size_t i=0;i<n;++i)
+                column=(p[i]=='\n' || p[i]=='\r') ? 0 : column+1;
         }
     };

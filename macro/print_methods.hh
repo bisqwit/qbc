@@ -18,7 +18,7 @@
         unsigned xsize = GetXsize();
         if(xsize) newpos %= xsize;
 
-        if(newpos < xpos) { xpos=newpos=0; DoCRLF(); }
+        if(newpos < xpos) { xpos=0; DoCRLF(); }
         if(newpos > xpos) Write(std::string(newpos-xpos, ' '));
     }
     void PrintStreamBase::DoNextTAB()
@@ -35,7 +35,7 @@
     {
         int xsize = GetXsize(); if(!xsize) return true;
         int xpos = GetXpos();
-        if(xpos+n_columns < xsize) return true;
+        if(xpos+n_columns <= xsize) return true;
         if(xpos > 0) DoCRLF();
         return false;
     }
@@ -69,3 +69,18 @@
     inline PrintStreamBase& operator<< (PrintStreamBase& out, PrintNextTABtag) { out.DoNextTAB();    return out; }
     inline PrintStreamBase& operator<< (PrintStreamBase& out, PrintSPCtag t)   { out.DoSPC(t.count); return out; }
     inline PrintStreamBase& operator<< (PrintStreamBase& out, PrintTABtag t)   { out.DoTAB(t.count); return out; }
+
+    template<typename T>
+    auto B_PrintItem(const T& item)
+    {
+        if constexpr(std::is_arithmetic_v<T>)
+        {
+            std::ostringstream stream;
+            stream << +item; // numeric bytes must not print as characters
+            std::string text=stream.str();
+            if(text.empty() || text.front()!='-') text.insert(0,1,' ');
+            text+=' ';
+            return text;
+        }
+        else return item;
+    }

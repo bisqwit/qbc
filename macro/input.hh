@@ -10,6 +10,8 @@
         auto& o = GET_STDOUT();
         for(;;)
         {
+            // Note: To be faithful to QB, prompt and "Redo from start" should be
+            //       outputted even when stdin/stdout are redirected.
             o << prompt;
             i.BeginInput();
             B_InputTo(i, std::forward<T>(targets)...);

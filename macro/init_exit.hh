@@ -1,5 +1,9 @@
 //$TOKEN EXIT
 
+#ifndef B_UI_TICK
+#define B_UI_TICK() ((void)0)
+#endif
+
     void B_LibInit(int argc, char** argv)
     {
 #ifdef CMDLINE_REQUIRED
@@ -9,15 +13,11 @@
         argc = argc;
         argv = argv;
 #endif
-
-#ifdef GFX_INIT_REQUIRED
-        GFX_Init();
-#endif
     }
 
     void B_LibDone()
     {
-#ifdef GFX_INIT_REQUIRED
-        GFX_Done();
+#ifdef B_HAS_TERMINAL
+        B_Attrs.restore();
 #endif
     }

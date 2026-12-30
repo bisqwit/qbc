@@ -13,22 +13,18 @@
         {
             int ch = InputChar();
             if(ch == -1) break;
-            if((target.empty() || hadquote) && (ch == ' ' || ch == '\t')) continue;
+            if(!quotemode && (target.empty() || hadquote) && (ch == ' ' || ch == '\t')) continue;
 
             /*fprintf(stderr, "gotc(%c)\n", ch);*/
 
-            if(ch == '"' && target.empty()) { quotemode = true; continue; }
+            if(ch == '"' && target.empty() && !quotemode && !hadquote) { quotemode = true; continue; }
             if(ch == '"' && quotemode) { quotemode=false; hadquote=true; continue; }
             if(ch == ',' && !quotemode) break;
             if(hadquote) { InputError = true; break; }
             target += (char)ch;
         }
-        std::size_t p=0;
-        while(p < target.size() && (target[p]==' ' || target[p]=='\t')) ++p;
-        target.erase(target.begin(), target.begin()+p); // LTRIM_S
-
-        /*fprintf(stderr, "target(%s)err(%d)\n",
-            target.c_str(), (int)InputError);*/
+        if(!hadquote && !quotemode)
+            while(!target.empty() && (target.back()==' ' || target.back()=='\t')) target.pop_back();
     }
 
     long double InputStreamBase::InputLong()
@@ -70,10 +66,10 @@
         {
             int ch = InputChar();
             if(ch == -1) break;
-            if(ch != ' ' || ch != '\t')
+            if(ch != ' ' && ch != '\t')
             {
                 //fprintf(stderr, "Finish: '%c'?\n", ch);
-                InputError = true; return false;
+                return (InputError = true);
             }
         }
         return InputError;
