@@ -93,17 +93,10 @@ static std::pair<std::string, std::string>
         case TypeType::Float:           return std::make_pair("BAS_FLT", CPP_FLOAT_NAME(name));
 
         case TypeType::String:
-        {
             if(type.fixlength)
-            {
-                // FIXME: Unsupported for now
-                return std::make_pair("std::string", CPP_STRING_NAME(name));
-            }
-            else
-            {
-                return std::make_pair("std::string", CPP_STRING_NAME(name));
-            }
-        }
+                return std::make_pair("B_FixedString<" + std::to_string(type.fixlength) + ">",
+                                      CPP_STRING_NAME(name));
+            return std::make_pair("std::string", CPP_STRING_NAME(name));
         case TypeType::UserType:
             return std::make_pair(CPP_UTYPE_TYPENAME(type.utypename), CPP_UTYPE_NAME(name));
 
@@ -405,11 +398,20 @@ public:
         if(!repeat_label.empty())
         {
             if(DoERLhandling)
+            {
+                unsigned basic_line = 0;
+                const auto& files = GetCurrentScope()->line_numbers;
+                if(auto file = files.find(loc.filename); file != files.end())
+                {
+                    auto label = file->second.upper_bound(loc.line);
+                    if(label != file->second.begin()) basic_line = (--label)->second;
+                }
                 result += " B_ERR_STMT_END(" + repeat_label + "," + ignore_label + ","
                        + std::to_string(loc.line) + ","
                        + std::to_string(loc.col)  + ","
-                       + CompileStringConst(loc.filename, StrCompileConstOnly)
-                       + ");";
+                       + CompileStringConst(loc.filename, StrCompileConstOnly) + ","
+                       + std::to_string(basic_line) + ");";
+            }
             else
                 result += " B_ERR_STMT_END(" + repeat_label + "," + ignore_label + ");";
         }
@@ -1008,6 +1010,8 @@ std::string stmt_let::Compile() const
             default: break;
         }
         // C++ compound assignment would truncate instead of rounding.
+        if(target->GetType()->Type == TypeType::String && target->GetType()->fixlength)
+            op.clear();
         if(target->GetType()->is_integer() && !value->GetType()->is_integer())
             op.clear();
         if(!op.empty())
@@ -1402,7 +1406,8 @@ std::string stmt_redim::Compile() const
             return "/* REDIM eaten by grue? */";
 
         case TypeInfo::ParamArray:
-            return "FIXME"; // FIXME, TODO
+            yyerror("REDIM of a parameter array is not supported", GetLoc());
+            return {};
 
         case TypeInfo::DynamicArray:
         {
@@ -1548,6 +1553,12 @@ static std::string CompileFunctionCall
         && paramdefs.was_modified
         && paramdefs.type->arraytype != TypeInfo::ParamArray)
         {
+            if(v && param.first && v->GetType()->Type == TypeType::String
+               && v->GetType()->fixlength && !paramdefs.type->fixlength)
+            {
+                out << "B_FixedReference{" << CompileExpr(v) << "}.get()";
+                return;
+            }
             /* Check if the parameter to be passed is a temporary. */
             /* If it is, a temporary holder needs to be constructed. */
             if(!v || !param.first)

@@ -124,6 +124,8 @@ struct Scope
     // Labels... Original name -> translated name
     std::unordered_map<std::string, std::string> labelnames;
     std::map<std::string, LabelDef> labels;
+    // Numeric BASIC labels by source file and physical line, local to this scope.
+    std::map<std::string, std::map<int, unsigned>> line_numbers;
 
     Scope() {}
     Scope(const Scope&) = delete;

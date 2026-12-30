@@ -29,7 +29,9 @@ void stmt::set_prev(stmtp&& p)
         {
             const expr* let = &*let1->get_target();
             auto eb = dynamic_cast<expr_binary*> (&*let1->get_value());
-            if(eb && eb->token == PLUS && let->is_string() && eb->p0->IsSameAs(*let))
+            // A fixed-width store pads or truncates before the next addition.
+            if(eb && eb->token == PLUS && let->is_string() && !let->GetType()->fixlength
+               && eb->p0->IsSameAs(*let))
             {
                 // However, we cannot do this if eb->p1 contains references to eb->p0.
                 bool contains_ref = false;

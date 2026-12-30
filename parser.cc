@@ -265,8 +265,8 @@ namespace
 
             if(type->arraytype == TypeInfo::ParamArray)
             {
-                // always run REDIM, viability is checked runtime
-                create_dynamic = true;
+                yyerror("REDIM of a parameter array is not supported", lexloc);
+                return false;
             }
             else
             {
@@ -505,7 +505,10 @@ public:
                 if(!AnchorLabelHere(name))
                     yyerror("Duplicate label", loc);
                 else
-                    SetStmt( stmtp(new stmt_label(scan.GetLoc(), name)) );
+                {
+                    GetCurrentScope()->line_numbers[loc.filename][loc.line] = unsigned(num);
+                    SetStmt( stmtp(new stmt_label(loc, name)) );
+                }
                 return true;
             }
 

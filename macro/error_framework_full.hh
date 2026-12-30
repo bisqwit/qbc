@@ -8,17 +8,17 @@
     void* B_ResumeIgnore = nullptr; // Where "RESUME NEXT" will take
 
     struct B_ErrorEv { };
-    struct B_ErrorPacket_Full  { void *repeat, *ignore; const char* filename; unsigned line, column; };
+    struct B_ErrorPacket_Full  { void *repeat, *ignore; const char* filename; unsigned line, column, basic_line; };
 
     extern "C" { void* B_Error_Init(const B_ErrorPacket_Full& err);
                  void* B_RESUME_Execute(int mode); }
     void* B_Error_Init(const B_ErrorPacket_Full& err)
     {
-        B_ERL_VALUE = err.line;
+        B_ERL_VALUE = err.basic_line;
         if(!B_ErrorHandler)
         {
             std::fprintf(stderr, "%s at %s:%d:%d\n", B_Error_Msg(B_ERR_VALUE),
-                err.filename ? err.filename : "(unknown)", (int)B_ERL_VALUE, err.column);
+                err.filename ? err.filename : "(unknown)", (int)err.line, err.column);
 
             //B_StmtSYSTEM(code);
             B_Error_Terminate();
@@ -32,12 +32,11 @@
         Repeat_Label: \
         try {
 
-    #define B_ERR_STMT_END(Repeat_Label,Ignore_Label, line, col, filename) \
+    #define B_ERR_STMT_END(Repeat_Label,Ignore_Label, line, col, filename, basic_line) \
         } \
         catch(const B_ErrorEv&) \
         { \
-            /* FIXME: ERL should contain BASIC linenumber, not file linenumber */ \
-            static const B_ErrorPacket_Full err {&&Repeat_Label,&&Ignore_Label, filename,line,col }; \
+            static const B_ErrorPacket_Full err {&&Repeat_Label,&&Ignore_Label, filename,line,col,basic_line }; \
             ErrorPacket = &err; \
             goto B_Error_Dispatch; \
         } Ignore_Label:;

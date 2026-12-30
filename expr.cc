@@ -1073,12 +1073,14 @@ bool expr_builtin_function::MayErr() const
             return true;
 
         // File statements that can error:
+        case INPUT: case PRINT: case WRITE: case OPEN: case qbEOF:
+        case FREEFILE: case WIDTH: case SEEK:
         case CLOSE: case PUT: case GET: case FIELD:
         case CHDIR: case RMDIR: case MKDIR:
             return true;
 
         // Graphics can always error
-        case PSET: case PRESET: case LINE: case CIRCLE: case PAINT:
+        case SCREEN: case PSET: case PRESET: case LINE: case CIRCLE: case PAINT:
         case DRAW: case WINDOW: case VIEW:
             return true;
 
