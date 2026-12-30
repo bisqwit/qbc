@@ -5,6 +5,12 @@
 
     BAS_INT B_FuncFREEFILE()
     {
-        if(fdmap.empty()) return 1;
-        return fdmap.rbegin()->first + 1;
+        int number = 1;
+        for(const auto& file: fdmap)
+        {
+            if(file.first != number) break;
+            ++number;
+        }
+        if(number > 255) B_ERROR(67);
+        return number;
     }

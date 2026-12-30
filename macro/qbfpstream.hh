@@ -11,14 +11,7 @@
         FILE* fp;
         unsigned width;
         unsigned column=0;
-        std::vector<char> buffer;
-    public:
-        QbFPstream(int fd, unsigned reclen=0) : fp(fd < 0 ? nullptr : fdopen(fd, "w")), width(0)
-        {
-            if(fd < 0) return;
-            if(!fp) std::perror("fdopen(\"w\"\051"); // \051 codes for ')'
-            else if(reclen) { buffer.resize(reclen); std::setvbuf(fp, &buffer[0], _IOFBF, reclen); }
-        }
+        explicit QbFPstream(FILE* file) : fp(file), width(0) {}
 
         virtual unsigned GetXpos() const
         {

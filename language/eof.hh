@@ -6,6 +6,13 @@
 
     int B_FuncEOF(BAS_INT filenumber)
     {
-        #warning "FIXME: EOF is unimplemented"
+        auto fp = B_File(filenumber).Prepare(false);
+        int c = std::fgetc(fp);
+        if(c == EOF)
+        {
+            if(std::ferror(fp)) B_ERROR_Errno();
+            return -1;
+        }
+        if(std::ungetc(c, fp) == EOF) B_ERROR(57);
         return 0;
     }

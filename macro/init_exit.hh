@@ -20,4 +20,11 @@
 #ifdef B_HAS_TERMINAL
         B_Attrs.restore();
 #endif
+#ifdef QBC_HAS_FILES
+        if(int error = B_CloseAll())
+        {
+            std::fprintf(stderr, "%s\n", B_Error_Msg(error));
+            std::exit(1);
+        }
+#endif
     }

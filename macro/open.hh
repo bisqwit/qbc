@@ -1,5 +1,6 @@
 #include <unistd.h>   // open,close
 #include <fcntl.h>    // O_RDONLY
+#include <sys/stat.h>
 #include <sys/file.h> // flock
 
 #include "macro/filedescriptor.hh"
@@ -8,6 +9,7 @@
 
     void B_OPEN_Do(const char* filename, BAS_INT filenumber,  unsigned mode_bitmask, BAS_LNG reclen=0)
     {
+        if(filenumber < 1 || filenumber > 255) B_ERROR(52);
         if(fdmap.find(filenumber) != fdmap.end()) B_ERROR(55); // file already open
         if(reclen < 0) B_ERROR(63); // bad record length
 
@@ -29,12 +31,10 @@
         // these values are chosen for compatibility with FILEATTR.
 
         bool create   = access_write;
-        bool truncate = access_write && !access_read && mode!=3; // Disabled for Append
         bool append   = access_write && mode==3;
 
         unsigned open_flags = access_read ? access_write ? O_RDWR : O_RDONLY : O_WRONLY;
         if(create)    open_flags |= O_CREAT;
-        if(truncate)  open_flags |= O_TRUNC;
         if(append)    open_flags |= O_APPEND;
 
         if(reclen == 0) reclen = (mode==2 || mode==5) ? 128 : 512;
@@ -58,17 +58,26 @@
         int fd = open(filename, open_flags, 0644);
         if(fd < 0) B_ERROR_Errno();
 
-        int lock_status = flock(fd, (lock_write || lock_read) ? LOCK_EX : LOCK_SH);
-        if((lock_read || lock_write) && lock_status < 0)
+        const char* how = access_read ? (access_write ? "r+" : "r") : "w";
+        FileDescriptor::Owner file(fdopen(fd, how), &std::fclose);
+        if(!file)
         {
+            int error = B_ERROR_TranslateErrno();
             close(fd);
-            B_ERROR_Errno();
+            B_ERROR(error);
         }
-        if(fd >= 0)
+
+        const bool lock = lock_write || lock_read;
+        if(flock(fd, lock ? LOCK_EX : LOCK_SH) < 0 && lock) B_ERROR_Errno();
+        // ACCESS WRITE alone never implies replacement. Lock before truncating.
+        if(mode == 1)
         {
-            fdmap.emplace(filenumber, std::make_shared<FileDescriptor>(fd,reclen, access_read,access_write));
-            fdmap[filenumber]->mode_bitmask = mode_bitmask;
+            struct stat st;
+            if(fstat(fd, &st) < 0) B_ERROR_Errno();
+            if(S_ISREG(st.st_mode) && ftruncate(fd, 0) < 0) B_ERROR_Errno();
         }
+        if(append && fseeko(file.get(), 0, SEEK_END) && errno != ESPIPE) B_ERROR_Errno();
+        fdmap.emplace(filenumber, std::make_shared<FileDescriptor>(std::move(file), reclen, mode_bitmask));
     }
 
     template<typename...T>

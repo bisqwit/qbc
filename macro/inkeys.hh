@@ -1,68 +1,66 @@
-#include "macro/console_input_graphics.hh"
-//#include "macro/screen_terminal.hh"
+#include <cstdio>
+#include <termios.h>
+#include <unistd.h>
+#include <poll.h>
+#include <chrono>
+#include "macro/screen.hh"
 
-    std::string TerminalScreen::Inkeys(bool wait)
+    // Restore the line discipline before reporting a BASIC runtime error.
+    class QbTerminalMode
     {
-        //static double last_timer = 0;
-        ReRenderVpage();
-
-        int wait_length = 0; // deciseconds
-        /*if(time == last_timer)
-            wait_length = 1;
-        else
-            last_timer = time;*/
-
-        if(!wait && !SLang_input_pending(wait_length))
+        termios original {};
+        bool changed = false;
+    public:
+        QbTerminalMode()
         {
-            return "";
+            if(!isatty(STDIN_FILENO)) return;
+            if(tcgetattr(STDIN_FILENO, &original)) B_ERROR_Errno();
+            termios mode = original;
+            mode.c_lflag &= ~(ICANON | ECHO | ECHONL);
+            mode.c_cc[VMIN] = 1;
+            mode.c_cc[VTIME] = 0;
+            if(tcsetattr(STDIN_FILENO, TCSANOW, &mode)) B_ERROR_Errno();
+            changed = true;
         }
-        unsigned int key = SLang_getkey();
-        switch(key)
+        ~QbTerminalMode()
         {
-            case 'P'-64:
-            case SL_KEY_UP: { static const char Buf[2] = {0,'H'}; return std::string(Buf,Buf+2); }
-            case 'N'-64:
-            case SL_KEY_DOWN: { static const char Buf[2] = {0,'P'}; return std::string(Buf,Buf+2); }
-            case 'B'-64:
-            case SL_KEY_LEFT: { static const char Buf[2] = {0,'K'}; return std::string(Buf,Buf+2); }
-            case 'F'-64:
-            case SL_KEY_RIGHT: { static const char Buf[2] = {0,'M'}; return std::string(Buf,Buf+2); }
-            case 'U'-64:
-            case SL_KEY_PPAGE: { static const char Buf[2] = {0,'I'}; return std::string(Buf,Buf+2); }
-            case 'V'-64:
-            case SL_KEY_NPAGE: { static const char Buf[2] = {0,'Q'}; return std::string(Buf,Buf+2); }
-            case 'A'-64:
-            case SL_KEY_HOME: { static const char Buf[2] = {0,'G'}; return std::string(Buf,Buf+2); }
-            case 'E'-64:
-            case SL_KEY_END: { static const char Buf[2] = {0,'O'}; return std::string(Buf,Buf+2); }
-            case 'H'-64:
-            case SL_KEY_BACKSPACE: { static const char Buf[1] = {8}; return std::string(Buf,Buf+1); }
-            case '\r': case '\n':
-            case SL_KEY_ENTER: { static const char Buf[1] = {13}; return std::string(Buf,Buf+1); }
-            case '?'-64:
-            case SL_KEY_DELETE: { static const char Buf[1] = {127}; return std::string(Buf,Buf+1); }
-
-            /*
-                R: insert?
-                S: delete
-                Q: pagedown
-                G: home
-                O: end
-                I: pageup
-            */
-            default: if(key >= 256) key = '?';
+            if(changed) tcsetattr(STDIN_FILENO, TCSANOW, &original);
         }
-        return std::string(1, char(key));
+    };
+
+    // SLEEP tests readiness without consuming the key. Keep pumping SDL
+    // while waiting, including when there is no terminal attached.
+    bool B_KeyReady(int timeout)
+    {
+        B_ServiceUI(true);
+        if(!B_Keys.empty()) return true;
+        pollfd fd{STDIN_FILENO, POLLIN, 0};
+        if(B_VideoPump && !isatty(fd.fd)) fd.fd = -1;
+        int n = poll(&fd,1,timeout);
+        if(n < 0 && errno != EINTR) B_ERROR_Errno();
+        if(n > 0 && (fd.revents & POLLIN)) return true;
+        if(n > 0 && timeout > 0) poll(nullptr,0,timeout);
+        return false;
     }
 
-    std::string GraphicScreen::Inkeys(bool wait)
+    std::string Screen::Inkeys(bool wait)
     {
-        CheckInput();
-
-        if(InputQueue.empty()) return {};
-
-        auto val = std::move( InputQueue.front() );
-        InputQueue.pop_front();
-
-        return std::move(val);
+        QbTerminalMode mode;
+        do
+        {
+            if(!B_KeyReady(wait ? 10 : 0)) continue;
+            if(!B_Keys.empty())
+            {
+                auto key = std::move(B_Keys.front());
+                B_Keys.pop_front();
+                return key;
+            }
+            unsigned char c;
+            auto n = read(STDIN_FILENO,&c,1);
+            if(n < 0 && errno == EINTR) continue;
+            if(n < 0) B_ERROR_Errno();
+            if(n == 0) break;
+            return std::string(1, char(c == '\n' ? '\r' : c == 127 ? '\b' : c));
+        } while(wait);
+        return {};
     }

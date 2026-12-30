@@ -1,36 +1,36 @@
 //$TOKEN        INPUT
 //$STATEMENT    ; P ; +"? " << %V
-//$NAME         B_StmtINPUT($*)
+//$NAME         B_StmtINPUT(false, $*)
 // Keep cursor on same line; print question mark after prompt
 #include "macro/input.hh"
 
 //$TOKEN        INPUT
 //$STATEMENT    ; P , %V
-//$NAME         B_StmtINPUT($*)
+//$NAME         B_StmtINPUT(false, $*)
 // Keep cursor on same line; do not print question mark after prompt
 #include "macro/input.hh"
 
 //$TOKEN        INPUT
 //$STATEMENT    P ; +"? " << %V
-//$NAME         B_StmtINPUT($*)
+//$NAME         B_StmtINPUT(true, $*)
 // Do not keep cursor on same line; print question mark after prompt
 #include "macro/input.hh"
 
 //$TOKEN        INPUT
 //$STATEMENT    P , %V
-//$NAME         B_StmtINPUT($*)
+//$NAME         B_StmtINPUT(true, $*)
 // Do not keep cursor on same line; do not print question mark after prompt
 #include "macro/input.hh"
 
 //$TOKEN        INPUT
 //$STATEMENT    ; +"? " << %V
-//$NAME         B_StmtINPUT($*)
+//$NAME         B_StmtINPUT(false, $*)
 // Keep cursor on same line; use "?" as prompt
 #include "macro/input.hh"
 
 //$TOKEN        INPUT
 //$STATEMENT    +"? " << %V
-//$NAME         B_StmtINPUT($*)
+//$NAME         B_StmtINPUT(true, $*)
 // Do not keep cursor on same line; use "?" as prompt
 #include "macro/input.hh"
 
@@ -57,14 +57,12 @@
 // Keep cursor on same line; read entire line into string var
 //$NAME         B_StmtLINEINPUT_keep($*)
 #include "macro/stdin.hh"
-#include "macro/stdout.hh"
-#include "macro/print_methods.hh"
 
-    void B_StmtLINEINPUT_keep(const std::string& prompt, std::string& target)
+    template<typename String>
+    void B_StmtLINEINPUT_keep(const std::string& prompt, String& target)
     {
         GET_STDOUT() << prompt;
-        // Note: To be faithful to QB, prompt should be
-        //       outputted even when stdin/stdout are redirected.
+        B_ReadResponse(target, false);
     }
 
 //$TOKEN        LINE
@@ -72,16 +70,12 @@
 //$NAME         B_StmtLINEINPUT($*)
 // Do not keep cursor on same line; read entire line into string var
 #include "macro/stdin.hh"
-#include "macro/stdout.hh"
-#include "macro/print_methods.hh"
 
-    void B_StmtLINEINPUT(const std::string& prompt, std::string& target)
+    template<typename String>
+    void B_StmtLINEINPUT(const std::string& prompt, String& target)
     {
-        auto& o = GET_STDOUT();
-        o << prompt;
-        // Note: To be faithful to QB, prompt should be
-        //       outputted even when stdin/stdout are redirected.
-        GET_STDIN().ReadLine(target);
+        GET_STDOUT() << prompt;
+        B_ReadResponse(target, true);
     }
 
 //$TOKEN        LINE
@@ -90,9 +84,10 @@
 //$NAME         B_StmtLINEINPUT_keep($*)
 #include "macro/stdin.hh"
 
-    void B_StmtLINEINPUT_keep(std::string& target)
+    template<typename String>
+    void B_StmtLINEINPUT_keep(String& target)
     {
-        GET_STDIN().ReadLine(target);
+        B_ReadResponse(target, false);
     }
 
 //$TOKEN        LINE
@@ -100,23 +95,22 @@
 //$NAME         B_StmtLINEINPUT($*)
 // Do not keep cursor on same line; read entire line into string var
 #include "macro/stdin.hh"
-#include "macro/stdout.hh"
-#include "macro/print_methods.hh"
 
-    void B_StmtLINEINPUT(std::string& target)
+    template<typename String>
+    void B_StmtLINEINPUT(String& target)
     {
-        GET_STDIN().ReadLine(target);
+        B_ReadResponse(target, true);
     }
 
 //$TOKEN        LINE
 //$STATEMENT    <INPUT> #N , V
 //$NAME         B_StmtLINEINPUT_f($*)
 // Input a line from file into string var
+
 #include "macro/stream_input.hh"
 
-#include "macro/filedescriptor.hh"
-
-    void B_StmtLINEINPUT_f(int filenumber, std::string& target)
+    template<typename String>
+    void B_StmtLINEINPUT_f(int filenumber, String& target)
     {
         GET_STREAM_INPUT(filenumber).ReadLine(target);
     }

@@ -22,20 +22,9 @@
         if(!r.readable) B_ERROR(54);      // bad file mode
         if(r.fields.empty()) B_ERROR(40); // variable required
 
-        // TODO: If file is open in INPUT mode, "bad file mode"
-        if(recnumber < -1 || recnumber == 0) B_ERROR(63); // bad record number
-
-        if(recnumber > 0) std::fseek(r.fpin.fp, (recnumber-1) * r.record_width, SEEK_SET);
-
         std::vector<char> buffer(r.record_width);
 
-        if(std::fread(&buffer[0], 1, buffer.size(), r.fpin.fp) == 0)
-        {
-            if(std::ferror(r.fpin.fp))
-                B_ERROR_Errno();
-            else
-                B_ERROR(62); // input past end of file
-        }
+        r.Transfer<false>(recnumber, buffer.data(), buffer.size());
 
         for(const auto& field: r.fields)
         {
@@ -44,7 +33,6 @@
                 (unsigned)buffer.size(), field.target, (unsigned)field.target->size(), field.target->c_str());*/
 
             assert(field.offset + field.width <= buffer.size());
-            assert(field.width <= field.target->size());
             field.target->assign( &buffer[field.offset], field.width );
         }
     }
@@ -58,20 +46,7 @@
 
         if(!r.fields.empty()) B_ERROR(56); // field statement active
 
-        // TODO: If file is open in INPUT or RANDOM mode, "bad file mode"
-
-        if(recnumber < -1 || recnumber == 0) B_ERROR(63); // bad record number
-        if(recnumber > 0) std::fseek(r.fpin.fp, (recnumber-1) * r.record_width, SEEK_SET);
-
-        // TODO: If file is open in RANDOM mode and bytes doesn't match record_width, error
-
-        if(std::fread(target, 1, bytes, r.fpin.fp) == 0)
-        {
-            if(std::ferror(r.fpin.fp))
-                B_ERROR_Errno();
-            else
-                B_ERROR(62); // input past end of file
-        }
+        r.Transfer<false>(recnumber, target, bytes);
     }
 
     static inline void B_StmtGET(BAS_INT filenumber, BAS_LNG recnumber, std::string& target)
@@ -79,4 +54,8 @@
 
     template<typename T>
     static inline void B_StmtGET(BAS_INT filenumber, BAS_LNG recnumber, T& target)
-        { B_StmtGET(filenumber,recnumber,(void*)&target, sizeof(target)); }
+        {
+            if constexpr(std::is_base_of_v<std::string, T>)
+                B_StmtGET(filenumber,recnumber,target.data(),target.size());
+            else B_StmtGET(filenumber,recnumber,&target,sizeof(target));
+        }

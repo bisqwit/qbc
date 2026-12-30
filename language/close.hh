@@ -6,15 +6,15 @@
 
     void B_StmtCLOSE()
     {
-        for(const auto& f: fdmap) close(f.second->fd);
-        fdmap.clear();
+        if(int error = B_CloseAll()) B_ERROR(error);
     }
     template<typename ...T>
     void B_StmtCLOSE(BAS_INT filenumber, T&&... rest)
     {
         auto i = fdmap.find(filenumber); if(i == fdmap.end()) B_ERROR(52); // bad file number
-        close(i->second->fd);
+        auto fp = i->second->stream.release();
         fdmap.erase(i);
 
-        B_StmtCLOSE(std::forward<T>(rest)...);
+        if(std::fclose(fp)) B_ERROR_Errno();
+        if constexpr(sizeof...(T) != 0) B_StmtCLOSE(std::forward<T>(rest)...);
     }

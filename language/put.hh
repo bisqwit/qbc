@@ -54,21 +54,17 @@
         if(!r.writable) B_ERROR(54);      // bad file mode
         if(r.fields.empty()) B_ERROR(40); // variable required
 
-        // TODO: If file is open in OUTPUT mode, "bad file mode"
-        if(recnumber < -1 || recnumber == 0) B_ERROR(63); // bad record number
-        if(recnumber > 0) std::fseek(r.fpout.fp, (recnumber-1) * r.record_width, SEEK_SET);
-
         std::vector<char> buffer(r.record_width);
 
         for(const auto& field: r.fields)
         {
             assert(field.offset + field.width <= buffer.size());
-            assert(field.width <= field.target->size());
+            if(field.width > field.target->size()) B_ERROR(50);
             std::copy( field.target->begin(),
                        field.target->begin() + field.width,
                        buffer.begin() + field.offset );
         }
-        if(std::fwrite(&buffer[0], 1, buffer.size(), r.fpout.fp) == 0) B_ERROR_Errno();
+        r.Transfer<true>(recnumber, buffer.data(), buffer.size());
     }
 
     void B_StmtPUT(BAS_INT filenumber, BAS_LNG recnumber, const void* source, std::size_t bytes)
@@ -80,14 +76,7 @@
 
         if(!r.fields.empty()) B_ERROR(56); // field statement active
 
-        // TODO: If file is open in INPUT or RANDOM mode, "bad file mode"
-
-        if(recnumber < -1 || recnumber == 0) B_ERROR(63); // bad record number
-        if(recnumber > 0) std::fseek(r.fpout.fp, (recnumber-1) * r.record_width, SEEK_SET);
-
-        // TODO: If file is open in RANDOM mode and bytes doesn't match record_width, error
-
-        if(std::fwrite(source, 1, bytes, r.fpout.fp) == 0) B_ERROR_Errno();
+        r.Transfer<true>(recnumber, source, bytes);
     }
 
     static inline void B_StmtPUT(BAS_INT filenumber, BAS_LNG recnumber, const std::string& input)
@@ -95,4 +84,8 @@
 
     template<typename T>
     static inline void B_StmtPUT(BAS_INT filenumber, BAS_LNG recnumber, const T& source)
-        { B_StmtPUT(filenumber,recnumber,(const void*)&source, sizeof(source)); }
+        {
+            if constexpr(std::is_base_of_v<std::string, T>)
+                B_StmtPUT(filenumber,recnumber,source.data(),source.size());
+            else B_StmtPUT(filenumber,recnumber,&source,sizeof(source));
+        }

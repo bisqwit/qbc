@@ -1,76 +1,54 @@
+#include <cstdlib>
 #include "macro/inputstreambase.hh"
 
-    void InputStreamBase::InputTo(std::string& target)
+    std::string InputStreamBase::Field(bool numeric)
     {
-        // anything until comma or eol or eof
-        // ignore spaces at beginning and end
-        // if quote encountered while string empty, parse until quote or eol or eof.
-        //    After quote, ignore spaces.
-        target = "";
-        bool quotemode = false;
-        bool hadquote  = false;
-        for(;;)
+        if(failed) return {};
+        if(!numbered && at_end) { failed = true; return {}; }
+
+        auto space = [](int c) { return c == ' ' || c == '\t'; };
+        int c = Next();
+        while(space(c) || (numbered && c == '\n')) c = Next();
+        if(numbered && c < 0) B_ERROR(62);
+
+        std::string value;
+        if(!numeric && c == '"')
         {
-            int ch = InputChar();
-            if(ch == -1) break;
-            if(!quotemode && (target.empty() || hadquote) && (ch == ' ' || ch == '\t')) continue;
-
-            /*fprintf(stderr, "gotc(%c)\n", ch);*/
-
-            if(ch == '"' && target.empty() && !quotemode && !hadquote) { quotemode = true; continue; }
-            if(ch == '"' && quotemode) { quotemode=false; hadquote=true; continue; }
-            if(ch == ',' && !quotemode) break;
-            if(hadquote) { InputError = true; break; }
-            target += (char)ch;
-        }
-        if(!hadquote && !quotemode)
-            while(!target.empty() && (target.back()==' ' || target.back()=='\t')) target.pop_back();
-    }
-
-    long double InputStreamBase::InputLong()
-    {
-        // anything until comma or eol or eof
-        // ignore spaces at beginning and end
-
-        std::string target;
-        for(;;)
-        {
-            int ch = InputChar();
-            if(ch == -1) break;
-            if(target.empty() && (ch == ' ' || ch == '\t')) continue;
-
-            if(ch == ',') break;
-            target += (char)ch;
-        }
-
-        char* endptr;
-        const char* beginptr = target.c_str();
-        long double res = strtold(beginptr, &endptr);
-        /*fprintf(stderr, "res(%lf)begin(%s)end(%s)\n",
-            (double)res,
-            beginptr,
-            endptr);*/
-
-        if(endptr == beginptr) { InputError = true; return 0.0; }
-        while(*endptr)
-        {
-            if(*endptr != ' ' && *endptr != '\t') { InputError = true; break; }
-            ++endptr;
-        }
-        return res;
-    }
-
-    bool InputStreamBase::FinishInput()
-    {
-        while(!GotEOL)
-        {
-            int ch = InputChar();
-            if(ch == -1) break;
-            if(ch != ' ' && ch != '\t')
+            while((c = Next()) >= 0 && c != '\n' && c != '"')
+                value += char(c);
+            if(c != '"') failed = true;
+            else
             {
-                //fprintf(stderr, "Finish: '%c'?\n", ch);
-                return (InputError = true);
+                do c = Next(); while(space(c));
+                if(c >= 0 && c != '\n' && c != ',') failed = true;
             }
         }
-        return InputError;
+        else
+        {
+            while(c >= 0 && c != ',' && c != '\n')
+            {
+                if(numbered && numeric && space(c))
+                {
+                    do c = Next(); while(space(c));
+                    if(c >= 0 && c != ',' && c != '\n') PutBack(c);
+                    break;
+                }
+                value += char(c);
+                c = Next();
+            }
+            while(!value.empty() && space(value.back())) value.pop_back();
+        }
+        at_end = c < 0 || c == '\n';
+        return value;
+    }
+
+    long double InputStreamBase::Number()
+    {
+        std::string text = Field(true);
+        for(char& c: text) if(c == 'D' || c == 'd') c = 'E';
+        char* end;
+        long double n = std::strtold(text.c_str(), &end);
+        if(end == text.c_str() || end != text.c_str()+text.size())
+            failed = true;
+        return n;
     }

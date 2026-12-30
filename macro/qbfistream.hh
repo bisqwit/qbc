@@ -1,82 +1,53 @@
-#include <vector>
 #include <cstdio>
-
 #include "macro/inputstreambase.hh"
 #include "macro/error_from_errno.hh"
 
-    /* File input */
     class QbFIstream: public InputStreamBase
     {
-    public:
         FILE* fp;
-        std::vector<char> buffer;
-    public:
-        QbFIstream(int fd, unsigned reclen=0) : fp(fd < 0 ? nullptr : fdopen(fd, "r"))
+        int Next() override
         {
-            if(fd < 0) return;
-            if(!fp) std::perror("fdopen(\"r\"\051"); // \051 codes for ')'
-            else if(reclen) { buffer.resize(reclen); std::setvbuf(fp, &buffer[0], _IOFBF, reclen); }
-        }
-
-        void RequireData()
-        {
-            if(!fp) B_ERROR(52);
-            int c=std::fgetc(fp);
-            if(c==EOF)
+            int c = std::fgetc(fp);
+            if(c == '\r')
             {
+                c = std::fgetc(fp);
+                if(c != EOF && c != '\n') PutBack(c);
                 if(std::ferror(fp)) B_ERROR_Errno();
-                B_ERROR(62);
+                return '\n';
             }
-            std::ungetc(c,fp);
+            if(c == EOF && std::ferror(fp)) B_ERROR_Errno();
+            return c;
         }
-
-        // A numbered file keeps any remaining fields for the next INPUT #.
-        bool RequiresWholeLine() const override { return false; }
-
-        virtual void ReadLine(std::string& target)
+        void PutBack(int c) override
         {
-            RequireData();
-            target = "";
+            if(std::ungetc(c,fp) == EOF) B_ERROR(57);
+        }
+    public:
+        explicit QbFIstream(FILE* stream) : InputStreamBase(true), fp(stream) {}
+
+        template<typename String>
+        void ReadLine(String& target)
+        {
+            std::string line;
             for(;;)
             {
-                int c = InputChar();
-                if(c == '\r') continue;
-                if(c == '\n' || c == -1) break;
-                target += (char) c;
+                int c = Next();
+                if(c == EOF && line.empty()) B_ERROR(62);
+                if(c == '\n' || c == EOF) break;
+                line += char(c);
             }
+            target = std::move(line);
         }
 
-        virtual void BeginInput()
+        std::string Input_N(int n)
         {
-            InputError = false;
-            GotEOL     = false;
-            RequireData();
-        }
-
-        virtual std::string Input_N(size_t n)
-        {
+            if(n < 0 || n > 32767) B_ERROR(5);
             std::string buf(n, '\0');
-            size_t res = std::fread(&buf[0], 1, n, fp);
-            if(res!=n)
+            if(std::fread(buf.data(), 1, n, fp) != std::size_t(n))
             {
                 if(std::ferror(fp)) B_ERROR_Errno();
                 B_ERROR(62);
             }
             return buf;
-        }
-
-        virtual int InputChar()
-        {
-         retry:;
-            int res = std::fgetc(fp);
-            if(res == '\r') goto retry;
-            if(res == EOF || res == '\n') { GotEOL = true; return -1; }
-            return res;
-        }
-
-        virtual void GotOverflow()
-        {
-            InputError = true;
-            B_ERROR(6); // overflow
         }
     };

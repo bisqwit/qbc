@@ -1,22 +1,26 @@
+#include <tuple>
+#include <utility>
 #include "macro/stdin.hh"
-#include "macro/stdout.hh"
-#include "macro/print_methods.hh"
 #include "macro/input_to.hh"
 
-    template<typename...T>
-    PrintStreamBase& B_StmtINPUT(const std::string& prompt, T&&... targets)
+    template<typename... T>
+    void B_StmtINPUT(bool newline, const std::string& prompt, T&... targets)
     {
-        auto& i = GET_STDIN();
-        auto& o = GET_STDOUT();
+        auto& out = GET_STDOUT();
         for(;;)
         {
-            // Note: To be faithful to QB, prompt and "Redo from start" should be
-            //       outputted even when stdin/stdout are redirected.
-            o << prompt;
-            i.BeginInput();
-            B_InputTo(i, std::forward<T>(targets)...);
-            if(i.EndInputOkp()) break;
-            o << "\n? Redo from start\n";
+            out << prompt;
+            std::string line;
+            B_ReadResponse(line, newline);
+            QbInputRecord input(line);
+            std::tuple<T...> values;
+            std::apply([&](auto&... v) { B_InputTo(input, v...); }, values);
+            if(input.EndInputOkp())
+            {
+                std::tie(targets...) = std::move(values);
+                return;
+            }
+            if(!newline) out.DoCRLF();
+            out << "\nRedo from start\n";
         }
-        return o;
     }
