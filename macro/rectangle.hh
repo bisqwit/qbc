@@ -1,30 +1,24 @@
-#include "macro/screen.hh"
+#include "macro/screen_line.hh"
 
-    void Screen::Rectangle(int x1,int y1, int x2,int y2, unsigned color, int style)
+    void B_Rectangle(bool fill, bool step1, double x1,double y1,
+                     bool step2, double x2,double y2, int color=-1, int style=-1)
     {
-        if(style == -1)
+        auto a = CurScreen->TranslateCoord(step1,x1,y1);
+        auto b = CurScreen->TranslateCoord(step2,x2,y2);
+        if(color == -1) color = CurScreen->GetForegroundColor();
+        if(fill)
         {
-            if(x2 < x1) std::swap(x1,x2);
-            if(y2 < y1) std::swap(y1,y2);
-            if(x1 < GFXview.first.first) x1 = GFXview.first.first;
-            if(x2 > GFXview.second.first) x2 = GFXview.second.first;
-            if(y1 < GFXview.first.second) y1 = GFXview.first.second;
-            if(y2 > GFXview.second.second) y2 = GFXview.second.second;
-
-            Hline(x1,x2, y1, color);
-            if(y2 > y1)
-            {
-                Hline(x1,x2, y2, color);
-                if(y2 > y1+1)
-                {
-                    Vline(y1+1,y2-1, x1, color);
-                    Vline(y1+1,y2-1, x2, color);
-                }
-            }
+            auto view = CurScreen->GetGFXview();
+            const int left = std::max(view.first.first, std::min(a.first,b.first));
+            const int right = std::min(view.second.first, std::max(a.first,b.first));
+            const int top = std::max(view.first.second, std::min(a.second,b.second));
+            const int bottom = std::min(view.second.second, std::max(a.second,b.second));
+            if(left <= right)
+                for(int y=top; y<=bottom; ++y) CurScreen->Hline(y,left,right,color);
             return;
         }
-        Line(x1,y1, x2,y1, color,style);
-        Line(x1,y2, x2,y2, color,style);
-        Line(x1,y1, x1,y2, color,style);
-        Line(x2,y1, x2,y2, color,style);
+        B_DrawLine(a.first,a.second, b.first,a.second, color,style);
+        B_DrawLine(a.first,b.second, b.first,b.second, color,style);
+        B_DrawLine(a.first,a.second, a.first,b.second, color,style);
+        B_DrawLine(b.first,a.second, b.first,b.second, color,style);
     }
