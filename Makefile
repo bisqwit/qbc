@@ -127,6 +127,15 @@ libpieces.o: data/libpieces.cc data/libpieces.hh gunzip.hh
 parse_language_base: parse_language_base.cc printf.o $(ZOPFLI_OBJS)
 	$(CXX) $(CPPDEBUG) -o $@ $^ $(CXXFLAGS) $(CPPFLAGS)
 
+data/lextokens.inc: remake_data ;
+data/lexpairs.inc: remake_data ;
+data/lexlist.inc: remake_data ;
+data/lexnames.inc: remake_data ;
+data/libpieces.cc: remake_data ;
+data/libpieces.hh: remake_data ;
+data/nonstatements.hh: remake_data ;
+data/func_parser.hh: remake_data ;
+data/stmt_parser.hh: remake_data ;
 remake_data: parse_language_base $(MACRO_FILES) $(LANGUAGE_FILES)
 	./"$<" $(MACRO_FILES) $(LANGUAGE_FILES)
 
