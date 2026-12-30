@@ -218,8 +218,7 @@ private:
 
         if(format.scientific)
         {
-            //FIXME
-            // Note: QB ignores comma in scientific mode.
+            // QB ignores grouping in scientific mode.
 
             int leading_decimals = format.num_leading_chars;
             if(format.sign_type == FormatItem::AlwaysSignLeft
@@ -242,6 +241,7 @@ private:
 
             FormatItem tmpformat = format;
             tmpformat.scientific = false;
+            tmpformat.comma_every_third_digit = false;
             if(format.sign_type == FormatItem::NegativeSignRight
             || format.sign_type == FormatItem::AlwaysSignRight)
             {
@@ -417,7 +417,6 @@ private:
                 }
                 for(;;)
                 {
-                    // FIXME: Only interpret ',' and '.' etc. if a decimal number is actually to be matched
                     if(c == ',' && !options_maybenumeric.decimal_point)
                     {
                         options_maybenumeric.comma_every_third_digit = true;
@@ -469,13 +468,7 @@ private:
                     FormatItem tmp;
                     tmp.numdata = options_maybenumeric.numdata | options_definitelynumeric.numdata;
 
-                    if(tmp.num_leading_chars == 0
-                    && tmp.num_trailing_chars == 0)
-                    {
-                        // illegal pattern.
-                        spos = saved_spos;
-                    }
-                    else
+                    if(tmp.num_leading_chars || tmp.num_trailing_chars)
                     {
                         FlushLiteral();
                         tmp.type = FormatItem::Numeric;
@@ -483,6 +476,9 @@ private:
                         continue; // accept
                     }
                 }
+                // No numeric field matched. Consume just the literal that
+                // started this attempt, even if lookahead reached the end.
+                spos = saved_spos;
                 #undef AcquireNextC
                 #undef RequireNextC
             }

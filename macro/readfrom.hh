@@ -1,3 +1,6 @@
+#include <cmath>
+#include <cstdlib>
+#include <limits>
     template<typename CharP>
     void SkipSpace(CharP& input)
     {
@@ -17,13 +20,6 @@
     template<typename T, bool TrapErrors>
     void B_ReadGeneric(T& target, const char* input)
     {
-        constexpr bool FloatType    = B_IsFloatType<T>::value;
-        //constexpr bool UnsignedType = B_IsUnsignedType<T>::value;
-        constexpr auto minvalue = B_MinValue<T>::value;
-        constexpr auto maxvalue = B_MaxValue<T>::value;
-
-        long double         longdouble_result;
-        unsigned long long  longlong_result;
         bool negative           = false;
         bool definitely_integer = false;
         unsigned integer_base   = 10;
@@ -44,78 +40,58 @@
         else if(*input == '0' && (input[1] == 'B' || input[1] == 'b'))
             { integer_base =  2; definitely_integer = true; input += 2; }
 
-        if(!*input) [[unlikely]] { err: if(TrapErrors) B_ERROR(2); return; } // SYNTAX ERROR
-
-        char*end = 0;
-        longlong_result = std::strtoll(input, &end, integer_base);
-
-        /* FIXME: Should support 'd' / 'D' here */
-        if(!definitely_integer && (*end == '.' || *end == 'e' || *end == 'E'))
+        // A D exponent is decimal syntax only. Leave hexadecimal D alone.
+        std::string normalized;
+        if(!definitely_integer)
         {
-            longdouble_result = std::strtold(input, &end);
-            definitely_integer = false;
-            if(*end == '!' || *end == '#') ++end;
-        }
-        else
-        {
-            longdouble_result = 0.l;
-            switch(*end)
+            const char* p = input;
+            while(*p >= '0' && *p <= '9') ++p;
+            if(*p == '.')
             {
-                case '%':
-                    ++end;
-                    definitely_integer = true;
-                    longlong_result = (signed short) longlong_result;
-                    break;
-                case '&':
-                    ++end;
-                    definitely_integer = true;
-                    longlong_result = (signed long) longlong_result;
-                    break;
-                case '!':
-                case '#':
-                    if(definitely_integer) break;
-                    ++end;
-                    longdouble_result =  longlong_result;
-                    definitely_integer = false;
-                    break;
-                default:
-                    if(!definitely_integer)
-                        longdouble_result = longlong_result;
-                    if(definitely_integer && !negative && longlong_result <= 0xFFFFl)
-                    {
-                        signed short v = longlong_result;
-                        if(v < 0) { negative=true; longlong_result = -(long long)v; } else longlong_result = v;
-                    }
-                    else if(definitely_integer && !negative && longlong_result <= 0xFFFFFFFFl)
-                    {
-                        signed long v = longlong_result;
-                        if(v < 0) { negative=true; longlong_result = -(long long)v; } else longlong_result = v;
-                    }
+                ++p;
+                while(*p >= '0' && *p <= '9') ++p;
+            }
+            if(*p == 'd' || *p == 'D')
+            {
+                normalized = input;
+                normalized[p-input] = 'E';
+                input = normalized.c_str();
             }
         }
 
-        SkipSpace(end);
-        if(*end && TrapErrors) goto err;
-        //fprintf(stderr, "VAL(%s) = %llu / %lf\n", input, longlong_result, longdouble_result);
-
-        switch(negative*2 + definitely_integer)
+        char* end;
+        long double result;
+        if(definitely_integer)
         {
-            case 0: // not negative, not integer
-                target = longdouble_result;
-                if(TrapErrors && !FloatType && longdouble_result > maxvalue) [[unlikely]] B_ERROR(6); // overflow
-                break;
-            case 1: // not negative, integer
-                target = longlong_result;
-                if(TrapErrors && !FloatType && longlong_result > maxvalue) [[unlikely]] B_ERROR(6); // overflow
-                break;
-            case 2: // negative, not integer
-                target = -longdouble_result;
-                if(TrapErrors && !FloatType && longdouble_result > -minvalue) [[unlikely]] B_ERROR(6); // overflow
-                break;
-            case 3: // negative, integer
-                target = (-(long long)longlong_result);
-                if(TrapErrors && !FloatType && longlong_result > -minvalue) [[unlikely]] B_ERROR(6); // overflow
-                break;
-            default: __builtin_unreachable();
+            auto bits = std::strtoull(input, &end, integer_base);
+            result = bits;
+            if(*end == '%' || (!negative && *end != '&' && bits <= 0xffff))
+                result = BAS_INT(bits);
+            else if(*end == '&' || (!negative && bits <= 0xffffffffu))
+                result = BAS_LNG(bits);
         }
+        else
+        {
+            result = std::strtold(input, &end);
+            if(*end == '%' || *end == '&')
+            {
+                auto bits = std::strtoull(input, nullptr, 10);
+                result = *end == '%' ? BAS_INT(bits) : BAS_LNG(bits);
+            }
+        }
+        if(end == input)
+        {
+            if(TrapErrors) B_ERROR(2);
+            target = 0;
+            return;
+        }
+        if(*end == '%' || *end == '&' || *end == '!' || *end == '#') ++end;
+        SkipSpace(end);
+        if(*end && TrapErrors) B_ERROR(2);
+        if(negative) result = -result;
+        if constexpr(std::is_integral_v<T>) result = std::nearbyint(result);
+        if(!std::isfinite(result) || result < std::numeric_limits<T>::lowest()
+                                  || result > std::numeric_limits<T>::max())
+            B_ERROR(6);
+        target = static_cast<T>(result);
     }
