@@ -26,10 +26,18 @@ public:
         Lex* parent;
         long pos;
     public:
-        iterator() : parent(0),pos(eof_pos) { }
+        iterator() : parent(nullptr),pos(eof_pos) { }
         iterator(const iterator& ref)
             : parent(ref.parent), pos(ref.pos)
             { if(parent) parent->referrer_list.insert(this); }
+        iterator(iterator&& ref)
+            : parent(ref.parent), pos(ref.pos)
+            { if(parent) { parent->referrer_list.insert(this);
+                           parent->referrer_list.erase(&ref);
+                           parent->updatepos();
+              }
+              ref.parent = nullptr; ref.pos = eof_pos;
+            }
         ~iterator()
             { if(parent) {
               parent->referrer_list.erase(this);
@@ -56,6 +64,25 @@ public:
         {
             if(!parent) return LexerResult();
             return parent->getinfo(pos);
+        }
+
+        iterator& operator= (const iterator& ref)
+        {
+            if(this != &ref)
+            {
+                this->~iterator();
+                new(this) iterator(ref);
+            }
+            return *this;
+        }
+        iterator& operator= (iterator&& ref)
+        {
+            if(this != &ref)
+            {
+                this->~iterator();
+                new(this) iterator(std::move(ref));
+            }
+            return *this;
         }
 
     private:

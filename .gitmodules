@@ -1,0 +1,3 @@
+[submodule "TinyDeflate"]
+	path = TinyDeflate
+	url = https://github.com/bisqwit/TinyDeflate

@@ -79,7 +79,7 @@
     private:
         int VerifyColor(int c)
         {
-            if(unlikely(c < 0) || (!Palette.empty() && c >= Palette.size())) B_ERROR(5);
+            if(c < 0 || (!Palette.empty() && c >= Palette.size())) [[unlikely]] B_ERROR(5);
             return c;
         }
         void RenderGraphicsCharacter(int forecolor, int backcolor, int chr, int x,int y, bool with_cursor);

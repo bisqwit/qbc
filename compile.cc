@@ -1730,7 +1730,7 @@ static std::vector<SubRoutine::ParamSpec>
     for(std::size_t a=0; a<plist.size(); ++a)
         params[a].second = std::move(plist[a]);
 
-    return std::move(result);
+    return result;
 }
 
 std::string stmt_lib_stmt::Compile() const

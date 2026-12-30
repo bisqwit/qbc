@@ -44,17 +44,17 @@
 
     #define B_ERR_FRAME_SUB_BEGIN() \
             void* EventReturn = nullptr; const B_ErrorPacket_Full *ErrorPacket = nullptr; \
-            if(false) { B_Event_Dispatch: goto *B_GetEvent(EventReturn);    EventReturn = &&B_Event_Dispatch; \
-                        B_Error_Dispatch: goto *B_Error_Init(*ErrorPacket); EventReturn = &&B_Error_Dispatch; \
-                        B_Return_Dispatch: goto *EventReturn; EventReturn = &&B_Return_Dispatch;  }
+            if(false) { B_Event_Dispatch: goto *B_GetEvent(EventReturn);    /*EventReturn = &&B_Event_Dispatch;*/ \
+                        B_Error_Dispatch: goto *B_Error_Init(*ErrorPacket); /*EventReturn = &&B_Error_Dispatch;*/ \
+                        B_Return_Dispatch: goto *EventReturn; /*EventReturn = &&B_Return_Dispatch;*/  }
 
     #define B_ERR_FRAME_SUB_END()   /*nothing to do */
 
     #define B_ERR_FRAME_MAIN_BEGIN() \
             void* EventReturn = nullptr; const B_ErrorPacket_Full *ErrorPacket = nullptr; \
-            if(false) { B_Event_Dispatch: goto *B_GetEvent(EventReturn);    EventReturn = &&B_Event_Dispatch; \
-                        B_Error_Dispatch: goto *B_Error_Init(*ErrorPacket); EventReturn = &&B_Error_Dispatch; \
-                        B_Return_Dispatch: goto *EventReturn; EventReturn = &&B_Return_Dispatch;  }
+            if(false) { B_Event_Dispatch: goto *B_GetEvent(EventReturn);    /*EventReturn = &&B_Event_Dispatch;*/ \
+                        B_Error_Dispatch: goto *B_Error_Init(*ErrorPacket); /*EventReturn = &&B_Error_Dispatch;*/ \
+                        B_Return_Dispatch: goto *EventReturn; /*EventReturn = &&B_Return_Dispatch;*/  }
             /* The dummy unreachable assigns to EventReturn = &&B_Event_Dispatch; solve two issues:
              *  in GCC, it makes sure that B_Event_Dispatch will not be an _unused_ label
              *  in Clang++, it makes sure that the "goto *" will have at least one accompanying
@@ -68,7 +68,7 @@
     #define ON_ERROR_GOTO(label)    B_ErrorHandler = &&label
     #define ON_ERROR_GOTO_NOWHERE() do { \
         B_ErrorHandler = nullptr; \
-        if(unlikely(B_ResumeRepeat)) B_ERROR(B_ERR_VALUE); \
+        if(B_ResumeRepeat) [[unlikely]] B_ERROR(B_ERR_VALUE); \
     } while(0)
     /* Note: ON_ERROR_GOTO_NOWHERE() triggered within an error handler should immediately refire the error */
 

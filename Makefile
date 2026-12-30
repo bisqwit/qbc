@@ -1,4 +1,4 @@
-VERSION=0.7.0
+VERSION=0.8.0
 
 include Makefile.sets
 
@@ -93,7 +93,7 @@ CPPFLAGS   += `sdl-config --cflags`
 LIB_LDLIBS += `sdl-config --libs` -lslang
 
 CXXFLAGS += -g
-CPPFLAGS += -std=c++1z
+CPPFLAGS += -std=c++17
 CXXFLAGS += -ffunction-sections
 
 AR = ar

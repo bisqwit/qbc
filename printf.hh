@@ -58,11 +58,8 @@ public:
         void
     >::type Execute(State& state, const T& a, T2&&... rest)
     {
-        // TODO: Use is_trivially_copyable in conjunction with sizeof,
-        //       rather than is_pod, once GCC supports it.
         // Choose the optimal manner of parameter passing:
-        using TT = typename
-            std::conditional<std::is_pod<T>::value, T, const T&>::type;
+        using TT = std::conditional_t<std::is_trivially_copyable_v<T> && sizeof(T) < 16, T, const T&>;
         ExecutePart<TT>(state, a);
         Execute(state, std::forward<T2>(rest)...);
     }
@@ -143,8 +140,7 @@ struct PrintfFormatter::PrintfProxy
     template<typename T>
     PrintfProxy operator %(const T& arg) &&
     {
-        using TT = typename
-            std::conditional<std::is_pod<T>::value, T, const T&>::type;
+        using TT = std::conditional_t<std::is_trivially_copyable_v<T> && sizeof(T) < 16, T, const T&>;
         data->first.ExecutePart<TT>(data->second, arg);
         return std::move(*this);
     }

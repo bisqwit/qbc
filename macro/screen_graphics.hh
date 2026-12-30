@@ -103,7 +103,7 @@
 
     void Screen::RenderGraphicsCharacter(int forecolor, int backcolor, int chr, int x,int y, bool with_cursor)
     {
-        if(unlikely(!font) || unlikely(!graphicsmode)) return;
+        if(!font || !graphicsmode) [[unlikely]] return;
         auto& gp = pages[active_page].GraphicsBuffer;
 
         x *= FontDimensions.first;
@@ -176,7 +176,7 @@
         if(!graphicsmode) B_ERROR(5);
         CurScreen->last_coord = std::pair<float,float> {x,y};
 
-        if(likely(!gfx_coordinate_transformation_needed))
+        if(!gfx_coordinate_transformation_needed) [[unlikely]]
             return std::pair<int,int> (x, y);
 
         return std::pair<int,int> (x * gfx_coordinate_mul.first  + gfx_coordinate_add.first,
@@ -186,7 +186,7 @@
     template<typename T1,typename T2>
     std::pair<int,int> Screen::TranslateCoord(bool step, T1 x,T2 y)
     {
-        if(unlikely(step))
+        if(step) [[unlikely]]
             return TranslateCoord(x + CurScreen->last_coord.first, y + CurScreen->last_coord.second);
         return TranslateCoord(x,y);
     }

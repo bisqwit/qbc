@@ -110,7 +110,7 @@ int main(int argc, char** argv)
     std::vector<std::string> filenames;
     if(!args.empty()) args.erase(args.begin()); // Remove argv[0]
 
-    gcc_options.push_back("-std=c++11");
+    gcc_options.push_back("-std=c++17");
 
     if(std::string(cxx).find("clang") == std::string::npos)
         gcc_options.push_back("-Wno-missing-field-initializers"); // GCC
@@ -135,7 +135,7 @@ int main(int argc, char** argv)
         {
             std::cout <<
                //12345678901234567890123456789012345678901234567890123456789012345678901234567890
-                "qbc v" VERSION " - Copyright (C) 2000-2014 Joel Yliluoma (http://iki.fi/bisqwit/)\n"
+                "qbc v" VERSION " - Copyright (C) 2000-2021 Joel Yliluoma (http://iki.fi/bisqwit/)\n"
                 "\n"
                 "Usage: " << argv[0] << " [<options>] <source file(s)..>\n"
                 "\n"
