@@ -24,7 +24,7 @@ DO
     DO
       cx = cx + 1
       IF cx = 16 THEN EXIT DO
-                     
+
       tp = (CLNG(x0) * CLNG(x0)) \ 128 - (CLNG(y0) * CLNG(y0)) \ 128 + xp
       y0 = (CLNG(y0) * CLNG(x0)) \ 64 + yp
       x0 = tp
@@ -54,3 +54,4 @@ FOR y = 1 TO MaxY
 
 NEXT x, y
 
+INPUT s$
