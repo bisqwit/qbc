@@ -1,33 +1,30 @@
 //$TOKEN        PEN
 //$STATEMENT    <OFF> +-1
-//$NAME         B_StmtPEN_state($*)
-
-    #warning "FIXME: PEN ON/OFF/STOP unimplemented"
+//$NAME         B_Unsupported($*)
+#include "macro/unsupported.hh"
 
 //$TOKEN        PEN
 //$STATEMENT    <ON> +1
-//$NAME         B_StmtPEN_state($*)
-
-    #warning "FIXME: PEN ON/OFF/STOP unimplemented"
+//$NAME         B_Unsupported($*)
+#include "macro/unsupported.hh"
 
 //$TOKEN        PEN
 //$STATEMENT    <STOP> +0
-//$NAME         B_StmtPEN_state($*)
-
-    #warning "FIXME: PEN ON/OFF/STOP unimplemented"
+//$NAME         B_Unsupported($*)
+#include "macro/unsupported.hh"
 
 //$TOKEN        ON PEN
 //$STATEMENT    <GOSUB> 0
-
-    #warning "FIXME: ON PEN unimplemented"
+//$NAME         B_Unsupported($*)
+#include "macro/unsupported.hh"
 
 //$TOKEN        ON PEN
 //$STATEMENT    <GOSUB> L
-
-    #warning "FIXME: ON PEN unimplemented"
+//$NAME         B_Unsupported(&&$1)
+#include "macro/unsupported.hh"
 
 
 //$TOKEN        PEN
 //$NUM_FUNCTION (N)
-
-    #warning "FIXME: PEN function is unimplemented"
+//$NAME         B_Unsupported($*)
+#include "macro/unsupported.hh"

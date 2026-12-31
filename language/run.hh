@@ -1,7 +1,7 @@
 //$TOKEN	RUN
 //$STATEMENT	L
 //$NAME		B_StmtRUN
-#include "language/clear.hh"
+#include "macro/run.hh"
 
 //$TOKEN	RUN
 //$STATEMENT	S
@@ -16,4 +16,4 @@
 //$TOKEN	RUN
 //$STATEMENT
 //$NAME		B_StmtRUN
-#include "language/clear.hh"
+#include "macro/run.hh"

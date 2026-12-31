@@ -7,6 +7,7 @@
     {
         SDL_Window* window=nullptr;
         Uint32 last=0;
+        bool manual=false;
         ~QBVideo()
         {
             if(!window) return;
@@ -40,12 +41,13 @@
             if(!window) { SDL_QuitSubSystem(SDL_INIT_VIDEO); B_ERROR(68); }
             SDL_StartTextInput();
         }
-        void pump(bool force)
+        void pump(bool force, bool present=false)
         {
             Uint32 now=SDL_GetTicks();
             if(!force && now-last<12) return;
             last=now;
             Screen& s=*CurScreen;
+            bool repaint=false;
             SDL_Event e;
             while(SDL_PollEvent(&e))
             {
@@ -57,7 +59,7 @@
                         case SDL_WINDOWEVENT_SIZE_CHANGED:
                         case SDL_WINDOWEVENT_RESIZED:
                         case SDL_WINDOWEVENT_RESTORED:
-                            s.dirty=true;
+                            repaint=true;
                     }
                 if(e.type==SDL_TEXTINPUT)
                 {
@@ -89,16 +91,26 @@
                     case SDLK_BACKSPACE: B_Keys.emplace_back(1,8); break;
                 }
             }
-            if(!s.dirty || (SDL_GetWindowFlags(window)&SDL_WINDOW_MINIMIZED)) return;
+            bool update = (s.dirty && !manual) || present;
+            if((!repaint && !update) || (SDL_GetWindowFlags(window)&SDL_WINDOW_MINIMIZED)) return;
             SDL_Surface* dest=SDL_GetWindowSurface(window);
             if(!dest) B_ERROR(68);
             if(dest->w<=0 || dest->h<=0) return;
             auto [w,h]=s.GraphicsDimensions;
             auto& src=s.pages[s.visible_page].GraphicsBuffer;
-            frame.resize(w*h);
-            for(int y=0;y<h;++y)
-                for(int x=0;x<w;++x)
-                    frame[y*w+x]=s.Palette[src[(y+s.border)*s.stride+x+s.border]];
+            // While in manual mode a window resize must redraw only the
+            // last presented frame, even when the next one is dirty.
+            if(update || frame.size()!=std::size_t(w)*h)
+            {
+                frame.resize(std::size_t(w)*h);
+                for(int y=0;y<h;++y)
+                    for(int x=0;x<w;++x)
+                    {
+                        auto pixel=src[(y+s.border)*s.stride+x+s.border];
+                        frame[y*w+x]=s.Palette.empty() ? pixel : s.Palette[pixel];
+                    }
+                s.dirty=false;
+            }
             SDL_Rect area=viewport(w,h,dest->w,dest->h);
             // The window surface can be replaced by SDL on every resize.
             // Never copy an unscaled logical frame into a smaller surface.
@@ -108,7 +120,6 @@
                        || SDL_BlitScaled(source,nullptr,dest,&area)<0;
             SDL_FreeSurface(source);
             if(failed || SDL_UpdateWindowSurface(window)<0) B_ERROR(68);
-            s.dirty=false;
         }
         std::vector<Uint32> frame;
     };

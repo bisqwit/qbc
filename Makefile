@@ -92,6 +92,9 @@ CPPFLAGS += -fPIC
 CXXFLAGS += -g
 CPPFLAGS += -std=c++26
 CXXFLAGS += -ffunction-sections
+# Constant folding and literal emission must recognize NaNs and infinities
+# even with the default -Ofast build.
+compile.o expr.o: CXXFLAGS += -fno-finite-math-only
 
 AR = ar
 

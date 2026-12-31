@@ -13,7 +13,7 @@
 //$TOKEN        MKDIR
 //$STATEMENT    S
 
-#include <unistd.h>
+#include <sys/stat.h>
 #include "macro/error_from_errno.hh"
 
     void B_StmtMKDIR(const std::string& s)
@@ -25,11 +25,11 @@
 //$TOKEN        RMDIR
 //$STATEMENT    S
 
-#include <cstdio>
+#include <unistd.h>
 #include "macro/error_from_errno.hh"
 
     void B_StmtRMDIR(const std::string& s)
     {
-        if(std::remove(s.c_str()) < 0)
+        if(rmdir(s.c_str()) < 0)
             B_ERROR_Errno();
     }

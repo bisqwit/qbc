@@ -39,6 +39,45 @@ retry = b"give number? moi\n\nRedo from start\ngive number?  5\n 5 \n"
 OUT = 'OPEN "out" FOR OUTPUT AS #2\n'
 IN = 'OPEN "in" FOR INPUT AS #1\n'
 CASES = {
+    "run-from-sub": Case(
+        'DECLARE SUB restart ()\nDECLARE SUB nested ()\n'
+        'DATA 42,99\nREAD n%\na%=7\nCALL nested\nPRINT 666\nEND\n'
+        '10 READ n%\nPRINT a%,n%\nEND\n'
+        'SUB nested\ns$=STRING$(256,65)\nCALL restart\nPRINT 777\nEND SUB\n'
+        'SUB restart\nRUN 10\nEND SUB\n', numbers(0,42), "stdout"),
+    "run-sub-start": Case(
+        'DECLARE SUB restart ()\nLINE INPUT s$\nIF s$="again" THEN CALL restart\n'
+        'PRINT s$\nEND\nSUB restart\nRUN\nEND SUB\n',
+        b"again\ndone\ndone\n", "stdout", data=b"again\ndone\n"),
+    "run-sub-name": Case(
+        'DECLARE SUB restart ()\nCALL restart\nEND\nhere:\nPRINT 42\nEND\n'
+        'SUB restart\nRUN here\nEND SUB\n', numbers(42), "stdout"),
+    "run-sub-error": Case(
+        'DECLARE SUB restart ()\nON ERROR GOTO caught\nERROR 5\nEND\n'
+        'caught:\nCALL restart\nRESUME NEXT\n10 PRINT ERR\nEND\n'
+        'SUB restart\nRUN 10\nEND SUB\n', numbers(0), "stdout"),
+    "empty-file-semicolon": Case(
+        OUT + 'PRINT #2, "one";\nPRINT #2, ;\nPRINT #2, ; : PRINT #2, "two"\n'
+        'PRINT #2,\nCLOSE\n', b"onetwo\n\n"),
+    "bin-strings": Case(
+        'n%=-1\nPRINT _BIN$(n%)\nPRINT _BIN$(0)\nPRINT _BIN$(13)\n'
+        'PRINT LEN("abc")\n', b"1111111111111111\n0\n1101\n 3 \n", "stdout"),
+    "nonfinite-fold": Case('PRINT _ATANH(1)\nPRINT _ATANH(-1)\nPRINT _ATANH(2)\n'),
+    "randomize-prompt": Case('RANDOMIZE\nPRINT "ok"\n',
+        lambda b: b.endswith(b"47\nok\n"), "stdout", data=b"47\n"),
+    "mkdir-rmdir": Case('MKDIR "d"\nRMDIR "d"\nPRINT 1\n', numbers(1), "stdout"),
+    "rmdir-file": Case(
+        'ON ERROR GOTO caught\nRMDIR "in"\nEND\ncaught:\nPRINT ERR\nRESUME NEXT\n',
+        numbers(75), "stdout", data=b"file"),
+    "unsupported-native": Case(
+        'ON ERROR GOTO caught\nCOM(1) ON\nON KEY(1) GOSUB here\n'
+        'TIMER STOP\nPEN ON\nSTRIG(1) OFF\n_SNDPLAY 1\nLPRINT "x"\nEND\n'
+        'here:\nRETURN\ncaught:\nPRINT ERR\nRESUME NEXT\n',
+        numbers(73,73,73,73,73,73,68), "stdout"),
+    "display-handle": Case(
+        'a&=_NEWIMAGE(32,32,13)\nb&=_NEWIMAGE(64,64,32)\n'
+        'SCREEN a&\nPSET (2,2),5\n_DISPLAY\nSCREEN b&\n_DISPLAY\n'
+        'SCREEN a&\nPRINT a&,b&,POINT(2,2)\n', numbers(-2,-3,5), "stdout"),
     "wait-optional": Case("WAIT 1, 1\n"),
     "wait-mask": Case(
         # Emulated palette port reads zero, so this exits immediately.

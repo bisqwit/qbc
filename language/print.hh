@@ -38,6 +38,7 @@
 //        else    <<           -> PrintCRLFtag{}    -> end
 //
 //    state 5 (after the file number and comma, possibly empty)
+//        ;                                         -> state 1
 //        <SPC> ( N )          -> PrintSPCtag{$1}   -> state 2
 //        <TAB> ( N )          -> PrintTABtag{$1}   -> state 2
 //        S                    -> $1                -> state 2

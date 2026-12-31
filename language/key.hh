@@ -1,50 +1,44 @@
 //$TOKEN        KEY
 //$STATEMENT    <OFF> +-1
-//$NAME         B_StmtKEY_state($*)
-
-    #warning "FIXME: KEY ON/OFF/LIST unimplemented"
+//$NAME         B_Unsupported($*)
+#include "macro/unsupported.hh"
 
 //$TOKEN        KEY
 //$STATEMENT    <ON> +1
-//$NAME         B_StmtKEY_state($*)
-
-    #warning "FIXME: KEY ON/OFF/LIST unimplemented"
+//$NAME         B_Unsupported($*)
+#include "macro/unsupported.hh"
 
 //$TOKEN        KEY
 //$STATEMENT    <LIST> +2
-//$NAME         B_StmtKEY_state($*)
-
-    #warning "FIXME: KEY ON/OFF/LIST unimplemented"
+//$NAME         B_Unsupported($*)
+#include "macro/unsupported.hh"
 
 //$TOKEN        KEY
 //$STATEMENT    N,S
-
-    #warning "FIXME: KEY unimplemented"
+//$NAME         B_Unsupported($*)
+#include "macro/unsupported.hh"
 
 //$TOKEN        KEY
 //$STATEMENT    (N) <OFF> +-1
-//$NAME         B_StmtKEYn_state($*)
-
-    #warning "FIXME: KEY(N) ON/OFF/STOP unimplemented"
+//$NAME         B_Unsupported($*)
+#include "macro/unsupported.hh"
 
 //$TOKEN        KEY
 //$STATEMENT    (N) <ON> +1
-//$NAME         B_StmtKEYn_state($*)
-
-    #warning "FIXME: KEY(N) ON/OFF/STOP unimplemented"
+//$NAME         B_Unsupported($*)
+#include "macro/unsupported.hh"
 
 //$TOKEN        KEY
 //$STATEMENT    (N) <STOP> +0
-//$NAME         B_StmtKEYn_state($*)
-
-    #warning "FIXME: KEY(N) ON/OFF/STOP unimplemented"
+//$NAME         B_Unsupported($*)
+#include "macro/unsupported.hh"
 
 //$TOKEN        ON KEY
 //$STATEMENT    (N) <GOSUB> 0
-
-    #warning "FIXME: ON KEY(N) unimplemented"
+//$NAME         B_Unsupported($*)
+#include "macro/unsupported.hh"
 
 //$TOKEN        ON KEY
 //$STATEMENT    (N) <GOSUB> L
-
-    #warning "FIXME: ON KEY(N) unimplemented"
+//$NAME         B_Unsupported($1,&&$2)
+#include "macro/unsupported.hh"

@@ -22,7 +22,8 @@
 
         if(n < 3) { Error: B_ERROR(5); } // Illegal function call 
 
-        struct tm tm;
+        struct tm tm{};
+        tm.tm_isdst = -1;
         tm.tm_sec  = second;
         tm.tm_min  = minute;
         tm.tm_hour = hour;
@@ -30,5 +31,6 @@
         tm.tm_mon  = month - 1;
         tm.tm_year = year  - 1900;
         auto t = std::mktime(&tm); if(t == (decltype(t))-1) goto Error;
-        if(stime(&t) < 0) B_ERROR_Errno(); // stime is not in std::
+        const struct timespec value{t, 0};
+        if(clock_settime(CLOCK_REALTIME, &value) < 0) B_ERROR_Errno();
     }

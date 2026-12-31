@@ -6,48 +6,48 @@
 
 //$TOKEN        _SNDOPEN
 //$NUM_FUNCTION (S?,s)
-
-    #warning "FIXME: _SNDOPEN is unimplemented"
+//$NAME         B_Unsupported($*)
+#include "macro/unsupported.hh"
 
 //$TOKEN        _SNDCLOSE
 //$STATEMENT    N
-
-    #warning "FIXME: _SNDCLOSE is unimplemented"
+//$NAME         B_Unsupported($*)
+#include "macro/unsupported.hh"
 
 //$TOKEN        _SNDPLAY
 //$STATEMENT    N
-
-    #warning "FIXME: _SNDPLAY is unimplemented"
+//$NAME         B_Unsupported($*)
+#include "macro/unsupported.hh"
 
 //$TOKEN        _SNDPAUSE
 //$STATEMENT    N
-
-    #warning "FIXME: _SNDPAUSE is unimplemented"
+//$NAME         B_Unsupported($*)
+#include "macro/unsupported.hh"
 
 //$TOKEN        _SNDSTOP
 //$STATEMENT    N
-
-    #warning "FIXME: _SNDSTOP is unimplemented"
+//$NAME         B_Unsupported($*)
+#include "macro/unsupported.hh"
 
 //$TOKEN        _SNDCOPY
 //$NUM_FUNCTION (N)
-
-    #warning "FIXME: _SNDCOPY is unimplemented"
+//$NAME         B_Unsupported($*)
+#include "macro/unsupported.hh"
 
 //$TOKEN        _SNDPAUSED
 //$NUM_FUNCTION (N)
-
-    #warning "FIXME: _SNDPAUSED is unimplemented"
+//$NAME         B_Unsupported($*)
+#include "macro/unsupported.hh"
 
 //$TOKEN        _SNDPLAYCOPY
 //$STATEMENT    N?,n
-
-    #warning "FIXME: _SNDPLAYCOPY is unimplemented"
+//$NAME         B_Unsupported($*)
+#include "macro/unsupported.hh"
 
 //$TOKEN        _SNDPLAYING
 //$NUM_FUNCTION (N)
-
-    #warning "FIXME: _SNDPLAYING is unimplemented"
+//$NAME         B_Unsupported($*)
+#include "macro/unsupported.hh"
 
 //$TOKEN        _SNDRAWOPEN
 //$STATEMENT    N
@@ -134,5 +134,5 @@
 
 //$TOKEN        _SNDVOL
 //$STATEMENT    N,N
-
-    #warning "FIXME: _SNDVOL is unimplemented"
+//$NAME         B_Unsupported($*)
+#include "macro/unsupported.hh"

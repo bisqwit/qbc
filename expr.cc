@@ -1086,6 +1086,12 @@ bool expr_builtin_function::MayErr() const
 
         // Other:
         case READ: case SOUND: case PLAY: case NOISE: case RUN:
+        case COM: case KEY: case PEN: case STRIG: case TIMER:
+        case ON_COM: case ON_KEY: case ON_PEN: case ON_STRIG: case ON_TIMER:
+        case extSNDCLOSE: case extSNDPLAY: case extSNDPAUSE: case extSNDSTOP:
+        case extSNDCOPY: case extSNDPAUSED: case extSNDPLAYCOPY:
+        case extSNDPLAYING: case extSNDVOL:
+        case LPRINT: case DATE_S: case TIME_S: case RANDOMIZE: case extDISPLAY:
         case ERROR:
             return true;
 

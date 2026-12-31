@@ -1,30 +1,27 @@
 //$TOKEN        STRIG
 //$STATEMENT    (N) <OFF> +-1
-//$NAME         B_StmtSTRIGn_state($*)
-
-    #warning "FIXME: STRIG(N) ON/OFF/STOP unimplemented"
+//$NAME         B_Unsupported($*)
+#include "macro/unsupported.hh"
 
 //$TOKEN        STRIG
 //$STATEMENT    (N) <ON> +1
-//$NAME         B_StmtSTRIGn_state($*)
-
-    #warning "FIXME: STRIG(N) ON/OFF/STOP unimplemented"
+//$NAME         B_Unsupported($*)
+#include "macro/unsupported.hh"
 
 //$TOKEN        STRIG
 //$STATEMENT    (N) <STOP> +0
-//$NAME         B_StmtSTRIGn_state($*)
-
-    #warning "FIXME: STRIG(N) ON/OFF/STOP unimplemented"
+//$NAME         B_Unsupported($*)
+#include "macro/unsupported.hh"
 
 //$TOKEN        ON STRIG
 //$STATEMENT    (N) <GOSUB> 0
-
-    #warning "FIXME: ON STRIG unimplemented"
+//$NAME         B_Unsupported($*)
+#include "macro/unsupported.hh"
 
 //$TOKEN        ON STRIG
 //$STATEMENT    (N) <GOSUB> L
-
-    #warning "FIXME: ON STRIG unimplemented"
+//$NAME         B_Unsupported($1,&&$2)
+#include "macro/unsupported.hh"
 
 
 //$TOKEN        STRIG

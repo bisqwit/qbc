@@ -1148,7 +1148,7 @@ void BuildStateMachines()
                         case PatternElement::print_wf:
                         case PatternElement::print_wp:
                         {
-                            // Generate a loop where the entry is at state 0 (for wp) or 5 (for wf, no leading delimiters), and:
+                            // Generate a loop where the entry is at state 0 (for wp) or 5 (for wf, no initial tab comma), and:
                             //
                             //  state 0:    SPC (N)  -> state2  (GenPrintSPC($1))
                             //              TAB (N)  -> state2  (GenPrintTAB($1))
@@ -1187,6 +1187,7 @@ void BuildStateMachines()
                             // STR$ is a normal string expression, including its sign.
                             auto semicolon = Add<Token>("SEMICOLON");
                             state0.push_back(semicolon);
+                            state5.push_back(semicolon);
                             state1.push_back(semicolon);
                             state2.push_back(semicolon);
 

@@ -1,38 +1,52 @@
 //$TOKEN        _NEWIMAGE
 //$NUM_FUNCTION (N,N?,N)
-#include "macro/screen_graphics.hh"
+#include "macro/image_handles.hh"
+#include <limits>
+#include <tuple>
 
-    int B_Func_NEWIMAGE(int width, int height, int bpp=0)
+    int B_Func_NEWIMAGE(int width, int height, int bpp=-1)
     {
-        std::shared_ptr<GraphicScreen> p = std::make_shared<GraphicScreen> ();
-
-        unsigned cpmode, fc=0,bc=0;
-
+        if(width<1 || height<1) B_ERROR(5);
+        auto p = std::make_shared<Screen>();
+        bool text = bpp==0 || (bpp==-1 && !CurScreen->graphicsmode);
+        int fw=8, fh=8;
+        ColorMode mode=CurScreen->colormode;
         switch(bpp)
         {
-            case 1: fc=3; bc=0; cpmode = CM_CGA | PM_EGA; break;
-            case 2: fc=1; bc=0; cpmode = CM_Mono | PM_EGA; break;
-            case 3: fc=1; bc=0; cpmode = CM_Mono | PM_Mono; break;
-            case 4: fc=1; bc=0; cpmode = CM_Mono | PM_EGA; break;
-            case 7: fc=15; bc=0; cpmode = CM_EGA | PM_EGA; break;
-            case 8: fc=15; bc=0; cpmode = CM_EGA | PM_EGA; break;
-            case 9: fc=15; bc=0; cpmode = CM_EGA | PM_EGA64; break;
-            case 10: fc=3; bc=0; cpmode = CM_S10 | PM_S10; break;
-            case 11: fc=1; bc=0; cpmode = CM_Mono | PM_VGA; break;
-            case 12: fc=15; bc=0; cpmode = CM_EGA | PM_VGA; break;
-            case 13: fc=15; bc=0; cpmode = CM_S13 | PM_VGA; break;
-            case 256: fc=15; bc=0; cpmode = CM_S13 | PM_VGA; break;
-            case 32:  fc=0xFFFFFF; bc=0; cpmode = CM_RGB32 | PM_Mono; break;
-            default:
-                B_ERROR(5); // Illegal function call
+            case -1:
+                if(CurScreen->font)
+                    std::tie(fw,fh) = CurScreen->FontDimensions;
+                else fh=16;
+                break;
+            case 0: mode=ColorMode::EGA; fh=16; break;
+            case 1: mode=ColorMode::CGA; break;
+            case 2: case 3: case 4: case 11: mode=ColorMode::mono; break;
+            case 7: case 8: case 9: case 12: mode=ColorMode::EGA; break;
+            case 10: mode=ColorMode::S10; break;
+            case 13: case 256: mode=ColorMode::S13; break;
+            case 32: mode=ColorMode::RGB32; break;
+            default: B_ERROR(5);
         }
-
-        p->SetModeNumber(-1);
-        p->SetGFXresolution(width, height, cpmode);
-        p->SetPages(8);
-        p->SetWinSize(std::pair<int,int> (width,height), false);
-        p->SetColor(fc, bc);
-        int screen_number = OtherScreens.begin()->first - 1;
-        OtherScreens[screen_number] = p;
-        return screen_number;
+        // Screen uses signed pixel offsets and dimensions.
+        const int max = std::numeric_limits<int>::max();
+        if(width > max / height / (text ? fw*fh : 1)
+           || B_Images.size() >= std::size_t(max-1)) B_ERROR(7);
+        try
+        {
+            p->ReconfigureGraphics(text ? width*fw : width, text ? height*fh : height,
+                                   fw,fh,0,mode);
+            p->graphicsmode = !text;
+            if(bpp==-1 && CurScreen->font)
+            {
+                p->Palette=CurScreen->Palette;
+                p->DefaultPalette=CurScreen->DefaultPalette;
+                p->fgc=CurScreen->fgc;
+                p->bgc=CurScreen->bgc;
+            }
+            else if(mode==ColorMode::RGB32) p->fgc=0xffffff;
+            else if(p->Palette.size()>=16) p->fgc=15;
+            B_Images.push_back(p);
+        }
+        catch(const std::bad_alloc&) { B_ERROR(7); }
+        return -1-int(B_Images.size());
     }

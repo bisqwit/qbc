@@ -45,6 +45,7 @@
 //$TOKEN        _BIN$
 //$STR_FUNCTION (N)
 
+#include <type_traits>
 #include <cmath>
 
     template<typename T>
@@ -52,7 +53,9 @@
            B_Func_BIN_S(T n)
     {
         std::string result;
-        if(n < 0) { result += '-'; n = -n; }
+        // Shift an unsigned value, including for the most negative integer.
+        using U = std::make_unsigned_t<T>;
+        U i = static_cast<U>(n);
         do {
             result.insert(std::size_t(0), std::size_t(1), char('0' + (i&1)));
             i >>= 1;

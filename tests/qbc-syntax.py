@@ -187,6 +187,7 @@ def expand(token, kind, pattern):
                             ("2", ";", '"abc"'),
                             (),
                             ("synN%", ",", "synS$"),
+                            (";",),
                         ]))
                 j += 1
 

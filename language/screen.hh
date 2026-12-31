@@ -15,14 +15,22 @@
 //$STATEMENT    n?,n?,n?,n
 
 #include "macro/sdlvideo.hh"
+#include "macro/image_handles.hh"
 
     void B_StmtSCREEN(int mode,int color=-1,int apage=-1,int vpage=-1)
     {
         (void)color;
         if(apage>0 || vpage>0) B_ERROR(5); // prototype: single page only
         if(mode==0 && !B_VideoPump) return;
-        auto next=std::make_shared<Screen>();
-        switch(mode)
+        std::shared_ptr<Screen> next;
+        if(mode < -1)
+        {
+            auto index = unsigned(-(mode+2));
+            if(index>=B_Images.size()) B_ERROR(5);
+            next=B_Images[index];
+        }
+        else next=std::make_shared<Screen>();
+        if(mode >= -1) switch(mode)
         {
              /* Note: Support for all these screen modes:
              SCREEN GWIDTH TWIDTH   ATTRIBUTES  PALETTE   PAGES
@@ -69,10 +77,11 @@
             case 13: next->ReconfigureGraphics(320,200,8,8,0,ColorMode::S13); break;
             default: B_ERROR(5); // Illegal function call
         }
-        if(mode && next->Palette.size() >= 16) next->SetForegroundColor(15);
+        if(mode>0 && next->Palette.size() >= 16) next->SetForegroundColor(15);
         next->dirty=true;
         B_Video.open(next->GraphicsDimensions.first,next->GraphicsDimensions.second);
         CurScreen=std::move(next);
+        B_Video.manual=false;
         B_VideoPump=[](bool force){ B_Video.pump(force); };
         B_ServiceUI(true);
     }

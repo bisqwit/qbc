@@ -655,7 +655,10 @@ public:
             if(auto c = FindConstant(id, false); c && c->GetType()->is_string()) return false;
             if(auto v = FindVariableFromScope(id, false); v && v.info->type->is_string()) return false;
         }
-        DoIdLabelRef(scan);
+        if(allow_filename && GetCurrentScope() != GetRootScope())
+            SetExpr(exprp(new expr_label("L_" + UCase(id))));
+        else
+            DoIdLabelRef(scan);
         return true;
     }
 

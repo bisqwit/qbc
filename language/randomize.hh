@@ -23,6 +23,6 @@
            Seed = (Seed & 0xFF0000FFu) | seed
         */
         BAS_INT result = 0;
-        B_StmtINPUT("Random Number Seed (-32768 to 32767)? ", result).DoCRLF();
+        B_StmtINPUT(true, "Random Number Seed (-32768 to 32767)? ", result);
         B_RANDOMIZE(result);
     }

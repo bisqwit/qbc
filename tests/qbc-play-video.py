@@ -105,7 +105,7 @@ RESUME NEXT
 
 def devices(qbc, work):
     # Force inclusion of just the required runtime pieces.
-    (work/"probe.bas").write_text('SCREEN 13\nNOISE 4,0,1\nPLAY "P4"\n')
+    (work/"probe.bas").write_text('SCREEN 13\n_DISPLAY\nNOISE 4,0,1\nPLAY "P4"\n')
     src = run([qbc,"-EE","probe.bas"],work).decode("latin1")
     src = replace_once(src,"int main(","int unused_main(")
     # Hold the dummy device paused while measuring exact queued frames.
@@ -164,7 +164,17 @@ int main(int argc, char **argv)
     check(900,400,130,0,640,400);
     check(160,100,0,0,160,100);
     check(377,313,0,39,377,235);
+    B_Stmt_DISPLAY();
+    CurScreen->Hline(0,0,319,0);
+    B_ServiceUI(true);
+    assert(B_Video.frame[0]==0xffffff && CurScreen->dirty);
+    // A window resize must not present unfinished graphics.
+    check(400,250,0,0,400,250);
+    check(377,313,0,39,377,235);
+    B_Stmt_DISPLAY();
+    assert(B_Video.frame[0]==0 && !CurScreen->dirty);
     B_StmtSCREEN(9);
+    assert(!B_Video.manual);
     int w,h;
     SDL_GetWindowSize(window,&w,&h);
     assert(w==377 && h==313);

@@ -1,4 +1,5 @@
 #include <ostream>
+#include <cmath>
 #include <sstream>
 #include <unordered_set>
 
@@ -53,6 +54,7 @@ static unsigned EventLabelCounter=0, IFlabelCounter=0;
 static unsigned ForStepTempCounter=0, ForEndTempCounter=0, SelectTempCounter=0;
 static unsigned FuncMacroCounter=0;
 static bool NeedsRunStart=false;
+static std::map<std::string,unsigned> SubRunTargets;
 
 static std::vector<std::string> ScopeTemporaries;
 
@@ -1600,14 +1602,19 @@ static std::string CompileFunctionCall
         // A label belongs to its enclosing function. Jump in QBmain itself
         // so restarting neither crosses a function boundary nor recurses.
         if(GetCurrentScope() != GetRootScope())
-            s = "B_ERROR(5)";
+        {
+            std::string target;
+            if(!params.empty())
+                target = static_cast<const expr_label&>(*params[0].second).get_label();
+            s = "throw B_RunRequest{" + std::to_string(SubRunTargets.at(target)) + "}";
+        }
         else if(params.empty())
         {
             NeedsRunStart = true;
-            s = "do { B_StmtCLEAR<false>(); goto B_RunStart; } while(false)";
+            s = "do { B_RunReset(); goto B_RunStart; } while(false)";
         }
         else
-            s = "do { B_StmtCLEAR<false>(); goto $1; } while(false)";
+            s = "do { B_RunReset(); goto $1; } while(false)";
     }
     else if(s == "B_StmtCLEAR")
     {
@@ -1814,6 +1821,17 @@ std::string expr_number::Compile(ExprCompileDefs defs) const
     }
     else
     {
+        // Constant folding may produce non-finite results such as
+        // _ATANH(1). Streaming them would emit invalid C++ like inf.f.
+        if(!std::isfinite(get_f()))
+        {
+            AddSystemInclude("limits");
+            std::string t = type->Type == TypeType::Single ? "float" :
+                            type->Type == TypeType::Float ? "long double" : "double";
+            auto limits = "std::numeric_limits<" + t + ">::";
+            if(std::isnan(get_f())) return limits + "quiet_NaN()";
+            return (get_f() < 0 ? "-" : "") + limits + "infinity()";
+        }
         out.precision(20);
         out << get_f();
 
@@ -2158,6 +2176,8 @@ std::string expr_builtin_function::Compile(ExprCompileDefs defs) const
         case COLONCHAR: return "PrintNextTABtag{}";
 
         case LEN:
+            if(auto literal = dynamic_cast<const expr_string*>(params[0].get()))
+                return "BAS_ULONG(" + std::to_string(literal->get().size()) + ")";
             if(params[0]->GetType()->is_string())
                 return "BAS_ULONG((" + CompileExpr(&*params[0]) + ").size())";
             return "BAS_ULONG(sizeof(" + CompileExpr(&*params[0]) + "))";
@@ -2467,6 +2487,17 @@ static void VerifyProgramOptions(const stmt* main_codep)
         if(auto s = dynamic_cast<const stmt_lib_stmt*>(stmt))
             switch(s->GetToken())
             {
+                case RUN:
+                    if(GetCurrentScope() != GetRootScope())
+                    {
+                        // Collect restart destinations before generating QBmain.
+                        // A filename expression is handled by B_RunFile.
+                        if(!s->GetNumParams())
+                            SubRunTargets.emplace("", 0);
+                        else if(auto label = dynamic_cast<const expr_label*>(s->GetParam(0).get()))
+                            SubRunTargets.emplace(label->get_label(), SubRunTargets.size()+1);
+                    }
+                    break;
                 case ON_COM:
                 case ON_KEY:
                 case ON_PEN:
@@ -2574,12 +2605,29 @@ void Compile(
     main_code << "int main(int argc, char**argv) { B_LibInit(argc,argv); QBmain(); B_LibDone(); return 0; }\n";
     main_code << "void QBmain()\n";
     main_code << "{\n";
+    // Unwind SUB/FUNCTION calls first. All label jumps stay in QBmain,
+    // where it is safe to reinitialize the error frame and dispatch.
+    if(!SubRunTargets.empty())
+    {
+        main_code << "unsigned B_target = 0;\nfor(;;) try {\n";
+    }
     main_code << "B_ERR_FRAME_MAIN_BEGIN();\n";
+    if(!SubRunTargets.empty())
+    {
+        main_code << "switch(B_target) {\n";
+        for(const auto& [label, id]: SubRunTargets)
+            if(!label.empty())
+                main_code << "case " << id << ": goto " << GenerateLabelName(label) << ";\n";
+        main_code << "}\n";
+    }
     auto body = CompileCode(main_codep);
     if(NeedsRunStart)
         main_code << "B_RunStart: ;\n";
     main_code << body;
     main_code << "B_ERR_FRAME_MAIN_END();\n";
+    if(!SubRunTargets.empty())
+        main_code << "break;\n} catch(const B_RunRequest& request) {\n"
+                     "B_RunReset(); B_target=request.target;\n}\n";
     main_code << "}\n";
 
     mout << "namespace {\n";
@@ -2738,6 +2786,7 @@ void ClearCompileResults()
     ForStepTempCounter=0; ForEndTempCounter=0; SelectTempCounter=0;
     FuncMacroCounter=0;
     NeedsRunStart=false;
+    SubRunTargets.clear();
     FunctionReturnVarName.clear();
     global_data.clear();
 }
