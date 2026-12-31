@@ -5,6 +5,7 @@
 
 //$TOKEN	RUN
 //$STATEMENT	S
+//$WARNING      RUN with a filename is not implemented (runtime error 73)
 //$NAME		B_RunFile($1)
 
     void B_RunFile(const std::string&)

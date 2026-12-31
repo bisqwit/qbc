@@ -123,13 +123,13 @@
 
 //$TOKEN        _SNDBAL
 //$STATEMENT    N?,m?,m?,N
+//$WARNING      _SNDBAL is not implemented and has no effect
 //
 // Note: Using 'm' for default parameter values of 0
 //  instead of 'n' which produces -1.
 
     void B_Stmt_SNDBAL(BAS_LNG handle, BAS_SNG x=0.f,BAS_SNG y=0.f,BAS_SNG z=0.f)
     {
-        #warning "FIXME: _SNDBAL is unimplemented"
     }
 
 //$TOKEN        _SNDVOL

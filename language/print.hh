@@ -73,6 +73,7 @@
 
 //$TOKEN        LPRINT
 //$STATEMENT        <USING> S WU
+//$WARNING      LPRINT requires an unavailable printer (runtime error 68)
 //$NAME         UsingFormatter($1).DoParam(GET_PRINTER(),$*)
 #include "macro/stream_printer.hh"
 #include "macro/print_using.hh"
@@ -92,6 +93,7 @@
 
 //$TOKEN        LPRINT
 //$STATEMENT    WP
+//$WARNING      LPRINT requires an unavailable printer (runtime error 68)
 //$NAME         GET_PRINTER()$@
 #include "macro/stream_printer.hh"
 #include "macro/print_methods.hh"

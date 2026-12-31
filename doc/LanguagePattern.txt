@@ -70,3 +70,19 @@ are those not yet referenced by number, in their original order.
 For example, the file PRINT pattern uses GET_STREAM_OUTPUT($1)$@.
 $1 selects the stream. Only the subsequent items, including any SPC,
 TAB and end-of-line tags, are sent to the stream by $@.
+
+Warnings for unsupported syntax
+--------------------------------
+A //$WARNING line after a //$STATEMENT, //$NUM_FUNCTION or //$STR_FUNCTION
+pattern supplies the text of a compiler warning for that alternative.
+For example,
+
+    //$TOKEN      RUN
+    //$STATEMENT  S
+    //$WARNING    RUN with a filename is not implemented (runtime error 73)
+    //$NAME       B_RunFile($1)
+
+The diagnostic uses the BASIC source location. Other RUN patterns are
+unaffected. A //$NAME that calls B_Unsupported(...) gets a default warning
+naming its token unless the alternative supplies its own //$WARNING.
+Compilation continues so ON ERROR can handle the actual runtime error.

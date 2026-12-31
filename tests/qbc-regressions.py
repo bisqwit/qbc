@@ -13,6 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 import os
 from pathlib import Path
+import re
 import resource
 import subprocess
 import tempfile
@@ -26,6 +27,7 @@ class Case:
     data: bytes = b""           # input file, also redirected to stdin
     diagnostic: bytes = b""
     initial: bytes = b""        # preexisting output file, when nonempty
+    warnings: object = None      # optional list of (source line, message prefix)
 
 
 def numbers(*values):
@@ -73,7 +75,18 @@ CASES = {
         'ON ERROR GOTO caught\nCOM(1) ON\nON KEY(1) GOSUB here\n'
         'TIMER STOP\nPEN ON\nSTRIG(1) OFF\n_SNDPLAY 1\nLPRINT "x"\nEND\n'
         'here:\nRETURN\ncaught:\nPRINT ERR\nRESUME NEXT\n',
-        numbers(73,73,73,73,73,73,68), "stdout"),
+        numbers(73,73,73,73,73,73,68), "stdout",
+        warnings=[(2,"COM "), (3,"ON KEY "), (4,"TIMER "), (5,"PEN "),
+                  (6,"STRIG "), (7,"_SNDPLAY "), (8,"LPRINT ")]),
+    "warning-overloads": Case(
+        '10 PRINT TIMER\nPLAY "P4"\nPAINT (1,1),2\nWIDTH #1,80\n'
+        'OPEN "out" FOR OUTPUT AS #1\nOPEN "O",2,"other"\nRUN 10\n'
+        'RUN "file"\nPAINT (1,1),"tile"\nPRINT PLAY(0)\n'
+        'OPEN "o",3,"con:"\nPRINT _SNDOPEN("x"),_SNDOPEN("y")\n'
+        'SHELL\nON PLAY(1) GOSUB 10\nOPEN "scrn:" FOR OUTPUT AS #4\n',
+        warnings=[(8,"RUN "), (9,"PAINT "), (10,"PLAY() "), (11,"OPEN for device CON:"),
+                  (12,"_SNDOPEN "), (12,"_SNDOPEN "), (13,"SHELL "), (14,"ON PLAY "),
+                  (15,"OPEN for device SCRN:")]),
     "display-handle": Case(
         'a&=_NEWIMAGE(32,32,13)\nb&=_NEWIMAGE(64,64,32)\n'
         'SCREEN a&\nPSET (2,2),5\n_DISPLAY\nSCREEN b&\n_DISPLAY\n'
@@ -471,6 +484,14 @@ def run(qbc, name):
                 lines = build.stderr.decode(errors="replace").splitlines()
                 msg = next((x for x in lines if "error:" in x.lower()), (lines or [""])[-1])
                 return "BUILD", msg[:190]
+            if case.warnings is not None:
+                # A deferred diagnostic (e.g. OPEN) can arrive out of line order.
+                actual = sorted((int(n), msg) for n, msg in re.findall(
+                    r"case\.bas:(\d+):\d+: Warning: (.*)", build.stderr.decode(errors="replace")))
+                if len(actual) != len(case.warnings) or any(
+                        n != line or not msg.startswith(prefix)
+                        for (n, msg), (line, prefix) in zip(actual, sorted(case.warnings))):
+                    return "DIFF", f"unexpected source warnings {actual!r}"
             if case.expected is None:
                 return "PASS", "compile only"
             with (root / "in").open("rb") as inp, (root / "stdout").open("wb") as out:

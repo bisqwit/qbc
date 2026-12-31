@@ -1,5 +1,6 @@
 //$TOKEN        FRE
 //$NUM_FUNCTION (S)
+//$WARNING      FRE returns a placeholder instead of measuring available memory
 
     BAS_UOFFS B_FuncFRE(const std::string&)
     {
@@ -11,6 +12,7 @@
 
 //$TOKEN        FRE
 //$NUM_FUNCTION (N)
+//$WARNING      FRE returns a placeholder instead of measuring available memory
 
     BAS_UOFFS B_FuncFRE(int mode)
     {

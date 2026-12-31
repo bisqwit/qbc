@@ -85,6 +85,7 @@ struct File
 
     // A possible name pattern (if explicitly specified):
     std::string namepattern;
+    std::string warning; // Optional source diagnostic for this syntax alternative
 
     // The actual macro content
     std::string content;
@@ -1264,6 +1265,12 @@ void BuildStateMachines()
                                                    , (file.string_function ? "true" : "false"))
                         : Printf("&%s, %s, %s"     , file.libraryitemname , MakeCString(namepattern),
                                                      MakeTokenName(file.tokens[0]));
+                    // Runtime bodies are shared between tokens. Diagnostics
+                    // belong to the matched alternative, not the LibraryItem.
+                    std::string message = file.warning;
+                    if(message.empty() && namepattern.starts_with("B_Unsupported("))
+                        message = file.tokens[0] + " is not implemented (runtime error 73)";
+                    r->itemdescription += message.empty() ? ", nullptr" : ", " + MakeCString(message);
                 }
 
                 /* Save this root as an alternative way of handling this particular token
@@ -1532,6 +1539,7 @@ struct LibModel
     const char*        namepattern;
     QBtoken            token;
 )" << (r.first == File::function ? "    bool strtype;" : "") << R"(
+    const char*        warning;
 };
 struct LibItemResult
 {
@@ -1798,6 +1806,8 @@ NextAlternative:
         phase3 << "#line " << (__LINE__+1) << " \"" __FILE__ R"("
 Accepted:
     assert(p.libitem.model != nullptr);
+    if(p.libitem.model->warning)
+        yywarning(p.libitem.model->warning, lexloc);
 )";
         if(r.first == File::statement)
         {
@@ -1990,13 +2000,14 @@ int main(int argc, char** argv)
                 current_file.pattern = TranslatePattern(std::string(begin,p));
                 continue;
             }
-            if(std::strncmp(Buf, "//$NAME", 7) == 0)
+            if(std::strncmp(Buf, "//$NAME", 7) == 0 || std::strncmp(Buf, "//$WARNING", 10) == 0)
             {
-                char* p = Buf+7;
+                bool warning = Buf[3] == 'W';
+                char* p = Buf + (warning ? 10 : 7);
                 while(*p == ' ' || *p == '\t') ++p;
                 char* begin = p;
                 while(*p != '\r' && *p != '\n' && *p) ++p;
-                current_file.namepattern = std::string(begin,p);
+                (warning ? current_file.warning : current_file.namepattern).assign(begin,p);
                 continue;
             }
             if(std::strncmp(Buf, "// ", 3) == 0)

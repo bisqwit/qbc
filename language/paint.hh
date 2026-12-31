@@ -1,5 +1,6 @@
 //$TOKEN        PAINT
 //$STATEMENT    [<STEP>] (N,N),S?,n?,s
+//$WARNING      PAINT with a string pattern is not implemented (runtime error 73)
 
 #include "macro/paint.hh"
 

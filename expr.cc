@@ -1091,6 +1091,8 @@ bool expr_builtin_function::MayErr() const
         case extSNDCLOSE: case extSNDPLAY: case extSNDPAUSE: case extSNDSTOP:
         case extSNDCOPY: case extSNDPAUSED: case extSNDPLAYCOPY:
         case extSNDPLAYING: case extSNDVOL:
+        case SHELL: case IOCTL: case IOCTL_S: case extKEYDOWN:
+        case CVSMBF: case CVDMBF: case MKSMBF_S: case MKDMBF_S:
         case LPRINT: case DATE_S: case TIME_S: case RANDOMIZE: case extDISPLAY:
         case ERROR:
             return true;

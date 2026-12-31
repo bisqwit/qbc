@@ -16,6 +16,7 @@
 
 //$TOKEN        WIDTH
 //$STATEMENT    <LPRINT> N
+//$WARNING      WIDTH LPRINT requires an unavailable printer (runtime error 68)
 //$NAME         B_StmtWIDTH_LPRINT($1)
 
 #include "macro/stream_printer.hh"
@@ -28,6 +29,7 @@
 
 //$TOKEN        WIDTH
 //$STATEMENT    S,N
+//$WARNING      WIDTH with a device name is not implemented (runtime error 73)
 //$NAME         B_StmtWIDTH_device($1,$2)
 
     void B_StmtWIDTH_device(const std::string&, int)

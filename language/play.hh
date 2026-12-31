@@ -1,5 +1,6 @@
 //$TOKEN        PLAY
 //$NUM_FUNCTION (N)
+//$WARNING      PLAY() does not yet report the number of queued notes
 
 #include "macro/play.hh"
 
@@ -59,6 +60,7 @@
 
 //$TOKEN        ON PLAY
 //$STATEMENT    (N) <GOSUB> L
+//$WARNING      ON PLAY does not yet trigger events when the queue drains
 //$NAME         ON_PLAY_GOSUB($1, $2)
 
 #include "macro/play.hh"

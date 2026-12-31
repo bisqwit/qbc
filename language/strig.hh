@@ -26,6 +26,6 @@
 
 //$TOKEN        STRIG
 //$NUM_FUNCTION (N)
+//$WARNING      STRIG is not implemented (runtime error 73)
 
-    #warning "FIXME: STRIG function is unimplemented"
     int B_FuncSTRIG(int) { B_ERROR(73); }

@@ -2175,6 +2175,21 @@ std::string expr_builtin_function::Compile(ExprCompileDefs defs) const
         case CRLF:      return "PrintCRLFtag{}";
         case COLONCHAR: return "PrintNextTABtag{}";
 
+        case OPEN:
+        {
+            // The filename is argument 3 in old-style OPEN and 1 in
+            // the newer syntax. Only diagnose known device names.
+            auto index = params.size() >= 3 && params[2]->GetType()->is_string() ? 2 : 0;
+            if(auto path = dynamic_cast<const expr_string*>(params[index].get()))
+            {
+                auto device = UCase(path->get());
+                if(device=="CONS:" || device=="CON:" || device=="SCRN:" || device=="KYBD:"
+                   || device=="LPT1:" || device=="LPT1:BIN")
+                    yywarning("OPEN for device " + device + " is not implemented (runtime error 73)", lexloc);
+            }
+            break;
+        }
+
         case LEN:
             if(auto literal = dynamic_cast<const expr_string*>(params[0].get()))
                 return "BAS_ULONG(" + std::to_string(literal->get().size()) + ")";
