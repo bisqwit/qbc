@@ -17,6 +17,9 @@
 
     void B_LibDone()
     {
+#ifdef B_HAS_KEY_MODE
+        B_KeyMode.restore();
+#endif
 #ifdef B_HAS_TERMINAL
         B_Attrs.restore();
 #endif

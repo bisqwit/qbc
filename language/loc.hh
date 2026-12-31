@@ -1,4 +1,18 @@
 //$TOKEN        LOC
-//$NUM_FUNCTION (N)
+//$NUM_FUNCTION (F)
 
-    #warning "FIXME: LOC is not implemented"
+#include "macro/filedescriptor.hh"
+
+    BAS_LNG B_FuncLOC(BAS_INT number)
+    {
+        auto& file = B_File(number);
+        auto position = ftello(file.stream.get());
+        if(position<0) B_ERROR_Errno();
+        if(file.Mode()==5) return position;
+        if(file.Mode()==2)
+        {
+            if(!file.record_width) B_ERROR(5);
+            return position/file.record_width;
+        }
+        return position/128;
+    }

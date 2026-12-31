@@ -86,6 +86,9 @@
                 Palette.clear();
         }
 
+        DefaultPalette = Palette;
+        gfx_coordinate_mul = {1,1};
+        gfx_coordinate_add = {0,0};
         for(auto& page: pages)
         {
             page.GraphicsBuffer.clear();

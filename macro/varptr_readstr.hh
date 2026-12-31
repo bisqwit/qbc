@@ -4,10 +4,10 @@
     template<typename CharP>
     const std::string& VARPTR_ReadStr(CharP s)
     {
-        unsigned long offs = 0;
+        std::uintptr_t offs = 0;
         for(unsigned n=0; n<sizeof(offs); ++n)
         {
-            offs |= ((unsigned long)((unsigned char)s[n+1])) << (n*8);
+            offs |= ((std::uintptr_t)((unsigned char)s[n+1])) << (n*8);
         }
         switch(s[0])
         {

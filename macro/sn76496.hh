@@ -1,4 +1,6 @@
 #include "macro/mixer.hh"
+#include "macro/squarewave.hh"
+#include <cstdint>
 
     struct SN76496
     {
@@ -55,18 +57,27 @@
     class NoisePlayer: private SN76496
     {
         std::size_t sound_channel = std::size_t(-1);
+        std::uint64_t remainder = 0;
     public:
-        void GenerateNoise(int mode, int volume, int duration)
+        void GenerateNoise(int mode, int volume, std::uint64_t duration)
         {
             Initialize();
 
             Poke(0xE0 + mode);
             Poke(0xFF ^ volume);
-            unsigned n_samples = duration * double(SampleRate) / double(PITrate);
-            std::vector<short> buffer(n_samples);
-            GenerateTo(&buffer[0], n_samples);
-
-            mixer.AddSamples(sound_channel, &buffer[0], n_samples);
+            auto scaled = duration*SampleRate + remainder;
+            auto frames = scaled/PITrate;
+            remainder = scaled%PITrate;
+            std::vector<short> buffer;
+            while(frames)
+            {
+                unsigned n = unsigned(std::min<std::uint64_t>(frames,8192));
+                buffer.resize(n);
+                GenerateTo(buffer.data(),n);
+                mixer.AddSamples(sound_channel,buffer.data(),n);
+                frames -= n;
+                B_ServiceUI();
+            }
 
             Poke(0xFF);
 
@@ -79,7 +90,7 @@
         {
             if(sound_channel == std::size_t(-1)) [[unlikely]]
             {
-                sound_channel = mixer.GetMonoChannel();
+                sound_channel = mixer.GetIndependentMonoChannel();
                 SN76496::Initialize( mixer.GetRate() );
             }
         }

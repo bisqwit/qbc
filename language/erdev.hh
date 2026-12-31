@@ -1,14 +1,12 @@
 //$TOKEN        ERDEV
 //$NUM_FUNCTION 
 
-#include <errno.h>
+#include <string>
 
-    int FuncERDEV()
+    int B_FuncERDEV()
     {
+        // No DOS critical device error has been reported.
         return 0;
-        // TODO: Translate this error number into DOS-compatible
-        //       error number. Low byte = error code, high byte = device attribute word.
-        return errno;
     }
 
 //$TOKEN        ERDEV$
@@ -16,5 +14,5 @@
 
     std::string B_FuncERDEV_S()
     {
-        #warning "FIXME: ERDEV_S is unimplemented"
+        return {};
     }

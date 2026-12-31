@@ -20,6 +20,7 @@ extern tristate DoEventChecks;
 
 extern bool CheckStaticSubscripts;
 extern bool MakeLineLines;
+extern tristate TtyCP437;
 
 extern bool MakeFunctionsStatic;
 extern bool TinyErrorMessages;

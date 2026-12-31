@@ -5,28 +5,67 @@
 #include <chrono>
 #include "macro/screen.hh"
 
-    // Restore the line discipline before reporting a BASIC runtime error.
+#include <signal.h>
+    #define B_HAS_KEY_MODE 1
+    // Keep the terminal quiet between polls, including while BASIC is
+    // computing the next frame. INPUT switches back to line discipline.
     class QbTerminalMode
     {
-        termios original {};
-        bool changed = false;
-    public:
-        QbTerminalMode()
+        static inline termios original {};
+        static inline volatile sig_atomic_t active = 0;
+        static constexpr int signals[] = { SIGINT, SIGTERM, SIGHUP, SIGQUIT };
+        bool installed[4] = {};
+
+        static void interrupted(int sig)
         {
-            if(!isatty(STDIN_FILENO)) return;
+            if(active) tcsetattr(STDIN_FILENO,TCSANOW,&original);
+            // SA_RESETHAND reinstates the original default disposition.
+            raise(sig);
+        }
+    public:
+        void enable()
+        {
+            if(active || !isatty(STDIN_FILENO)) return;
             if(tcgetattr(STDIN_FILENO, &original)) B_ERROR_Errno();
             termios mode = original;
             mode.c_lflag &= ~(ICANON | ECHO | ECHONL);
             mode.c_cc[VMIN] = 1;
             mode.c_cc[VTIME] = 0;
-            if(tcsetattr(STDIN_FILENO, TCSANOW, &mode)) B_ERROR_Errno();
-            changed = true;
+            struct sigaction action {};
+            action.sa_handler = interrupted;
+            action.sa_flags = SA_RESETHAND;
+            sigemptyset(&action.sa_mask);
+            for(unsigned i=0; i<sizeof(signals)/sizeof(*signals); ++i)
+            {
+                struct sigaction current {};
+                installed[i] = sigaction(signals[i],nullptr,&current)==0 &&
+                    current.sa_handler==SIG_DFL && sigaction(signals[i],&action,nullptr)==0;
+            }
+            active = 1;
+            if(tcsetattr(STDIN_FILENO, TCSANOW, &mode))
+            {
+                int error=errno;
+                restore();
+                errno=error;
+                B_ERROR_Errno();
+            }
         }
-        ~QbTerminalMode()
+        void restore()
         {
-            if(changed) tcsetattr(STDIN_FILENO, TCSANOW, &original);
+            if(!active) return;
+            while(tcsetattr(STDIN_FILENO,TCSANOW,&original)<0 && errno==EINTR) {}
+            active = 0;
+            for(unsigned i=0; i<sizeof(signals)/sizeof(*signals); ++i)
+                if(installed[i])
+                {
+                    struct sigaction current {};
+                    if(!sigaction(signals[i],nullptr,&current) && current.sa_handler==interrupted)
+                        signal(signals[i],SIG_DFL);
+                }
         }
+        ~QbTerminalMode() { restore(); }
     };
+    static QbTerminalMode B_KeyMode;
 
     // A terminal can split a CSI or SS3 arrow over several polls. Only a
     // complete sequence is an extended key. Preserve unrelated input.
@@ -84,7 +123,7 @@
 
     std::string Screen::Inkeys(bool wait)
     {
-        QbTerminalMode mode;
+        B_KeyMode.enable();
         do
         {
             if(!B_KeyReady(wait ? 10 : 0)) { if(wait) continue; return {}; }

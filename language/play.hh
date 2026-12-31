@@ -42,6 +42,9 @@
     template<typename...T>
     void B_StmtPLAY(T&&... rest)
     {
+        if(sizeof...(rest)>3) B_ERROR(5);
+        // A trapped error in an earlier string must not replay its prefix.
+        for(auto& player : play_parsers) player.Discard();
         play_parsers[0].OnPlayKey();
         B_PLAY_Iter(0, std::forward<T>(rest)...);
     }

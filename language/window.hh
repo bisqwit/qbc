@@ -1,10 +1,11 @@
 //$TOKEN        WINDOW
 //$STATEMENT    <SCREEN> (N,N)-(N,N)
-//$NAME         B_StmtWINDOW($1,$4,$3,$2)
+//$NAME         B_StmtWINDOW($1,$2,$3,$4)
 #include "macro/screen_window.hh"
 
 //$TOKEN        WINDOW
 //$STATEMENT    (N,N)-(N,N)
+//$NAME         B_StmtWINDOW($1,$4,$3,$2)
 #include "macro/screen_window.hh"
 
 //$TOKEN        WINDOW

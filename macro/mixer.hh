@@ -58,11 +58,11 @@
             for(auto& c:channels) n=std::max(n,c.pending());
             return n;
         }
-        std::size_t addChannel(bool stereo)
+        std::size_t addChannel(bool stereo, bool align = true)
         {
             open();
             Guard lock(device);
-            channels.push_back({stereo,std::vector<short>(pending()),0});
+            channels.push_back({stereo,std::vector<short>(align ? pending() : 0),0});
             return channels.size()-1;
         }
     public:
@@ -74,6 +74,7 @@
         }
         unsigned GetRate() const { return 44100; }
         std::size_t GetMonoChannel() { return addChannel(false); }
+        std::size_t GetIndependentMonoChannel() { return addChannel(false,false); }
         std::size_t GetStereoChannel() { return addChannel(true); }
         void AddSamples(std::size_t id, const short* data, std::size_t frames)
         {

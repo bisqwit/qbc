@@ -39,6 +39,7 @@ tristate DoResumeHandling = maybe;  // Option -fresume/-fno-resume
 tristate DoERLhandling    = true;   // Option -ferl/-fno-erl
 tristate DoEventChecks    = maybe;  // Option -fevents/-fno-events
 bool CheckStaticSubscripts = false; // Option -fcheck-subscripts/-fno-check-subscripts
+tristate TtyCP437 = maybe; // choose at runtime from LC_ALL, LC_CTYPE or LANG
 bool MakeLineLines = true;          // Option -flines/-fno-lines
 bool MakeFunctionsStatic = false;   // Optimization option -fstatic-functions
 bool TinyErrorMessages = false;     // Option -ferror-messages/-fno-error-messages
@@ -2621,6 +2622,8 @@ void Compile(
     // because their actual content depends on #defines set up by other code.
 
     /* FILE HEADER */
+    if(TtyCP437 == true) out << "#define QBC_TTY_CP437 1\n";
+    if(TtyCP437 == false) out << "#define QBC_TTY_CP437 0\n";
     for(const auto& s: SystemInclude) out << "#include <" << s << ">\n";
 
     out << R"(

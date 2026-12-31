@@ -30,39 +30,24 @@
 //$STATEMENT    S,N
 //$NAME         B_StmtWIDTH_device($1,$2)
 
-    void B_StmtWIDTH_device(const std::string& devname, int width)
+    void B_StmtWIDTH_device(const std::string&, int)
     {
-        #warning "FIXME: WIDTH_device is unimplemented"
+        B_ERROR(73);
     }
 
 //$TOKEN        WIDTH
 //$STATEMENT    N,N
 
-#include "macro/screen.hh"
-
-    void B_StmtWIDTH(int w,int h)
-    {
-        // TODO
-    }
+#include "macro/tty_width.hh"
 
 //$TOKEN        WIDTH
 //$STATEMENT    N
 //$NAME         B_StmtWIDTH_widthonly($1)
 
-#include "macro/screen.hh"
-
-    void B_StmtWIDTH_widthonly(int w)
-    {
-        // TODO
-    }
+#include "macro/tty_width.hh"
 
 //$TOKEN        WIDTH
 //$STATEMENT    ,N
 //$NAME         B_StmtWIDTH_heightonly($1)
 
-#include "macro/screen.hh"
-
-    void B_StmtWIDTH_heightonly(int h)
-    {
-        // TODO
-    }
+#include "macro/tty_width.hh"

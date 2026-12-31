@@ -14,16 +14,15 @@
 //$TOKEN        POINT
 //$NUM_FUNCTION (N)
 
-    int B_FuncPOINT(int whattoreport)
+#include "macro/screen.hh"
+
+    BAS_SNG B_FuncPOINT(int axis)
     {
-        switch(whattoreport)
-        {
-            case 0: // physical x coordinate
-            case 1: // physical y coordinate
-            case 2: // current view x coordinate
-            case 3: // current view y coordinate
-                // TODO
-                return 0;
-            default: B_ERROR(5); // Illegal function call
-        }
+        const auto& s = *CurScreen;
+        if(!s.graphicsmode || unsigned(axis)>3) B_ERROR(5);
+        const bool y = axis&1;
+        float p = y ? s.last_coord.second : s.last_coord.first;
+        if(axis>=2 && s.gfx_window_set) return p;
+        return y ? p*s.gfx_coordinate_mul.second + s.gfx_coordinate_add.second
+                 : p*s.gfx_coordinate_mul.first + s.gfx_coordinate_add.first;
     }

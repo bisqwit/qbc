@@ -7,6 +7,7 @@
 #include <chrono>
 #include <thread>
 #include <list>
+#include <cmath>
 
     void* PlayHandler = 0;
     int   PlayThreshold = 0;
@@ -35,6 +36,7 @@
         };
         std::list<Noterec> Buffer;
         bool Triggerer = false;
+        long double tick_error = 0;
     public:
         Player() : SquareWavePlayer(PITrate)
         {
@@ -48,19 +50,13 @@
             tmp.volume   = volume;
             tmp.duration = duration;
             Buffer.push_back(tmp);
-            GetMixerHandle();
         }
-        void Flush()
+        void Flush(std::vector<short>& audio)
         {
-            // frequency = (2^(note/12))*440
-            // wavelen   = mixer.GetRate() / ((2^(note/12))*440)
             while(!Buffer.empty())
             {
                 Noterec note = Buffer.front();
                 Buffer.pop_front();
-
-                SquareWavePlayer::SetVolume(note.volume);
-
                 //double freq_hz = 440.0 * std::pow(2, (note.note-33) / 12.0);
 
                 // 440 * 2 ^ ((n-33) / 12)
@@ -68,15 +64,20 @@
                 // 440 * 2 ^ (-33/12) * 2 ^ (n/12)
                 // 65.406391325149658665 * 2 ^ (n/12)
                 // 65.406391325149658665 * exp(log(2)/12 * log(n))
-                if(note.note <= 0 || !note.volume)
-                    SquareWavePlayer::Generate(0, note.duration * PITrate);
-                else
+                // Round the accumulated clock, not each articulation fragment.
+                long double ticks = tick_error + (long double)note.duration * PITrate;
+                auto clocks = std::llround(ticks);
+                tick_error = ticks - clocks;
+                int hz = 0;
+                if(note.note > 0 && note.volume)
                 {
-                    double freq_hz = 65.406391325149658665 * std::exp(0.057762265046662109118*note.note);
-                    SquareWavePlayer::Generate(freq_hz, note.duration * PITrate);
+                    SquareWavePlayer::SetVolume(note.volume);
+                    hz = int(65.406391325149658665 * std::exp(0.057762265046662109118*note.note));
                 }
+                SquareWavePlayer::Generate(hz,clocks,&audio);
             }
         }
+        void Discard() { Buffer.clear(); }
         void OnPlayKey()
         {
             // Marks this as a PLAY channel that controls when ON PLAY(n) events are triggered.
@@ -103,7 +104,9 @@
         }
         void Feed(const std::string& pattern)
         {
-            ParseBuffer += pattern;
+            // Keep musical settings across statements, not consumed source.
+            ParseBuffer = pattern;
+            ParsePosition = 0;
             Parse();
         }
         void Parse()
@@ -147,25 +150,22 @@
                     case '\v':
                         ++ParsePosition;
                         break;
+                    default: B_ERROR(5);
                     case 'O': case 'o':
                         ++ParsePosition;
-                        Octave = (int) ParseNumber();
-                        if(Octave < 0 || Octave > 6) default: B_ERROR(5);
+                        Octave = ParseSetting(0,6);
                         break;
                     case 'L': case 'l':
                         ++ParsePosition;
-                        Length = (int) ParseNumber();
-                        if(Length < 1 || Length > 64) B_ERROR(5);
+                        Length = ParseSetting(1,64);
                         break;
                     case 'T': case 't':
                         ++ParsePosition;
-                        Tempo = (int) ParseNumber();
-                        if(Tempo < 32 || Tempo > 255) B_ERROR(5);
+                        Tempo = ParseSetting(32,255);
                         break;
                     case 'V': case 'v':
                         ++ParsePosition;
-                        Volume = (int) ParseNumber();
-                        if(Volume < 0 || Volume > 100) B_ERROR(5);
+                        Volume = ParseSetting(0,100);
                         break;
                     case '<':
                         if(Octave > 0) --Octave;
@@ -215,7 +215,7 @@
                         Notelength = (int)ParseNumber(Length);
                     GotNote:
                     {
-                        if(Notenum > 84 || Notenum < 0) B_ERROR(5);
+                        if(Notenum > 84 || Notenum < 0 || Notelength<1 || Notelength>64) B_ERROR(5);
                         // tempo  = number of quarter notes in minute
                         // length = 4:quarternote, 8=half of quarternote
                         //
@@ -232,6 +232,8 @@
                             extras += duration / (extrashift += extrashift);
                             ParseBlank();
                         }
+                        // Dots extend the entire event, including its release.
+                        duration += extras;
                         if(Rhythm == 8 || Notenum == 0 || Volume == 0)
                             QueueNote(Notenum, Volume, duration * 8);
                         else
@@ -253,66 +255,45 @@
             }
         }
     private:
-        long double ParseNumber()
+        // Validate before changing persistent state. RESUME NEXT must never
+        // leave subsequent statements with a zero tempo or note length.
+        int ParseSetting(int minvalue, int maxvalue)
         {
-            ParseBlank();
-
-            if(ParsePosition >= ParseBuffer.size())
-                B_ERROR(5);
-
-            if(ParseBuffer[ParsePosition] == '=')
-            {
-                if(ParsePosition+(1+sizeof(long)) >= ParseBuffer.size()) B_ERROR(5);
-                long double result = VARPTR_ReadNum( &ParseBuffer[ParsePosition] );
-                ParsePosition += (1+sizeof(long));
-                return result;
-            }
-
-            int result = 0, ndigits = 0;
-            while(ParsePosition < ParseBuffer.size()
-               && ParseBuffer[ParsePosition] >= '0'
-               && ParseBuffer[ParsePosition] <= '9')
-            {
-                result *= 10;
-                result += ParseBuffer[ParsePosition++] - '0';
-                ++ndigits;
-            }
-
-            if(!ndigits) B_ERROR(5);
-
-            return result;
+            int value = ParseNumber();
+            if(value<minvalue || value>maxvalue) B_ERROR(5);
+            return value;
         }
 
-        // When the number is optional
-        long double ParseNumber(int defaultvalue)
+        int ParseNumber(int defaultvalue = -1)
         {
             ParseBlank();
-            if(ParsePosition >= ParseBuffer.size()) return defaultvalue;
-            if(ParseBuffer[ParsePosition] == '=')
+            if(ParsePosition<ParseBuffer.size() && ParseBuffer[ParsePosition]=='=')
             {
-                if(ParsePosition+(1+sizeof(long)) >= ParseBuffer.size()) B_ERROR(5);
-                long double result = VARPTR_ReadNum( &ParseBuffer[ParsePosition] );
-                ParsePosition += (1+sizeof(long));
-                return result;
+                ++ParsePosition;
+                if(ParseBuffer.size()-ParsePosition < VARPTR_LENGTH) B_ERROR(5);
+                auto value = VARPTR_ReadNum(&ParseBuffer[ParsePosition]);
+                ParsePosition += VARPTR_LENGTH;
+                if(!(value>=0 && value<=255)) B_ERROR(5);
+                return int(value);
             }
-            int result = 0, ndigits = 0;
-            while(ParsePosition < ParseBuffer.size()
-               && ParseBuffer[ParsePosition] >= '0'
-               && ParseBuffer[ParsePosition] <= '9')
+            auto start = ParsePosition;
+            int result = 0;
+            while(ParsePosition<ParseBuffer.size() && ParseBuffer[ParsePosition]>='0'
+                  && ParseBuffer[ParsePosition]<='9')
             {
-                result *= 10;
-                result += ParseBuffer[ParsePosition++] - '0';
-                ++ndigits;
+                result = result*10 + ParseBuffer[ParsePosition++] - '0';
+                if(result>255) B_ERROR(5);
             }
-            if(!ndigits) return defaultvalue;
-            return result;
+            if(ParsePosition!=start) return result;
+            if(defaultvalue<0) B_ERROR(5);
+            return defaultvalue;
         }
 
         std::string ParseSubstring()
         {
-            if(ParsePosition+(1+sizeof(long)) >= ParseBuffer.size()) B_ERROR(5);
+            if(ParseBuffer.size()-ParsePosition < VARPTR_LENGTH) B_ERROR(5);
             std::string result = VARPTR_ReadStr( &ParseBuffer[ParsePosition] );
-            ParsePosition += (1+sizeof(long));
+            ParsePosition += VARPTR_LENGTH;
             return result;
         }
         void ParseBlank()
@@ -339,9 +320,22 @@
 
     void IteratePlay()
     {
-        for(size_t a=0; a<3; ++a)
+        // Render into one block before making it visible to the callback.
+        // Every voice starts at frame zero. Shorter voices leave silence.
+        std::vector<short> mix, voice;
+        for(auto& player : play_parsers)
         {
-            play_parsers[a].Flush();
+            voice.clear();
+            player.Flush(voice);
+            if(mix.size()<voice.size()) mix.resize(voice.size());
+            for(std::size_t i=0; i<voice.size(); ++i)
+                mix[i] = short(std::clamp(int(mix[i])+voice[i],-32768,32767));
+        }
+        if(!mix.empty())
+        {
+            // NOISE is a parallel stream, not a prefix to the first PLAY.
+            static const auto channel = mixer.GetIndependentMonoChannel();
+            mixer.AddSamples(channel,mix.data(),mix.size());
         }
 
         if(Background)

@@ -52,6 +52,52 @@ CASES = {
                            'CASE "": PRINT "second"\nEND SELECT', b"first\n", "stdout"),
     "clear-main": Case('a%=13\nCLEAR\nPRINT a%', numbers(0), "stdout"),
     "key-flags": Case('DEF SEG = 0\nPOKE 1047, 32\nPRINT PEEK(1047)', numbers(32), "stdout"),
+    "bit-output": Case('DIM a AS _UNSIGNED _BIT*4\nDIM b AS _BIT*4\na=21:b=-3\n'
+                       'PRINT a;b\nWRITE a,b,STR$(a)', b' 5 -3 \n5,-3," 5"\n',"stdout"),
+    "device-path": Case('ON ERROR GOTO caught\nOPEN "scrn:" FOR OUTPUT AS #1\nEND\n'
+                        'caught:\nPRINT ERR\nRESUME done\ndone:\nEND',numbers(73),"stdout"),
+    "palette": Case("""SCREEN 9
+DIM colors&(15)
+colors&(1)=46
+PALETTE USING colors&
+PSET (10,10),1
+PALETTE
+PRINT POINT(10,10)
+REDIM other%(15)
+other%(0)=-1
+PALETTE USING other%
+PRINT POINT(10,10)""",numbers(1,1),"stdout"),
+    "empty-erdev": Case('PRINT ERDEV;LEN(ERDEV$)', numbers(0,0), "stdout"),
+    "width-grid": Case('WIDTH 80, 50\nLOCATE 50,1\nWIDTH 40\nLOCATE 50,40\n'
+                       'WIDTH ,43\nLOCATE 43,40\nPRINT "ok"',b"ok\n","stdout"),
+    "point-map": Case("""SCREEN 13
+VIEW (10,20)-(110,120)
+WINDOW SCREEN (0,0)-(50,50)
+PSET (5,10),2
+PRINT POINT(0);POINT(1);POINT(2);POINT(3)
+PRINT PMAP(5,0);PMAP(10,1);PMAP(20,2);PMAP(40,3)
+WINDOW (0,0)-(50,50)
+PSET (5,10),3
+PRINT POINT(0);POINT(1);PMAP(10,1);PMAP(100,3)
+WINDOW
+PRINT POINT(10,20);POINT(10,80)""",numbers(20,40,5,10,20,40,5,10,20,100,100,10,2,3),"stdout"),
+    "loc-positions": Case("""OPEN "a" FOR BINARY AS #1
+n%=9
+PUT #1,4,n%
+PRINT LOC(1)
+CLOSE
+OPEN "b" FOR RANDOM AS #1 LEN=8
+PUT #1,3,n%
+PRINT LOC(1)
+GET #1,2,n%
+PRINT LOC(1)
+CLOSE
+OPEN "c" FOR OUTPUT AS #1
+PRINT #1, SPACE$(256);
+PRINT LOC(1)
+CLOSE""",numbers(5,3,2,2),"stdout"),
+    "mbf-unsupported": Case('ON ERROR GOTO caught\ns$=MKSMBF$(1)\nEND\n'
+                            'caught:\nPRINT ERR\nRESUME done\ndone:\nEND',numbers(73),"stdout"),
     "draw-unit": Case('SCREEN 13\nDRAW "bm24,8"\nDRAW "c15rd2lu2"\n'
                       'PRINT POINT(25,8);POINT(24,10);POINT(26,8)', numbers(15,15,0), "stdout"),
     "image-ops": Case("""SCREEN 13
@@ -299,6 +345,8 @@ def run(qbc, name):
             if p.returncode:
                 msg = p.stderr.decode(errors="replace").splitlines()
                 return "RUN", str(p.returncode) + " " + (msg or [""])[0][:150]
+            if name=="device-path" and (root/"scrn:").exists():
+                return "DIFF", "created a literal device file"
             actual = (root / case.output).read_bytes()
             if "bin" not in name and name != "random-put":
                 actual = actual.replace(b"\r\n", b"\n")

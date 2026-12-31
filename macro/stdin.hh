@@ -40,6 +40,7 @@
                     { line+=key; CurScreen->OutS(key.data(),1); }
                 }
             }
+            B_KeyMode.restore();
             for(;;)
             {
                 int c=readByte();

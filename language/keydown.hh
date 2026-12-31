@@ -3,5 +3,6 @@
 
     bool B_Func_KEYDOWN(int keycode)
     {
-        #warning "FIXME: _KEYDOWN is not implemented"
+        // FIXME: _KEYDOWN is not implemented
+        B_ERROR(73);
     }

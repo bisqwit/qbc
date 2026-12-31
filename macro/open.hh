@@ -22,7 +22,7 @@
         bool lock_read    = mode_bitmask&4;
         bool lock_write   = mode_bitmask&8;
 
-        // modes:   
+        // modes:
         //   0=INPUT
         //   1=OUTPUT
         //   2=RANDOM
@@ -40,20 +40,15 @@
         if(reclen == 0) reclen = (mode==2 || mode==5) ? 128 : 512;
         if(mode == 5) reclen = 1; // For BINARY files, ignore the record length
 
-        if(B_FuncUCASE_S(filename) == "CONS:")
-        {
-            // TODO: Create a fdmap entry that points to GET_STDOUT() instead
-        }
-        if(B_FuncUCASE_S(filename) == "SCRN:"
-        || B_FuncUCASE_S(filename) == "KYBD:")
-        {
-            // TODO: Create a fdmap entry that points to cons instead
-        }
-        if(B_FuncUCASE_S(filename) == "LPT1:"
-        || B_FuncUCASE_S(filename) == "LPT1:BIN")
-        {
-            // TODO: Create a fdmap entry that points to GET_PRINTER() instead
-        }
+        /* Note: CONS: should return GET_STDOUT()
+         * SCRN: and KYBD: should return cons instead
+         * LPT1: and LPT1:BIN should return GET_PRINTER()
+         */
+        // Device names are not filesystem paths. Until the stream table
+        // supports them, never create or truncate a similarly named file.
+        const auto device = B_FuncUCASE_S(filename);
+        if(device=="CONS:" || device=="CON:" || device=="SCRN:" || device=="KYBD:"
+           || device=="LPT1:" || device=="LPT1:BIN") B_ERROR(73);
 
         int fd = open(filename, open_flags, 0644);
         if(fd < 0) B_ERROR_Errno();

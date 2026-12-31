@@ -30,54 +30,47 @@
             Synth.volume(n);
         }
 
-        void FlushAudio()
+        void FlushAudio(std::vector<short>* output)
         {
             long count = Blip.samples_avail();
             if(count <= 0) [[likely]] return;
 
-            std::vector<blip_sample_t> Audio(count);
-            Blip.read_samples(&Audio[0], count);
-
-            mixer.AddSamples(GetMixerHandle(), &Audio[0], Audio.size());;
+            std::vector<short> scratch;
+            auto& audio = output ? *output : scratch;
+            auto pos = audio.size();
+            audio.resize(pos+count);
+            Blip.read_samples(audio.data()+pos,count);
+            if(!output) mixer.AddSamples(GetMixerHandle(),audio.data(),audio.size());
         }
 
-        void Generate(int freq, blip_time_t duration) // Duration in PIT ticks: running_rate ticks per second. 0=generate pause.
+        void Generate(int freq, blip_time_t duration, std::vector<short>* output=nullptr) // Duration in PIT ticks: running_rate ticks per second. 0=generate pause.
         {
-            blip_time_t wave_length = duration;
-            if(freq)
+            // A rest stops the oscillator at the boundary. Never schedule
+            // an edge half a rest later or carry it into the next attack.
+            if(!freq)
             {
-                wave_length = running_rate / freq;
+                Synth.update(0,0);
+                time = 0;
             }
-            /*fprintf(stderr, "Frequency is %d Hz; wave_length is %d. Duration = %d ticks\n",
-                freq, wave_length, duration); fflush(stderr);*/
-
-            blip_time_t flush_time = time + running_rate/8;
-            blip_time_t end_time   = time + duration;
-            blip_time_t wlhalf = wave_length/2;
-            while(time < end_time)
+            const blip_time_t period = freq ? running_rate/freq : 0;
+            while(duration>0)
             {
-                Synth.update(time, amplitude);
-
-                if(time >= flush_time) [[unlikely]]
+                auto chunk = std::min<blip_time_t>(duration,running_rate/8);
+                if(freq)
                 {
-                    Blip.end_frame(time);
-                    end_time -= time;
-                    time = 0;
-                    flush_time = time + running_rate/8;
-                    FlushAudio();
-                    B_ServiceUI();
+                    while(time<chunk)
+                    {
+                        Synth.update(time,amplitude);
+                        time += amplitude<0 ? period/2 : period-period/2;
+                        amplitude = -amplitude;
+                    }
+                    time -= chunk;
                 }
-
-                time += wlhalf;
-
-                wlhalf = wave_length - wlhalf;
-                amplitude = -amplitude;
+                Blip.end_frame(chunk);
+                FlushAudio(output);
+                duration -= chunk;
+                B_ServiceUI();
             }
-
-            Blip.end_frame(end_time);
-            time -= end_time;
-
-            FlushAudio();
         }
 
         std::size_t GetMixerHandle()

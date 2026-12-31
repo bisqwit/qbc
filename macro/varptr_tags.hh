@@ -1,3 +1,5 @@
+#include <cstdint>
+
 #define VARPTR_TAG_List_Num(t) \
     t(VARPTR_TAG_BYTE, 1, BAS_BYTE) t(VARPTR_TAG_UBYTE, 129, BAS_UBYTE) \
     t(VARPTR_TAG_INT,  2, BAS_INT)  t(VARPTR_TAG_UINT,  130, BAS_UINT) \
@@ -14,6 +16,6 @@ enum {
       VARPTR_TAG_List_Num(t)
       VARPTR_TAG_List_Str(t)
       #undef t
-      VARPTR_LENGTH = (1 + (sizeof(unsigned long)))
+      VARPTR_LENGTH = (1 + (sizeof(std::uintptr_t)))
      };
     /* QB64 uses INT64=5, BIT=64+n , but for now we don't support them */

@@ -146,7 +146,8 @@
 
 #include "macro/varptr_tags.hh"
 
-    const std::string B_FuncVARPTR_S(int typetag, unsigned long offs)
+    // VARPTR$ carries a native address for DRAW/PLAY, unlike numeric VARPTR.
+    std::string B_EncodeVarptr(int typetag, std::uintptr_t offs)
     {
         std::string result(VARPTR_LENGTH, (char)typetag);
         for(unsigned n=0; n<sizeof(offs); ++n)
@@ -155,7 +156,7 @@
         }
         return result;
     }
-    #define t(t,v,type) std::string B_FuncVARPTR_s(const type& s) { return B_FuncVARPTR_S(t, B_FuncVARPTR(s)); }
+    #define t(t,v,type) std::string B_FuncVARPTR_S(const type& s) { return B_EncodeVarptr(t, reinterpret_cast<std::uintptr_t>(&s)); }
     VARPTR_TAG_List_Num(t)
     VARPTR_TAG_List_Str(t)
     #undef t

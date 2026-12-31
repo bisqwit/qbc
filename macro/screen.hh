@@ -139,7 +139,7 @@
         bool graphicsmode = false, in_terminal = false;
         bool cursor_visible = true;
 
-        std::vector<uint_least32_t> Palette;
+        std::vector<uint_least32_t> Palette, DefaultPalette;
         std::pair<int,int> TextDimensions, FontDimensions, GraphicsDimensions;
 
         ColorMode colormode = ColorMode::EGA;
@@ -220,7 +220,7 @@
         if(echo && in_terminal && B_TtyOutput())
         {
             if(terminal()) B_Attrs.color(fgc,bgc);
-            B_Write(bytes,n);
+            B_WriteTtyText(bytes,n);
         }
         for(std::size_t i=0;i<n;++i)
         {

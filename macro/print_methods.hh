@@ -81,7 +81,7 @@
     template<typename T>
     auto B_PrintItem(const T& item)
     {
-        if constexpr(std::is_arithmetic_v<T>)
+        if constexpr(B_OutputNumeric<T>)
         {
             return B_SignedText(item) + ' ';
         }

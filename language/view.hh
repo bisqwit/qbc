@@ -25,14 +25,14 @@
 
 //$TOKEN        VIEW
 //$STATEMENT    <SCREEN> (N,N)-(N,N)?,n?,n
-//$NAME         B_StmtVIEW(true, $1,$2, $3,$4, $5,$6)
+//$NAME         B_StmtVIEW(true, $*)
 
 #include "macro/screen_view.hh"
 
 
 //$TOKEN        VIEW
 //$STATEMENT    (N,N)-(N,N)?,n?,n
-//$NAME         B_StmtVIEW(false, $1,$2, $3,$4, $5,$6)
+//$NAME         B_StmtVIEW(false, $*)
 
 #include "macro/screen_view.hh"
 

@@ -4,7 +4,8 @@
     BAS_SNG B_FuncCVSMBF(const std::string& s)
     {
         if(s.size() < sizeof(float)) B_ERROR(5);
-        #warning "FIXME: CVSMBF is not implemented"
+        // FIXME: CVSMBF is not implemented
+        B_ERROR(73);
         // Convert MBF into IEEE float
     }
 
@@ -14,7 +15,8 @@
     BAS_DBL B_FuncCVDMBF(const std::string& s)
     {
         if(s.size() < sizeof(double)) B_ERROR(5);
-        #warning "FIXME: CVDMBF is not implemented"
+        // FIXME: CVDMBF is not implemented
+        B_ERROR(73);
         // Convert MBF into IEEE double
     }
 
@@ -23,7 +25,8 @@
 
     std::string B_FuncMKSMBF_S(BAS_SNG v)
     {
-        #warning "FIXME: MKSMBF$ is not implemented"
+        // FIXME: MKSMBF$ is not implemented
+        B_ERROR(73);
         // Convert IEEE float into Microsoft Binary Number
     }
 
@@ -32,6 +35,7 @@
 
     std::string B_FuncMKDMBF_S(BAS_DBL v)
     {
-        #warning "FIXME: MKDMBF$ is not implemented"
+        // FIXME: MKDMBF$ is not implemented
+        B_ERROR(73);
         // Convert IEEE double into Microsoft Binary Number
     }

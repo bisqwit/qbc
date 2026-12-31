@@ -88,10 +88,9 @@
                 centerline_from_start = centerline_from_end = 1; // set both checks
 
             int x = radius, y = 0, sum = 1 - radius;
-            for(;; ++y)
+            for(; y<=x; ++y)
             {
                 CirclePlot8(x,y, color);
-                if(y >= x) break;
                 if(sum >= 0) { sum += 2*(y-x) + 5; --x; }
                 else        { sum += 2*y + 3; }
             }
@@ -199,12 +198,13 @@
             if(angle < 0) { centerline=1; angle=-angle; }
             if(angle > pi2) B_ERROR(5);
 
-            int octant = 1 + (int)(angle * pirp4);
-
-            int scaledcountbase = (octant &~ 1) * num_points;
-
-            float angle_val = std::fabs((octant & 2) ? cos(angle) : cos(angle));
-            return (int)(0.5 + radius*angle_val + scaledcountbase);
+            // CirclePlot8 counts y forward from the nearest cardinal
+            // axis in even octants, and backwards in odd octants.
+            int octant = int(angle * pirp4);
+            int axis = (octant+1) & ~1;
+            float offset = (axis & 2) ? std::cos(angle) : std::sin(angle);
+            int count = std::lround(radius * std::fabs(offset));
+            return axis * int(num_points) + ((octant & 1) ? -count : count);
         }
     };
 
