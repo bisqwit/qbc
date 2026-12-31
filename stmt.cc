@@ -156,7 +156,7 @@ bool stmt_select::IsEntirelyStringCase() const
     return true;
 }
 
-void stmt_if::AddBody(stmtp&& thp, std::list<std::pair<exprp, stmtp>>&& elip, stmtp&& elsp)
+void stmt_if::AddBody(stmtp&& thp, std::deque<std::pair<exprp, stmtp>>&& elip, stmtp&& elsp)
 {
     if(elip.empty() && !thp && elsp)
     {

@@ -122,7 +122,7 @@ bool UserType::DeclareMember(const std::string& name, TypeP p)
 {
     const std::string basename = UCase(StripTypeSuffix(name));
 
-    if(Names.find(basename) != Names.end()) return false;
+    if(Names.contains(basename)) return false;
     Names.insert(std::make_pair(basename, size()));
     (*this).push_back(std::make_pair(basename, p));
     return true;
@@ -196,7 +196,7 @@ std::string CalcTypeSuffix(const std::string& name, bool force)
     {
         if(name[0] == '_')
         {
-            dprintf(dp_warnings, "Warning: Unrecognized QB64 extension identifier '%s', treating as INTEGER variable\n", name);
+            dprintf(dp_warnings, "Warning: Unrecognized QB64 extension identifier '{}', treating as INTEGER variable\n", name);
             return "%";
         }
         suffix += DefVarType[ toupper(name[0]) - 'A' ];

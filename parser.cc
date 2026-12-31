@@ -72,7 +72,7 @@ namespace
         TypeP typ_result;
     };
     Context ctx;
-    std::list<Context> saved_contexts;
+    std::vector<Context> saved_contexts;
 
     void SetExpr(exprp&& new_res)
     {
@@ -247,9 +247,7 @@ namespace
                 if(type->Type != previous_def.info->type->Type
                 || type->members != previous_def.info->type->members)
                 {
-                    yywarning("Type mismatch (expected %s, got %s)"_f
-                              % previous_def.info->type->Dump()
-                              % type->Dump(),
+                    yywarning(std::format("Type mismatch (expected {}, got {})", previous_def.info->type->Dump(), type->Dump()),
                               lexloc
                     );
                 }
@@ -299,14 +297,14 @@ namespace
                     nonconstant_initial_dimensions = true;
                     if(!create_dynamic)
                     {
-                        yywarning("$STATIC array %s turned into a $DYNAMIC one because dimensions are non-constant"_f % varname);
+                        yywarning(std::format("$STATIC array {} turned into a $DYNAMIC one because dimensions are non-constant", varname));
                         create_dynamic = true;
                     }
                     continue;
                 }
 
                 long long int min = begin->get_i(), count = end->get_i() - min + 1;
-                if(count < 0) yyerror("DIM: Illegal array dimensions: %d TO %d"_f % min % end->get_i());
+                if(count < 0) yyerror(std::format("DIM: Illegal array dimensions: {:d} TO {:d}", min, end->get_i()));
 
                 type->dimensions[a].first  = min;
                 type->dimensions[a].second = count;
@@ -365,7 +363,7 @@ struct Ctx0 /* exit context */
         ctx.exp_lvalue = l;
 
 #ifdef PARSER_DEBUG
-        dprintf(dp_rulecomego, "> pop ctx, e=%s stmt=%s[prev=%s] type=%s\n",
+        dprintf(dp_rulecomego, "> pop ctx, e={} stmt={}[prev={}] type={}\n",
             ctx.exp_result ? typenameof(*ctx.exp_result) : "NULL",
             ctx.stm_result ? typenameof(*ctx.stm_result) : "NULL",
             ctx.stm_result && ctx.stm_result->get_prev() ?
@@ -409,7 +407,7 @@ public:
             auto it = scan.pos();
             QBtoken tok = scan.get();
 #ifdef PARSER_DEBUG
-            dprintf(dp_rulematch, "ParseStatements: Token=%s, got_begin=%d,got_end=%d,got_statement=%d,needs_delim=%d\n",
+            dprintf(dp_rulematch, "ParseStatements: Token={}, got_begin={:d},got_end={:d},got_statement={:d},needs_delim={:d}\n",
                 GetTokenName(tok),
                 got_begin_delimiter, got_end_delimiter, got_one_statement, needs_delimiter);
 #endif
@@ -451,7 +449,7 @@ public:
                     if(needs_delimiter)
                     {
                         if(tok == ELSE) goto exitloop;
-                        yyerror("Expected: %s; got %s"_f % "end of line or ':'" % GetTokenName(tok), lexloc);
+                        yyerror(std::format("Expected: {}; got {}", "end of line or ':'", GetTokenName(tok)), lexloc);
                     }
                     if(!onestatement.parse(scan)) goto exitloop;
 
@@ -465,14 +463,12 @@ public:
         bool fail = false;
         if(begin_delimiter != delimiter_requirement::optional && !got_begin_delimiter)
         {
-            yyerror("Expected: begin delimiter (%s); got %s"_f % (begin_delimiter==delimiter_requirement::CRLF ? "end of line" : "end of line or ':'")
-                                             % GetTokenName(offending_token), lexloc);
+            yyerror(std::format("Expected: begin delimiter ({}); got {}", (begin_delimiter==delimiter_requirement::CRLF ? "end of line" : "end of line or ':'"), GetTokenName(offending_token)), lexloc);
             fail = true;
         }
         if(end_delimiter != delimiter_requirement::optional && !got_end_delimiter && !fail)
         {
-            yyerror("Expected: end delimiter (%s); got %s"_f % (end_delimiter==delimiter_requirement::CRLF ? "end of line" : "end of line or ':'")
-                                             % GetTokenName(offending_token), lexloc);
+            yyerror(std::format("Expected: end delimiter ({}); got {}", (end_delimiter==delimiter_requirement::CRLF ? "end of line" : "end of line or ':'"), GetTokenName(offending_token)), lexloc);
             fail = true;
         }
         if(at_least_one && !got_one_statement)
@@ -530,14 +526,14 @@ public:
                 {
                     if(s->returntype)
                     {
-                        yywarning("This syntax defines %s as a label. You also have a FUNCTION by that name."_f % id, loc);
+                        yywarning(std::format("This syntax defines {} as a label. You also have a FUNCTION by that name.", id), loc);
                     }
                     else
                     {
                         if(s->params.empty())
-                            yywarning("This syntax defines %s as a label. If you want to call the SUB, use \"CALL %s\", or do not put ':' after the SUB name, or add another statement before the sub call on this line."_f % id % id, loc);
+                            yywarning(std::format("This syntax defines {} as a label. If you want to call the SUB, use \"CALL {}\", or do not put ':' after the SUB name, or add another statement before the sub call on this line.", id, id), loc);
                         else
-                            yywarning("This syntax defines %s as a label. You also have a SUB by that name."_f % id, loc);
+                            yywarning(std::format("This syntax defines {} as a label. You also have a SUB by that name.", id), loc);
                     }
                 }
 
@@ -614,8 +610,7 @@ public:
                         case extOFFSET:  GotUbit64: SetType(std::make_shared<TypeInfo>(*TypeUoffs)); return true;
                         case extBIT:     t = std::make_shared<TypeInfo>(TypeType::UnsignedBit); goto deal_with_star;
                         default:
-                            yyerror("_UNSIGNED what? Expected _BYTE, INTEGER, LONG, _OFFSET or _BIT; got %s"_f
-                                    % GetTokenName(tok), loc);
+                            yyerror(std::format("_UNSIGNED what? Expected _BYTE, INTEGER, LONG, _OFFSET or _BIT; got {}", GetTokenName(tok)), loc);
                             scan.revert(it);
                     }
                     return true;
@@ -894,13 +889,12 @@ public:
                             /* TODO: If token is EXITFUNCTION and current context is SUB,
                              * warn about incompatibility with QuickBASIC's BC */
                             if(!in_sub)
-                                yyerror("EXIT %s is illegal outside of %s"_f % GetTokenName(tok).substr(5), lexloc);
+                                yyerror(std::format("EXIT {} is illegal outside of {}", GetTokenName(tok).substr(5), ""), lexloc);
                             if(current_exitsub_label.empty()) current_exitsub_label = CreateExitLabel();
                             SetStmt( stmtp(new stmt_goto(lexloc, exprp(new expr_label(current_exitsub_label)))) );
                             return true;
                         default:
-                            yyerror("EXIT what? Expected DO, FOR, DEF, SUB or FUNCTION; got %s"_f
-                                    % GetTokenName(tok), loc);
+                            yyerror(std::format("EXIT what? Expected DO, FOR, DEF, SUB or FUNCTION; got {}", GetTokenName(tok)), loc);
                             scan.revert(it);
                     }
                     return true;
@@ -1287,7 +1281,7 @@ public:
         {
             if(priostack.empty())
             {
-                dprintf(dp_errors, "Internal Error: PRIO_RETURN called when empty (prio=%u)\n", (prio) );
+                dprintf(dp_errors, "Internal Error: PRIO_RETURN called when empty (prio={})\n", (prio) );
             }
             ExprPrioItem& top = priostack.back();
             switch(top.tok)
@@ -1641,8 +1635,8 @@ public:
                         // It can still be an array, a FUNCTION call, or a DEF call.
                         can_be_const  = false;
                         can_be_scalar = false;
-                        for(std::size_t b = var->numindexes(), a=0; a<b; ++a)
-                            if(auto v = dynamic_cast<expr_var*> (&* var->getindex(a)))
+                        for(const auto& index: var->getindexes())
+                            if(auto v = dynamic_cast<expr_var*> (&* index.second))
                                 if(v->iswholearray())
                                 {
                                     // "a()" is only valid in a function call.
@@ -1659,7 +1653,7 @@ public:
                     /* Create the relevant type of expression */
 
             #ifdef BINDING_DEBUG
-                    dprintf(dp_declare, "%s may be: %s %s %s %s\n",
+                    dprintf(dp_declare, "{} may be: {} {} {} {}\n",
                         name,
                         can_be_scalar ? "scalar" : "",
                         can_be_array  ? "array" : "",
@@ -1715,7 +1709,7 @@ public:
                             {
                                 got_var = ImplicitlyDefineScalar(name, is_static, false, nullptr, lexloc);
             #ifdef BINDING_DEBUG
-                                dprintf(dp_declare, "Tried to implicitly define scalar %s - %s\n",
+                                dprintf(dp_declare, "Tried to implicitly define scalar {} - {}\n",
                                     name, got_var?"success":"fail");
             #endif
                             }
@@ -1740,7 +1734,7 @@ public:
                                                                 option_base, 10,
                                                                 is_static,false,nullptr,lexloc);
             #ifdef BINDING_DEBUG
-                                dprintf(dp_declare, "Tried to implicitly define array %s - %s\n",
+                                dprintf(dp_declare, "Tried to implicitly define array {} - {}\n",
                                     name, got_var?"success":"fail");
             #endif
                             }
@@ -1759,7 +1753,7 @@ public:
                     for(;;)
                     {
                 #ifdef BINDING_DEBUG
-                        dprintf(dp_declare, "DeeperCheck: pivot(%s)=%s\n",
+                        dprintf(dp_declare, "DeeperCheck: pivot({})={}\n",
                             name, pivot_found->Dump());
                 #endif
                         /* Check the members and number of array dimensions for match */
@@ -1822,27 +1816,20 @@ public:
         // Verify each sub param.
         std::size_t num_params = std::min(params.size(), s.params.size());
         if(params.size() != s.params.size())
-            yyerror("Incorrect number of parameters passed to sub '%s' - got %u, should be %u"_f
-                    % subname
-                    % params.size()
-                    % s.params.size(),
+            yyerror(std::format("Incorrect number of parameters passed to sub '{}' - got {}, should be {}", subname, params.size(), s.params.size()),
                     lexloc);
         for(std::size_t a=0; a<num_params; ++a)
         {
             if(!s.params[a].type)
             {
-                yywarning("Parameter %s type is not yet known, not verifying type"_f % s.params[a].name, lexloc);
+                yywarning(std::format("Parameter {} type is not yet known, not verifying type", s.params[a].name), lexloc);
                 continue;
             }
 
             if(s.params[a].type->is_num()   != params[a].second->GetType()->is_num()
             || s.params[a].type->is_array() != params[a].second->GetType()->is_array())
             {
-                yyerror("Type mismatch in parameter %u (%s, should be %s %s) to sub %s"_f
-                        % (a+1)
-                        % params[a].second->GetType()->Dump()
-                        % s.params[a].type->Dump()  % s.params[a].name
-                        % subname,
+                yyerror(std::format("Type mismatch in parameter {} ({}, should be {} {}) to sub {}", (a+1), params[a].second->GetType()->Dump(), s.params[a].type->Dump(), s.params[a].name, subname),
                         lexloc);
                 continue;
             }
@@ -1851,11 +1838,7 @@ public:
                 if(params[a].first /* is potential lvalue */
                 && *s.params[a].type != *params[a].second->GetType())
                 {
-                    yywarning("Type mismatch in non-BYVAL parameter %u (%s, should be %s %s) to sub %s. QuickBASIC would reject this code, but it may work in QBC if the parameter is automatically turned into BYVAL."_f
-                              % (a+1)
-                              % params[a].second->GetType()->Dump()
-                              % s.params[a].type->Dump() % s.params[a].name
-                              % subname,
+                    yywarning(std::format("Type mismatch in non-BYVAL parameter {} ({}, should be {} {}) to sub {}. QuickBASIC would reject this code, but it may work in QBC if the parameter is automatically turned into BYVAL.", (a+1), params[a].second->GetType()->Dump(), s.params[a].type->Dump(), s.params[a].name, subname),
                               lexloc);
                 }
         }
@@ -1905,7 +1888,7 @@ no_params:;
         auto s = FindSubFunc(subname);
         if(!s)
         {
-            yywarning("Implicitly declaring sub '%s'"_f % subname, lexloc);
+            yywarning(std::format("Implicitly declaring sub '{}'", subname), lexloc);
             ImplicitlyDefineSub(subname, params);
         }
         else
@@ -1986,7 +1969,7 @@ no_params:;
             bool got_else = false;
             bool got_stmt = false;
 
-            std::list<std::pair<exprp, stmtp>> elseifp;
+            std::deque<std::pair<exprp, stmtp>> elseifp;
             stmtp thenp, elsep;
 
             const block_setting<bool> shortif_marker(in_shortif, true);
@@ -2047,7 +2030,7 @@ no_params:;
             if(DontExpectTokens(scan,{UNTIL,LOOP,WEND,ENDSELECT,NEXT},{ELSEIF,ELSE,ENDIF}))
                 { firstdelim = delimiter_requirement::optional; goto recover_then; }
 
-            std::list<std::pair<exprp, stmtp>> elseifp;
+            std::deque<std::pair<exprp, stmtp>> elseifp;
             stmtp thenp( std::move(ctx.stm_result) ), elsep;
 
             while(tk(ELSEIF).parse(scan))
@@ -2142,7 +2125,7 @@ no_params:;
         {
             std::string gotvar = scan.GetInfo().str;
             if(gotvar != loopvar)
-                yyerror("NEXT without FOR (expected %s, got %s)"_f % loopvar % gotvar);
+                yyerror(std::format("NEXT without FOR (expected {}, got {})", loopvar, gotvar));
         }
 
         for_stmt->Optimize();
@@ -2291,7 +2274,7 @@ no_params:;
                 auto it = scan.pos();
                 if(!tk(WEND).parse(scan))
                 {
-                    yyerror("WHILE without WEND; got %s"_f % GetTokenName(scan.get()), lexloc);
+                    yyerror(std::format("WHILE without WEND; got {}", GetTokenName(scan.get())), lexloc);
                     scan.revert(it);
                 }
             }
@@ -2488,7 +2471,7 @@ no_params:;
             {
                 // Suggest a "DECLARE" statement in a warning message. Construct the DECLARE.
                 std::string token = GetTokenName(tok);
-                std::string declaration = "DECLARE %s %s"_f % token % subname;
+                std::string declaration = std::format("DECLARE {} {}", token, subname);
                 if(!params.empty())
                 {
                     declaration += "(";
@@ -2506,8 +2489,7 @@ no_params:;
                     }
                     declaration += ")";
                 }
-                yywarning("Defining %s '%s', but '%s' was already used as a variable. From this point onwards, the variable becomes unaccessible. If you did not want the variable in the first place, add this line to the program before the first use of %s: %s"_f
-                          % token % subname % subname % subname % declaration,
+                yywarning(std::format("Defining {} '{}', but '{}' was already used as a variable. From this point onwards, the variable becomes unaccessible. If you did not want the variable in the first place, add this line to the program before the first use of {}: {}", token, subname, subname, subname, declaration),
                           lexloc);
             }
         }
@@ -2517,9 +2499,9 @@ no_params:;
         {
             const auto* prior = FindSubFunc(subname);
             if(prior && prior->params.size() != params.size())
-                yyerror("Parameter count does not match declaration of %s"_f % subname, identifier_lexlocation);
+                yyerror(std::format("Parameter count does not match declaration of {}", subname), identifier_lexlocation);
             else
-                yyerror("Conflicting definition of %s"_f % subname, identifier_lexlocation);
+                yyerror(std::format("Conflicting definition of {}", subname), identifier_lexlocation);
             return;
         }
 
@@ -2546,9 +2528,7 @@ no_params:;
                 }
                 break;
             default:
-                yyerror("Expected: %s; got %s"_f
-                        % (tok == DEF ? "end of line or '='" : "end of line")
-                        % GetTokenName(tok2), lexloc);
+                yyerror(std::format("Expected: {}; got {}", (tok == DEF ? "end of line or '='" : "end of line"), GetTokenName(tok2)), lexloc);
         }
 
         // Revert the CRLF (or any invalid token) so that the subrule for statements will parse it instead.
@@ -2726,7 +2706,7 @@ no_params:;
                 LambdaExpectSubRule((this->type), goto dim_fail_expr);
                 type = ctx.typ_result;
 #ifdef BINDING_DEBUG
-                dprintf(dp_declare, "DIM AS type: %s\n", type ? type->Dump() : "NULL");
+                dprintf(dp_declare, "DIM AS type: {}\n", type ? type->Dump() : "NULL");
 #endif
             }
 
@@ -2790,7 +2770,7 @@ no_params:;
 
                 // Also handle function names here.
                 #include "data/nonstatements.hh"
-                yyerror("Unexpected %s (functions can only be called in evaluated context)"_f % GetTokenName(tok), lexloc);
+                yyerror(std::format("Unexpected {} (functions can only be called in evaluated context)", GetTokenName(tok)), lexloc);
                 if(tk(OPENPARENS).parse(scan))
                 {
                     do ParseExpr(scan); while(tk(COMMA).parse(scan));
@@ -2816,7 +2796,7 @@ no_params:;
             {
                 case SPC:
                 case TAB:
-                case USING:        yyerror("%s without PRINT%s"_f % GetTokenName(tok) % expected, lexloc); break;
+                case USING:        yyerror(std::format("{} without PRINT{}", GetTokenName(tok), expected), lexloc); break;
                 case BASE:         yyerror("BASE without OPTION" + expected, lexloc); break;
                 case ACCESS:
                 case RANDOM:
@@ -2824,14 +2804,14 @@ no_params:;
                 case INPUT:
                 case APPEND:
                 case BINARY:
-                case LOCK:         yyerror("%s without OPEN%s"_f % GetTokenName(tok) % expected, lexloc); break;
+                case LOCK:         yyerror(std::format("{} without OPEN{}", GetTokenName(tok), expected), lexloc); break;
                 case AS:           yyerror("AS without TYPE/DECLARE/OPEN/DIM/REDIM" + expected, lexloc); break;
                 case THEN:
                 case ELSE:
                 case ELSEIF:
-                case ENDIF:        yyerror("%s without IF%s"_f % GetTokenName(tok) % expected, lexloc); break;
+                case ENDIF:        yyerror(std::format("{} without IF{}", GetTokenName(tok), expected), lexloc); break;
                 case CASE:
-                case ENDSELECT:    yyerror("%s without SELECT%s"_f % GetTokenName(tok) % expected, lexloc); break;
+                case ENDSELECT:    yyerror(std::format("{} without SELECT{}", GetTokenName(tok), expected), lexloc); break;
                 case UNTIL:        yyerror("UNTIL without DO/LOOP" + expected, lexloc); break;
                 case LOOP:         yyerror("LOOP without DO" + expected, lexloc); break;
                 case ENDDEF:       yyerror("END DEF without DEF" + expected, lexloc); break;

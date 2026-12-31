@@ -120,7 +120,7 @@ private:
     const T& get(long pos) const
     {
 #ifdef LEXER_DEBUG
-        dprintf(dp_lexer_important, "Asked token %ld: %s\n",
+        dprintf(dp_lexer_important, "Asked token {:d}: {}\n",
             (long)(pos),
             GetTokenName(  elements[pos-minimum].tok  ).c_str());
 #endif
@@ -139,19 +139,16 @@ private:
         long smallest_pos = 0;
         long biggest_pos = 0;
         bool first = true;
-        for(typename std::set<iterator*>::const_iterator
-            i = referrer_list.begin();
-            i != referrer_list.end();
-            ++i)
+        for(const iterator* i: referrer_list)
         {
-            if((*i)->pos == eof_pos) continue; // ignore EOFs
+            if(i->pos == eof_pos) continue; // ignore EOFs
 
-            if(first) { first=false; smallest_pos = biggest_pos = (*i)->pos; continue; }
-            if((*i)->pos < smallest_pos) smallest_pos = (*i)->pos;
-            if((*i)->pos >  biggest_pos)  biggest_pos = (*i)->pos;
+            if(first) { first=false; smallest_pos = biggest_pos = i->pos; continue; }
+            if(i->pos < smallest_pos) smallest_pos = i->pos;
+            if(i->pos >  biggest_pos)  biggest_pos = i->pos;
         }
 #ifdef LEXER_DEBUG
-        dprintf(dp_lexer, "Updatepos: smallest=%ld, biggest=%ld (%lu referrers)\n",
+        dprintf(dp_lexer, "Updatepos: smallest={:d}, biggest={:d} ({} referrers)\n",
             smallest_pos, biggest_pos,
             (unsigned long)referrer_list.size());
 #endif
@@ -159,7 +156,7 @@ private:
         if(excess > 0)
         {
 #ifdef LEXER_DEBUG
-            dprintf(dp_lexer, "discarding %ld excess tokens\n", excess);
+            dprintf(dp_lexer, "discarding {:d} excess tokens\n", excess);
 #endif
             elements.erase(elements.begin(), elements.begin() + excess);
             minimum = smallest_pos;
@@ -225,7 +222,7 @@ private:
 
         T tok = LexerGetToken();
 #ifdef LEXER_DEBUG
-        dprintf(dp_lexer, "Token[%ld]: %s\n",
+        dprintf(dp_lexer, "Token[{:d}]: {}\n",
             (long)(elements.size()+minimum),
             GetTokenName(tok).c_str());
 #endif

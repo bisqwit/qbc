@@ -16,7 +16,8 @@
 
 #include <assert.h>
 
-#include "printf.hh"
+#include <format>
+#include <ranges>
 #include "lib/zopfli/src/zopfli/zlib_container.h"
 
 namespace { // begin anonymous namespace
@@ -384,8 +385,8 @@ namespace PatternElements
                     dont_merge: ++b;
             }
         if(!dont_recurse)
-            for(std::size_t a=0; a<siblings.size(); ++a)
-                MergeIdenticalSiblings(siblings[a]->next, siblings[a]->jumps_backwards);
+            for(const auto& sibling: siblings)
+                MergeIdenticalSiblings(sibling->next, sibling->jumps_backwards);
 
         return false;
     }
@@ -397,21 +398,21 @@ namespace PatternElements
 
         // For each of these roots, replace any subtree
         // that matches some "model", with the model.
-        for(std::size_t a=0; a<models.size(); ++a)
+        for(const auto& model: models)
         {
             //std::printf("Before merge:\n"); DebugPrintTree(roots,0,0);
 
             // Note: Siblings are never be identical (ensured by MergeIdenticalSiblings)
             for(auto& r: roots)
-                if(r->ReplaceChildrenMatchingWith(models[a]))
+                if(r->ReplaceChildrenMatchingWith(model))
                     return true;
 
             //std::printf("After merge:\n"); DebugPrintTree(roots,0,0);
         }
 
         if(!dont_recurse)
-            for(std::size_t a=0; a<models.size(); ++a)
-                if(MergeIdenticalTrees(models[a]->next, roots, models[a]->jumps_backwards))
+            for(const auto& model: models)
+                if(MergeIdenticalTrees(model->next, roots, model->jumps_backwards))
                     return true;
 
         return false;
@@ -425,7 +426,7 @@ namespace PatternElements
         {
             ++num_references[tree->id];
 
-            if(target.find(tree->id) == target.end())
+            if(!target.contains(tree->id))
             {
                 target[tree->id] = tree;
                 CollectUniqueTrees(tree->next, target, num_references);
@@ -534,7 +535,7 @@ void MakeTokenLexingList(std::FILE *fp)
         if(s != "#" && s[0] != '$')
             std::fprintf(fp,
                 "    { %-15s %s },\n",
-                Printf("\"%s\",", s).c_str(), MakeTokenName(s).c_str());
+                std::format("\"{}\",", s).c_str(), MakeTokenName(s).c_str());
 }
 void MakePairTokenLexingList(std::FILE* fp)
 {
@@ -783,7 +784,7 @@ namespace /*content_macro*/
             {std::size_t p = contentname.find('.');
              if(p != contentname.npos) contentname.erase(p, contentname.npos); }
 
-            if(names.find(contentname) != names.end())
+            if(names.contains(contentname))
             {
                 char Buf[64];
                 std::sprintf(Buf, "_%u", unsigned(names.size()));
@@ -795,7 +796,7 @@ namespace /*content_macro*/
             file.contentname = contentname;
 
             if(!content.empty())
-                content = "#line %u \"%s\"\n%s"_f % file.first_line % files_entry.first % content;
+                content = std::format("#line {} \"{}\"\n{}", file.first_line, files_entry.first, content);
 
             unsigned char* out     = nullptr;
             std::size_t    outsize = 0;
@@ -881,7 +882,7 @@ void BuildInclusions(T type, const std::string& lib_category)
                 {
                     if(contentname.empty()) return;
                     if(inclusions_included.insert(contentname).second)
-                        pieces_list.push_back("/*content_macro::*/%s"_f % contentname);
+                        pieces_list.push_back(std::format("/*content_macro::*/{}", contentname));
                 };
                 auto AddSysInclude = [&](const std::string& includename)
                 {
@@ -891,7 +892,7 @@ void BuildInclusions(T type, const std::string& lib_category)
                 };
                 std::function<void(const std::string&)> AddInclusions = [&](const std::string& filename)
                 {
-                    if(includes_included.find(filename) != includes_included.end()) return;
+                    if(includes_included.contains(filename)) return;
                     includes_included.insert(filename);
                     auto i = files.find(filename);
                     if(i == files.end())
@@ -914,9 +915,9 @@ void BuildInclusions(T type, const std::string& lib_category)
                 auto library_item = std::make_pair(AddToList(system_includes_list, syshdr_list),
                                                    AddToList(library_pieces_list,  pieces_list));
 
-                std::string library_item_name = Printf("%s_%s", lib_category, MakeTokenName(file.tokens[0], "_"));
-                if(library_item_names.find(library_item_name) != library_item_names.end())
-                    library_item_name += Printf("_%u", library_items.size());
+                std::string library_item_name = std::format("{}_{}", lib_category, MakeTokenName(file.tokens[0], "_"));
+                if(library_item_names.contains(library_item_name))
+                    library_item_name += std::format("_{}", library_items.size());
                 auto i = library_items.insert( {library_item, library_item_name} );
                 library_item_name = i.first->second;
                 library_item_names.insert(library_item_name);
@@ -1000,13 +1001,13 @@ void BuildStateMachines()
 
                 auto successful_end = Add<Dummy>(); successful_end->next = roots; roots.clear(); roots.push_back(successful_end);
 
-                for(std::size_t p = file.pattern.size(); p-- > 0; )
-                    switch(file.pattern[p].type)
+                for(const auto& elem: std::views::reverse(file.pattern))
+                    switch(elem.type)
                     {
                         case PatternElement::this_integer:
-                            { auto n = Add<ThisInt>(file.pattern[p].info); n->next = std::move(roots); roots.clear(); roots.push_back(std::move(n)); break; }
+                            { auto n = Add<ThisInt>(elem.info); n->next = std::move(roots); roots.clear(); roots.push_back(std::move(n)); break; }
                         case PatternElement::this_string:
-                            { auto n = Add<ThisStr>(file.pattern[p].info); n->next = std::move(roots); roots.clear(); roots.push_back(std::move(n)); break; }
+                            { auto n = Add<ThisStr>(elem.info); n->next = std::move(roots); roots.clear(); roots.push_back(std::move(n)); break; }
                         case PatternElement::file:
                             { // NumberExpr
                               { auto n = Add<NumberExpr>(); n->next = std::move(roots); roots.clear(); roots.push_back(std::move(n)); }
@@ -1046,15 +1047,15 @@ void BuildStateMachines()
                             { auto n = Add<Lock>(); n->next = std::move(roots); roots.clear(); roots.push_back(std::move(n)); break; }
                         case PatternElement::token:
                             { // Token. Additionally, set optional_target when '('
-                              { auto n = Add<Token>(file.pattern[p].info); n->next = std::move(roots); roots.clear(); roots.push_back(std::move(n)); }
-                              if(file.pattern[p].info == "CLOSEPARENS") optional_target = roots;
+                              { auto n = Add<Token>(elem.info); n->next = std::move(roots); roots.clear(); roots.push_back(std::move(n)); }
+                              if(elem.info == "CLOSEPARENS") optional_target = roots;
                               break; }
                         case PatternElement::specific_identifier:
-                            { auto n = Add<ThisID>(file.pattern[p].info); n->next = std::move(roots); roots.clear(); roots.push_back(std::move(n)); break; }
+                            { auto n = Add<ThisID>(elem.info); n->next = std::move(roots); roots.clear(); roots.push_back(std::move(n)); break; }
                         case PatternElement::automatic_string:
-                            { auto n = Add<GenString>(file.pattern[p].info); n->next = std::move(roots); roots.clear(); roots.push_back(std::move(n)); break; }
+                            { auto n = Add<GenString>(elem.info); n->next = std::move(roots); roots.clear(); roots.push_back(std::move(n)); break; }
                         case PatternElement::automatic_integer:
-                            { auto n = Add<GenNumber>(file.pattern[p].info); n->next = std::move(roots); roots.clear(); roots.push_back(std::move(n)); break; }
+                            { auto n = Add<GenNumber>(elem.info); n->next = std::move(roots); roots.clear(); roots.push_back(std::move(n)); break; }
                         case PatternElement::compact_strings:
                             { auto n = Add<Compacter>(); n->next = std::move(roots); roots.clear(); roots.push_back(std::move(n)); break; }
                         case PatternElement::optional_token:
@@ -1064,7 +1065,7 @@ void BuildStateMachines()
                               auto alternative_target = roots;
                               // Branch 1
                               { auto n = Add<GenNumber>("1"); n->next = std::move(roots); roots.clear(); roots.push_back(std::move(n)); }
-                              { auto n = Add<Token>(file.pattern[p].info); n->next = std::move(roots); roots.clear(); roots.push_back(std::move(n)); }
+                              { auto n = Add<Token>(elem.info); n->next = std::move(roots); roots.clear(); roots.push_back(std::move(n)); }
                               // Branch 2
                               { auto n = Add<GenNumber>("0"); n->next = std::move(alternative_target); roots.push_back(std::move(n)); }
                               break; }
@@ -1234,7 +1235,7 @@ void BuildStateMachines()
                             str_expr->next   = state2;
                             num_expr->next = state2;
 
-                            if(file.pattern[p].type == PatternElement::print_wp)
+                            if(elem.type == PatternElement::print_wp)
                                 roots = std::move(state0); // PRINT
                             else
                                 roots = std::move(state5); // PRINT #,
@@ -1256,15 +1257,11 @@ void BuildStateMachines()
                     std::string namepattern = file.namepattern;
                     if(namepattern.empty())
                     {
-                        std::string Pattern = file.type == File::statement ? "B_Stmt%s($*)" : "B_Func%s($*)";
-                        namepattern = Printf(Pattern, MakeTokenName(file.tokens[0], "_"));
+                        namepattern = (file.type == File::statement ? std::format("B_Stmt{}($*)", MakeTokenName(file.tokens[0], "_")) : std::format("B_Func{}($*)", MakeTokenName(file.tokens[0], "_")));
                     }
                     r->itemdescription = (file.type == File::function)
-                        ? Printf("&%s, %s, %s, %s" , file.libraryitemname , MakeCString(namepattern)
-                                                   , MakeTokenName(file.tokens[0])
-                                                   , (file.string_function ? "true" : "false"))
-                        : Printf("&%s, %s, %s"     , file.libraryitemname , MakeCString(namepattern),
-                                                     MakeTokenName(file.tokens[0]));
+                        ? std::format("&{}, {}, {}, {}", file.libraryitemname, MakeCString(namepattern), MakeTokenName(file.tokens[0]), (file.string_function ? "true" : "false"))
+                        : std::format("&{}, {}, {}", file.libraryitemname, MakeCString(namepattern), MakeTokenName(file.tokens[0]));
                     // Runtime bodies are shared between tokens. Diagnostics
                     // belong to the matched alternative, not the LibraryItem.
                     std::string message = file.warning;
@@ -1335,21 +1332,21 @@ void BuildStateMachines()
             if(important)
             {
                 auto r2 = realization_gosubs.insert({what, realization_gosubs.size()});
-                //auto r = realizations.insert({what, "NextAlternativeWithRealization%u"_f % realizations.size()});
+                //auto r = realizations.insert({what, std::format("NextAlternativeWithRealization{}", realizations.size())});
                 //return "goto " + r.first->second;
-                //return "if(p.RealizationGosub(%u)) goto %s"_f % r2.first->second % r.first->second;
-                return "if(RealizationGosub(%u)) { realization = %s; return false; }"_f % r2.first->second % what;
+                //return std::format("if(p.RealizationGosub({})) goto {}", r2.first->second, r.first->second);
+                return std::format("if(RealizationGosub({})) {{ realization = {}; return false; }}", r2.first->second, what);
             }
             else
             {
                 auto r2 = realization_gosubs.insert({what, realization_gosubs.size()});
-                return "if(RealizationGosub(%u)) return false"_f % r2.first->second;
+                return std::format("if(RealizationGosub({})) return false", r2.first->second);
             }
         };
         auto AddLibModel = [&libmodels](const std::string& model) -> std::string
         {
             auto i = libmodels.insert({model, libmodels.size()});
-            return Printf("&libmodels[%u]; // %s", i.first->second, model);
+            return std::format("&libmodels[{}]; // {}", i.first->second, model);
         };
 
         std::function<void(std::ostream&, const std::shared_ptr<Base>&, bool)> PrintTree =
@@ -1358,14 +1355,14 @@ void BuildStateMachines()
             {
                 if(num_references[p->id] > 1 && !force)
                 {
-                    out << "    goto L%u;\n"_f % p->id;
+                    out << std::format("    goto L{};\n", p->id);
                     return;
                 }
 
                 switch(p->type)
                 {
                     case category::Int:
-                        out << "    if(!p.HandleThisInteger(%s)) goto NextAlternative;\n"_f % p->extra;
+                        out << std::format("    if(!p.HandleThisInteger({})) goto NextAlternative;\n", p->extra);
                         if(handled_types.insert(p->type).second) phase0 << "#line " << (__LINE__+1) << " \"" __FILE__ R"("
     template<typename T>
     bool HandleThisInteger(T&& value)
@@ -1376,7 +1373,7 @@ void BuildStateMachines()
     })""\n";
                         break;
                     case category::Str:
-                        out << "    if(!p.HandleThisString(*this, %s)) goto NextAlternative;\n"_f % MakeCString(p->extra);
+                        out << std::format("    if(!p.HandleThisString(*this, {})) goto NextAlternative;\n", MakeCString(p->extra));
                         if(handled_types.insert(p->type).second) phase0 << "#line " << (__LINE__+1) << " \"" __FILE__ R"("
     template<typename T>
     bool HandleThisString(T& parser, const char* str)
@@ -1416,7 +1413,7 @@ void BuildStateMachines()
     })""\n";
                         break;
                     case category::ThisID:
-                        out << "    if(!p.HandleThisID(%s)) goto NextAlternative;\n"_f % MakeCString(p->extra);
+                        out << std::format("    if(!p.HandleThisID({})) goto NextAlternative;\n", MakeCString(p->extra));
                         if(handled_types.insert(p->type).second) phase0 << "#line " << (__LINE__+1) << " \"" __FILE__ R"("
     bool HandleThisID(const char* str)
     {
@@ -1435,7 +1432,7 @@ void BuildStateMachines()
                                "    p.libitem.AddCurrentLblParam();\n";
                         break;
                     case category::TK:
-                        out << "    if(!p.HandleToken(%s)) goto NextAlternative;\n"_f % p->extra;
+                        out << std::format("    if(!p.HandleToken({})) goto NextAlternative;\n", p->extra);
                         if(handled_types.insert(p->type).second) phase0 << "#line " << (__LINE__+1) << " \"" __FILE__ R"("
     bool HandleToken(QBtoken token)
     {
@@ -1488,23 +1485,23 @@ void BuildStateMachines()
     })""\n";
                         break;
                     case category::GS:
-                        out << "    p.libitem.AddStrParam(%s);\n"_f % MakeCString(p->extra);
+                        out << std::format("    p.libitem.AddStrParam({});\n", MakeCString(p->extra));
                         break;
                     case category::CPC:
                         out << "    p.CompactStringConstants();\n";
                         break;
                     case category::PRN:
-                        out << "    p.libitem.AddSpecialPrintFunction(scan.GetLoc(), %s);\n"_f % p->extra;
+                        out << std::format("    p.libitem.AddSpecialPrintFunction(scan.GetLoc(), {});\n", p->extra);
                         break;
                     case category::GN:
-                        out << "    p.libitem.AddIntParam(%s);\n"_f % p->extra;
+                        out << std::format("    p.libitem.AddIntParam({});\n", p->extra);
                         break;
                     case category::Dummy:
                         break;
                 }
                 if(!p->itemdescription.empty())
                 {
-                    out << "    p.libitem.model = %s\n"_f % AddLibModel(p->itemdescription);
+                    out << std::format("    p.libitem.model = {}\n", AddLibModel(p->itemdescription));
                 }
                 if(p->next.empty())
                     out << "    goto Accepted;\n";
@@ -1522,7 +1519,7 @@ void BuildStateMachines()
                 {
                     if(n > 0)
                     {
-                        out << "    PushAlternative(%u);\n"_f % p->next[n]->id;
+                        out << std::format("    PushAlternative({});\n", p->next[n]->id);
                         num_references[p->next[n]->id] += 2;
                     }
                     else
@@ -1713,7 +1710,7 @@ p p(scan);
         phase2 << "$LINE$\n";
         for(const auto& p: r.second) // switch(token)
         {
-            phase2 << "case %s:\n"_f % MakeTokenName(p->extra);
+            phase2 << std::format("case {}:\n", MakeTokenName(p->extra));
 
             bool can_fail = false;
             for(const auto& r: p->next)
@@ -1727,7 +1724,7 @@ p p(scan);
             {
                 if(n > 0)
                 {
-                    phase2 << "    PushAlternative(%u);\n"_f % p->next[n]->id;
+                    phase2 << std::format("    PushAlternative({});\n", p->next[n]->id);
                     num_references[p->next[n]->id] += 2;
                 }
                 else
@@ -1755,13 +1752,10 @@ AltSwitch:
         {
             bool done_something = false;
             for(const auto& p: trees) // switch(alternative_num)
-                if(num_references[p.first] > 1 && done_cases.find(p.first) == done_cases.end())
+                if(num_references[p.first] > 1 && !done_cases.contains(p.first))
                 {
                     done_cases.insert(p.first);
-                    phase3 << "#if USE_COMPUTED_GOTO==0\n"
-                              "case %u:\n"
-                              "#endif\n"
-                              "L%u:\n"_f % p.first % p.first;
+                    phase3 << std::format("#if USE_COMPUTED_GOTO==0\ncase {}:\n#endif\nL{}:\n", p.first, p.first);
                     PrintTree(phase3, p.second, true);
                     phase3 << "// break; not necessary\n";
                     done_something = true;
@@ -1777,11 +1771,11 @@ NextAlternative:
         p.Realize();
         if(p.expectation.what)
         {
-            yyerror("Expected: %s; got %s"_f % p.expectation.what % p.realization, p.expectation.lexloc);
+            yyerror(std::format("Expected: {}; got {}", p.expectation.what, p.realization), p.expectation.lexloc);
         }
         else
         {
-            yyerror("Parse error in %s; before or at %s"_f % GetTokenName(tok) % p.realization, lexloc);
+            yyerror(std::format("Parse error in {}; before or at {}", GetTokenName(tok), p.realization), lexloc);
         }
         p.realization.clear();
         return true;
@@ -1855,7 +1849,7 @@ Accepted:
 )";
         phase0 << "$LINE$\n";
         for(const auto& real: realization_gosubs)
-            phase0 << "            case %u: realization = %s; break;\n"_f % real.second % real.first;
+            phase0 << std::format("            case {}: realization = {}; break;\n", real.second, real.first);
         phase0 << "#line " << (__LINE__+1) << " \"" __FILE__ R"("
             default:
                 Realize(true);
@@ -1865,7 +1859,7 @@ Accepted:
                 // However, don't eat a ')' because those are rather important.
                 if(realization[0] == '\'' && realization != "')'") scan.get();
         }
-        yyerror("Expected: %s; got %s"_f % expectation.what % realization, expectation.lexloc);
+        yyerror(std::format("Expected: {}; got {}", expectation.what, realization), expectation.lexloc);
         return false;
     }
 };

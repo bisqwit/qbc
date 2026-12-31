@@ -70,7 +70,7 @@ bool AnchorLabelHere(const std::string& l)
         {
             LabelDef& def = CurrentScope->labels[l];
         #ifdef BINDING_DEBUG
-            dprintf(dp_declare, "Defining label %s\n", l);
+            dprintf(dp_declare, "Defining label {}\n", l);
         #endif
             def.defined = true;
             def.dataptr = global_data.size();
@@ -79,7 +79,7 @@ bool AnchorLabelHere(const std::string& l)
     }
     if(i->second.defined)
     {
-        yyerror("Label %s already defined"_f % i->first);
+        yyerror(std::format("Label {} already defined", i->first));
         return false;
     }
     i->second.defined = true;
@@ -257,7 +257,7 @@ TypeP ImplicitlyDefineScalar(const std::string& name, bool is_static, bool is_sh
 {
     if(!type) type = CreateTypeTemplate(name);
 #ifdef BINDING_DEBUG
-    dprintf(dp_declare, "Implicit scalar: %s, type = %s\n", name, type ? type->Dump() : "(null)");
+    dprintf(dp_declare, "Implicit scalar: {}, type = {}\n", name, type ? type->Dump() : "(null)");
 #endif
     return ExplicitlyDefine(name, type, is_static, is_shared, true, context);
 }
@@ -270,7 +270,7 @@ TypeP ImplicitlyDefineArray(const std::string& name,
                             bool is_shared, TypeP type, LexLocation context)
 {
 #ifdef BINDING_DEBUG
-    dprintf(dp_declare, "Implicit array: %s\n", name);
+    dprintf(dp_declare, "Implicit array: {}\n", name);
 #endif
     if(!type) type = CreateTypeTemplate(name);
     type->arraytype = IsMetaDynamic() ? TypeInfo::DynamicArray : TypeInfo::StaticArray;
@@ -302,7 +302,7 @@ const VarContextDef* ExplicitlyDefine_C(const LexLocation& lexloc,
     const std::string basename = UCase(StripTypeSuffix(name));
 
 #ifdef BINDING_DEBUG
-    dprintf(dp_declare, "Defining '%s'%s as '%s'%s%s (paramindex=%d)\n",
+    dprintf(dp_declare, "Defining '{}'{} as '{}'{}{} (paramindex={:d})\n",
         name,
         was_implicit ? " implicitly" : "",
         type ? type->Dump() : "(null)",
@@ -313,12 +313,7 @@ const VarContextDef* ExplicitlyDefine_C(const LexLocation& lexloc,
 #endif
     if(was_implicit && param_index==-1) // param_index check should be unnecessary here
     {
-        yywarning("In %s, implicitly declaring %s%s %s%s"_f
-                  % (CurrentSubBaseName.empty() ? "global scope" : CurrentSubBaseName)
-                  % (is_static ? "STATIC ":"")
-                  % (type ? type->Dump().c_str() : "(null)")
-                  % name
-                  % (is_shared ? " (SHARED)":""),
+        yywarning(std::format("In {}, implicitly declaring {}{} {}{}", (CurrentSubBaseName.empty() ? "global scope" : CurrentSubBaseName), (is_static ? "STATIC ":""), (type ? type->Dump().c_str() : "(null)"), name, (is_shared ? " (SHARED)":"")),
                   lexloc);
     }
 
@@ -432,27 +427,23 @@ const SubRoutine* DefineSubFunc(bool is_declare,
             && params[a].passconvention != SubRoutine::ParamSpec::ByRef)
             {
                 // If BYVAL was used in DECLARE but omitted in SUB, we allow that.
-                yyerror("In %s, param %u (%s): Passing convention does not match?"_f % name % (a+1) % sub.params[a].name);
+                yyerror(std::format("In {}, param {} ({}): Passing convention does not match?", name, (a+1), sub.params[a].name));
                 return 0;
             }
             if(!params[a].type)
             {
-                yyerror("In %s, param %u (%s) has no type?"_f % name % (a+1) % sub.params[a].name );
+                yyerror(std::format("In {}, param {} ({}) has no type?", name, (a+1), sub.params[a].name));
                 return 0;
             }
 
             if(!sub.params[a].type)
             {
-                yywarning("In %s, Param %u (%s, which was previously ANY) is now fixed as %s"_f
-                          % name % (a+1) % sub.params[a].name % params[a].type->Dump());
+                yywarning(std::format("In {}, Param {} ({}, which was previously ANY) is now fixed as {}", name, (a+1), sub.params[a].name, params[a].type->Dump()));
                 sub.params[a].type = params[a].type;
             }
             else if(*params[a].type != *sub.params[a].type)
             {
-                yywarning("In %s, Param %u (%s): Type %s does not match previously defined type %s"_f
-                          % name % (a+1) % sub.params[a].name
-                          % params[a].type->Dump()
-                          % sub.params[a].type->Dump());
+                yywarning(std::format("In {}, Param {} ({}): Type {} does not match previously defined type {}", name, (a+1), sub.params[a].name, params[a].type->Dump(), sub.params[a].type->Dump()));
                 return 0;
             }
         }
@@ -467,10 +458,7 @@ const SubRoutine* DefineSubFunc(bool is_declare,
 
         if(!first_def && oldname != sub.params[a].name && !oldname.empty())
         {
-            yywarning("In %s, param %u name changed from %s to %s"_f
-                      % name % (a+1)
-                      % oldname
-                      % sub.params[a].name);
+            yywarning(std::format("In {}, param {} name changed from {} to {}", name, (a+1), oldname, sub.params[a].name));
         }
     }
 
@@ -478,10 +466,10 @@ const SubRoutine* DefineSubFunc(bool is_declare,
     {
         /* Check for duplicate parameter names */
         std::unordered_set<std::string> names;
-        for(std::size_t a=0; a<params.size(); ++a)
+        for(const auto& param: sub.params)
         {
-            const std::string& name = sub.params[a].name;
-            if(names.find(name) != names.end()) return 0;
+            const std::string& name = param.name;
+            if(names.contains(name)) return 0;
             names.insert(name);
         }
     }
@@ -516,7 +504,7 @@ void EnterSubFuncScope(const std::string& name, bool everything_is_shared)
     Scope& rootscope = *GetRootScope();
     assert(&*GetCurrentScope() == &rootscope);
 
-    //dprintf(dp_rulecomego, "Enter sub '%s' (%s)\n", name, basename);
+    //dprintf(dp_rulecomego, "Enter sub '{}' ({})\n", name, basename);
 
     TypeFlagSet& typeset = rootscope.usage[basename];
     assert(typeset.is_subroutine);
@@ -542,12 +530,9 @@ void EnterSubFuncScope(const std::string& name, bool everything_is_shared)
             for(const auto& t: a[is_array])
                 if(t.second.is_shared || everything_is_shared)
                 {
-                    if(param_names[is_array].find(t.first) != param_names[is_array].end())
+                    if(param_names[is_array].contains(t.first))
                     {
-                        yywarning("In sub '%s', %s parameter '%s' shadows a shared variable by the same name"_f
-                                  % name
-                                  % (is_array ? "array" : "scalar")
-                                  % t.first);
+                        yywarning(std::format("In sub '{}', {} parameter '{}' shadows a shared variable by the same name", name, (is_array ? "array" : "scalar"), t.first));
                         continue;
                     }
 
@@ -580,9 +565,9 @@ void ExitSubFuncScope(const std::string& name, stmtp&& code)
     assert(&curscope != &rootscope);
     assert(basename == CurrentSubBaseName);
 
-    //dprintf(dp_rulecomego, "Exiting sub '%s' (%s)\n", name, basename);
+    //dprintf(dp_rulecomego, "Exiting sub '{}' ({})\n", name, basename);
 
-    assert(rootscope.subroutines.find(basename) != rootscope.subroutines.end());
+    assert(rootscope.subroutines.contains(basename));
 
     rootscope.subroutines[basename].code = std::move(code);
 
@@ -613,14 +598,14 @@ try_finding_again:
                 if(is_array)
                 {
                 #ifdef BINDING_DEBUG
-                    dprintf(dp_declare, "Imports global array '%s'\n", name);
+                    dprintf(dp_declare, "Imports global array '{}'\n", name);
                 #endif
                     CurrentScope->usage[name].is_global_array = true;
                 }
                 else
                 {
                 #ifdef BINDING_DEBUG
-                    dprintf(dp_declare, "Imports global scalar '%s'\n", name);
+                    dprintf(dp_declare, "Imports global scalar '{}'\n", name);
                 #endif
                     CurrentScope->usage[name].is_global_scalar = true;
                 }
@@ -629,7 +614,7 @@ try_finding_again:
             else
             {
                 #ifdef BINDING_DEBUG
-                dprintf(dp_declare, "Did not import %s, type is %s (looking for %s)\n",
+                dprintf(dp_declare, "Did not import {}, type is {} (looking for {})\n",
                     name, i->second.type->Dump(), type->Dump());
                 #endif
             }
@@ -639,10 +624,7 @@ try_finding_again:
     {
         if(!implicitly_defined)
         {
-            yywarning("Could not find SHARED %s variable by name '%s', type '%s'... Defining!"_f
-                      % (is_array ? "array" : "scalar")
-                      % name
-                      % type->Dump());
+            yywarning(std::format("Could not find SHARED {} variable by name '{}', type '{}'... Defining!", (is_array ? "array" : "scalar"), name, type->Dump()));
 
             auto backup = CurrentScope; auto backups  = std::move(CurrentSubBaseName);
             CurrentScope = GetRootScope(); CurrentSubBaseName.clear();
@@ -660,10 +642,7 @@ try_finding_again:
             goto try_finding_again;
         }
 
-        yyerror("Could not find SHARED %s variable by name '%s', type '%s'!"_f
-                % (is_array ? "array" : "scalar")
-                % name
-                % type->Dump());
+        yyerror(std::format("Could not find SHARED {} variable by name '{}', type '{}'!", (is_array ? "array" : "scalar"), name, type->Dump()));
     }
 }
 
@@ -724,10 +703,10 @@ void AnalyzeSubParamUsage()
 
                     VarContext ctx = FindVariableFromScope(name, var->isarray());
 
-                    //dprintf(dp_param_tracking, "- Writes into variable '%s'%s\n", name, write_target.is_maybe() ? " (maybe)" : "");
+                    //dprintf(dp_param_tracking, "- Writes into variable '{}'{}\n", name, write_target.is_maybe() ? " (maybe)" : "");
                     if(!ctx)
                     {
-                        dprintf(dp_param_tracking, "- '%s' was not found in scope!\n", name);
+                        dprintf(dp_param_tracking, "- '{}' was not found in scope!\n", name);
                     }
                     else
                     {
@@ -737,13 +716,13 @@ void AnalyzeSubParamUsage()
 
                             if(write_target.is_maybe())
                             {
-                                //dprintf(dp_param_tracking, "- Param %u passed to %p[%u]\n", a,
+                                //dprintf(dp_param_tracking, "- Param {} passed to {:p}[{}]\n", a,
                                 //    &*callee_func, callee_param);
                                 report[a].PassedAsParamTo.insert( {callee_func,callee_param} );
                             }
                             else
                             {
-                                //dprintf(dp_param_tracking, "- Param %u written to\n", a);
+                                //dprintf(dp_param_tracking, "- Param {} written to\n", a);
                                 report[a].AssignedTo = true;
                             }
                         }
@@ -771,7 +750,7 @@ void AnalyzeSubParamUsage()
             const std::string& subname = s.first;
             std::vector<ParamReport>& report = ParamsKnowledge[&sub];
 
-            //dprintf(dp_param_tracking, "Checking sub %s\n", subname);
+            //dprintf(dp_param_tracking, "Checking sub {}\n", subname);
             for(std::size_t a=0; a<report.size(); ++a)
             {
                 if(sub.params[a].was_modified) continue;
@@ -783,7 +762,7 @@ void AnalyzeSubParamUsage()
                 {
                     // Yes. Mark it as such.
                     if(sub.params[a].passconvention != SubRoutine::ParamSpec::ByVal)
-                        dprintf(dp_param_tracking, "Subroutine %s: Parameter %s was assigned to; will not automatically convert to BYVAL\n", subname, sub.params[a].name);
+                        dprintf(dp_param_tracking, "Subroutine {}: Parameter {} was assigned to; will not automatically convert to BYVAL\n", subname, sub.params[a].name);
                     sub.params[a].was_modified = true;
                     changes = true;
                 }
@@ -796,7 +775,7 @@ void AnalyzeSubParamUsage()
                         if(callee_func->params[callee_paramno].was_modified)
                         {
                             if(sub.params[a].passconvention != SubRoutine::ParamSpec::ByVal)
-                                dprintf(dp_param_tracking, "Subroutine %s: Parameter %s was modified; will not automatically convert to BYVAL\n", subname, sub.params[a].name);
+                                dprintf(dp_param_tracking, "Subroutine {}: Parameter {} was modified; will not automatically convert to BYVAL\n", subname, sub.params[a].name);
 
                             sub.params[a].was_modified = true;
                             changes = true;

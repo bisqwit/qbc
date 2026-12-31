@@ -2,7 +2,7 @@
 #define bqtDprintfHH
 
 #include "tristate"
-#include "printf.hh"
+#include <format>
 
 extern tristate AllowColors;
 extern unsigned DiagnosticErrorCount;
@@ -21,9 +21,9 @@ enum dprintf_type
 #define dprintf dbg_printf
 
 template<typename... T>
-void dprintf(dprintf_type type, const std::string& format, T&& ...args)
+void dprintf(dprintf_type type, std::format_string<T...> format, T&& ...args)
 {
-    dprintf(type, Printf(format, std::forward<T>(args)...).c_str());
+    dprintf(type, std::format(format, std::forward<T>(args)...).c_str());
 }
 
 void dprintf(dprintf_type type, const char* message);

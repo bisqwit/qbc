@@ -1,6 +1,8 @@
 #include <ostream>
 #include <cmath>
 #include <sstream>
+#include <vector>
+#include <ranges>
 #include <unordered_set>
 
 #include "assert.h"
@@ -202,7 +204,7 @@ static std::string CompileVarDeclaration
     if(!typep)
     {
         out << name;
-        yyerror("Type of '%s' is unknown\n"_f % name);
+        yyerror(std::format("Type of '{}' is unknown\n", name));
         return name;
     }
     out << std::flush;
@@ -446,7 +448,7 @@ static void ProcessScopeVars(
     {
         const VarContextDef& ctx = v.second;
 #ifdef BINDING_DEBUG
-        dprintf(dp_declare, "Scope(type=%u,is_array=%u, decltype=%d,utypes=%d) var: %s (%s), static=%d,shared=%d,param=%d\n",
+        dprintf(dp_declare, "Scope(type={},is_array={}, decltype={:d},utypes={:d}) var: {} ({}), static={:d},shared={:d},param={:d}\n",
             typeindex,is_array,int(decl_type),UtypesOnly, v.first, ctx.type->Dump(),
             ctx.is_static,ctx.is_shared,ctx.param_index);
 #endif
@@ -544,9 +546,9 @@ static void CompileSubFunc(std::ostream& out, const std::string& name, const Sub
         {
             switch(decl_type)
             {
-                case Param_Copy:  out << "T%d %s"_f % a % param.name; break;
-                case Param_Ref:   out << "T%d& %s"_f % a % param.name; break;
-                case Param_Const: out << "const T%d& %s"_f % a % param.name; break;
+                case Param_Copy:  out << std::format("T{:d} {}", a, param.name); break;
+                case Param_Ref:   out << std::format("T{:d}& {}", a, param.name); break;
+                case Param_Const: out << std::format("const T{:d}& {}", a, param.name); break;
                 default: ;
             }
         }
@@ -580,14 +582,13 @@ static std::string CompileCode(const stmt* codep)
     /* The statements form a reverse single-linked list. Reverse that list first,
      * so we can compile them in real order.
      */
-    std::list<const stmt*> stack;
-    while(codep) { stack.push_front(codep); codep = &*codep->get_prev(); }
+    std::vector<const stmt*> stack;
+    while(codep) { stack.push_back(codep); codep = &*codep->get_prev(); }
 
     std::string result;
-    for(std::list<const stmt*>::iterator j, i = stack.begin(); i != stack.end(); i=j)
+    for(const stmt* statement: std::views::reverse(stack))
     {
-        j=i; ++j;
-        codep = *i;
+        codep = statement;
 
         result += codep->GetLoc().make_cpp_line();
 
@@ -597,8 +598,6 @@ static std::string CompileCode(const stmt* codep)
         result += codep->Compile();
         result += errorframe.GetEnd();
         result += "\n";
-
-        stack.erase(i);
     }
     return result;
 }
@@ -606,9 +605,9 @@ static std::string CompileCode(const stmt* codep)
 static const std::string GenerateLabelName(const std::string& lab)
 {
     const Scope& scope = *GetCurrentScope();
-    if(scope.labels.find(lab) == scope.labels.end())
+    if(!scope.labels.contains(lab))
     {
-        yyerror("Label %s not defined"_f % lab);
+        yyerror(std::format("Label {} not defined", lab));
         return "L??";
     }
 
@@ -1104,7 +1103,7 @@ static void CompileCaseTest(
             case LESSOREQUAL:    op = "<="; break;
             case GREATEROREQUAL: op = ">="; break;
             default:
-                dprintf(dp_errors, "Internal Error: Unknown expr_unary token: %s\n", GetTokenName(e->token));
+                dprintf(dp_errors, "Internal Error: Unknown expr_unary token: {}\n", GetTokenName(e->token));
                 assert(!"unexpected caseis token");
         }
         if(IsSwitchCase && op == "==") op="";
@@ -1401,7 +1400,7 @@ std::string stmt_redim::Compile() const
 
     VarContext ctx = FindVariableFromScope(name, true);
     if(!ctx)
-        yyerror("Error: Cannot find definition of '%s' in stmt_redim"_f % name, GetLoc());
+        yyerror(std::format("Error: Cannot find definition of '{}' in stmt_redim", name), GetLoc());
     TypeP type = ctx.info->type;
 
     std::pair<std::string, std::string>
@@ -1422,10 +1421,10 @@ std::string stmt_redim::Compile() const
             std::string result;
             result += CPP_ARRAY_NAME(base.second);
             result += ".Redim(0,1";
-            for(std::size_t a=0; a<dimensions.size(); ++a)
+            for(const auto& dimension: dimensions)
             {
-                result += ", " + CompileExpr(&*dimensions[a].first, exprdef_cast_to_int);
-                result += ", " + CompileExpr(&*dimensions[a].second, exprdef_cast_to_int);
+                result += ", " + CompileExpr(&*dimension.first, exprdef_cast_to_int);
+                result += ", " + CompileExpr(&*dimension.second, exprdef_cast_to_int);
             }
             result += ");";
             return result;
@@ -1442,7 +1441,7 @@ std::string stmt_erase::Compile() const
         base = GetTypeBaseNames(*v->GetType(), UCase(StripTypeSuffix(name)));
     VarContext ctx = FindVariableFromScope(name, true);
     if(!ctx)
-        yyerror("Cannot find definition of '%s' in stmt_erase"_f % name, GetLoc());
+        yyerror(std::format("Cannot find definition of '{}' in stmt_erase", name), GetLoc());
     TypeP type = ctx.info->type;
     switch(type->arraytype)
     {
@@ -1457,9 +1456,9 @@ std::string stmt_erase::Compile() const
                 out << "{ " << base.first << "* ep = &";
                 out << CPP_ARRAY_NAME(base.second);
                 size_t size = 1;
-                for(std::size_t a=0; a<type->dimensions.size(); ++a)
+                for(const auto& dimension: type->dimensions)
                 {
-                    size *= type->dimensions[a].second;
+                    size *= dimension.second;
                     out << "[0]";
                 }
                 out << "; ";
@@ -1505,7 +1504,7 @@ static std::string CompileFunctionCall
         {
             if(!dynamic_cast<const expr_label*> (&*param.second))
             {
-                yyerror("Type of parameter %u of function %s is undefined"_f % index % subname, lexloc);
+                yyerror(std::format("Type of parameter {} of function {} is undefined", index, subname), lexloc);
             }
             out << CompileExpr(&*param.second, exprdef_nothingparticular);
             return;
@@ -1524,8 +1523,7 @@ static std::string CompileFunctionCall
 
                 case TypeInfo::StaticArray:
                     if(paramdefs.type->Type != vtype.Type)
-                        yyerror("Attempt to pass an array of incorrect type (expected %s, got %s)"_f
-                                % base.first % GetTypeBaseNames(vtype,"").first,
+                        yyerror(std::format("Attempt to pass an array of incorrect type (expected {}, got {})", base.first, GetTypeBaseNames(vtype,"").first),
                                 lexloc);
 
                     AddLibraryCode(Macro_metaSTATIC); // static->magicarray code
@@ -1533,9 +1531,9 @@ static std::string CompileFunctionCall
                         << CompileExpr(&*param.second, exprdef_nothingparticular);
                     for(std::size_t a=0; a<vtype.dimensions.size(); ++a)
                         out << "[0]";
-                    for(std::size_t a=0; a<vtype.dimensions.size(); ++a)
-                        out << ", " << vtype.dimensions[a].first
-                            << ","  << vtype.dimensions[a].second;
+                    for(const auto& dimension: vtype.dimensions)
+                        out << ", " << dimension.first
+                            << ","  << dimension.second;
                     out << ")";
                     return;
 
@@ -1724,7 +1722,7 @@ static std::vector<SubRoutine::ParamSpec>
             if(params[paramno]) \
                 paramdefs[paramno].type = params[paramno]->GetType(); \
             else \
-                dprintf(dp_warnings, "Warning: param %u is empty\n", paramno); \
+                dprintf(dp_warnings, "Warning: param {} is empty\n", paramno); \
             } while(0)
         #define SetByVal() do { \
             paramdefs[paramno].was_modified = false; \
@@ -1749,7 +1747,7 @@ static std::vector<SubRoutine::ParamSpec>
                 EP(); SetByVal(); ++paramno;
                 break;
             default:
-                dprintf(dp_errors, "Internal Error: pattern '%s': unknown char '%c'\n", pattern, *defs);
+                dprintf(dp_errors, "Internal Error: pattern '{}': unknown char '{:c}'\n", pattern, *defs);
         }
 
         #undef EP
@@ -1862,7 +1860,7 @@ std::string expr_unary::Compile(ExprCompileDefs defs) const
             prefix = "-";
             break;
         default:
-            dprintf(dp_errors, "Internal Error: Unknown expr_unary token: %s\n", GetTokenName(token));
+            dprintf(dp_errors, "Internal Error: Unknown expr_unary token: {}\n", GetTokenName(token));
             assert(!"unexpected expr_unary token");
     }
     return "(" + prefix + CompileExpr(&*p, subdefs) + ")";
@@ -1999,7 +1997,7 @@ std::string expr_binary::Compile(ExprCompileDefs defs) const
                 << CompileExpr(p1.get(), exprdef_cast_to_int) << "))";
             return out.str();
         default:
-            dprintf(dp_errors, "Internal Error: Unknown expr_binary token: %s\n", GetTokenName(token));
+            dprintf(dp_errors, "Internal Error: Unknown expr_binary token: {}\n", GetTokenName(token));
             assert(!"unexpected expr_binary token");
     }
 
@@ -2128,14 +2126,14 @@ std::string expr_userfun::Compile(ExprCompileDefs defs, bool is_statement) const
     const SubRoutine* subp = FindSubFunc(basename);
     if(!subp)
     {
-        dprintf(dp_errors, "%s: Error: Sub/Func %s (%s) not found\n", lexloc.stringify(), name, basename);
+        dprintf(dp_errors, "{}: Error: Sub/Func {} ({}) not found\n", lexloc.stringify(), name, basename);
         return "";
     }
     const auto& paramdefs = subp->params;
 
     if(params.size() != paramdefs.size())
     {
-        dprintf(dp_errors, "%s: Error: Function %s is given %u arguments, expects only %u\n", lexloc.stringify(),
+        dprintf(dp_errors, "{}: Error: Function {} is given {} arguments, expects only {}\n", lexloc.stringify(),
             name, params.size(), paramdefs.size());
         return "";
     }
@@ -2242,7 +2240,7 @@ std::string expr_builtin_function::Compile(ExprCompileDefs defs) const
 
     // Temporary sharing of unique_ptr
     std::vector<std::pair<bool,exprp>> plist;
-    for(std::size_t a=0; a<params.size(); ++a) plist.emplace_back(true, exprp(params[a].get()));
+    for(const auto& param: params) plist.emplace_back(true, exprp(param.get()));
 
     std::vector<SubRoutine::ParamSpec> paramdefs = CreateParamDefsFromPattern(pattern, plist);
 
@@ -2262,12 +2260,12 @@ std::string expr_lubound::Compile(ExprCompileDefs defs) const
     const char* bname = kind_u?"Ubound":"Lbound"; // Method name used in C++ code
 
     expr_var* v = dynamic_cast<expr_var*>(&*var);
-    if(!v) { ae:dprintf(dp_errors, "%s: Error: %s must only be used on arrays\n", lexloc.stringify(),fname); return ""; }
+    if(!v) { ae:dprintf(dp_errors, "{}: Error: {} must only be used on arrays\n", lexloc.stringify(),fname); return ""; }
     if(!v->isarray()) goto ae;
 
     const std::string& name = v->getname();
     VarContext ctx = FindVariableFromScope(name, true);
-    if(!ctx) dprintf(dp_errors, "%s: Error: Cannot find definition of '%s' in expr_lubound\n", lexloc.stringify(), name);
+    if(!ctx) dprintf(dp_errors, "{}: Error: Cannot find definition of '{}' in expr_lubound\n", lexloc.stringify(), name);
     TypeP type = ctx.info->type;
 
     std::ostringstream out;
@@ -2282,7 +2280,7 @@ std::string expr_lubound::Compile(ExprCompileDefs defs) const
                 std::size_t index = e->get_i() - 1;
 
                 if(index >= type->dimensions.size())
-                    dprintf(dp_errors, "%s: Error: Array subscript out of range\n", lexloc.stringify());
+                    dprintf(dp_errors, "{}: Error: Array subscript out of range\n", lexloc.stringify());
                 else
                 {
                     expr_number e(
@@ -2379,7 +2377,7 @@ std::string expr_var::Compile(ExprCompileDefs defs) const
         VarContext ctx = FindVariableFromScope(name, isarray());
         if(!ctx)
         {
-            dprintf(dp_errors, "%s: Error: Cannot find definition of '%s' in expr_var\n", lexloc.stringify(), name);
+            dprintf(dp_errors, "{}: Error: Cannot find definition of '{}' in expr_var\n", lexloc.stringify(), name);
         }
         assert(ctx);
         assert(ctx.info);
@@ -2430,8 +2428,8 @@ std::string expr_var::Compile(ExprCompileDefs defs) const
             if(!array_as_whole)
             {
                 out << ".Index(0,0";
-                for(std::size_t a=0; a<indexes.size(); ++a)
-                    out << ',' << CompileExpr(&*indexes[a].second, exprdef_cast_to_int);
+                for(const auto& index: indexes)
+                    out << ',' << CompileExpr(&*index.second, exprdef_cast_to_int);
                 out << ')';
             }
             break;
@@ -2468,7 +2466,7 @@ static void VerifyLabels(const Scope& scope)
     for(const auto& l: scope.labels)
     {
         if(!l.second.defined)
-            dprintf(dp_errors, "Error: Label %s not defined\n", l.first);
+            dprintf(dp_errors, "Error: Label {} not defined\n", l.first);
     }
 }
 
@@ -2551,7 +2549,7 @@ static void VerifyProgramOptions(const stmt* main_codep)
 
     if(found_on_event && !DoEventChecks.is_true())
     {
-        dprintf(dp_warnings, "ON PLAY/ON TIMER/ON KEY/ON COM/ON STRIG/ON PEN found, %s\n",
+        dprintf(dp_warnings, "ON PLAY/ON TIMER/ON KEY/ON COM/ON STRIG/ON PEN found, {}\n",
             DoEventChecks.is_false() ? "but will not work because manually disabled"
                                      : "event checking automatically enabled");
         if(!DoEventChecks.is_false())
@@ -2559,7 +2557,7 @@ static void VerifyProgramOptions(const stmt* main_codep)
     }
     if((found_resume || found_on_error) && !DoResumeHandling.is_true())
     {
-        dprintf(dp_warnings, "RESUME/ON ERROR found, %s\n",
+        dprintf(dp_warnings, "RESUME/ON ERROR found, {}\n",
             DoResumeHandling.is_false() ? "but will not work because manually disabled"
                                         : "resume support automatically enabled");
         if(!DoResumeHandling.is_false())
@@ -2567,7 +2565,7 @@ static void VerifyProgramOptions(const stmt* main_codep)
     }
     if(found_erl && !DoERLhandling.is_true() && !DoResumeHandling.is_false())
     {
-        dprintf(dp_warnings, "ERL found, %s\n",
+        dprintf(dp_warnings, "ERL found, {}\n",
             DoResumeHandling.is_false() ? "but will not work because manually disabled"
                                         : "line number information automatically enabled");
         if(!DoERLhandling.is_false())
@@ -2664,7 +2662,7 @@ void Compile(
 
         if(!sub.sub_scope)
         {
-            dprintf(dp_warnings, "Warning: SUB %s was declared, but never defined\n", s.first);
+            dprintf(dp_warnings, "Warning: SUB {} was declared, but never defined\n", s.first);
             continue;
         }
 

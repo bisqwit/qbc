@@ -46,7 +46,7 @@ public:
     void act(const ActionT& act, const iterator& begin, const iterator& end)
     {
 #if 0
-        dprintf(dp_lexer, "act:act(%p)begin(%p)end(%p)\n",
+        dprintf(dp_lexer, "act:act({:p})begin({:p})end({:p})\n",
             (void*)(&act), (void*)begin, (void*)end);
 #endif
         act(begin,end);

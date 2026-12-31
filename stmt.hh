@@ -1,7 +1,8 @@
 #ifndef bqtStmtHH
 #define bqtStmtHH
 
-#include <list>
+#include <deque>
+#include <vector>
 #include <memory>
 #include <functional>
 
@@ -41,7 +42,7 @@ public:
 public:
     stmt_if(const LexLocation& ll, exprp&& c): stmt(ll), condition(std::move(c)) { }
 
-    void AddBody(stmtp&& thp, std::list<std::pair<exprp, stmtp>>&& elseifp, stmtp&& elsp);
+    void AddBody(stmtp&& thp, std::deque<std::pair<exprp, stmtp>>&& elseifp, stmtp&& elsp);
 
     virtual std::string Compile() const;
     virtual bool MayErr() const { return false; } // Structural statement: Errors are handled separately
@@ -53,7 +54,7 @@ class stmt_select: public stmt
 {
 public:
     exprp ref;
-    std::list<
+    std::vector<
         std::pair<exprp, stmtp>
              > cases;
 public:
@@ -207,8 +208,8 @@ public:
 
     virtual bool MayErr() const
     {
-        for(size_t a=0, b=params.size(); a<b; ++a)
-            if(params[a].second->MayErr()) return true;
+        for(const auto& param: params)
+            if(param.second->MayErr()) return true;
         return false;
     }
 

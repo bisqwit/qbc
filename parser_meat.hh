@@ -18,7 +18,7 @@ public:
     {
 #ifdef PARSER_DEBUG
         const std::string expname = GetTokenName(val);
-        dprintf(dp_rulematch, "Is it %s?\n", expname);
+        dprintf(dp_rulematch, "Is it {}?\n", expname);
 #endif
 
         if(scan.eof())
@@ -33,13 +33,13 @@ public:
         if(got == val)
         {
 #ifdef PARSER_DEBUG
-            dprintf(dp_rulematch, " - Yep, it was %s  (at %s)\n",
+            dprintf(dp_rulematch, " - Yep, it was {}  (at {})\n",
                 expname, it.GetLoc().stringify());
 #endif
             return true;
         }
 #ifdef PARSER_DEBUG
-        dprintf(dp_rulematch, " - Nope, it was %s  (at %s)\n",
+        dprintf(dp_rulematch, " - Nope, it was {}  (at {})\n",
             GetTokenName(got),
             it.GetLoc().stringify());
 #endif

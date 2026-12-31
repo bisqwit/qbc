@@ -14,7 +14,6 @@ LANGUAGE_FILES=\
 
 ARCHFILES=\
 	main.cc \
-	printf.cc printf.hh \
 	parser.cc parser.hh \
 	parser_lexiterator.hh \
 	 parser_framework.hh \
@@ -101,7 +100,7 @@ AR = ar
 OBJS = \
 	lexer.o parser.o expr.o binding.o \
 	tokens.o stmt.o compile.o \
-	dprintf.o types.o main.o util.o printf.o \
+	dprintf.o types.o main.o util.o \
 	libpieces.o
 
 ZOPFLI_OBJS=lib/zopfli/src/zopfli/cache.o lib/zopfli/src/zopfli/blocksplitter.o \
@@ -127,7 +126,7 @@ lexer.dot: lexer.cc.re
 libpieces.o: data/libpieces.cc data/libpieces.hh gunzip.hh
 	$(CXX) -c -o $@ $< $(CXXFLAGS) $(CPPFLAGS) $(CPPDEBUG)
 
-parse_language_base: parse_language_base.cc printf.o $(ZOPFLI_OBJS)
+parse_language_base: parse_language_base.cc $(ZOPFLI_OBJS)
 	$(CXX) $(CPPDEBUG) -o $@ $^ $(CXXFLAGS) $(CPPFLAGS)
 
 # One generator invocation writes the entire set (GNU make 4.3+).

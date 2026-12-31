@@ -25,7 +25,7 @@ tristate expr::is_num() const
 {
     TypeP t = GetType();
 #ifdef BINDING_DEBUG
-    //dprintf(dp_declare, "is_num? %s\n", t?TypeToString(t):"NULL");
+    //dprintf(dp_declare, "is_num? {}\n", t?TypeToString(t):"NULL");
 #endif
     if(!t) return maybe; // unknown
     return !t->is_array() && t->is_num();
@@ -35,7 +35,7 @@ tristate expr::is_string() const
 {
     TypeP t = GetType();
 #ifdef BINDING_DEBUG
-    //dprintf(dp_declare, "is_string? %s\n", t?TypeToString(t):"NULL");
+    //dprintf(dp_declare, "is_string? {}\n", t?TypeToString(t):"NULL");
 #endif
     if(!t) return maybe; // unknown
     return !t->is_array() && t->is_string();
@@ -903,8 +903,8 @@ void expr_caseor::ForEachSubExpr(const expr_visitor& func) const
 
 void expr_var::ForEachSubExpr(const expr_visitor& func) const
 {
-    for(std::size_t a=0; a<indexes.size(); ++a)
-        func(&*indexes[a].second);
+    for(const auto& index: indexes)
+        func(&*index.second);
     // ignore member
     expr::ForEachSubExpr(func);
 }
@@ -1135,7 +1135,7 @@ bool expr_var::MayErr() const
         }
     else
     {
-        dprintf(dp_errors, "Internal error: MayErr called on a variable without base type, '%s' (type=%s)\n", name,
+        dprintf(dp_errors, "Internal error: MayErr called on a variable without base type, '{}' (type={})\n", name,
             type ? type->Dump() : "(null)");
     }
 

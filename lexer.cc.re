@@ -1,6 +1,5 @@
 #include <vector>
 #include <cstdio>
-#include <list>
 #include <algorithm>
 #include <unordered_map>
 
@@ -159,7 +158,7 @@ struct saved_yy_context
     void Debug(int state, char ch)
     {
 #ifdef LEXER_DEBUG
-        dprintf(dp_lexer, "Lexer state%6d with '%c'; Row %d,column %d - Buffer(%4u/%2u): %s\n",
+        dprintf(dp_lexer, "Lexer state{:6d} with '{:c}'; Row {:d},column {:d} - Buffer({:4}/{:2}): {}\n",
                 state,ch, loc_at_begin_of_token.line,loc_at_begin_of_token.col,
                 buffer.size(), Get().size(), Get());
 #else
@@ -174,7 +173,7 @@ struct saved_yy_context
 };
 
 static saved_yy_context ctx;
-static std::list<saved_yy_context> contexts;
+static std::vector<saved_yy_context> contexts;
 static QBtoken prev_return = CRLF;
 static std::unordered_map<unsigned, std::unordered_map<unsigned, QBtoken>> ComboTokens;
 
@@ -221,7 +220,7 @@ void yyerror(const std::string& msg)
 }
 void yyerror(const std::string& msg, const LexLocation& loc)
 {
-    dprintf(dp_errors, "%s: Error: %s\n", loc.stringify(), msg);
+    dprintf(dp_errors, "{}: Error: {}\n", loc.stringify(), msg);
 }
 
 void yywarning(const std::string& msg)
@@ -230,7 +229,7 @@ void yywarning(const std::string& msg)
 }
 void yywarning(const std::string& msg, const LexLocation& loc)
 {
-    dprintf(dp_warnings, "%s: Warning: %s\n", loc.stringify(), msg);
+    dprintf(dp_warnings, "{}: Warning: {}\n", loc.stringify(), msg);
 }
 
 QBtoken LexerGetToken()
@@ -296,7 +295,7 @@ gotEOF: //^Z
     if(yyEndFile()) goto yyc_INCLUDE_RETURN;
     Return (0);
 gotInvalid:
-    dprintf(dp_errors, "Unknown character: '%c'\n", YYCURSOR[-1]);
+    dprintf(dp_errors, "Unknown character: '{:c}'\n", YYCURSOR[-1]);
     goto yyc_INITIAL_ENTRY;
 
 yyc_INITIAL_ENTRY:
@@ -336,7 +335,7 @@ yyc_INITIAL:
                 /* Exception: REM */
                 case REM:
                   #ifdef LEXER_DEBUG
-                    dprintf(dp_lexer, "REM acquired. Prev_return = %s\n", GetTokenName(prev_return));
+                    dprintf(dp_lexer, "REM acquired. Prev_return = {}\n", GetTokenName(prev_return));
                   #endif
                     YYSETCONDITION(yycCOMMENT);
                     if(prev_return == THEN || prev_return == ELSE)
@@ -634,7 +633,7 @@ hexdigit+ integertypesuffix? {
     {
       if(!warned)
       {
-        yyerror("'%c' is an invalid digit in a base-%u number \"%s\""_f % *endp % num_base % s);
+        yyerror(std::format("'{:c}' is an invalid digit in a base-{} number \"{}\"", *endp, num_base, s));
         warned = true;
       }
       ++endp;
@@ -707,7 +706,7 @@ yyc_INCLUDE_ENTRY:
   {
     /* Insert an include file */
     auto s = ctx.Get(); const char* yytext = s.c_str();
-    dprintf(dp_lexer, "Meta $INCLUDE: '%s'\n", yytext);
+    dprintf(dp_lexer, "Meta $INCLUDE: '{}'\n", yytext);
 
     ctx.Catchup();
     contexts.emplace_back( std::move(ctx) );
@@ -715,7 +714,7 @@ yyc_INCLUDE_ENTRY:
     std::FILE* fp = std::fopen(yytext, "rt");
     if(!fp)
     {
-        dprintf(dp_errors, "Error: unable to open include file %s\n", yytext);
+        dprintf(dp_errors, "Error: unable to open include file {}\n", yytext);
         ctx.fp = nullptr;
         return static_cast<QBtoken>(0);
     }

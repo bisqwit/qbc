@@ -6,7 +6,7 @@
 
 #include <chrono>
 #include <thread>
-#include <list>
+#include <deque>
 #include <vector>
 #include <utility>
 #include <cmath>
@@ -36,7 +36,7 @@
             int    volume;
             double duration;
         };
-        std::list<Noterec> Buffer;
+        std::deque<Noterec> Buffer;
         bool Triggerer = false;
         long double tick_error = 0;
     public:

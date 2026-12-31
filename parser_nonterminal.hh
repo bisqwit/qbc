@@ -46,7 +46,7 @@ static void DumpStack(const std::string& newname, bool pop=false)
         {
             dprintf(dp_rulecomego, "\n"); len = 0;
         }
-        dprintf(dp_rulecomego, "> %s ", e);
+        dprintf(dp_rulecomego, "> {} ", e);
         len += e.size() + 4;
     }
     dprintf(dp_rulecomego, "\n");
@@ -104,13 +104,13 @@ public:
         if(pars == 0) dprintf(dp_errors, "1ST LEVEL NULL??\n");
         if(*pars == 0) dprintf(dp_errors, "2ND LEVEL NULL??\n");
         const std::string& name = (*pars)->name;
-        dprintf(dp_rulecomego, "Entering rule: %s (%s); stack now:\n", name,
+        dprintf(dp_rulecomego, "Entering rule: {} ({}); stack now:\n", name,
             typenameof(**pars));
         DumpStack<ScannerT> (name);
 #endif
         bool ret = (*pars)->parse(scan);
 #ifdef PARSER_DEBUG
-        dprintf(dp_rulecomego, "Exiting rule: %s (%s); stack now:\n", name,
+        dprintf(dp_rulecomego, "Exiting rule: {} ({}); stack now:\n", name,
             ret ? "success" : "no match");
         DumpStack<ScannerT> ("",true);
 #endif
