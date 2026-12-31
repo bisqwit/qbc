@@ -37,11 +37,12 @@
 //        N                    -> B_PrintItem($1)          -> state 2 + WARNING "Run-in expression (expected ';' or ',' between expressions)"
 //        else    <<           -> PrintCRLFtag{}    -> end
 //
-//    state 5 (last was comma, needs at least one expression)
+//    state 5 (after the file number and comma, possibly empty)
 //        <SPC> ( N )          -> PrintSPCtag{$1}   -> state 2
 //        <TAB> ( N )          -> PrintTABtag{$1}   -> state 2
 //        S                    -> $1                -> state 2
 //        N                    -> B_PrintItem($1)          -> state 2
+//        else    <<           -> PrintCRLFtag{}    -> end
 //
 //    state 3
 //        ;                                         -> state 4

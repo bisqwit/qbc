@@ -1148,7 +1148,7 @@ void BuildStateMachines()
                         case PatternElement::print_wf:
                         case PatternElement::print_wp:
                         {
-                            // Generate a loop where the entry is at state 0 (for wp) or 1 (for wf), and:
+                            // Generate a loop where the entry is at state 0 (for wp) or 5 (for wf, no leading delimiters), and:
                             //
                             //  state 0:    SPC (N)  -> state2  (GenPrintSPC($1))
                             //              TAB (N)  -> state2  (GenPrintTAB($1))
@@ -1212,6 +1212,7 @@ void BuildStateMachines()
                             auto crlf      = Add<GenPrintCRLF>();     crlf->next = roots;
                             state0.push_back(crlf);
                             state2.push_back(crlf);
+                            state5.push_back(crlf);
                             for(auto& p: roots) state1.push_back(p);
 
                             tab_end->jumps_backwards = true;
@@ -1417,7 +1418,7 @@ void BuildStateMachines()
     })""\n";
                         break;
                     case category::L:
-                        out << "    if(!anylabeltarget.parse(scan)) { goto NextAlternative; }\n"
+                        out << "    if(!(tok == RUN ? runlabeltarget : anylabeltarget).parse(scan)) { goto NextAlternative; }\n"
                                "    p.libitem.AddCurrentLblParam();\n";
                         break;
                     case category::RL:

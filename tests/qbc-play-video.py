@@ -45,11 +45,11 @@ def fixture(qbc, work):
     static int section=0, ticks=0;
     static long long total_frames[3]={};
     class Player: private SquareWavePlayer""")
-    src = replace_once(src,"noise_player.GenerateNoise(mode, volume, duration * 65536ULL);",
+    src = replace_once(src,"mixer.AddNoise(mode, volume, duration * 65536ULL);",
                        "ticks+=duration;")
-    src = replace_once(src,"player.Flush(voice);", """
-        player.Flush(voice);
-        total_frames[&player-play_parsers]+=voice.size();""")
+    src = replace_once(src,"if(mix.size()<voice.size())", """
+        total_frames[&player-play_parsers]+=voice.size();
+        if(mix.size()<voice.size())""")
     src = replace_once(src,"if(!mix.empty())",r"""
         if(!mix.empty()) {
             ++section;

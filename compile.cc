@@ -52,6 +52,7 @@ static std::string FunctionReturnVarName;
 static unsigned EventLabelCounter=0, IFlabelCounter=0;
 static unsigned ForStepTempCounter=0, ForEndTempCounter=0, SelectTempCounter=0;
 static unsigned FuncMacroCounter=0;
+static bool NeedsRunStart=false;
 
 static std::vector<std::string> ScopeTemporaries;
 
@@ -1594,7 +1595,21 @@ static std::string CompileFunctionCall
         s = "B_UnknownFunction($*)";
     }
 
-    if(s == "B_StmtCLEAR" || s == "B_StmtRUN")
+    if(s == "B_StmtRUN")
+    {
+        // A label belongs to its enclosing function. Jump in QBmain itself
+        // so restarting neither crosses a function boundary nor recurses.
+        if(GetCurrentScope() != GetRootScope())
+            s = "B_ERROR(5)";
+        else if(params.empty())
+        {
+            NeedsRunStart = true;
+            s = "do { B_StmtCLEAR<false>(); goto B_RunStart; } while(false)";
+        }
+        else
+            s = "do { B_StmtCLEAR<false>(); goto $1; } while(false)";
+    }
+    else if(s == "B_StmtCLEAR")
     {
         // special case
         bool in_sub = &*GetCurrentScope() != &*GetRootScope();
@@ -2560,7 +2575,10 @@ void Compile(
     main_code << "void QBmain()\n";
     main_code << "{\n";
     main_code << "B_ERR_FRAME_MAIN_BEGIN();\n";
-    main_code << CompileCode(main_codep);
+    auto body = CompileCode(main_codep);
+    if(NeedsRunStart)
+        main_code << "B_RunStart: ;\n";
+    main_code << body;
     main_code << "B_ERR_FRAME_MAIN_END();\n";
     main_code << "}\n";
 
@@ -2719,6 +2737,7 @@ void ClearCompileResults()
     EventLabelCounter=0; IFlabelCounter=0;
     ForStepTempCounter=0; ForEndTempCounter=0; SelectTempCounter=0;
     FuncMacroCounter=0;
+    NeedsRunStart=false;
     FunctionReturnVarName.clear();
     global_data.clear();
 }

@@ -642,12 +642,27 @@ public:
             return false;
         }, "type").expected();
 
-    rule_t anylabeltarget = LambdaTokParser([this] (QBtoken tok, scanner_t& scan) -> bool
+    bool ParseLabelRef(QBtoken tok, scanner_t& scan, bool allow_filename)
+    {
+        if(tok == NUMBER) { DoNumericLabelRef(scan); return true; }
+        if(tok != IDENTIFIER) return false;
+        // RUN can also take a string expression. Leave that alternative
+        // open before registering a label or reporting a type suffix.
+        const auto& id = scan.GetInfo().str;
+        if(allow_filename)
         {
-            if(tok == NUMBER)     { DoNumericLabelRef(scan); return true; }
-            if(tok == IDENTIFIER) { DoIdLabelRef(scan); return true; }
-            return false;
-        }, "anylabeltarget");
+            if(HasTypeSuffix(id)) return false;
+            if(auto c = FindConstant(id, false); c && c->GetType()->is_string()) return false;
+            if(auto v = FindVariableFromScope(id, false); v && v.info->type->is_string()) return false;
+        }
+        DoIdLabelRef(scan);
+        return true;
+    }
+
+    rule_t anylabeltarget = LambdaTokParser([this] (QBtoken tok, scanner_t& scan)
+        { return ParseLabelRef(tok, scan, false); }, "anylabeltarget");
+    rule_t runlabeltarget = LambdaTokParser([this] (QBtoken tok, scanner_t& scan)
+        { return ParseLabelRef(tok, scan, true); }, "runlabeltarget");
 
     rule_t plain_coordinate = LambdaParser([this] (scanner_t& scan) -> bool
         {

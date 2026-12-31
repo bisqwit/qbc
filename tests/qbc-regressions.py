@@ -39,6 +39,24 @@ retry = b"give number? moi\n\nRedo from start\ngive number?  5\n 5 \n"
 OUT = 'OPEN "out" FOR OUTPUT AS #2\n'
 IN = 'OPEN "in" FOR INPUT AS #1\n'
 CASES = {
+    "wait-optional": Case("WAIT 1, 1\n"),
+    "wait-mask": Case(
+        # Emulated palette port reads zero, so this exits immediately.
+        "WAIT &H3C9, 1, 1\nPRINT 1\n", numbers(1), "stdout"),
+    "empty-file-output": Case(
+        OUT + 'PRINT #2,\nWRITE #2, : PRINT #2, "ok"\nCLOSE\n', b"\n\nok\n"),
+    "run-start": Case(
+        'LINE INPUT s$\nIF s$="again" THEN RUN\nPRINT s$\n', b"again\ndone\ndone\n", "stdout",
+        data=b"again\ndone\n"),
+    "run-declared": Case('DIM path AS STRING\nRUN path + ".bas"\n'),
+    "run-constant": Case('CONST path = "another.bas"\nRUN path\n'),
+    "run-label": Case(
+        'a%=7\nRUN target\nPRINT 99\ntarget:\nPRINT a%\n', numbers(0), "stdout"),
+    "run-number": Case(
+        '10 a%=7\n20 RUN 40\n30 PRINT 99\n40 PRINT a%\n', numbers(0), "stdout"),
+    "run-file": Case(
+        'f$="another.bas"\nON ERROR GOTO caught\nRUN f$\nEND\n'
+        'caught:\nPRINT ERR\nRESUME done\ndone:\nEND\n', numbers(73), "stdout"),
     "numbered-select": Case("\n".join([
         "GOTO 10",
         "5 PRINT 99",

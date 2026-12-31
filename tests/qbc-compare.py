@@ -2,7 +2,8 @@
 """Compare level-matched mm2 captures. Requires NumPy, SciPy and ffmpeg.
 
 Supply files containing a complete loop plus at least 8 seconds of its repeat.
-The loop search covers 90 to 103 seconds. No audio files are written.
+The loop search covers 90 to 103 seconds. For a shorter repeat, supply
+--test-loop or --reference-loop in seconds from onset. No audio is written.
 """
 import argparse
 import subprocess
@@ -20,37 +21,75 @@ def db(p):
     return 10*np.log10(np.maximum(1e-14, p))
 
 
-def load(path):
+def find_loop(trace):
+    """Return duration in ms and correlation of the overlapping envelopes."""
+    # The repeat must fit after the candidate lag, not after the largest
+    # lag we might search. Use all available pairs for each lag, up to 85 s.
+    lags = np.arange(90000, min(103000, len(trace)-8000)+1)
+    if not len(lags):
+        raise ValueError("need a 90–103 s loop and at least 8 s of repeat after onset")
+    n = np.minimum(len(trace)-lags, 85000)
+    # The positive lags of this cross-correlation give the dot products
+    # even where only a prefix of the template overlaps the recording.
+    x = np.asarray(trace, dtype=np.float64)
+    x = x - x.mean()
+    template = x[:n[0]]
+    dot = signal.correlate(x, template, mode="full", method="fft")[lags+len(template)-1]
+    sums = np.r_[0., np.cumsum(x)]
+    squares = np.r_[0., np.cumsum(x*x)]
+    tail = sums[lags+n]-sums[lags]
+    cov = dot - sums[n]*tail/n
+    v1 = squares[n] - sums[n]**2/n
+    v2 = squares[lags+n] - squares[lags] - tail**2/n
+    valid = (v1 > 1e-8*n) & (v2 > 1e-8*n)
+    if not valid.any():
+        raise ValueError("no varying audio envelope in the repeat")
+    scores = np.full(len(lags), -np.inf)
+    scores[valid] = cov[valid]/np.sqrt(v1[valid]*v2[valid])
+    best = np.argmax(scores)
+    return int(lags[best]), float(scores[best])
+
+
+def quiet_windows(a, sections=56):
+    # Estimate boundaries on a uniform grid. Neither an intentional rest
+    # nor a low-level passage is proof that the device ran out of samples.
+    quiet = db(power(a, FS//200)) < -20
+    section = len(a)/FS/sections
+    centers = (np.arange(len(quiet))+.5)/200
+    near = np.abs(centers-np.rint(centers/section)*section) <= .040
+    return quiet.mean(), (quiet & near).sum()/200, (quiet & ~near).sum()/200
+
+
+def load(path, seconds=None, timing=False):
     raw = subprocess.check_output(["ffmpeg", "-v", "error", "-i", path, "-t", "150",
                                    "-ac", "1", "-ar", str(FS), "-f", "f32le", "-"])
     a = np.frombuffer(raw, np.float32)
     envelope = db(power(a, FS//1000))
-    if len(envelope) < 111000 or envelope.max() < -100:
-        raise ValueError(f"{path}: need a complete, audible loop and repeat")
+    if not len(envelope) or envelope.max() < -100:
+        raise ValueError(f"{path}: no audible signal")
     onset = int(np.argmax(envelope > envelope.max()-15))
     a = a[onset*(FS//1000):]
-    # Fixed template length and local energy normalization make candidate
-    # lags comparable even with different recording lengths and levels.
-    band = signal.sosfilt(signal.butter(4, 70, fs=FS, btype="high", output="sos"), a)
-    trace = db(power(band, FS//1000))
-    n = min(len(trace)-103000, 85000)
-    if n < 8000:
-        raise ValueError(f"{path}: insufficient repeat after leading silence")
-    template = trace[:n]-trace[:n].mean()
-    target = trace[90000:103000+n]
-    def sums(x):
-        c = np.r_[0., np.cumsum(x)]
-        return c[n:]-c[:-n]
-    energies = sums(target**2) - sums(target)**2/n
-    scores = signal.correlate(target, template, mode="valid", method="fft")
-    scores /= np.sqrt(np.maximum(energies, 1e-9)*np.sum(template**2))
-    loop = int(90000 + np.argmax(scores))
+    if seconds is None:
+        band = signal.sosfilt(signal.butter(4, 70, fs=FS, btype="high", output="sos"), a)
+        try:
+            loop, score = find_loop(db(power(band, FS//1000)))
+        except ValueError as exc:
+            raise ValueError(f"{path}: {exc}") from exc
+        detail = f"repeat correlation {score:.3f}"
+    else:
+        if not 1 <= seconds <= len(a)/FS:
+            raise ValueError(f"{path}: loop duration must be between 1 s and the available audio after onset")
+        loop = round(seconds*1000)
+        detail = "manual duration"
     a = a[:loop*(FS//1000)]
     a = a/np.sqrt(np.mean(a*a))
-    print(f"{path}: start {onset/1000:.3f} s, loop {loop/1000:.3f} s, "
-          f"repeat correlation {scores.max():.3f}")
-    print(f"  5 ms windows more than 20 dB below loop RMS: "
-          f"{np.mean(db(power(a, FS//200)) < -20)*100:.2f}%")
+    print(f"{path}: start {onset/1000:.3f} s, loop {loop/1000:.3f} s, {detail}")
+    fraction, near, inside = quiet_windows(a)
+    print(f"  5 ms windows more than 20 dB below loop RMS: {fraction*100:.2f}%")
+    if timing:
+        print(f"  Quiet time within 40 ms of estimated section boundaries: {near:.3f} s,"
+              f" elsewhere: {inside:.3f} s")
+        print(f"  Difference from 56 sections at T138: {len(a)/FS-56*240/138:+.3f} s")
     return a
 
 
@@ -100,5 +139,14 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("test")
     parser.add_argument("reference")
+    for which in ("test", "reference"):
+        parser.add_argument(f"--{which}-loop", type=float, metavar="SECONDS",
+                            help=f"override {which} loop duration measured from onset")
+    parser.add_argument("--mm2-timing", action="store_true",
+                        help="compare against T138 and estimate quiet time near 56 section boundaries")
     args = parser.parse_args()
-    compare(load(args.test), load(args.reference))
+    try:
+        compare(load(args.test, args.test_loop, args.mm2_timing),
+                load(args.reference, args.reference_loop, args.mm2_timing))
+    except (ValueError, OSError, subprocess.CalledProcessError) as exc:
+        parser.error(str(exc))

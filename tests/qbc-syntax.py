@@ -188,7 +188,7 @@ def expand(token, kind, pattern):
         # Context-specific values that are valid for the statement.
         body = list(out)
         # Omit trailing separators left by omitted optional arguments.
-        if not (len(body) >= 2 and body[-1] == "," and token == "PRINT"
+        if not (len(body) >= 2 and body[-1] == "," and token in ("PRINT", "WRITE")
                 and body[0] == "#" and "USING" not in body):
             while body and body[-1] == ",":
                 body.pop()
@@ -287,9 +287,9 @@ def expand(token, kind, pattern):
         results.extend(["SWAP synS$, synT$", "SWAP synArr%(0), synArr%(1)"])
 
     # Omitting an optional final argument can leave a trailing comma.
-    # Drop those incomplete forms, except the valid file PRINT newline.
+    # Drop those incomplete forms, except empty file PRINT and WRITE lists.
     def complete(text):
-        if re.fullmatch(r"PRINT #.+,", text):
+        if re.fullmatch(r"(?:PRINT|WRITE) #[^,]+,", text):
             return True
         return not (text.endswith(",") or ",)" in text or text.endswith("("))
 
@@ -327,7 +327,22 @@ def layout(lines, mode):
                 result.append(f"synL{i}: {line}")
         return result
     if mode == "colon":
-        return [": ".join(lines)]
+        # A leading statement exercises the colon even for one-line cases.
+        # Keep block IF headers on their own physical lines. A single-line
+        # IF owns everything up to EOL, including subsequent colons.
+        result = []
+        current = ["synPad% = 0"]
+        for line in lines:
+            if line.startswith(("ELSE", "END IF")) and current:
+                result.append(": ".join(current))
+                current = []
+            current.append(line)
+            if line.startswith(("IF ", "ELSE")):
+                result.append(": ".join(current))
+                current = []
+        if current:
+            result.append(": ".join(current))
+        return result
     raise ValueError(mode)
 
 

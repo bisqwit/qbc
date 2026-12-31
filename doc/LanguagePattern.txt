@@ -49,3 +49,24 @@ and $STR_FUNCTION lines in language/*.hh :
             WP     = generate hardcoded PRINT syntax handler.       See language/print.hh
             WF     = generate hardcoded PRINT syntax handler.       See language/print.hh
             WU     = generate hardcoded PRINT USING syntax handler. See language/print.hh
+
+Symbols in $NAME lines control how compile.cc emits C++ for a matched
+pattern. Expansion proceeds from left to right. The remaining arguments
+are those not yet referenced by number, in their original order.
+
+            $1..$9 = emit one argument by position, starting at 1.
+            $*     = emit the remaining arguments separated by commas.
+                     In ,$* the comma disappears if no arguments remain.
+            $%     = emit the remaining arguments separated by <<.
+                     In <<$% the leading << disappears if none remain.
+            $@     = emit one " << B_PrintItem(argument)" per remaining
+                     argument, including the first. Do not write << before
+                     $@. It emits nothing if there are no arguments.
+                     B_PrintItem supplies BASIC's numeric sign and trailing
+                     spaces. Strings and PRINT control tags pass through.
+            $+     = emit a counter shared by all $+ in this expansion.
+                     Increment it once after an expansion that uses it.
+
+For example, the file PRINT pattern uses GET_STREAM_OUTPUT($1)$@.
+$1 selects the stream. Only the subsequent items, including any SPC,
+TAB and end-of-line tags, are sent to the stream by $@.

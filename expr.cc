@@ -1085,7 +1085,7 @@ bool expr_builtin_function::MayErr() const
             return true;
 
         // Other:
-        case READ: case SOUND: case PLAY: case NOISE:
+        case READ: case SOUND: case PLAY: case NOISE: case RUN:
         case ERROR:
             return true;
 

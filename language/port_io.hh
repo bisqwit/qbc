@@ -80,7 +80,7 @@
     }
 
 //$TOKEN        WAIT
-//$STATEMENT    N,N,n
+//$STATEMENT    N,N?,N
 
 #include "macro/inp.hh"
 
@@ -90,7 +90,7 @@
     {
         for(;;)
         {
-            int value = (B_FuncINP(port) & andvalue) ^ xorvalue;
+            int value = (B_FuncINP(port) ^ xorvalue) & andvalue;
             if(value != 0) break;
             sched_yield();
         }
