@@ -149,6 +149,7 @@
     // VARPTR$ carries a native address for DRAW/PLAY, unlike numeric VARPTR.
     std::string B_EncodeVarptr(int typetag, std::uintptr_t offs)
     {
+        B_VarptrTypes[offs] = (unsigned char)typetag;
         std::string result(VARPTR_LENGTH, (char)typetag);
         for(unsigned n=0; n<sizeof(offs); ++n)
         {

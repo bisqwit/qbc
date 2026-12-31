@@ -2151,8 +2151,43 @@ no_params:;
 
         rule_t delim = tk(CRLF) | tk(COLONCHAR); if(in_shortif) delim = tk(COLONCHAR);
 
+        auto at_line_break = [&]() -> bool
+        {
+            if(in_shortif || scan.eof()) return false;
+            auto saved = scan.pos();
+            QBtoken t = scan.get();
+            scan.revert(saved);
+            return t == CRLF;
+        };
+        bool at_line_start = at_line_break();
         delim.expected().parse(scan);
-        while(delim.parse(scan)) {}
+        for(;;)
+        {
+            bool line_break = at_line_break();
+            if(!delim.parse(scan)) break;
+            at_line_start = line_break;
+        }
+
+        // ParseStatements consumes labels before subsequent CASE and END SELECT
+        // lines. The first CASE (or the END SELECT of an empty block) is reached
+        // directly from here.
+        while(at_line_start && !scan.eof() && ParseLabels(scan))
+        {
+            at_line_start = false;
+            for(;;)
+            {
+                bool line_break = at_line_break();
+                if(!delim.parse(scan)) break;
+                at_line_start = line_break;
+            }
+        }
+        if(ctx.stm_result)
+        {
+            stmtp initial_labels = std::move(ctx.stm_result);
+            SetStmt(std::move(prev));
+            SetStmt(std::move(initial_labels));
+            prev = std::move(ctx.stm_result);
+        }
 
         const block_setting<bool> shortifblock_marker(in_block_inside_shortif, in_shortif ? true : in_block_inside_shortif);
 

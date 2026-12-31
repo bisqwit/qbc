@@ -39,6 +39,46 @@ retry = b"give number? moi\n\nRedo from start\ngive number?  5\n 5 \n"
 OUT = 'OPEN "out" FOR OUTPUT AS #2\n'
 IN = 'OPEN "in" FOR INPUT AS #1\n'
 CASES = {
+    "numbered-select": Case("\n".join([
+        "GOTO 10",
+        "5 PRINT 99",
+        "10 SELECT CASE 2 ' select",
+        "20",
+        "30 CASE 1",
+        "40 PRINT 1",
+        "50 CASE 2",
+        "60 PRINT 2",
+        "70 CASE ELSE",
+        "80 PRINT 3",
+        "90 END SELECT",
+        "100 PRINT 4"]), numbers(2,4), "stdout"),
+    "labelled-select": Case("\n".join([
+        "PRINT 0",
+        "GOTO first",
+        "SELECT CASE 2",
+        "first: CASE 2",
+        "PRINT 2",
+        "last: END SELECT",
+        "PRINT 3"]), numbers(0,2,3), "stdout"),
+    "select-else-only": Case("\n".join([
+        "SELECT CASE 3",
+        "CASE ELSE",
+        "PRINT 1",
+        "END SELECT",
+        "10 SELECT CASE 3.5",
+        "20 CASE ELSE",
+        "30 PRINT 2",
+        "40 END SELECT",
+        'SELECT CASE "abc"',
+        "CASE ELSE",
+        "PRINT 3",
+        "END SELECT",
+        "50 SELECT CASE 4",
+        "60 END SELECT",
+        "PRINT 4"]), numbers(1,2,3,4), "stdout"),
+    "select-number-after-colon": Case(
+        "SELECT CASE 2: 20 CASE 2: PRINT 2\nEND SELECT",
+        diagnostic=b"Expected:"),
     "numbered-next": Case('10 FOR a% = 1 TO 10\n40 NEXT\n50 PRINT a%', numbers(11), "stdout"),
     "string-slices": Case('s$="abc"\nn%=2\nPRINT LEFT$(s$,2)="ab"; LEFT$(s$,n%)="ab"\n'
                           'PRINT MID$(s$,2)="bc"; MID$(s$,7,1)=""; MID$(LEFT$(s$,2),2,3)="b"',
@@ -303,6 +343,42 @@ aXb
     "short-input": Case('ON ERROR GOTO caught\n' + IN + 's$=INPUT$(3,#1)\nEND\n'
                         'caught:\nPRINT ERR\nRESUME done\ndone:\nCLOSE',
                         numbers(62),"stdout",b"ab"),
+    "varptr-play-draw": Case("""ON ERROR GOTO caught
+SCREEN 13
+n%=3
+s$="D2"
+a$=VARPTR$(n%)
+b$=VARPTR$(s$)
+DRAW "BM10,10C15R=" + a$ + "X" + b$ + "L1"
+PRINT POINT(12,12)
+DRAW "BR=" + a$
+DRAW "X" + b$
+PRINT POINT(15,14)
+n%=64
+s$="P64"
+PLAY "MFT255P=" + a$ + "X" + b$ + "P64"
+PLAY "P=" + a$
+PLAY "X" + b$
+FOR i%=0 TO LEN(a$)-1
+PLAY "P=" + LEFT$(a$,i%)
+PLAY "X" + LEFT$(b$,i%)
+DRAW "R=" + LEFT$(a$,i%)
+DRAW "X" + LEFT$(b$,i%)
+NEXT
+PLAY "X" + a$
+PLAY "P=" + b$
+DRAW "R=" + b$
+DRAW "X" + a$
+PLAY "X" + CHR$(3) + STRING$(LEN(b$)-1,0)
+DRAW "R=" + CHR$(2) + STRING$(LEN(a$)-1,1)
+PLAY "P=" + CHR$(4) + MID$(a$,2)
+PRINT errors%=LEN(a$)*4+7
+END
+caught:
+IF ERR <> 5 THEN PRINT "bad"; ERR: END
+errors%=errors%+1
+RESUME NEXT
+""", numbers(15,15,-1), "stdout"),
     "clipped-style": Case('SCREEN 13\nLINE (0,0)-(4,0),4,,&HAAAA\n'
                           'PRINT POINT(0,0);POINT(1,0);POINT(2,0)',numbers(4,0,4),"stdout"),
 }
@@ -326,6 +402,7 @@ def run(qbc, name):
             (root / "out").write_bytes(case.initial)
         env = dict(os.environ, TMPDIR=tmp)
         env.setdefault("SDL_VIDEODRIVER", "dummy")
+        env.setdefault("SDL_AUDIODRIVER", "dummy")
         try:
             build = subprocess.run([qbc, "case.bas", "-o", "prog"], cwd=root, env=env,
                                    capture_output=True, timeout=60)

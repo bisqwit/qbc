@@ -1153,6 +1153,9 @@ std::string stmt_select::Compile() const
     bool string_case  = IsEntirelyStringCase();
 
     if(!ref->GetType()->is_integer()) integer_case = false;
+    // An empty SELECT, or one containing only CASE ELSE, is not a string switch
+    // unless the selector itself is a string.
+    if(!ref->GetType()->is_string()) string_case = false;
 
     if(var_may_err || (!integer_case && !string_case))
     {

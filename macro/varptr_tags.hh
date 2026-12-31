@@ -1,4 +1,6 @@
 #include <cstdint>
+#include <string>
+#include <unordered_map>
 
 #define VARPTR_TAG_List_Num(t) \
     t(VARPTR_TAG_BYTE, 1, BAS_BYTE) t(VARPTR_TAG_UBYTE, 129, BAS_UBYTE) \
@@ -19,3 +21,32 @@ enum {
       VARPTR_LENGTH = (1 + (sizeof(std::uintptr_t)))
      };
     /* QB64 uses INT64=5, BIT=64+n , but for now we don't support them */
+
+    // A native address in an arbitrary BASIC string is not sufficient proof
+    // of its type. Only accept address/tag pairs issued by VARPTR$. As with
+    // VARPTR itself, the program must keep the referenced variable alive.
+    static std::unordered_map<std::uintptr_t, unsigned char> B_VarptrTypes;
+
+    struct VarptrToken
+    {
+        unsigned char tag;
+        std::uintptr_t address;
+
+        VarptrToken(const std::string& text, std::size_t pos)
+        {
+            if(pos > text.size() || text.size()-pos < VARPTR_LENGTH) B_ERROR(5);
+            tag = (unsigned char)text[pos];
+            address = 0;
+            for(std::size_t i=0; i<sizeof(address); ++i)
+                address |= std::uintptr_t((unsigned char)text[pos+1+i]) << (8*i);
+            auto it = B_VarptrTypes.find(address);
+            if(!address || it == B_VarptrTypes.end() || it->second != tag) B_ERROR(5);
+        }
+
+        template<typename T>
+        const T& read(std::size_t& pos) const
+        {
+            pos += VARPTR_LENGTH;
+            return *reinterpret_cast<const T*>(address);
+        }
+    };

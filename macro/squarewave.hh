@@ -1,8 +1,6 @@
 #include "macro/mixer.hh"
 #include "macro/Blip_Buffer.hh"
 
-    static constexpr unsigned long PITrate = 0x1234DD;
-
     class SquareWavePlayer
     {
     private:
@@ -25,7 +23,7 @@
             Synth.volume(100);
         }
 
-        void SetVolume(int n) // range: 0..100. Default: 100
+        void SetVolume(double n) // range: 0..100. Default: 100
         {
             Synth.volume(n);
         }
@@ -45,18 +43,25 @@
 
         void Generate(int freq, blip_time_t duration, std::vector<short>* output=nullptr) // Duration in PIT ticks: running_rate ticks per second. 0=generate pause.
         {
+            GeneratePeriod(freq ? running_rate/freq : 0,duration,output);
+        }
+
+        void GeneratePeriod(blip_time_t period, blip_time_t duration, std::vector<short>* output)
+        {
             // A rest stops the oscillator at the boundary. Never schedule
             // an edge half a rest later or carry it into the next attack.
-            if(!freq)
+            if(!period)
             {
                 Synth.update(0,0);
                 time = 0;
+                // Simultaneous attacks after rests must have the same polarity.
+                // Keep the oscillator running across true legato transitions.
+                amplitude = -1;
             }
-            const blip_time_t period = freq ? running_rate/freq : 0;
             while(duration>0)
             {
                 auto chunk = std::min<blip_time_t>(duration,running_rate/8);
-                if(freq)
+                if(period)
                 {
                     while(time<chunk)
                     {

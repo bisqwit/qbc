@@ -1,215 +1,182 @@
-#include "macro/mixer.hh"
-#include "macro/squarewave.hh"
+#include <algorithm>
 #include <cstdint>
+#include <vector>
 
-    struct SN76496
+    // TI SN76496, as distinct from the Sega PSG. The chip receives only
+    // register writes. The BASIC queue and its timebase are below.
+    // See TI SN76496 tables 1-3 and MAME sn76496.cpp (SN76496 variant).
+    class SN76496
     {
-        static constexpr unsigned MAX_OUTPUT = 0x7FFF;
-        static constexpr unsigned STEP       = 0x10000;
-        /* noise feedback for white noise mode (verified on real SN76489 by John Kortink) */
-        static constexpr unsigned FB_WNOISE  = 0x14002;   /* (16bits) bit16 = bit0(out) ^ bit2 ^ bit15 */
-        /* noise feedback for periodic noise mode */
-        static constexpr unsigned FB_PNOISE  = 0x08000;   /* JH 981127 - fixes Do Run Run */
-        /* noise generator start preset (for periodic noise) */
-        static constexpr unsigned NG_PRESET = 0x0F35;
+        static constexpr unsigned seed = 1u << 16;
+        unsigned reg[8] = {0,15,0,15,0,15,0,15};
+        unsigned latch = 0, shift = seed;
+        unsigned period[4] = {1024,1024,1024,32};
+        unsigned count[4] = {};
+        unsigned output[4] = {};
+        int volume[16] = {};
+        unsigned rate, untilTick;
 
-        int SampleRate;
-        unsigned int UpdateStep;
-        int VolTable[16];   /* volume table         */
-        int Register[8];    /* registers */
-        int LastRegister;   /* last register written */
-        int Volume[4];      /* volume of voice 0-2 and noise */
-        unsigned int RNG;   /* noise generator      */
-        int NoiseFB;        /* noise feedback mask */
-        int Period[4];
-        int Count[4];
-        int Output[4];
-
-        void Initialize(unsigned rate)
+        void tick()
         {
-            /* increase max output basing on gain (0.2 dB per step) */
-            double out = MAX_OUTPUT / 3;
-            for(int gain=1; gain-- > 0; ) out *= 1.023292992;
-            /* build volume table (2dB per step) */
-            for (int i = 0;i < 15; ++i)
-            {
-                /* limit volume to avoid clipping */
-                if (out > MAX_OUTPUT / 3) VolTable[i] = MAX_OUTPUT / 3;
-                else VolTable[i] = (int)out;
-                out /= 1.258925412; /* = 10 ^ (2/20) = 2dB */
-            }
-            VolTable[15] = 0;
-            SampleRate = rate;
-            unsigned clock = 3579545;
-            UpdateStep = (unsigned int)(((double)STEP * SampleRate * 16) / clock);
             for(unsigned i=0; i<4; ++i)
             {
-                Volume[i] = Output[i] = 0;
-                Period[i] = Count[i] = UpdateStep;
-                Register[i*2+0] = 0;
-                Register[i*2+1] = 0x0F;
+                if(count[i] && --count[i]) continue;
+                count[i] = period[i];
+                if(i < 3)
+                {
+                    output[i] ^= 1;
+                    continue;
+                }
+                // A 15-stage ring with a delayed output. In periodic mode
+                // only the first tap feeds back. White noise XORs both taps.
+                unsigned feedback = shift >> 2;
+                if(reg[6] & 4) feedback ^= shift >> 3;
+                shift = (shift >> 1) | ((feedback & 1) << 16);
+                output[3] = shift & 1;
             }
-            RNG       = NG_PRESET;
-            NoiseFB   = FB_WNOISE;
-            Output[3] = RNG&1;
         }
-    };
-    class NoisePlayer: private SN76496
-    {
-        std::size_t sound_channel = std::size_t(-1);
-        std::uint64_t remainder = 0;
     public:
-        void GenerateNoise(int mode, int volume, std::uint64_t duration)
+        static constexpr unsigned Clock = 3579545;
+        // Tandy BASIC uses integer Hz and a ten-bit tone counter. Use
+        // the same divider for the audible tone and its noise clock.
+        static unsigned ToneDivider(unsigned hz)
         {
-            Initialize();
-
-            Poke(0xE0 + mode);
-            Poke(0xFF ^ volume);
-            auto scaled = duration*SampleRate + remainder;
-            auto frames = scaled/PITrate;
-            remainder = scaled%PITrate;
-            std::vector<short> buffer;
-            while(frames)
-            {
-                unsigned n = unsigned(std::min<std::uint64_t>(frames,8192));
-                buffer.resize(n);
-                GenerateTo(buffer.data(),n);
-                mixer.AddSamples(sound_channel,buffer.data(),n);
-                frames -= n;
-                B_ServiceUI();
-            }
-
-            Poke(0xFF);
-
-            // FIXME: We don't emulate the interaction between the third PLAY channel
-            //        and NOISE yet.
+            return hz ? std::clamp(Clock / 32 / hz,1u,1024u) : 1024u;
         }
-
-    private:
-        void Initialize()
+        explicit SN76496(unsigned sampleRate) : rate(sampleRate), untilTick(16*rate)
         {
-            if(sound_channel == std::size_t(-1)) [[unlikely]]
-            {
-                sound_channel = mixer.GetIndependentMonoChannel();
-                SN76496::Initialize( mixer.GetRate() );
-            }
+            // Keep QBC's existing gain for the noise channel.
+            double out = 32767.0 / 3;
+            for(int i=0; i<15; ++i, out/=1.258925412)
+                volume[i] = int(out);
         }
 
         void Poke(unsigned char data)
         {
-            if(data & 0x80)
+            if(data & 0x80) latch = (data >> 4) & 7;
+            unsigned& r = reg[latch];
+            if(latch & 1)
             {
-                int r = (data & 0x70) >> 4, c = r/2;
-                LastRegister = r;
-                Register[r] = (Register[r] & 0x3F0) | (data & 0x0F);
-                switch(r)
-                {
-                    case 0: case 2: case 4: /* tone frequency */
-                        Period[c] = UpdateStep * Register[r];
-                        if(Period[c] == 0) Period[c] = 0x3FE;
-                        if(r == 4 && (Register[6] & 3) == 3)
-                            Period[3] = 2 * Period[2];
-                        break;
-                    case 1: case 3: case 5: case 7: /* volumes */
-                        Volume[c] = VolTable[data & 0x0F];
-                        break;
-                    case 6: /* noise frequency & mode */
-                        int n = Register[6];
-                        NoiseFB = (n & 4) ? FB_WNOISE : FB_PNOISE;
-                        n &= 3;
-                        Period[3] = (n == 3) ? 2 * Period[2] : (UpdateStep << (5+n));
-                }
+                r = data & 15;
+                return;
+            }
+            if(latch == 6)
+            {
+                r = data & 7;
+                shift = seed;
             }
             else
             {
-                int r = LastRegister, c = r/2;
-                switch(r)
-                {
-                    case 0: case 2: case 4: /* tone frequency */
-                        Register[r] = (Register[r] & 0x0F) | ((data & 0x3F) << 4);
-                        Period[c] = UpdateStep * Register[r];
-                        if(Period[c] == 0) Period[c] = 0x3FE;
-                        if(r == 4 && (Register[6] & 3) == 3)
-                            Period[3] = 2 * Period[2];
-                }
+                r = data & 0x80 ? (r & 0x3f0) | (data & 15)
+                                : ((data & 63) << 4) | (r & 15);
+                period[latch/2] = r ? r : 1024;
             }
+            // Writes change the reload value, never the active countdown.
+            unsigned source = reg[6] & 3;
+            period[3] = source == 3 ? 2 * period[2] : 32u << source;
         }
 
-        void GenerateTo(short* buffer, unsigned length)
+        int sample()
         {
-            /* Uses:  Count, Period, RNG, NoiseFB, Output
-            */
-            for(int i=0; i<4; ++i)
+            // Integrate over the exact fraction of this frame spent at
+            // each output level. Keep the master clock running while muted.
+            unsigned left = Clock;
+            std::uint64_t total = 0;
+            while(left)
             {
-                if(Volume[i] == 0)
-                    if (Count[i] <= (int)length*(int)STEP) Count[i] += length*STEP;
-            }
-            for(unsigned count=length; count--; )
-            {
-                int vol[4], left;
-                unsigned int out;
-
-                /* vol[] keeps track of how long each square wave stays */
-                /* in the 1 position during the sample period. */
-                vol[0] = vol[1] = vol[2] = vol[3] = 0;
-
-                for (unsigned i = 0;i < 3;i++)
+                unsigned span = std::min(left,untilTick);
+                unsigned level = 0;
+                for(unsigned i=0; i<4; ++i)
+                    if(output[i]) level += volume[reg[2*i+1]];
+                total += std::uint64_t(level) * span;
+                left -= span;
+                untilTick -= span;
+                if(!untilTick)
                 {
-                    if (Output[i]) vol[i] += Count[i];
-                    Count[i] -= STEP;
-                    /* Period[i] is the half period of the square wave. Here, in each */
-                    /* loop I add Period[i] twice, so that at the end of the loop the */
-                    /* square wave is in the same status (0 or 1) it was at the start. */
-                    /* vol[i] is also incremented by Period[i], since the wave has been 1 */
-                    /* exactly half of the time, regardless of the initial position. */
-                    /* If we exit the loop in the middle, Output[i] has to be inverted */
-                    /* and vol[i] incremented only if the exit status of the square */
-                    /* wave is 1. */
-                    while (Count[i] <= 0)
-                    {
-                        Count[i] += Period[i];
-                        if (Count[i] > 0)
-                        {
-                            Output[i] ^= 1;
-                            if (Output[i]) vol[i] += Period[i];
-                            break;
-                        }
-                        Count[i] += Period[i];
-                        vol[i] += Period[i];
-                    }
-                    if (Output[i]) vol[i] -= Count[i];
+                    tick();
+                    untilTick = 16*rate;
                 }
+            }
+            return int(std::min<std::uint64_t>(32767,total/Clock));
+        }
+    };
 
-                left = STEP;
-                do
+    // PLAY and NOISE may be queued in either order. PLAY already renders
+    // its tones, so their chip attenuators stay muted. Only the frequency
+    // register of tone 2 is needed for the two variable-clock noise sources.
+    class NoisePlayer
+    {
+        SN76496 chip;
+        using Frame = std::uint64_t;
+    public:
+        struct Pitch { Frame frame; unsigned hz; };
+    private:
+        struct Command { Frame frame; int mode, volume; };
+        // Only the producer grows or compacts these queues. The audio
+        // callback consumes events by advancing an index under SDL's lock.
+        template<class Event>
+        struct Queue
+        {
+            std::vector<Event> events;
+            std::size_t next = 0;
+            void push(Event event)
+            {
+                if(next && next >= events.size()-next)
                 {
-                    int nextevent;
+                    events.erase(events.begin(),events.begin()+next);
+                    next = 0;
+                }
+                events.push_back(event);
+            }
+            bool due(Frame frame) const
+            {
+                return next < events.size() && events[next].frame <= frame;
+            }
+            Event pop() { return events[next++]; }
+        };
+        Queue<Command> noise;
+        Queue<Pitch> pitch;
+        Frame now = 0, end = 0;
+        bool running = false;
+    public:
+        explicit NoisePlayer(unsigned rate) : chip(rate) {}
+        void QueueNoise(int m, int v, Frame frames)
+        {
+            if(!frames) return;
+            end = std::max(end,now);
+            noise.push({end,m,v});
+            end += frames;
+        }
+        void QueuePitch(Frame delay, const std::vector<Pitch>& changes)
+        {
+            for(auto p : changes)
+                if(p.hz) pitch.push({now + delay + p.frame,p.hz});
+        }
+        Frame pending() const { return end > now ? end-now : 0; }
 
-
-                    if (Count[3] < left) nextevent = Count[3];
-                    else nextevent = left;
-
-                    if (Output[3]) vol[3] += Count[3];
-                    Count[3] -= nextevent;
-                    if (Count[3] <= 0)
-                    {
-                        if (RNG & 1) RNG ^= NoiseFB;
-                        RNG >>= 1;
-                        Output[3] = RNG & 1;
-                        Count[3] += Period[3];
-                        if (Output[3]) vol[3] += Period[3];
-                    }
-                    if (Output[3]) vol[3] -= Count[3];
-
-                    left -= nextevent;
-                } while (left > 0);
-
-                out = vol[0] * Volume[0] + vol[1] * Volume[1] +
-                      vol[2] * Volume[2] + vol[3] * Volume[3];
-
-                if (out > MAX_OUTPUT * STEP) out = MAX_OUTPUT * STEP;
-
-                *(buffer++) = (short)(out / STEP);
+        void Mix(short* stereo, std::size_t frames)
+        {
+            for(; frames; --frames,++now,stereo+=2)
+            {
+                while(pitch.due(now))
+                {
+                    unsigned n = SN76496::ToneDivider(pitch.pop().hz);
+                    chip.Poke(0xc0 | (n & 15));
+                    chip.Poke((n >> 4) & 63);
+                }
+                if(noise.due(now))
+                {
+                    auto cmd = noise.pop();
+                    chip.Poke(0xe0 | cmd.mode);
+                    chip.Poke(0xff ^ cmd.volume);
+                    running = true;
+                }
+                else if(now == end && running)
+                    chip.Poke(0xff);
+                if(!running) continue;
+                int value = chip.sample();
+                for(int ch=0; ch<2; ++ch)
+                    stereo[ch] = short(std::min(32767,stereo[ch]+value));
             }
         }
-    } noise_player;
+    };

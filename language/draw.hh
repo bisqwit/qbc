@@ -32,10 +32,7 @@
                 case '=':
                 {
                     ++a;
-                    if(a + VARPTR_LENGTH > commands.size()) B_ERROR(5);
-                    int n = (int)VARPTR_ReadNum(commands.c_str() + a);
-                    a += VARPTR_LENGTH;
-                    return n;
+                    return (int)VARPTR_ReadNum(commands,a);
                 }
                 case '0' ... '9':
                 {
@@ -183,10 +180,7 @@
                 }
                 case 'X':
                 {
-                    if(a + VARPTR_LENGTH > commands.size()) B_ERROR(5);
-                    const std::string& subcommand = VARPTR_ReadStr(commands.c_str()+a);
-                    a += VARPTR_LENGTH;
-                    DoDraw(info, subcommand);
+                    DoDraw(info, VARPTR_ReadStr(commands,a));
                     break;
                 }
                 default:

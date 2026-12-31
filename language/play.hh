@@ -32,7 +32,7 @@
 
 #include "macro/play.hh"
 
-    void B_PLAY_Iter(unsigned) { IteratePlay(); }
+    void B_PLAY_Iter(unsigned voices) { IteratePlay(voices); }
     template<typename...T>
     void B_PLAY_Iter(unsigned chno, const std::string& pattern, T&&... rest)
     {

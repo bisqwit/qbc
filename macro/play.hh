@@ -51,30 +51,38 @@
             tmp.duration = duration;
             Buffer.push_back(tmp);
         }
-        void Flush(std::vector<short>& audio)
+        void Flush(std::vector<short>& audio, std::vector<NoisePlayer::Pitch>* pitch=nullptr, bool tandy=false)
         {
             while(!Buffer.empty())
             {
                 Noterec note = Buffer.front();
                 Buffer.pop_front();
-                //double freq_hz = 440.0 * std::pow(2, (note.note-33) / 12.0);
-
-                // 440 * 2 ^ ((n-33) / 12)
-                // 440 * 2 ^ (n/12 - 33/12)
-                // 440 * 2 ^ (-33/12) * 2 ^ (n/12)
-                // 65.406391325149658665 * 2 ^ (n/12)
-                // 65.406391325149658665 * exp(log(2)/12 * log(n))
                 // Round the accumulated clock, not each articulation fragment.
                 long double ticks = tick_error + (long double)note.duration * PITrate;
                 auto clocks = std::llround(ticks);
                 tick_error = ticks - clocks;
-                int hz = 0;
-                if(note.note > 0 && note.volume)
+                // N0 is a rest. C in octave zero is N1, hence O2 A = N34.
+                unsigned hz = note.note ? unsigned(std::lround(440.0 * std::exp2((note.note-34)/12.0))) : 0;
+                if(pitch && hz) pitch->push_back({audio.size(),hz});
+                if(!hz || !note.volume)
+                    SquareWavePlayer::Generate(0,clocks,&audio);
+                else if(tandy)
+                {
+                    // Tandy V15 is full volume and each step down is 2 dB.
+                    // Blip uses bipolar waves, so match the peak-to-peak
+                    // swing of the unipolar SN76496 channel (32767/3).
+                    int attenuation = 15 - std::min(note.volume,15);
+                    double gain = std::pow(10.0,-attenuation/10.0);
+                    SquareWavePlayer::SetVolume((100.0/12)*gain);
+                    auto divider = SN76496::ToneDivider(hz);
+                    auto period = std::lround(32.0 * divider * PITrate / SN76496::Clock);
+                    SquareWavePlayer::GeneratePeriod(period,clocks,&audio);
+                }
+                else
                 {
                     SquareWavePlayer::SetVolume(note.volume);
-                    hz = int(65.406391325149658665 * std::exp(0.057762265046662109118*note.note));
+                    SquareWavePlayer::Generate(hz,clocks,&audio);
                 }
-                SquareWavePlayer::Generate(hz,clocks,&audio);
             }
         }
         void Discard() { Buffer.clear(); }
@@ -129,11 +137,11 @@
     "MN"             Normal   (7/8 note + 1/8 pause)
     "ML"             Legato   (8/8 note + 0/8 pause)
     "X" <offset>     Include substring from that address (offset is that returned by VARPTR$(stringvariable))
-                      Use VARPTR_ReadStr() from exec.hh
+                      Use VARPTR_ReadStr()
   Numbers:
     [0-9]+           Integer
     "=" <offset>     Include numeric value from that address (offset is that returned by VARPTR$(numvariable))
-                      Use VARPTR_ReadNum() from exec.hh
+                      Use VARPTR_ReadNum()
   Notes:
     "N" <number>     Note n (0-84, 0 = rest)
     [ABCDEFG]        Note 0..6 + octave*12
@@ -246,7 +254,7 @@
                     case 'X': case 'x':
                     {
                         ++ParsePosition;
-                        std::string substring = ParseSubstring();
+                        std::string substring = VARPTR_ReadStr(ParseBuffer,ParsePosition);
                         ParseBuffer   = substring + ParseBuffer.substr(ParsePosition);
                         ParsePosition = 0;
                         break;
@@ -270,9 +278,7 @@
             if(ParsePosition<ParseBuffer.size() && ParseBuffer[ParsePosition]=='=')
             {
                 ++ParsePosition;
-                if(ParseBuffer.size()-ParsePosition < VARPTR_LENGTH) B_ERROR(5);
-                auto value = VARPTR_ReadNum(&ParseBuffer[ParsePosition]);
-                ParsePosition += VARPTR_LENGTH;
+                auto value = VARPTR_ReadNum(ParseBuffer,ParsePosition);
                 if(!(value>=0 && value<=255)) B_ERROR(5);
                 return int(value);
             }
@@ -289,13 +295,6 @@
             return defaultvalue;
         }
 
-        std::string ParseSubstring()
-        {
-            if(ParseBuffer.size()-ParsePosition < VARPTR_LENGTH) B_ERROR(5);
-            std::string result = VARPTR_ReadStr( &ParseBuffer[ParsePosition] );
-            ParsePosition += VARPTR_LENGTH;
-            return result;
-        }
         void ParseBlank()
         {
             while(ParsePosition < ParseBuffer.size())
@@ -318,15 +317,16 @@
 
     PlayParser play_parsers[3];
 
-    void IteratePlay()
+    void IteratePlay(unsigned voices)
     {
         // Render into one block before making it visible to the callback.
         // Every voice starts at frame zero. Shorter voices leave silence.
         std::vector<short> mix, voice;
+        std::vector<NoisePlayer::Pitch> pitch;
         for(auto& player : play_parsers)
         {
             voice.clear();
-            player.Flush(voice);
+            player.Flush(voice, &player==&play_parsers[2] ? &pitch : nullptr, voices>1);
             if(mix.size()<voice.size()) mix.resize(voice.size());
             for(std::size_t i=0; i<voice.size(); ++i)
                 mix[i] = short(std::clamp(int(mix[i])+voice[i],-32768,32767));
@@ -335,7 +335,7 @@
         {
             // NOISE is a parallel stream, not a prefix to the first PLAY.
             static const auto channel = mixer.GetIndependentMonoChannel();
-            mixer.AddSamples(channel,mix.data(),mix.size());
+            mixer.AddSamples(channel,mix.data(),mix.size(),pitch);
         }
 
         if(Background)

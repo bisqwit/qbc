@@ -1,17 +1,11 @@
 #include "macro/varptr_tags.hh"
 
-    // VARPTR_Read*() are used by DRAW and PLAY.
-    template<typename CharP>
-    const std::string& VARPTR_ReadStr(CharP s)
+    const std::string& VARPTR_ReadStr(const std::string& text, std::size_t& pos)
     {
-        std::uintptr_t offs = 0;
-        for(unsigned n=0; n<sizeof(offs); ++n)
+        VarptrToken token(text,pos);
+        switch(token.tag)
         {
-            offs |= ((std::uintptr_t)((unsigned char)s[n+1])) << (n*8);
-        }
-        switch(s[0])
-        {
-            #define t(t,v,type) case t: return *reinterpret_cast<const type*>(offs);
+            #define t(t,v,type) case t: return token.read<type>(pos);
             VARPTR_TAG_List_Str(t)
             #undef t
         }
