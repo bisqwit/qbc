@@ -147,6 +147,7 @@
             noise.push({end,m,v});
             end += frames;
         }
+        void ClearPitch() { pitch = {}; }
         void QueuePitch(Frame delay, const std::vector<Pitch>& changes)
         {
             for(auto p : changes)

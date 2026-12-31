@@ -4,11 +4,11 @@
 #include "macro/varptr_readnum.hh"
 #include "macro/varptr_readstr.hh"
 
-#include <chrono>
-#include <thread>
+#include <cstdint>
 #include <deque>
 #include <vector>
 #include <utility>
+#include <string_view>
 #include <cmath>
 
     void* PlayHandler = 0;
@@ -53,10 +53,24 @@
             tmp.duration = duration;
             Buffer.push_back(tmp);
         }
-        void Flush(std::vector<short>& audio, std::vector<NoisePlayer::Pitch>* pitch=nullptr, bool tandy=false)
+        bool HasMore() const { return !Buffer.empty(); }
+
+        // A PC speaker record occupies five bytes in the 256-byte queue.
+        // Use the same budget independently for each emulated PLAY voice.
+        static constexpr unsigned Capacity = 256 / 5;
+        using Starts = std::deque<std::uint64_t>;
+        void Flush(std::vector<short>& audio, std::vector<NoisePlayer::Pitch>* pitch=nullptr,
+                   bool tandy=false, Starts* starts=nullptr, std::uint64_t base=0)
         {
             while(!Buffer.empty())
             {
+                if(starts)
+                {
+                    // Bound the temporary PCM block as well as the queue.
+                    // A long note still occupies only one slot.
+                    if(starts->size() >= Capacity || audio.size() >= 2*mixer.GetRate()) break;
+                    starts->push_back(base + audio.size());
+                }
                 Noterec note = Buffer.front();
                 Buffer.pop_front();
                 // Round the accumulated clock, not each articulation fragment.
@@ -88,6 +102,12 @@
             }
         }
         void Discard() { Buffer.clear(); }
+        void ResetPlayer()
+        {
+            Discard();
+            tick_error = 0;
+            ResetWave();
+        }
         void OnPlayKey()
         {
             // Marks this as a PLAY channel that controls when ON PLAY(n) events are triggered.
@@ -97,7 +117,7 @@
 
     class PlayParser: public Player
     {
-        std::string ParseBuffer;
+        std::string_view ParseBuffer;
         size_t      ParsePosition;
         int         Octave;
         int         Tempo;
@@ -106,6 +126,26 @@
         int         Rhythm; // n/8
         int         Notenum, Notelength;
     public:
+        enum class Timing { Nominal, PC, Tandy };
+        Timing timing = Timing::Nominal;
+
+        // Timing is independent of pitch generation. The PC speaker driver
+        // clocks each 2.5 ms unit in 1.5 IRQs, dropping fractional IRQs.
+        // Tandy is inferred from PLAYGRID and the capture, not LLSND.ASM.
+        void QueueUnits(int note, unsigned units)
+        {
+            if(timing == Timing::PC)
+            {
+                unsigned irqs = units + units/2;
+                if(irqs) QueueNote(note,Volume,irqs * 2048.0 / PITrate);
+            }
+            else
+            {
+                unsigned steps = units/2;
+                if(steps) QueueNote(note,Volume,steps * 65536.0 / (11 * PITrate));
+            }
+        }
+
         PlayParser() : ParseBuffer(), ParsePosition(0),
                        Octave(4), Tempo(120), Length(4), Volume(50),
                        Rhythm(7),
@@ -115,18 +155,24 @@
         void ResetMusic()
         {
             // GW-BASIC CLEAR/RUN restores the music defaults, including octave 4.
-            ParseBuffer.clear();
+            ParseBuffer = {};
             ParsePosition = 0;
             Octave = 4;
             Tempo = 120;
             Length = 4;
             Volume = 50;
             Rhythm = 7;
-            Discard();
+            ResetPlayer();
         }
-        void Feed(const std::string& pattern)
+        void Feed(std::string_view pattern)
         {
-            // Keep musical settings across statements, not consumed source.
+            // All sources, including X arguments, are borrowed only during Feed.
+            // Drop the view on errors too, before BASIC can resize a string.
+            struct ResetView
+            {
+                std::string_view& text;
+                ~ResetView() { text = {}; }
+            } reset{ParseBuffer};
             ParseBuffer = pattern;
             ParsePosition = 0;
             Parse();
@@ -162,15 +208,14 @@
     P                Note 0
 */
             // X is a subroutine call: the caller resumes after the substring ends.
-            std::vector<std::pair<std::string,size_t>> xstack;
+            std::vector<std::string_view> xstack;
             for(;;)
             {
                 if(ParsePosition >= ParseBuffer.size())
                 {
                     if(xstack.empty()) break;
-                    //ParseBuffer = std::move(xstack.back().first);
-                    //ParsePosition = xstack.back().second;
-                    std::tie(ParseBuffer, ParsePosition) = std::move(xstack.back());
+                    ParseBuffer = xstack.back();
+                    ParsePosition = 0;
                     xstack.pop_back();
                     continue;
                 }
@@ -271,24 +316,42 @@
                     GotNote:
                     {
                         if(Notenum > 84 || Notenum < 0 || Notelength<1 || Notelength>64) B_ERROR(5);
-                        // tempo  = number of quarter notes in minute
-                        // length = 4:quarternote, 8=half of quarternote
-                        //
-                        //    60 seconds = [tempo] quarternotes
-                        //    60 seconds = [tempo] * [length] / 4   notes
-                        //    second     = [tempo] * [length] / 240 notes
-                        //    note = 240 / ([tempo] * [length]) seconds
-                        double duration = (240.0 / 8) / (Tempo * Notelength);
-                        double extras = 0, extrashift = 1;
+                        // GWPLAYS.ASM computes whole 1/400 second units before
+                        // dots, then divides the attack and gap independently.
+                        // Preserve the fractional calculation in nominal mode.
+                        unsigned dots = 0;
                         ParseBlank();
                         while(ParsePosition < ParseBuffer.size() && ParseBuffer[ParsePosition] == '.')
                         {
                             ++ParsePosition;
-                            extras += duration / (extrashift += extrashift);
+                            ++dots;
                             ParseBlank();
                         }
-                        // Dots extend the entire event, including its release.
-                        duration += extras;
+                        if(timing != Timing::Nominal)
+                        {
+                            unsigned units = 96000 / (Tempo * Notelength);
+                            unsigned increment = units;
+                            for(unsigned i=0; i<dots && increment; ++i)
+                            {
+                                increment /= 2;
+                                units += increment;
+                            }
+                            if(Rhythm == 8 || Notenum == 0)
+                                QueueUnits(Notenum,units);
+                            else
+                            {
+                                QueueUnits(Notenum,units*Rhythm/8);
+                                QueueUnits(0,units*(8-Rhythm)/8);
+                            }
+                            break;
+                        }
+                        double duration = (240.0 / 8) / (Tempo * Notelength);
+                        double increment = duration;
+                        for(unsigned i=0; i<dots && increment; ++i)
+                        {
+                            increment *= 0.5;
+                            duration += increment;
+                        }
                         if(Rhythm == 8 || Notenum == 0 || Volume == 0)
                             QueueNote(Notenum, Volume, duration * 8);
                         else
@@ -301,9 +364,9 @@
                     case 'X': case 'x':
                     {
                         ++ParsePosition;
-                        std::string substring = VARPTR_ReadStr(ParseBuffer,ParsePosition);
+                        std::string_view substring = VARPTR_ReadStr(ParseBuffer,ParsePosition);
                         if(xstack.size() >= 32) B_ERROR(7); // out of memory, as GW-BASIC does when the X stack fills
-                        xstack.push_back({ParseBuffer, ParsePosition});
+                        xstack.push_back(ParseBuffer.substr(ParsePosition));
                         ParseBuffer = substring;
                         ParsePosition = 0;
                         break;
@@ -366,44 +429,85 @@
 
     PlayParser play_parsers[3];
 
+    // The producer owns the cursors. SDL only consumes mixed PCM. A slot
+    // becomes free when playback starts that record, not when it finishes.
+    struct PlayQueue
+    {
+        std::size_t channel = std::size_t(-1);
+        std::uint64_t submitted = 0;
+        Player::Starts starts[3];
+
+        void Reclaim()
+        {
+            if(channel == std::size_t(-1)) return;
+            auto played = submitted - mixer.QueuedFrames(channel);
+            for(auto& q : starts)
+                while(!q.empty() && q.front() < played) q.pop_front();
+        }
+        void Clear()
+        {
+            if(channel != std::size_t(-1)) mixer.ClearPlayChannel(channel);
+            submitted = 0;
+            for(auto& q : starts) q.clear();
+        }
+    };
+    static PlayQueue play_queue;
+
     void ResetPlayState()
     {
+        play_queue.Clear();
         for(auto& player : play_parsers) player.ResetMusic();
         Background = false;
     }
 
     void IteratePlay(unsigned voices)
     {
-        // Render into one block before making it visible to the callback.
-        // Every voice starts at frame zero. Shorter voices leave silence.
-        std::vector<short> mix, voice;
+        std::vector<short> audio[3], mix;
         std::vector<NoisePlayer::Pitch> pitch;
-        for(auto& player : play_parsers)
+        auto& queue = play_queue;
+        for(;;)
         {
-            voice.clear();
-            player.Flush(voice, &player==&play_parsers[2] ? &pitch : nullptr, voices>1);
-            if(mix.size()<voice.size()) mix.resize(voice.size());
-            for(std::size_t i=0; i<voice.size(); ++i)
-                mix[i] = short(std::clamp(int(mix[i])+voice[i],-32768,32767));
-        }
-        if(!mix.empty())
-        {
-            // NOISE is a parallel stream, not a prefix to the first PLAY.
-            static const auto channel = mixer.GetIndependentMonoChannel();
-            mixer.AddSamples(channel,mix.data(),mix.size(),pitch);
-        }
-
-        if(Background)
-        {
-            // TODO: Add notification when mixer has processed enough samples
-            while(mixer.GetMaxQueueSeconds() >= 0.5)
+            queue.Reclaim();
+            // Publish only the common prefix of unfinished voices. A voice
+            // that has finished the statement contributes silence thereafter.
+            std::size_t ready = std::size_t(-1);
+            std::size_t longest = 0;
+            for(unsigned i=0; i<3; ++i)
+            {
+                auto& player = play_parsers[i];
+                auto& voice = audio[i];
+                player.Flush(voice, i==2 ? &pitch : nullptr, voices>1,
+                             &queue.starts[i], queue.submitted);
+                if(player.HasMore()) ready = std::min(ready,voice.size());
+                longest = std::max(longest,voice.size());
+            }
+            if(!ready)
             {
                 B_ServiceUI();
-                std::this_thread::sleep_for(std::chrono::milliseconds(50));
+                SDL_Delay(1);
+                continue;
             }
-            // FIXME: Conflicts with adlib
+            mix.assign(std::min(longest,ready),0);
+            if(!mix.empty())
+            {
+                for(auto& voice : audio)
+                {
+                    auto n = std::min(voice.size(),mix.size());
+                    for(std::size_t i=0; i<n; ++i)
+                        mix[i] = short(std::clamp(int(mix[i])+voice[i],-32768,32767));
+                    voice.erase(voice.begin(),voice.begin()+n);
+                }
+                // Third-voice pitch events must stay aligned across refills.
+                auto end = std::find_if(pitch.begin(),pitch.end(),
+                                        [&](auto p) { return p.frame >= mix.size(); });
+                if(queue.channel == std::size_t(-1))
+                    queue.channel = mixer.GetIndependentMonoChannel();
+                mixer.AddSamples(queue.channel,mix.data(),mix.size(),{pitch.begin(),end});
+                queue.submitted += mix.size();
+                pitch.erase(pitch.begin(),end);
+                for(auto& p : pitch) p.frame -= mix.size();
+            }
+            if(ready == std::size_t(-1)) break;
         }
-        else
-            WaitSound();
+        if(!Background) WaitSound();
     }
-

@@ -429,6 +429,11 @@ s$="P64"
 PLAY "MFT255P=" + a$ + "X" + b$ + "P64"
 PLAY "P=" + a$
 PLAY "X" + b$
+inner$="P64"
+s$="X"+VARPTR$(inner$)+"P64"
+PLAY "X"+b$+"P64"
+inner$=STRING$(200,32)+"P64"
+PLAY "X"+b$+"P64"
 FOR i%=0 TO LEN(a$)-1
 PLAY "P=" + LEFT$(a$,i%)
 PLAY "X" + LEFT$(b$,i%)

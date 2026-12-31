@@ -23,6 +23,14 @@
             Synth.volume(100);
         }
 
+        void ResetWave()
+        {
+            Blip.clear();
+            Synth.output(&Blip);
+            time = 0;
+            amplitude = -1;
+        }
+
         void SetVolume(double n) // range: 0..100. Default: 100
         {
             Synth.volume(n);

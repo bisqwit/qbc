@@ -47,12 +47,13 @@ def fixture(qbc, work):
     class Player: private SquareWavePlayer""")
     src = replace_once(src,"mixer.AddNoise(mode, volume, duration * 65536ULL);",
                        "ticks+=duration;")
-    src = replace_once(src,"if(mix.size()<voice.size())", """
+    src = replace_once(src,"longest = std::max(longest,voice.size());", """
         total_frames[&player-play_parsers]+=voice.size();
-        if(mix.size()<voice.size())""")
+        longest = std::max(longest,voice.size());""")
     src = replace_once(src,"if(!mix.empty())",r"""
         if(!mix.empty()) {
             ++section;
+            queue.Clear(); // the test bypasses the mixer and consumes the entire block
             long long expected=std::llround(section*44100.0*240/138);
             if(ticks!=31 || mix.size()<76695 || mix.size()>76696) std::exit(11);
             ticks=0;
@@ -67,6 +68,69 @@ def fixture(qbc, work):
     if not build(src,work).endswith(b"timing-ok\n"):
         raise RuntimeError("fixture did not finish")
     print("PASS mm2.bas, 56 sections, all 168 voice totals within one output frame")
+
+
+def clocks(qbc, work):
+    # Test the two optional clocks on the output sample timeline. Neither
+    # sleep duration nor the SDL dummy driver's wall clock is a reference.
+    (work/"clock.bas").write_text('PLAY "P4"\n')
+    src = run([qbc,"-EE","clock.bas"],work).decode("latin1")
+    src = replace_once(src,"int main(","int unused_main(")
+    src = replace_once(src,"SDL_PauseAudioDevice(device,0);","SDL_PauseAudioDevice(device,1);")
+    src = "#define QBC_PLAY_PC_TIMING\n#define QBC_PLAY_TANDY_TIMING\n" + src
+    src += r"""
+#include <cassert>
+int main(int argc, char **argv)
+{
+    B_LibInit(argc,argv);
+    using Timing = PlayParser::Timing;
+    auto frames = [](Timing timing, const std::string& text) {
+        PlayParser player;
+        player.timing = timing;
+        player.Feed(text);
+        std::vector<short> audio;
+        player.Flush(audio,nullptr,timing == Timing::Tandy);
+        return double(audio.size());
+    };
+    auto pc = [&](const char* command, int irqs) {
+        assert(std::abs(frames(Timing::PC,command) - irqs*2048.0*44100/PITrate)<=1);
+    };
+    pc("MLT120P4",300);
+    pc("MNT120L4A",299);
+    pc("MNT120L4A..",523);
+    pc("MNT255L64A",6);
+    pc("MST255L64A",5);
+    pc("MLT255L64A",7);
+
+    // Independent Tandy GW-BASIC TIMER readings over 96 events each.
+    struct Row { const char* mode; int steps; double observed; };
+    const Row grid[] = {
+        {"MLT136L16",22,10.54688}, {"MLT137L16",21,10.10156},
+        {"MLT138L16",21,10.04688}, {"MLT142L16",21,10.06250},
+        {"MLT143L16",20,9.609375}, {"MLT149L32",10,4.78125},
+        {"MLT150L32",10,4.828125}, {"MLT151L32",9,4.28125},
+        {"MLT138L8",43,20.66406}, {"MST138L8",42,20.09375}
+    };
+    for(auto row : grid)
+    {
+        auto n = frames(Timing::Tandy,row.mode+std::string(96,'A'));
+        auto tick = 65536.0/PITrate;
+        assert(std::abs(n-96*row.steps*tick/11*44100)<=1);
+        assert(std::abs(n/44100-row.observed)<tick);
+    }
+    // Same muted voice with staccato must still take two records.
+    assert(frames(Timing::Tandy,"MST138V0L8A")==frames(Timing::Tandy,"MST138L8A"));
+    B_StmtPLAY("MBT120P16");
+    auto n = 75*2048.0*44100/PITrate;
+    assert(std::abs(mixer.GetMaxQueueBytes()/4.0-n)<=1);
+    B_StmtPLAY("MBT120P16","P16");
+    n += 25*65536.0*44100/(11*PITrate);
+    assert(std::abs(mixer.GetMaxQueueBytes()/4.0-n)<=2);
+    std::puts("PASS PC speaker IRQs, 10 Tandy timing rows, muted articulation and mode selection");
+    B_LibDone();
+}
+"""
+    print(build(src,work).decode().strip())
 
 
 def errors(qbc, work):
@@ -192,5 +256,6 @@ if __name__=="__main__":
     compiler = parser.parse_args().qbc.resolve()
     with tempfile.TemporaryDirectory() as tmp:
         fixture(compiler,Path(tmp))
+        clocks(compiler,Path(tmp))
         devices(compiler,Path(tmp))
         errors(compiler,Path(tmp))

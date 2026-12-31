@@ -114,6 +114,19 @@
                     c.samples[pos+2*i] = c.samples[pos+2*i+1] = data[i];
             }
         }
+        std::size_t QueuedFrames(std::size_t id)
+        {
+            Guard lock(device);
+            return channels.at(id).pending()/2;
+        }
+        void ClearPlayChannel(std::size_t id)
+        {
+            Guard lock(device);
+            auto& c = channels.at(id);
+            c.samples.clear();
+            c.offset = 0;
+            noise.ClearPitch();
+        }
         std::size_t GetMaxQueueBytes()
         {
             if(!device) return 0;

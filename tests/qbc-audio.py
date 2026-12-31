@@ -193,6 +193,67 @@ int main(int argc, char **argv)
         }
     }
     std::puts("PASS 352800 sample comparisons against the serial noise model");
+    // This device is paused. A time-based wait here would hang the test.
+    B_StmtPLAY("MBT32P1");
+    assert(std::abs(double(mixer.GetMaxQueueBytes()/4)-7.5*44100)<2);
+    B_StmtPLAY("P1");
+    assert(std::abs(double(mixer.GetMaxQueueBytes()/4)-15*44100)<2);
+    ResetPlayState();
+    assert(!Background && mixer.GetMaxQueueBytes()==0);
+
+    // Fill each voice independently, then force a refill. Use the UI hook
+    // to consume a known number of frames only when all slots are occupied.
+    const std::string full = "MBMLT120L64"+std::string(Player::Capacity,'A');
+    B_StmtPLAY(full,full,full);
+    assert(play_queue.starts[0].size()==Player::Capacity);
+    static unsigned calls = 0;
+    B_VideoPump=[](bool) {
+        if(play_queue.starts[0].size()!=Player::Capacity) return;
+        assert(++calls==1);
+        B_VideoPump=nullptr;
+        short data[2]={};
+        Mixer::callback(&mixer,reinterpret_cast<Uint8*>(data),sizeof data);
+    };
+    B_StmtPLAY("P64");
+    B_VideoPump=nullptr;
+    assert(calls==1);
+    auto n=(Player::Capacity+1)*44100.0/32;
+    assert(std::abs(double(drain().size()/2)+1-n)<2);
+    ResetPlayState();
+    std::puts("PASS long MB, queue capacity, refill and CLEAR");
+
+    // Cross both the record limit and the PCM staging boundary with
+    // different lengths. Compare the mixed stream with the same voices
+    // rendered independently. Drain only through the paused SDL callback.
+    const std::string lead = "MBMLT120L64"+std::string(160,'A');
+    const std::string hold = "MLT60P1";
+    const std::string third = "MST120V9L32"+std::string(90,'A');
+    std::vector<short> expected;
+    for(const auto& command : {lead,hold,third})
+    {
+        PlayParser p;
+        p.Feed(command);
+        std::vector<short> voice;
+        p.Flush(voice,nullptr,true);
+        if(voice.size()>expected.size()) expected.resize(voice.size());
+        for(std::size_t i=0; i<voice.size(); ++i)
+            expected[i]=short(std::clamp(int(voice[i])+expected[i],-32768,32767));
+    }
+    static std::vector<short> actual;
+    B_VideoPump=[](bool) {
+        auto n=std::min<std::size_t>(997,mixer.GetMaxQueueBytes()/4);
+        if(!n) return;
+        auto at=actual.size();
+        actual.resize(at+2*n);
+        Mixer::callback(&mixer,reinterpret_cast<Uint8*>(&actual[at]),4*n);
+    };
+    B_StmtPLAY(lead,hold,third);
+    while(mixer.GetMaxQueueBytes()) B_ServiceUI();
+    B_VideoPump=nullptr;
+    assert(actual.size()==2*expected.size());
+    for(std::size_t i=0; i<expected.size(); ++i)
+        assert(actual[2*i]==expected[i] && actual[2*i+1]==expected[i]);
+    std::puts("PASS mixed voices across multiple refills");
     B_LibDone();
 }
 """

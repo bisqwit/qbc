@@ -19,7 +19,7 @@
         float msina = 0.f, cosa = 0.f, dsina = 0.f;
     };
 
-    int DrawGetInt(const std::string& commands, std::size_t& a, int& sign)
+    int DrawGetInt(std::string_view commands, std::size_t& a, int& sign)
     {
         sign=0;
         const auto b = commands.size();
@@ -47,7 +47,7 @@
         return 0;
     }
 
-    void DoDraw(DrawInfo& info, const std::string& commands)
+    void DoDraw(DrawInfo& info, std::string_view commands)
     {
         if(++info.Recursion > 50)
         {
@@ -190,7 +190,7 @@
         --info.Recursion;
     }
 
-    void B_StmtDRAW(const std::string& commands)
+    void B_StmtDRAW(std::string_view commands)
     {
         /* Cursor movement:
             Optional prefix:

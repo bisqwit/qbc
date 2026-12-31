@@ -1,6 +1,6 @@
 #include "macro/varptr_tags.hh"
 
-    const std::string& VARPTR_ReadStr(const std::string& text, std::size_t& pos)
+    const std::string& VARPTR_ReadStr(std::string_view text, std::size_t& pos)
     {
         VarptrToken token(text,pos);
         switch(token.tag)

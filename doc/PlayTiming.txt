@@ -1,0 +1,43 @@
+PLAY clock selection
+====================
+
+A PLAY statement with one string selects PC speaker synthesis. Two or
+three strings select Tandy synthesis. Both use nominal musical time by
+default. These optional C++ defines can be passed through qbc when
+compiling a BASIC program. They can also be used together.
+
+    ./qbc -DQBC_PLAY_TANDY_TIMING program.bas -o program
+    ./qbc -DQBC_PLAY_PC_TIMING program.bas -o program
+
+Neither switch changes oscillator frequencies, NOISE, SOUND or TIMER.
+Recompile the BASIC program after changing flags or rebuilding qbc.
+
+The integer modes use the calculation in GWPLAYS.ASM. Divide 96000 by
+tempo times length, discarding the remainder. For each dot, halve the
+previous increment with integer division and add it. For normal or
+staccato articulation, truncate the sounding part and the gap separately
+before converting each part to the output clock. A rest or legato note
+uses the full duration. Zero-length parts are omitted.
+
+QBC_PLAY_PC_TIMING
+    In the PC speaker driver LLSND.ASM, n units become n + (n >> 1)
+    interrupts of 2048 PIT clocks each. The driver uses timer 2 for
+    the speaker. This conversion is specific to the PC speaker runtime.
+    At T120 L4 a legato note gets 300 interrupts and a normal note 299.
+    Some QuickBASIC measurements still differ by about one interrupt
+    per note. The conversion emulates the supplied driver arithmetic.
+
+QBC_PLAY_TANDY_TIMING
+    Experimental model based on Tandy GW-BASIC measurements. Take n >> 1
+    steps per part, with 11 steps per BIOS tick. The step size is inferred
+    from measurements. The supplied PC speaker code does not establish
+    the Tandy interrupt rate. At T138 L8, 86 units give 43 steps in ML.
+    In MS, 64 and 21 units give 32 and 10 steps. With 96 events the
+    predicted difference is about 479 ms. A TIMER reading has a resolution
+    of about 55 ms for the entire row.
+
+Run python3 tests/qbc-play-video.py ./qbc to check the frame counts.
+The tests measure samples in memory, since dummy audio drivers and host
+scheduling can distort wall time. They also compare the Tandy model
+with ten independent measurements. The model does not attempt to emulate
+the execution time of BASIC statements or the display refresh rate.

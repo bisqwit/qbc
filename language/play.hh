@@ -35,7 +35,7 @@
 
     void B_PLAY_Iter(unsigned voices) { IteratePlay(voices); }
     template<typename...T>
-    void B_PLAY_Iter(unsigned chno, const std::string& pattern, T&&... rest)
+    void B_PLAY_Iter(unsigned chno, std::string_view pattern, T&&... rest)
     {
         play_parsers[chno].Feed(pattern);
         B_PLAY_Iter(chno+1, std::forward<T>(rest)...);
@@ -45,7 +45,19 @@
     {
         if(sizeof...(rest)>3) B_ERROR(5);
         // A trapped error in an earlier string must not replay its prefix.
-        for(auto& player : play_parsers) player.Discard();
+        using Timing = PlayParser::Timing;
+        auto timing = Timing::Nominal;
+#ifdef QBC_PLAY_PC_TIMING
+        if(sizeof...(rest)==1) timing = Timing::PC;
+#endif
+#ifdef QBC_PLAY_TANDY_TIMING
+        if(sizeof...(rest)>1) timing = Timing::Tandy;
+#endif
+        for(auto& player : play_parsers)
+        {
+            player.Discard();
+            player.timing = timing;
+        }
         play_parsers[0].OnPlayKey();
         B_PLAY_Iter(0, std::forward<T>(rest)...);
     }

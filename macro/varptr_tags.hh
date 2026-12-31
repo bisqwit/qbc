@@ -1,5 +1,6 @@
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 
 #define VARPTR_TAG_List_Num(t) \
@@ -32,7 +33,7 @@ enum {
         unsigned char tag;
         std::uintptr_t address;
 
-        VarptrToken(const std::string& text, std::size_t pos)
+        VarptrToken(std::string_view text, std::size_t pos)
         {
             if(pos > text.size() || text.size()-pos < VARPTR_LENGTH) B_ERROR(5);
             tag = (unsigned char)text[pos];
