@@ -7,6 +7,8 @@
 #include <chrono>
 #include <thread>
 #include <list>
+#include <vector>
+#include <utility>
 #include <cmath>
 
     void* PlayHandler = 0;
@@ -105,10 +107,22 @@
         int         Notenum, Notelength;
     public:
         PlayParser() : ParseBuffer(), ParsePosition(0),
-                       Octave(2), Tempo(120), Length(4), Volume(50),
+                       Octave(4), Tempo(120), Length(4), Volume(50),
                        Rhythm(7),
                        Notenum(), Notelength()
         {
+        }
+        void ResetMusic()
+        {
+            // GW-BASIC CLEAR/RUN restores the music defaults, including octave 4.
+            ParseBuffer.clear();
+            ParsePosition = 0;
+            Octave = 4;
+            Tempo = 120;
+            Length = 4;
+            Volume = 50;
+            Rhythm = 7;
+            Discard();
         }
         void Feed(const std::string& pattern)
         {
@@ -147,8 +161,19 @@
     [ABCDEFG]        Note 0..6 + octave*12
     P                Note 0
 */
-            while(ParsePosition < ParseBuffer.size())
+            // X is a subroutine call: the caller resumes after the substring ends.
+            std::vector<std::pair<std::string,size_t>> xstack;
+            for(;;)
             {
+                if(ParsePosition >= ParseBuffer.size())
+                {
+                    if(xstack.empty()) break;
+                    //ParseBuffer = std::move(xstack.back().first);
+                    //ParsePosition = xstack.back().second;
+                    std::tie(ParseBuffer, ParsePosition) = std::move(xstack.back());
+                    xstack.pop_back();
+                    continue;
+                }
                 switch(ParseBuffer[ParsePosition])
                 {
                     case ' ':
@@ -199,12 +224,21 @@
                     case 'N': case 'n':
                         ++ParsePosition;
                         Notenum = (int) ParseNumber();
-                        Notelength = Length;
-                        goto GotNote;
+                        goto GetOptionalLength;
                     case 'P': case 'p':
+                    {
                         ++ParsePosition;
                         Notenum = 0;
-                        goto GetOptionalLength;
+                        // GW-BASIC requires a pause length. P0 is ignored.
+                        ParseBlank();
+                        bool has_pause = ParsePosition < ParseBuffer.size()
+                            && ((ParseBuffer[ParsePosition] >= '0' && ParseBuffer[ParsePosition] <= '9')
+                                || ParseBuffer[ParsePosition] == '=');
+                        if(!has_pause) B_ERROR(5);
+                        Notelength = (int) ParseNumber();
+                        if(Notelength == 0) break;
+                        goto GotNote;
+                    }
                     case 'C': case 'c': ++ParsePosition; Notenum = 1 + 0 + Octave*12; goto GetSharpFlat;
                     case 'D': case 'd': ++ParsePosition; Notenum = 1 + 2 + Octave*12; goto GetSharpFlat;
                     case 'E': case 'e': ++ParsePosition; Notenum = 1 + 4 + Octave*12; goto GetSharpFlat;
@@ -213,14 +247,27 @@
                     case 'A': case 'a': ++ParsePosition; Notenum = 1 + 9 + Octave*12; goto GetSharpFlat;
                     case 'B': case 'b': ++ParsePosition; Notenum = 1 + 11+ Octave*12; goto GetSharpFlat;
                     GetSharpFlat:
+                    {
                         ParseBlank();
-                        while(ParsePosition < ParseBuffer.size())
-                            /**/ if(ParseBuffer[ParsePosition] == '+') { ++ParsePosition; ++Notenum; }
-                            else if(ParseBuffer[ParsePosition] == '#') { ++ParsePosition; ++Notenum; }
-                            else if(ParseBuffer[ParsePosition] == '-') { ++ParsePosition; --Notenum; if(Notenum < 1) B_ERROR(5); }
-                            else break;
+                        int accidental = 0;
+                        if(ParsePosition < ParseBuffer.size())
+                        {
+                            char a = ParseBuffer[ParsePosition];
+                            if(a == '+' || a == '#') { accidental = 1; ++ParsePosition; }
+                            else if(a == '-') { accidental = -1; ++ParsePosition; }
+                        }
+                        // GW-BASIC rejects accidentals that do not name a black key:
+                        // B# / B+, C-, E# / E+, and F-.
+                        int degree = (Notenum - 1) % 12;
+                        if(accidental > 0 && (degree == 11 || degree == 4)) B_ERROR(5);
+                        if(accidental < 0 && (degree == 0 || degree == 5)) B_ERROR(5);
+                        Notenum += accidental;
+                        if(Notenum < 1) B_ERROR(5);
+                    }
                     GetOptionalLength:
                         Notelength = (int)ParseNumber(Length);
+                        // A length of 0 means "use the current L setting".
+                        if(Notelength == 0) Notelength = Length;
                     GotNote:
                     {
                         if(Notenum > 84 || Notenum < 0 || Notelength<1 || Notelength>64) B_ERROR(5);
@@ -255,7 +302,9 @@
                     {
                         ++ParsePosition;
                         std::string substring = VARPTR_ReadStr(ParseBuffer,ParsePosition);
-                        ParseBuffer   = substring + ParseBuffer.substr(ParsePosition);
+                        if(xstack.size() >= 32) B_ERROR(7); // out of memory, as GW-BASIC does when the X stack fills
+                        xstack.push_back({ParseBuffer, ParsePosition});
+                        ParseBuffer = substring;
                         ParsePosition = 0;
                         break;
                     }
@@ -316,6 +365,12 @@
     };
 
     PlayParser play_parsers[3];
+
+    void ResetPlayState()
+    {
+        for(auto& player : play_parsers) player.ResetMusic();
+        Background = false;
+    }
 
     void IteratePlay(unsigned voices)
     {

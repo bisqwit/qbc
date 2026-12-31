@@ -3,6 +3,7 @@
 //$NAME         B_StmtCLEAR
 
 #include "macro/gosubstack.hh"
+#include "macro/play.hh"
 #include "language/close.hh"
 
     template<bool insub>
@@ -20,6 +21,8 @@
         // ds_size and ss_size are ignored.
 
         GosubStack.clear(); // Defined to do so in QB manual
+
+        ResetPlayState();
 
         B_StmtCLOSE(); // Close all open files
 
