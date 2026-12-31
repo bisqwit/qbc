@@ -1,5 +1,5 @@
 //$TOKEN        NOISE
-//$STATEMENT    n,n,n
+//$STATEMENT    N,N,N
 
 #include "macro/mixer.hh"
 
