@@ -89,7 +89,7 @@ int main(int argc, char** argv)
     std::vector<std::string> filenames;
     if(!args.empty()) args.erase(args.begin()); // Remove argv[0]
 
-    gcc_options.push_back("-std=c++17");
+    gcc_options.push_back("-std=c++26");
 
     if(std::string(cxx).find("clang") == std::string::npos)
         gcc_options.push_back("-Wno-missing-field-initializers"); // GCC
