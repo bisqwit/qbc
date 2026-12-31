@@ -131,7 +131,12 @@ def expand(token, kind, pattern):
                     if v == "N":
                         value = "1"
                     elif v in ("n", "m"):
-                        value = choose(key, ["1", ""])
+                        # A trailing optional argument may be left out, but the comma
+                        # before it stays: WAIT N,N,n allows "WAIT 1, 1,", not "WAIT 1, 1".
+                        if j + 1 == end and out and out[-1] == ",":
+                            value = choose(key, ["1", None])
+                        else:
+                            value = choose(key, ["1", ""])
                     elif v == "S":
                         value = '"abc"'
                     elif v == "s":
@@ -160,6 +165,8 @@ def expand(token, kind, pattern):
                         raise PatternError(v)
                     if value:
                         out.append(value)
+                    elif value is None:
+                        out.append(None)
                 elif k == "opt":
                     value = choose(key, [v[2:-2], ""])
                     if value:
@@ -186,9 +193,12 @@ def expand(token, kind, pattern):
         render_range(0, len(p), 0)
 
         # Context-specific values that are valid for the statement.
-        body = list(out)
+        omitted_trailing_optional = bool(out) and out[-1] is None
+        body = [x for x in out if x is not None]
         # Omit trailing separators left by omitted optional arguments.
-        if not (len(body) >= 2 and body[-1] == "," and token in ("PRINT", "WRITE")
+        # A comma that the pattern itself ends with (WRITE #N,) is required.
+        pattern_ends_with_comma = bool(p) and p[-1] == ("simple", ",")
+        if not omitted_trailing_optional and not pattern_ends_with_comma and not (len(body) >= 2 and body[-1] == "," and token in ("PRINT", "WRITE")
                 and body[0] == "#" and "USING" not in body):
             while body and body[-1] == ",":
                 body.pop()
@@ -197,7 +207,7 @@ def expand(token, kind, pattern):
         if token == "OPEN":
             if len(body) >= 4 and body[1] == ",":
                 # Old-style OPEN mode, filenumber, filename
-                body[4] = '"syntax-file.txt"' 
+                body[4] = '"syntax-file.txt"'
                 if body[0] == '"abc"' or body[0] == "synS$":
                     body[0] = '"I"'
             else:
@@ -290,6 +300,10 @@ def expand(token, kind, pattern):
     # Drop those incomplete forms, except empty file PRINT and WRITE lists.
     def complete(text):
         if re.fullmatch(r"(?:PRINT|WRITE) #[^,]+,", text):
+            return True
+        if re.fullmatch(r"WRITE #.+,", text):
+            return True
+        if re.fullmatch(r"WAIT .+,", text):
             return True
         return not (text.endswith(",") or ",)" in text or text.endswith("("))
 
