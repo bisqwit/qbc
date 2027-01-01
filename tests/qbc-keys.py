@@ -164,6 +164,47 @@ def sdl(qbc):
     print("PASS SDL2 arrows, keypad, Escape and INP(&H60) make/break codes")
 
 
+def ui_tick(qbc):
+    # No keyboard polling or explicit _DISPLAY inside either busy loop.
+    Path("keys.bas").write_text('''SCREEN 13
+PSET (0,0),15
+IF COMMAND$="loop" THEN
+  DO
+  LOOP
+END IF
+spin:
+GOTO spin
+''')
+    src = run([qbc, "-EE", "keys.bas"]).decode()
+    pos = src.index("B_StmtPSET(", src.index("void QBmain()\n{"))
+    pos = src.index("\n", pos)
+    build_sdl(src[:pos] + r"""
+    static auto main_thread = SDL_ThreadID();
+    static unsigned calls = 0;
+    B_VideoPump = [](bool force) {
+        if(SDL_ThreadID()!=main_thread) std::abort();
+        ++calls;
+        B_Video.pump(force);
+    };
+    for(int i=0; i<100000; ++i) B_UI_TICK();
+    if(calls>100) std::abort(); // guard against pumping on every iteration
+    B_VideoPump = [](bool force) {
+        if(SDL_ThreadID()!=main_thread) std::abort();
+        B_Video.pump(force);
+        if(!CurScreen->dirty && B_Video.frame.at(0)==CurScreen->Palette[15]) {
+            std::puts("ready");
+            std::exit(0);
+        }
+    };
+""" + src[pos:])
+    for arg in ("loop", "goto"):
+        p = subprocess.run(["./keys", arg], capture_output=True, timeout=5,
+                           env=dict(os.environ, SDL_VIDEODRIVER="dummy"))
+        if p.returncode or p.stdout.strip()!=b"ready":
+            raise RuntimeError(repr((arg,p.returncode,p.stdout,p.stderr)))
+    print("PASS throttled UI, automatic presentation in empty DO and GOTO loops")
+
+
 def graphics(qbc, sample):
     # Test the original draw routine and all 900 pixels of each array.
     # Bypass the interactive intro and delays. Keep the actual palette calls.
@@ -231,6 +272,7 @@ if __name__ == "__main__":
             terminal(compiler)
             encoding(compiler)
             sdl(compiler)
+            ui_tick(compiler)
             graphics(compiler, sample)
         finally:
             os.chdir(here)

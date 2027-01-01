@@ -1,16 +1,32 @@
 #include <SDL.h>
+#include <atomic>
 #include "macro/console_input_graphics.hh"
 #include "macro/screen_graphics.hh"
 
-    // Called only on the BASIC program's thread.
+    // Only the flag crosses threads. SDL event handling, drawing and all
+    // BASIC state stay on the main thread. Multiple requests can coalesce.
+    static std::atomic<bool> B_VideoDue{false};
+    static Uint32 SDLCALL B_RequestVideo(Uint32 interval, void*)
+    {
+        B_VideoDue.store(true, std::memory_order_relaxed);
+        return interval;
+    }
+
     struct QBVideo
     {
         SDL_Window* window=nullptr;
+        static constexpr Uint32 interval=12;
+        SDL_TimerID timer=0;
         Uint32 last=0;
         bool manual=false;
         ~QBVideo()
         {
             if(!window) return;
+            if(timer)
+            {
+                SDL_RemoveTimer(timer);
+                SDL_QuitSubSystem(SDL_INIT_TIMER);
+            }
             SDL_StopTextInput();
             SDL_DestroyWindow(window);
             SDL_QuitSubSystem(SDL_INIT_VIDEO);
@@ -40,11 +56,18 @@
                                     w*scale,h*scale,SDL_WINDOW_RESIZABLE);
             if(!window) { SDL_QuitSubSystem(SDL_INIT_VIDEO); B_ERROR(68); }
             SDL_StartTextInput();
+            if(SDL_InitSubSystem(SDL_INIT_TIMER)==0)
+            {
+                timer=SDL_AddTimer(interval, B_RequestVideo, nullptr);
+                if(!timer) SDL_QuitSubSystem(SDL_INIT_TIMER);
+            }
+            // Fall back to the clock check if timers are unavailable.
+            if(!timer) B_VideoDue.store(true, std::memory_order_relaxed);
         }
         void pump(bool force, bool present=false)
         {
             Uint32 now=SDL_GetTicks();
-            if(!force && now-last<12) return;
+            if(!force && now-last<interval) return;
             last=now;
             Screen& s=*CurScreen;
             bool repaint=false;
@@ -124,4 +147,12 @@
         std::vector<Uint32> frame;
     };
     static QBVideo B_Video;
-    #define B_UI_TICK() B_ServiceUI()
+    inline void B_UI_TICK()
+    {
+        if(B_VideoDue.load(std::memory_order_relaxed)) [[unlikely]]
+        {
+            if(B_Video.timer) B_VideoDue.store(false, std::memory_order_relaxed);
+            B_ServiceUI(B_Video.timer != 0);
+        }
+    }
+    #define B_HAS_VIDEO_TICK 1

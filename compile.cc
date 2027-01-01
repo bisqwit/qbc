@@ -599,6 +599,9 @@ static std::string CompileCode(const stmt* codep)
     while(codep) { stack.push_back(codep); codep = &*codep->get_prev(); }
 
     std::string result;
+    // Loops, branch targets and procedure entries poll directly. Also
+    // service long straight-line blocks without touching every statement.
+    unsigned straight = 0;
     for(const stmt* statement: std::views::reverse(stack))
     {
         codep = statement;
@@ -607,7 +610,11 @@ static std::string CompileCode(const stmt* codep)
 
         ErrorHandlerCode errorframe;
         result += errorframe.GetBegin(codep->GetLoc(), codep->MayErr());
-        result += "B_UI_TICK();\n";
+        if(++straight == 32)
+        {
+            result += "B_UI_TICK();\n";
+            straight = 0;
+        }
         result += codep->Compile();
         result += errorframe.GetEnd();
         result += "\n";
@@ -788,7 +795,7 @@ std::string stmt_doloop::Compile() const
         out << "\n";
     }
 
-    out << CompileCode(&*bodyp);
+    out << "B_UI_TICK();\n" << CompileCode(bodyp.get());
 
     if(do_while)
     {
@@ -945,7 +952,7 @@ std::string stmt_for::Compile() const
     if(!var_may_err) out << CompileExpr(&*var) << " += " << (step_is_constant ? CompileExpr(&*step) : stepvar_name);
     out << ") {\n";
 
-    out << CompileCode(bodyp.get());
+    out << "B_UI_TICK();\n" << CompileCode(bodyp.get());
 
     if(var_may_err)
     {
@@ -1384,7 +1391,7 @@ std::string stmt_goto::Compile() const
 }
 std::string stmt_label::Compile() const
 {
-    return GenerateLabelName(label) + ": ;";
+    return GenerateLabelName(label) + ": B_UI_TICK();";
 }
 
 std::string stmt_subcall::Compile() const
@@ -2652,7 +2659,7 @@ void Compile(
     auto body = CompileCode(main_codep);
     if(NeedsRunStart)
         main_code << "B_RunStart: ;\n";
-    main_code << body;
+    main_code << "B_UI_TICK();\n" << body;
     main_code << "B_ERR_FRAME_MAIN_END();\n";
     if(!SubRunTargets.empty())
         main_code << "break;\n} catch(const B_RunRequest& request) {\n"
@@ -2703,7 +2710,7 @@ void Compile(
 
         mout << "B_ERR_FRAME_SUB_BEGIN();\n";
 
-        mout << sub_code;
+        mout << "B_UI_TICK();\n" << sub_code;
 
         if(sub.returntype)
             mout << "    return " << FunctionReturnVarName << ";\n";
