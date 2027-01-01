@@ -9,6 +9,7 @@
 
     struct B_ErrorEv { };
     struct B_ErrorPacket_Brief { void *repeat, *ignore; };
+    const B_ErrorPacket_Brief* B_ActiveErrorPacket = nullptr;
 
     extern "C" { void* B_Error_Init(const B_ErrorPacket_Brief& err);
                  void* B_RESUME_Execute(int mode); }
@@ -22,6 +23,7 @@
             //B_StmtSYSTEM(code);
             B_Error_Terminate();
         }
+        B_ActiveErrorPacket = &err;
         B_ResumeRepeat = err.repeat;
         B_ResumeIgnore = err.ignore;
         return B_ErrorHandler;
@@ -56,12 +58,12 @@
 
     #define B_ERR_FRAME_MAIN_END()   /*nothing to do */
 
-    #define B_ERROR(code) do { B_ERR_VALUE = (code); throw B_ErrorEv{}; } while(0)
+    #define B_ERROR(code) do { B_RecordError((code),__FILE__,__LINE__,__func__); throw B_ErrorEv{}; } while(0)
 
     #define ON_ERROR_GOTO(label)    B_ErrorHandler = &&label
     #define ON_ERROR_GOTO_NOWHERE() do { \
         B_ErrorHandler = nullptr; \
-        if(B_ResumeRepeat) [[unlikely]] B_ERROR(B_ERR_VALUE); \
+        if(B_ActiveErrorPacket) [[unlikely]] B_Error_Init(*B_ActiveErrorPacket); \
     } while(0)
     /* Note: ON_ERROR_GOTO_NOWHERE() triggered within an error handler should immediately refire the error */
 
@@ -74,6 +76,7 @@
             case 0: result = B_ResumeIgnore; break;
             case 1: result = B_ResumeRepeat; break;
         }
+        B_ActiveErrorPacket = nullptr;
         B_ResumeIgnore = nullptr;
         B_ResumeRepeat = nullptr;
         B_ERR_VALUE = 0;

@@ -307,6 +307,23 @@ END
 caught:
 PRINT ERR
 RESUME NEXT""",numbers(5,5),"stdout"),
+    "circle-aspect": Case(
+        'SCREEN 9\n'
+        'CIRCLE (100,100),40,3,,,-1.57\n'
+        'PRINT POINT(140,100);POINT(100,83);POINT(100,82);POINT(100,60)\n'
+        'CLS\n'
+        'CIRCLE (100,100),40,3,,,-1\n'
+        'PRINT POINT(140,100);POINT(100,60);POINT(100,59)\n'
+        'CLS\n'
+        'CIRCLE (100,100),40,3,,,0\n'
+        'PRINT POINT(140,100);POINT(100,100);POINT(100,99)\n'
+        'CLS\n'
+        'CIRCLE (100,100),40,3,,,2\n'
+        'PRINT POINT(120,100);POINT(121,100);POINT(100,60)\n'
+        'CLS\n'
+        'CIRCLE (100,100),40,3,-1,,1\n'
+        'PRINT POINT(100,100)\n',
+        numbers(3,3,0,0,3,3,0,3,3,0,3,0,3,3), "stdout"),
     "circle-fill": Case('SCREEN 12\nCIRCLE (12,12), 6, 3\nPAINT (12,12), 2, 3\n'
                         'PRINT POINT(12,12);POINT(18,12);POINT(19,12)', numbers(2,3,0), "stdout"),
     "open-mode-var": Case('m$="o"\nOPEN m$,2,"out"\nPRINT #2,"ok"\nCLOSE', b"ok\n"),

@@ -43,7 +43,7 @@ TOKEN = re.compile(
       | (?P<str>"(?:\\.|[^"\\])*")
       | (?P<num>[0-9]+)
       | (?P<print>W[PFU])
-      | (?P<simple>[NnmsSPVEFALR?%!#()=,\-;])
+      | (?P<simple>[NnmosSPVEFALR?%!#()=,\-;])
     ''', re.X)
 
 
@@ -130,7 +130,7 @@ def expand(token, kind, pattern):
                     value = None
                     if v == "N":
                         value = "1"
-                    elif v in ("n", "m"):
+                    elif v in ("n", "m", "o"):
                         # A trailing optional argument may be left out, but the comma
                         # before it stays: WAIT N,N,n allows "WAIT 1, 1,", not "WAIT 1, 1".
                         if j + 1 == end and out and out[-1] == ",":

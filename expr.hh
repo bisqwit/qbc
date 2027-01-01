@@ -69,6 +69,17 @@ public:
     virtual bool IsSameAs(const expr& ) const { return false; }
 };
 
+// An omitted optional argument has no BASIC numeric value. The runtime
+// accepting it uses std::optional<T>; other optional patterns keep their
+// existing numeric defaults.
+class expr_omitted_number: public expr
+{
+public:
+    TypeP GetType() const override { return TypeInt; }
+    bool MayErr() const override { return false; }
+    std::string Compile(ExprCompileDefs) const override { return "std::nullopt"; }
+};
+
 class expr_string: public expr
 {
     std::string value;

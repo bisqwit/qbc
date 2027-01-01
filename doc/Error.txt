@@ -1,3 +1,21 @@
+Runtime diagnostics
+-------------------
+
+B_ERROR records the runtime source location and, on glibc, the native
+stack before throwing the BASIC error exception. The stack is printed
+only on an unhandled error. Compile the BASIC program with -g to keep
+debug information; use the executable-relative offsets from the trace
+with addr2line -e executable -C -f -i.
+
+Runtime primitives can attach additional context with a scoped
+B_ErrorContext object. Its formatter receives a char buffer and its
+capacity and runs only when B_ERROR records an error. Capture evaluated
+argument values, not expressions that might have side effects. CIRCLE
+uses this to report its arguments, distinguishing omitted values.
+
+Historical description of error handling
+----------------------------------------
+
 Error handling in QuickBASIC is a troublesome concept
 to handle, because of two reasons:
 - Execution may jump back and forth between a subroutine

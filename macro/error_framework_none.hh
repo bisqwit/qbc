@@ -6,8 +6,8 @@
 
     // In this version, there is no error handler.
 
-    extern "C" { void B_Error_Init() __attribute__((noreturn));
-                 void B_ERROR(int code) __attribute__((noreturn)); }
+    extern "C" { void B_Error_Init() __attribute__((noreturn)); }
+    #define B_ERROR(code) B_RaiseError((code),__FILE__,__LINE__,__func__)
     void B_Error_Init()
     {
         std::fprintf(stderr, "%s\n", B_Error_Msg(B_ERR_VALUE));
@@ -30,9 +30,9 @@
 
     #define B_ERR_FRAME_MAIN_END()  /*nothing to do */
 
-    void B_ERROR(int code)
+    [[noreturn]] static void B_RaiseError(int code,const char* file,unsigned line,const char* function)
     {
-        B_ERR_VALUE = code;
+        B_RecordError(code,file,line,function);
         B_Error_Init();
         // should not reach here!
         std::abort();

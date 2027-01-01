@@ -12,6 +12,8 @@ and $STR_FUNCTION lines in language/*.hh :
                                          a string/label expression is not accepted.
             m      = numeric expression; if missing, a constant parameter with value 0 is inserted instead
                                          a string/label expression is not accepted.
+            o      = numeric expression; if missing, emit std::nullopt instead of a numeric sentinel.
+                     The runtime function must accept std::optional<T> and include <optional>.
             s      = string expression;  if missing, a constant parameter with value "" is inserted instead
                                          a numeric/label expression is not accepted.
             'bf'   = match identifier "bf"

@@ -37,6 +37,7 @@ struct PatternElement
         numeric,            // expression; fail if not match; fail if not numeric
         optional_numeric,   // expression; if not match, generate numeric(-1); else fail if not numeric
         optional_numeric0,  // expression; if not match, generate numeric(0); else fail if not numeric
+        optional_number_value, // expression or an omitted argument (std::nullopt)
         automatic_string,   // generate string constant
         automatic_integer,  // generate numeric literal
         compact_strings,    // compact preceding string constant expressions
@@ -590,6 +591,7 @@ std::vector<PatternElement> TranslatePattern(const std::string& s)
             case 'S': ++a; result.emplace_back( PatternElement::string ); break;
             case 'n': ++a; result.emplace_back( PatternElement::optional_numeric ); break;
             case 'm': ++a; result.emplace_back( PatternElement::optional_numeric0 ); break;
+            case 'o': ++a; result.emplace_back( PatternElement::optional_number_value ); break;
             case 's': ++a; result.emplace_back( PatternElement::optional_string ); break;
             case 'P': ++a; result.emplace_back( PatternElement::string_constant ); break;
             case 'V': ++a; result.emplace_back( PatternElement::var ); break;
@@ -1079,6 +1081,12 @@ void BuildStateMachines()
                               // Branch 2
                               { auto n = Add<GenNumber>("-1"); n->next = std::move(alternative_target); roots.push_back(std::move(n)); }
                               break; }
+                        case PatternElement::optional_number_value:
+                            { // NumberExpr or a distinct omitted-argument value
+                              auto alternative_target = roots;
+                              { auto n = Add<NumberExpr>(); n->next = std::move(roots); roots.clear(); roots.push_back(std::move(n)); }
+                              { auto n = Add<GenNumber>("nullopt"); n->next = std::move(alternative_target); roots.push_back(std::move(n)); }
+                              break; }
                         case PatternElement::optional_numeric0:
                             { // NumberExpr
                               // or
@@ -1494,7 +1502,10 @@ void BuildStateMachines()
                         out << std::format("    p.libitem.AddSpecialPrintFunction(scan.GetLoc(), {});\n", p->extra);
                         break;
                     case category::GN:
-                        out << std::format("    p.libitem.AddIntParam({});\n", p->extra);
+                        if(p->extra=="nullopt")
+                            out << "    p.libitem.AddParam<expr_omitted_number>('N');\n";
+                        else
+                            out << std::format("    p.libitem.AddIntParam({});\n", p->extra);
                         break;
                     case category::Dummy:
                         break;

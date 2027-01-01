@@ -1,4 +1,5 @@
 #include "macro/screen_line.hh"
+#include <optional>
 
     class Screen::CircleRenderer
     {
@@ -49,9 +50,17 @@
         }
         void SetAspect(float aspect)
         {
-            if(!(aspect > 0)) B_ERROR(5);
+            if(!std::isfinite(aspect)) B_ERROR(5);
             scaling_x = aspect <= 1.f;
-            integ_aspect = std::lround(256.f * (scaling_x ? aspect : 1.f/aspect));
+            // CIRCLE.ASM, B$CASP (also GW-BASIC ADVGRP.ASM): round
+            // aspect*256 to a signed 32-bit integer, then keep the low
+            // byte of AX. A nonzero AH with AL=0 means unity.
+            // Thus -1.57 becomes -402, whose low byte is 110 (0.4296875).
+            const double scaled=std::nearbyint(256.0 * (scaling_x ? aspect : 1.0/aspect));
+            if(scaled < -2147483648.0) B_ERROR(6);
+            const unsigned word=unsigned(int(scaled)) & 0xFFFF;
+            integ_aspect=word & 255;
+            if(!integ_aspect && word) integ_aspect=256;
         }
         void Render(unsigned color)
         {
@@ -65,9 +74,8 @@
             //   width=radius
             //  height=radius
 
-            // If aspect <= 0:
-            //   width=radius
-            //   height=radius * (1-frac(abs(aspect)))
+            // If aspect <= 0, the effective scale is the fixed-point
+            // fraction described in SetAspect (zero is a horizontal line).
 
             // If aspect < 1
             //   width=radius
@@ -196,7 +204,7 @@
             const float pirp4 = 4/pi;
 
             if(angle < 0) { centerline=1; angle=-angle; }
-            if(angle > pi2) B_ERROR(5);
+            if(!std::isfinite(angle) || angle > pi2) B_ERROR(5);
 
             // CirclePlot8 counts y forward from the nearest cardinal
             // axis in even octants, and backwards in odd octants.
@@ -208,14 +216,30 @@
         }
     };
 
-    void B_CIRCLE(std::pair<int,int> coord, float radius, int color=-1, float start=-1.f,float end=-1.f,float aspect=-1.f)
+    template<typename T1, typename T2>
+    void B_CIRCLE(bool step, T1 x, T2 y, float radius,
+                  std::optional<int> color={}, std::optional<float> start={},
+                  std::optional<float> end={}, std::optional<float> aspect={})
     {
+        B_ErrorContext context([&](char* out, std::size_t n) {
+            char c[32], a[32], b[32], s[32];
+            if(color) std::snprintf(c,sizeof c,"%d",*color);
+            if(start) std::snprintf(a,sizeof a,"%.9g",*start);
+            if(end) std::snprintf(b,sizeof b,"%.9g",*end);
+            if(aspect) std::snprintf(s,sizeof s,"%.9g",*aspect);
+            std::snprintf(out,n,"CIRCLE%s (%.9g, %.9g), radius=%.9g, color=%s, start=%s, end=%s, aspect=%s",
+                          step ? " STEP" : "",double(x),double(y),radius,
+                          color ? c : "<omitted>", start ? a : "<omitted>",
+                          end ? b : "<omitted>", aspect ? s : "<omitted>");
+        });
+        auto coord=CurScreen->TranslateCoord(step,x,y);
         if(!(radius >= 0 && radius <= 32767)) B_ERROR(5);
         int scaled_radius = std::lround(radius);
         Screen::CircleRenderer r(coord.first,coord.second, scaled_radius, &*CurScreen);
-        if(start  != -1.f) r.SetBeginAngle(start);
-        if(end    != -1.f) r.SetEndAngle(end);
-        if(aspect != -1.f) r.SetAspect(aspect);
-        if(color==-1) color=CurScreen->GetForegroundColor();
-        r.Render(color);
+        if(start) r.SetBeginAngle(*start);
+        if(end) r.SetEndAngle(*end);
+        if(aspect) r.SetAspect(*aspect);
+        int attr=color.value_or(-1);
+        if(attr==-1) attr=CurScreen->GetForegroundColor();
+        r.Render(attr);
     }
