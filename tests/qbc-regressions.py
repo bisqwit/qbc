@@ -324,6 +324,36 @@ RESUME NEXT""",numbers(5,5),"stdout"),
         'CIRCLE (100,100),40,3,-1,,1\n'
         'PRINT POINT(100,100)\n',
         numbers(3,3,0,0,3,3,0,3,3,0,3,0,3,3), "stdout"),
+    "rgb32-optional-colors": Case("""SCREEN _NEWIMAGE(64,64,32)
+COLOR 123,456
+PSET (1,1)
+PRESET (2,1)
+PSET (3,1),-1
+PRESET (4,1),-2
+LINE (1,2)-(5,2),-1
+LINE (1,3)-(5,3)
+LINE (10,10)-(14,14),-1,BF
+LINE (20,10)-(26,16),4,B
+PAINT (22,12),-1,4
+CIRCLE (40,20),4,-1,,,1
+PRINT POINT(1,1);POINT(2,1);POINT(3,1);POINT(4,1);POINT(3,2);POINT(3,3);POINT(12,12);POINT(22,12);POINT(44,20)
+COLOR -1
+PSET (1,4)
+COLOR , -1
+PRESET (2,4)
+PRINT POINT(1,4);POINT(2,4)
+VIEW SCREEN (10,30)-(20,40),-1,-1
+PRINT POINT(15,35);POINT(9,35)
+VIEW SCREEN (30,30)-(40,40)
+PRINT POINT(35,35)
+""",numbers(123,456,-1,-2,-1,123,-1,-1,-1,-1,-1,-1,-1,0),"stdout"),
+    "indexed-default-colors": Case("""SCREEN 9
+COLOR 3
+LINE (1,1)-(4,1),-1
+LINE (1,2)-(4,2)
+CIRCLE (10,10),3,-1,,,1
+PRINT POINT(2,1);POINT(2,2);POINT(13,10)
+""",numbers(3,3,3),"stdout"),
     "circle-fill": Case('SCREEN 12\nCIRCLE (12,12), 6, 3\nPAINT (12,12), 2, 3\n'
                         'PRINT POINT(12,12);POINT(18,12);POINT(19,12)', numbers(2,3,0), "stdout"),
     "open-mode-var": Case('m$="o"\nOPEN m$,2,"out"\nPRINT #2,"ok"\nCLOSE', b"ok\n"),

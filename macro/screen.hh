@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <memory> // shared_ptr
 #include <utility> // pair
+#include <optional>
 
     enum class ColorMode
     {
@@ -49,6 +50,14 @@
         void SetBorderColor(int c);
         inline int GetForegroundColor() const { return fgc; }
         inline int GetBackgroundColor() const { return bgc; }
+
+        // Older indexed-mode primitives accepted -1 as their default-color
+        // marker. Keep that behavior, but distinguish explicit packed white
+        // from an omitted argument on RGB32 screens.
+        bool HasColor(const std::optional<int>& color) const
+            { return color && (*color != -1 || colormode == ColorMode::RGB32); }
+        int ColorOr(const std::optional<int>& color,int fallback) const
+            { return HasColor(color) ? *color : fallback; }
 
         std::pair<int,int> GetCursorPos();
         void SetCursorPos(const std::pair<int,int>& );
@@ -101,7 +110,13 @@
     private:
         int VerifyColor(int c)
         {
-            if(c < 0 || (in_terminal && c>31) || (!Palette.empty() && unsigned(c) >= Palette.size())) [[unlikely]] B_ERROR(5);
+            // RGB32 stores packed bits; a negative signed representation
+            // (including -1/0xFFFFFFFF) is a valid color in that mode.
+            if(colormode == ColorMode::RGB32) return c;
+            if(c < 0 || (in_terminal && c>31) || (!Palette.empty() && unsigned(c) >= Palette.size())) [[unlikely]]
+            {
+                B_ERROR(5);
+            }
             return c;
         }
         void RenderGraphicsCharacter(int forecolor, int backcolor, int chr, int x,int y, bool with_cursor);

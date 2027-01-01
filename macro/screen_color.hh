@@ -1,14 +1,14 @@
 #include "macro/screen.hh"
 
-    void B_StmtCOLOR(int fg,int bg=-1)
+    void B_StmtCOLOR(std::optional<int> fg,std::optional<int> bg={})
     {
         if(CurScreen->colormode == ColorMode::mono)
         {
             // In screen 1, the following exceptions apply:
             // fg means background
             // bg means palette
-            CurScreen->SetBackgroundColor(fg);
-            if(bg >= 0) switch(bg & 1)
+            if(CurScreen->HasColor(fg)) CurScreen->SetBackgroundColor(*fg);
+            if(bg && *bg >= 0) switch(*bg & 1)
             {
                 case 0:
                     // set the following palettes:
@@ -23,6 +23,6 @@
             }
             return;
         }
-        if(fg != -1) CurScreen->SetForegroundColor(fg);
-        if(bg != -1) CurScreen->SetBackgroundColor(bg);
+        if(CurScreen->HasColor(fg)) CurScreen->SetForegroundColor(*fg);
+        if(CurScreen->HasColor(bg)) CurScreen->SetBackgroundColor(*bg);
     }

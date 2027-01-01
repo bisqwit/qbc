@@ -55,10 +55,10 @@
     }
 
     void B_StmtLINE(bool step1, double x1,double y1, bool step2, double x2,double y2,
-                    int color=-1, int style=-1)
+                    std::optional<int> color={}, int style=-1)
     {
         auto a = CurScreen->TranslateCoord(step1,x1,y1);
         auto b = CurScreen->TranslateCoord(step2,x2,y2);
         B_DrawLine(a.first,a.second, b.first,b.second,
-                   color == -1 ? CurScreen->GetForegroundColor() : color, style);
+                   CurScreen->ColorOr(color,CurScreen->GetForegroundColor()), style);
     }
