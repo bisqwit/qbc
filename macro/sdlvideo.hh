@@ -18,7 +18,7 @@
         static constexpr Uint32 interval=12;
         SDL_TimerID timer=0;
         Uint32 last=0;
-        bool manual=false;
+        bool manual=false, suppress_text=false;
         ~QBVideo()
         {
             if(!window) return;
@@ -88,11 +88,30 @@
                     }
                 if(e.type==SDL_TEXTINPUT)
                 {
+                    if(suppress_text) { suppress_text=false; continue; }
                     for(const char* p=e.text.text; *p; ++p)
                         if((unsigned char)*p<128) B_Keys.emplace_back(1,*p);
                 }
-                if(e.type==SDL_KEYDOWN || e.type==SDL_KEYUP) B_ScanEvent(e.key);
+                if(e.type!=SDL_KEYDOWN && e.type!=SDL_KEYUP) continue;
+                unsigned scan=B_ScanEvent(e.key);
+                suppress_text=false;
                 if(e.type!=SDL_KEYDOWN) continue;
+                auto mod=e.key.keysym.mod;
+                unsigned flags = ((mod & KMOD_SHIFT) ? 3 : 0)
+                               | ((mod & KMOD_CTRL) ? 4 : 0)
+                               | ((mod & KMOD_ALT) ? 8 : 0)
+                               | ((mod & KMOD_NUM) ? 32 : 0)
+                               | ((mod & KMOD_CAPS) ? 64 : 0)
+                               | ((scan & 256) ? 128 : 0);
+                if(scan && B_KeyHook && B_KeyHook(scan & 255,flags))
+                {
+                    // SDL normally delivers text for this key in a second event.
+                    auto sym=e.key.keysym.sym;
+                    suppress_text=(sym>=32 && sym<=126) || (sym>=SDLK_KP_1 && sym<=SDLK_KP_PERIOD);
+                    continue;
+                }
+                if(scan>=59 && scan<=68) { B_ExtendedKey(scan); continue; }
+                if(scan==87 || scan==88) { B_ExtendedKey(scan+46); continue; }
                 if(!(e.key.keysym.mod & KMOD_NUM))
                 {
                     switch(e.key.keysym.sym)
@@ -109,7 +128,9 @@
                     case SDLK_DOWN:  B_Keys.emplace_back("\0P",2); break;
                     case SDLK_LEFT:  B_Keys.emplace_back("\0K",2); break;
                     case SDLK_RIGHT: B_Keys.emplace_back("\0M",2); break;
-                    /* FIXME: Add home,end,pagedown,pageup, F1..F12, alt+same, shift+same */
+                    case SDLK_HOME: case SDLK_END: case SDLK_PAGEUP:
+                    case SDLK_PAGEDOWN: case SDLK_INSERT: case SDLK_DELETE:
+                        B_ExtendedKey(scan & 255); break;
                     case SDLK_ESCAPE: B_Keys.emplace_back(1,27); break;
                     case SDLK_TAB: B_Keys.emplace_back(1,9); break;
                     case SDLK_RETURN: case SDLK_KP_ENTER: B_Keys.emplace_back(1,13); break;

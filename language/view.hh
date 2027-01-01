@@ -8,6 +8,7 @@
     B_TRACE_BEGIN
     {
         if(y2 < y1 || y1 < 1 || y2 > CurScreen->TextDimensions.second) B_ERROR(5);
+        CurScreen->key_row_reserved=false;
         CurScreen->view_print = {y1,y2};
         CurScreen->SetCursorPos({1, y1});
     }
@@ -21,7 +22,8 @@
 
     void B_StmtVIEW_PRINT()
     {
-        CurScreen->view_print = {1, CurScreen->TextDimensions.second};
+        CurScreen->key_row_reserved=B_RedrawKeys!=nullptr;
+        CurScreen->view_print = {1, CurScreen->TextDimensions.second-CurScreen->key_row_reserved};
         CurScreen->SetCursorPos({1, 1});
     }
 

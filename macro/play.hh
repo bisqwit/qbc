@@ -11,20 +11,7 @@
 #include <string_view>
 #include <cmath>
 
-    void* PlayHandler = 0;
-    int   PlayThreshold = 0;
-    enum { TrappingActive=1, TrappingForgotten=-1, TrappingQueued=0 } PlayMode;
-    int   PlayEventTriggered = 0; // 1-n = lowest-number "remaining notes" trigger that has not been handled yet
-
-    void CheckPlayEventTrigger()
-    {
-        if(PlayMode == TrappingActive && PlayEventTriggered && PlayEventTriggered <= PlayThreshold)
-        {
-            PlayEventTriggered = 0;
-            B_SetEvent(PlayHandler);
-        }
-    }
-
+    static void (*B_NoteStarted)(unsigned) = nullptr;
     bool Background = false;
 
     class Player: private SquareWavePlayer
@@ -35,9 +22,9 @@
             int    note;
             int    volume;
             double duration;
+            bool gap;
         };
         std::deque<Noterec> Buffer;
-        bool Triggerer = false;
         long double tick_error = 0;
     public:
         Player() : SquareWavePlayer(PITrate)
@@ -45,20 +32,22 @@
         }
 
         // Duration = length of note in seconds
-        void QueueNote(int notenum, int volume, double duration)
+        void QueueNote(int notenum, int volume, double duration, bool gap=false)
         {
             Noterec tmp;
             tmp.note     = notenum;
             tmp.volume   = volume;
             tmp.duration = duration;
+            tmp.gap = gap;
             Buffer.push_back(tmp);
         }
         bool HasMore() const { return !Buffer.empty(); }
 
-        // A PC speaker record occupies five bytes in the 256-byte queue.
-        // Use the same budget independently for each emulated PLAY voice.
-        static constexpr unsigned Capacity = 256 / 5;
-        using Starts = std::deque<std::uint64_t>;
+        // QBASIC QLENTH = 32 * 6 bytes. Articulation gaps consume a
+        // record, but unlike an explicit P or N0 do not count in PLAY().
+        static constexpr unsigned Capacity = 32;
+        struct Start { std::uint64_t frame; bool gap; };
+        using Starts = std::deque<Start>;
         void Flush(std::vector<short>& audio, std::vector<NoisePlayer::Pitch>* pitch=nullptr,
                    bool tandy=false, Starts* starts=nullptr, std::uint64_t base=0)
         {
@@ -69,7 +58,7 @@
                     // Bound the temporary PCM block as well as the queue.
                     // A long note still occupies only one slot.
                     if(starts->size() >= Capacity || audio.size() >= 2*mixer.GetRate()) break;
-                    starts->push_back(base + audio.size());
+                    starts->push_back({base + audio.size(),Buffer.front().gap});
                 }
                 Noterec note = Buffer.front();
                 Buffer.pop_front();
@@ -108,11 +97,6 @@
             tick_error = 0;
             ResetWave();
         }
-        void OnPlayKey()
-        {
-            // Marks this as a PLAY channel that controls when ON PLAY(n) events are triggered.
-            Triggerer = true;
-        }
     };
 
     class PlayParser: public Player
@@ -132,17 +116,17 @@
         // Timing is independent of pitch generation. The PC speaker driver
         // clocks each 2.5 ms unit in 1.5 IRQs, dropping fractional IRQs.
         // Tandy is inferred from PLAYGRID and the capture, not LLSND.ASM.
-        void QueueUnits(int note, unsigned units)
+        void QueueUnits(int note, unsigned units, bool gap=false)
         {
             if(timing == Timing::PC)
             {
                 unsigned irqs = units + units/2;
-                if(irqs) QueueNote(note,Volume,irqs * 2048.0 / PITrate);
+                if(irqs) QueueNote(note,Volume,irqs * 2048.0 / PITrate,gap);
             }
             else
             {
                 unsigned steps = units/2;
-                if(steps) QueueNote(note,Volume,steps * 65536.0 / (11 * PITrate));
+                if(steps) QueueNote(note,Volume,steps * 65536.0 / (11 * PITrate),gap);
             }
         }
 
@@ -342,7 +326,7 @@
                             else
                             {
                                 QueueUnits(Notenum,units*Rhythm/8);
-                                QueueUnits(0,units*(8-Rhythm)/8);
+                                QueueUnits(0,units*(8-Rhythm)/8,true);
                             }
                             break;
                         }
@@ -358,7 +342,7 @@
                         else
                         {
                             QueueNote(Notenum, Volume, duration * Rhythm);
-                            QueueNote(0,       Volume, duration * (8-Rhythm) );
+                            QueueNote(0,       Volume, duration * (8-Rhythm),true);
                         }
                         break;
                     }
@@ -439,12 +423,24 @@
         std::uint64_t submitted = 0;
         Player::Starts starts[3];
 
+        unsigned Notes() const
+        {
+            // The first voice controls ON PLAY. The numeric argument of
+            // PLAY(n) is a dummy, not a channel selector.
+            return std::count_if(starts[0].begin(),starts[0].end(),
+                                 [](auto record) { return !record.gap; });
+        }
         void Reclaim()
         {
             if(channel == std::size_t(-1)) return;
             auto played = submitted - mixer.QueuedFrames(channel);
             for(auto& q : starts)
-                while(!q.empty() && q.front() < played) q.pop_front();
+                while(!q.empty() && q.front().frame < played)
+                {
+                    bool notify = Background && &q==starts && !q.front().gap && B_NoteStarted;
+                    q.pop_front();
+                    if(notify) B_NoteStarted(Notes());
+                }
         }
         void Clear()
         {
@@ -511,5 +507,9 @@
             }
             if(ready == std::size_t(-1)) break;
         }
-        if(!Background) WaitSound();
+        if(!Background)
+        {
+            WaitSound();
+            queue.Reclaim(); // Never report foreground entries after switching back to MB.
+        }
     }

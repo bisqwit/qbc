@@ -256,6 +256,7 @@ int main(int argc, char** argv)
     ClearParseResults();
     ClearCompileResults();
 
+    if(thread_was_used) gcc_options.push_back("-pthread");
     if(sdl_was_used)
     {
         GuessCompilationOptions(gcc_options, "-lSDL2", "sdl2-config --libs --cflags",

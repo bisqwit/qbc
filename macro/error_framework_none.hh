@@ -9,14 +9,14 @@
 
     #define B_ERR_FRAME_SUB_BEGIN() \
             void* EventReturn = nullptr; \
-            if(false) { B_Event_Dispatch: goto *B_GetEvent(EventReturn); /*EventReturn = &&B_Event_Dispatch;*/ \
+            if(false) { \
                         B_Return_Dispatch: goto *EventReturn; /*EventReturn = &&B_Return_Dispatch;*/ }
 
     #define B_ERR_FRAME_SUB_END()   /*nothing to do */
 
     #define B_ERR_FRAME_MAIN_BEGIN() \
             void* EventReturn = nullptr; \
-            if(false) { B_Event_Dispatch: goto *B_GetEvent(EventReturn); /*EventReturn = &&B_Event_Dispatch;*/ \
+            if(false) { \
                         B_Return_Dispatch: goto *EventReturn; /*EventReturn = &&B_Return_Dispatch;*/  }
 
     #define B_ERR_FRAME_MAIN_END()  /*nothing to do */

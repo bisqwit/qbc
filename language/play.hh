@@ -1,13 +1,11 @@
 //$TOKEN        PLAY
 //$NUM_FUNCTION (N)
-//$WARNING      PLAY() does not yet report the number of queued notes
-
 #include "macro/play.hh"
 
-    int  B_FuncPLAY(int=0)
+    int B_FuncPLAY(double)
     {
-        // FIXME: Return number of notes in queue
-        return PlayEventTriggered;
+        play_queue.Reclaim();
+        return Background ? int(play_queue.Notes()) : 0;
     }
 
 //$TOKEN        PLAY
@@ -60,23 +58,15 @@
             player.Discard();
             player.timing = timing;
         }
-        play_parsers[0].OnPlayKey();
         B_PLAY_Iter(0, std::forward<T>(rest)...);
     }
 
 //$TOKEN        ON PLAY
 //$STATEMENT    (N) <GOSUB> 0
-//$NAME         ON_PLAY_GOSUB_NOWHERE()
-
-#include "macro/play.hh"
-
-    #define ON_PLAY_GOSUB_NOWHERE() PlayHandler = nullptr
+//$NAME         B_OnPlay($1,0)
+#include "macro/play_state.hh"
 
 //$TOKEN        ON PLAY
 //$STATEMENT    (N) <GOSUB> L
-//$WARNING      ON PLAY does not yet trigger events when the queue drains
-//$NAME         ON_PLAY_GOSUB($1, $2)
-
-#include "macro/play.hh"
-
-    #define ON_PLAY_GOSUB(n,label)  do { PlayThreshold = (n); PlayHandler = &&label; } while(0)
+//$NAME         B_OnPlay($1,$2)
+#include "macro/play_state.hh"

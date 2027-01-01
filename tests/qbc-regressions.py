@@ -141,17 +141,23 @@ PRINT NOT 2!; iobyte AND 3#; iobyte MOD 4!
         'ON ERROR GOTO caught\nCOM(1) ON\nON KEY(1) GOSUB here\n'
         'TIMER STOP\nPEN ON\nSTRIG(1) OFF\n_SNDPLAY 1\nLPRINT "x"\nEND\n'
         'here:\nRETURN\ncaught:\nPRINT ERR\nRESUME NEXT\n',
-        numbers(73,73,73,73,73,73,68), "stdout",
-        warnings=[(2,"COM "), (3,"ON KEY "), (4,"TIMER "), (5,"PEN "),
+        numbers(73,73,73,73,68), "stdout",
+        warnings=[(2,"COM "), (5,"PEN "),
                   (6,"STRIG "), (7,"_SNDPLAY "), (8,"LPRINT ")]),
+    "event-errors": Case(
+        'ON ERROR GOTO caught\nON KEY(15) GOSUB 0\nON TIMER(1) GOSUB 0\n'
+        'ON TIMER(0) GOSUB done\nKEY 15,"bad"\nKEY(26) OFF\n'
+        'ON KEY(0) GOSUB done\nON TIMER(86401) GOSUB done\n'
+        'ON PLAY(33) GOSUB done\nEND\ndone:\nRETURN\ncaught:\nPRINT ERR\nRESUME NEXT\n',
+        numbers(5,5,5,5,5,5), "stdout"),
     "warning-overloads": Case(
         '10 PRINT TIMER\nPLAY "P4"\nPAINT (1,1),2\nWIDTH #1,80\n'
         'OPEN "out" FOR OUTPUT AS #1\nOPEN "O",2,"other"\nRUN 10\n'
         'RUN "file"\nPAINT (1,1),"tile"\nPRINT PLAY(0)\n'
         'OPEN "o",3,"con:"\nPRINT _SNDOPEN("x"),_SNDOPEN("y")\n'
         'SHELL\nON PLAY(1) GOSUB 10\nOPEN "scrn:" FOR OUTPUT AS #4\n',
-        warnings=[(8,"RUN "), (9,"PAINT "), (10,"PLAY() "), (11,"OPEN for device CON:"),
-                  (12,"_SNDOPEN "), (12,"_SNDOPEN "), (13,"SHELL "), (14,"ON PLAY "),
+        warnings=[(8,"RUN "), (9,"PAINT "), (11,"OPEN for device CON:"),
+                  (12,"_SNDOPEN "), (12,"_SNDOPEN "), (13,"SHELL "),
                   (15,"OPEN for device SCRN:")]),
     "display-handle": Case(
         'a&=_NEWIMAGE(32,32,13)\nb&=_NEWIMAGE(64,64,32)\n'

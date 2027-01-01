@@ -28,7 +28,8 @@
         void ReadLine(std::string& line, bool newline)
         {
             line.clear();
-            if(B_Interactive() && (B_VideoPump || !newline))
+            if((B_Interactive() && (B_VideoPump || !newline))
+               || (isatty(0) && (B_KeyActive || B_HasMacros || !B_Keys.empty())))
             {
                 for(;;)
                 {

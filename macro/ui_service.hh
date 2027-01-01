@@ -15,3 +15,12 @@
     {
         if(B_VideoPump) B_VideoPump(force);
     }
+
+    // The logical keyboard is separate from the port 60h byte stream.
+    static bool (*B_KeyHook)(unsigned,unsigned) = nullptr;
+    static void (*B_RedrawKeys)() = nullptr;
+    static bool B_KeyActive = false, B_HasMacros = false;
+    static void B_ExtendedKey(unsigned code)
+    {
+        B_Keys.push_back(std::string{char(0),char(code)});
+    }

@@ -47,7 +47,7 @@ bool MakeLineLines = true;          // Option -flines/-fno-lines
 bool MakeFunctionsStatic = false;   // Optimization option -fstatic-functions
 bool TinyErrorMessages = false;     // Option -ferror-messages/-fno-error-messages
 
-bool sdl_was_used = false;
+bool sdl_was_used = false, thread_was_used = false;
 
 std::vector<std::string> global_data;
 
@@ -57,6 +57,10 @@ static unsigned ForStepTempCounter=0, ForEndTempCounter=0, SelectTempCounter=0;
 static unsigned FuncMacroCounter=0;
 static bool NeedsRunStart=false;
 static std::map<std::string,unsigned> SubRunTargets;
+// Event entries belong to QBmain, including traps registered in a SUB.
+// IDs, unlike addresses of local labels, can safely cross C++ functions.
+static std::map<std::string,unsigned> EventTargets;
+static bool HasTraps = false;
 
 static std::vector<std::string> ScopeTemporaries;
 
@@ -385,7 +389,7 @@ static void CompileTypeDefs(std::ostream& out, const Scope& scope)
 
 class ErrorHandlerCode
 {
-    std::string repeat_label, ignore_label, event_label;
+    std::string repeat_label, ignore_label;
     LexLocation loc;
 public:
     std::string GetBegin(const LexLocation& context, bool enabled)
@@ -398,10 +402,7 @@ public:
             ignore_label = "eri" + std::to_string(EventLabelCounter);
         }
 
-        if(enabled && DoEventChecks)
-            event_label  = "eve" + std::to_string(EventLabelCounter);
-
-        if(!repeat_label.empty() || !event_label.empty())
+        if(!repeat_label.empty())
             ++EventLabelCounter;
 
         std::string result;
@@ -434,12 +435,6 @@ public:
             }
             else
                 result += " B_ERR_STMT_END(" + repeat_label + "," + ignore_label + ");";
-        }
-
-        if(!event_label.empty())
-        {
-            AddLibraryCode(Macro_ON);
-            result += " B_CHECK_EVENTS(" + event_label + ");";
         }
 
         return result;
@@ -609,12 +604,12 @@ static std::string CompileCode(const stmt* codep)
         result += codep->GetLoc().make_cpp_line();
 
         ErrorHandlerCode errorframe;
-        result += errorframe.GetBegin(codep->GetLoc(), codep->MayErr());
         if(++straight == 32)
         {
-            result += "B_UI_TICK();\n";
+            result += "B_STATEMENT();\n";
             straight = 0;
         }
+        result += errorframe.GetBegin(codep->GetLoc(), codep->MayErr());
         result += codep->Compile();
         result += errorframe.GetEnd();
         result += "\n";
@@ -795,7 +790,8 @@ std::string stmt_doloop::Compile() const
         out << "\n";
     }
 
-    out << "B_UI_TICK();\n" << CompileCode(bodyp.get());
+    out << "B_STATEMENT();\n" << CompileCode(bodyp.get());
+    // LOOP/WEND, even with no body
 
     if(do_while)
     {
@@ -952,7 +948,7 @@ std::string stmt_for::Compile() const
     if(!var_may_err) out << CompileExpr(&*var) << " += " << (step_is_constant ? CompileExpr(&*step) : stepvar_name);
     out << ") {\n";
 
-    out << "B_UI_TICK();\n" << CompileCode(bodyp.get());
+    out << "B_STATEMENT();\n" << CompileCode(bodyp.get()); // NEXT
 
     if(var_may_err)
     {
@@ -1391,7 +1387,7 @@ std::string stmt_goto::Compile() const
 }
 std::string stmt_label::Compile() const
 {
-    return GenerateLabelName(label) + ": B_UI_TICK();";
+    return GenerateLabelName(label) + ": B_STATEMENT();";
 }
 
 std::string stmt_subcall::Compile() const
@@ -1617,11 +1613,22 @@ static std::string CompileFunctionCall
         s = "B_UnknownFunction($*)";
     }
 
-    if(s == "B_StmtRUN")
+    if(s == "B_OnKey($1,$2)" || s == "B_OnTimer($1,$2)" || s == "B_OnPlay($1,$2)")
+    {
+        auto label = static_cast<const expr_label&>(*params[1].second).get_label();
+        s.replace(s.find("$2"), 2, std::to_string(EventTargets.at(label)));
+    }
+    else if(HasTraps && s=="B_RETURN_TO($1)" && GetCurrentScope()==GetRootScope())
+    {
+        auto label = static_cast<const expr_label&>(*params[0].second).get_label();
+        s = "do { if(B_entry && GosubStack.size()==B_base+1) throw B_EventJump{"
+          + std::to_string(EventTargets.at(label)) + "}; B_RETURN_TO($1); } while(false)";
+    }
+    else if(s == "B_StmtRUN")
     {
         // A label belongs to its enclosing function. Jump in QBmain itself
         // so restarting neither crosses a function boundary nor recurses.
-        if(GetCurrentScope() != GetRootScope())
+        if(HasTraps || GetCurrentScope() != GetRootScope())
         {
             std::string target;
             if(!params.empty())
@@ -2503,6 +2510,7 @@ static void VerifyProgramOptions(const stmt* main_codep)
      */
     bool found_resume   = false;
     bool found_on_event = false;
+    std::vector<std::string> main_restarts;
     bool found_on_error = false;
     bool found_erl      = false;
 
@@ -2522,23 +2530,36 @@ static void VerifyProgramOptions(const stmt* main_codep)
         if(auto s = dynamic_cast<const stmt_lib_stmt*>(stmt))
             switch(s->GetToken())
             {
+                case RETURN:
+                    if(GetCurrentScope() == GetRootScope() && s->GetNumParams())
+                        if(auto l = dynamic_cast<const expr_label*>(s->GetParam(0).get()))
+                            EventTargets.emplace(l->get_label(), EventTargets.size()+1);
+                    break;
                 case RUN:
-                    if(GetCurrentScope() != GetRootScope())
+                {
+                    std::string target;
+                    if(s->GetNumParams())
                     {
-                        // Collect restart destinations before generating QBmain.
-                        // A filename expression is handled by B_RunFile.
-                        if(!s->GetNumParams())
-                            SubRunTargets.emplace("", 0);
-                        else if(auto label = dynamic_cast<const expr_label*>(s->GetParam(0).get()))
-                            SubRunTargets.emplace(label->get_label(), SubRunTargets.size()+1);
+                        auto label = dynamic_cast<const expr_label*>(s->GetParam(0).get());
+                        if(!label) break; // filename expression
+                        target = label->get_label();
                     }
+                    if(GetCurrentScope() == GetRootScope()) main_restarts.push_back(target);
+                    else SubRunTargets.emplace(target, target.empty() ? 0 : SubRunTargets.size()+1);
+                    break;
+                }
+                case ON_KEY: case ON_TIMER: case ON_PLAY:
+                    if(s->GetNumParams()==2)
+                        if(auto l = dynamic_cast<const expr_label*>(s->GetParam(1).get()))
+                        {
+                            EventTargets.emplace(l->get_label(), EventTargets.size()+1);
+                            HasTraps = true;
+                            found_on_event = true;
+                        }
                     break;
                 case ON_COM:
-                case ON_KEY:
                 case ON_PEN:
-                case ON_PLAY:
                 case ON_STRIG:
-                case ON_TIMER:
                     //FIXME: if(!s->label) break;
                     found_on_event = true;
                     break;
@@ -2569,6 +2590,10 @@ static void VerifyProgramOptions(const stmt* main_codep)
     }
     SetCurrentScope( GetRootScope() );
 
+    // A RUN preceding its handler registration can also run inside a
+    // handler. Collect restart destinations regardless of source order.
+    if(HasTraps) for(const auto& target : main_restarts)
+        SubRunTargets.emplace(target, target.empty() ? 0 : SubRunTargets.size()+1);
     if(found_on_event && !DoEventChecks.is_true())
     {
         dprintf(dp_warnings, "ON PLAY/ON TIMER/ON KEY/ON COM/ON STRIG/ON PEN found, {}\n",
@@ -2632,22 +2657,31 @@ void Compile(
     CompileVars(mout, scope, true); // shared only
 
     mout << "/* These are local to this module */\n";
-    mout << "void QBmain();\n";
+    mout << (HasTraps ? "void QBmain(unsigned);\n" : "void QBmain();\n");
     CompileSubDeclarations(mout, scope);
 
   {
     std::ostringstream main_code;
-    main_code << "int main(int argc, char**argv) try { B_LibInit(argc,argv); QBmain(); B_LibDone(); return 0; }\n"
+    main_code << "int main(int argc, char**argv) try { B_LibInit(argc,argv); ";
+    if(HasTraps && DoEventChecks) main_code << "B_CallEvent = QBmain; ";
+    main_code << (HasTraps ? "QBmain(0);" : "QBmain();") << " B_LibDone(); return 0; }\n"
                  "catch(const B_ErrorEv&) { std::fprintf(stderr, \"%s\\n\", B_Error_Msg(B_ERR_VALUE)); B_Error_Terminate(); }\n";
-    main_code << "void QBmain()\n";
+    main_code << (HasTraps ? "void QBmain(unsigned B_entry)\n" : "void QBmain()\n");
     main_code << "{\n";
+    if(HasTraps)
+        main_code << "auto B_base = GosubStack.size(); unsigned B_jump = B_entry;\n";
     // Unwind SUB/FUNCTION calls first. All label jumps stay in QBmain,
     // where it is safe to reinitialize the error frame and dispatch.
-    if(!SubRunTargets.empty())
-    {
-        main_code << "unsigned B_target = 0;\nfor(;;) try {\n";
-    }
+    if(!SubRunTargets.empty()) main_code << "unsigned B_target = 0;\n";
+    if(HasTraps || !SubRunTargets.empty()) main_code << "for(;;) try {\n";
     main_code << "B_ERR_FRAME_MAIN_BEGIN();\n";
+    if(HasTraps)
+    {
+        main_code << "if(B_entry) B_GOSUB_Push(&&B_EventDone);\nswitch(B_jump) {\n";
+        for(const auto& [label,id]: EventTargets)
+            main_code << "case " << id << ": goto " << GenerateLabelName(label) << ";\n";
+        main_code << "}\n";
+    }
     if(!SubRunTargets.empty())
     {
         main_code << "switch(B_target) {\n";
@@ -2659,11 +2693,21 @@ void Compile(
     auto body = CompileCode(main_codep);
     if(NeedsRunStart)
         main_code << "B_RunStart: ;\n";
-    main_code << "B_UI_TICK();\n" << body;
+    main_code << "B_STATEMENT();\n" << body;
     main_code << "B_ERR_FRAME_MAIN_END();\n";
+    if(HasTraps) main_code << "B_EventDone: return;\n";
+    if(HasTraps || !SubRunTargets.empty()) main_code << "break;\n} ";
+    if(HasTraps)
+    {
+        main_code << "catch(const B_EventJump& j) { if(B_entry) throw; "
+                     "GosubStack.clear(); B_jump=j.target; }\n";
+    }
     if(!SubRunTargets.empty())
-        main_code << "break;\n} catch(const B_RunRequest& request) {\n"
-                     "B_RunReset(); B_target=request.target;\n}\n";
+    {
+        main_code << "catch(const B_RunRequest& request) {\n";
+        if(HasTraps) main_code << "if(B_entry) throw; B_jump=0;\n";
+        main_code << "B_RunReset(); B_target=request.target;\n}\n";
+    }
     main_code << "}\n";
 
     mout << "namespace {\n";
@@ -2710,7 +2754,7 @@ void Compile(
 
         mout << "B_ERR_FRAME_SUB_BEGIN();\n";
 
-        mout << "B_UI_TICK();\n" << sub_code;
+        mout << "B_STATEMENT();\n" << sub_code;
 
         if(sub.returntype)
             mout << "    return " << FunctionReturnVarName << ";\n";
@@ -2807,6 +2851,7 @@ namespace
 
     for(const auto& s: SystemInclude)
     {
+        if(s.find("thread") != s.npos) thread_was_used = true;
         if(s.find("SDL.h")       != s.npos) sdl_was_used = true;
         if(s.find("SDL_audio.h") != s.npos) sdl_was_used = true;
         if(s.find("SDL_mixer.h") != s.npos) sdl_was_used = true;
@@ -2823,6 +2868,8 @@ void ClearCompileResults()
     FuncMacroCounter=0;
     NeedsRunStart=false;
     SubRunTargets.clear();
+    EventTargets.clear();
+    HasTraps=false;
     FunctionReturnVarName.clear();
     global_data.clear();
 }

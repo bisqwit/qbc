@@ -196,16 +196,31 @@ int main(int argc, char **argv)
     // This device is paused. A time-based wait here would hang the test.
     B_StmtPLAY("MBT32P1");
     assert(std::abs(double(mixer.GetMaxQueueBytes()/4)-7.5*44100)<2);
+    assert(B_FuncPLAY(0)==1);
     B_StmtPLAY("P1");
     assert(std::abs(double(mixer.GetMaxQueueBytes()/4)-15*44100)<2);
     ResetPlayState();
     assert(!Background && mixer.GetMaxQueueBytes()==0);
+
+    B_StmtPLAY("MBMNT120L8"+std::string(16,'A'));
+    assert(Player::Capacity==32 && play_queue.starts[0].size()==32);
+    assert(B_FuncPLAY(0)==16);
+    short frame[2]={};
+    Mixer::callback(&mixer,reinterpret_cast<Uint8*>(frame),sizeof frame);
+    assert(B_FuncPLAY(1)==15);
+    drain();
+    assert(B_FuncPLAY(0)==0);
+    B_StmtPLAY("P8N0");
+    assert(B_FuncPLAY(0)==2);
+    ResetPlayState();
+    std::puts("PASS PLAY(n) excludes the sounding note and articulation gaps");
 
     // Fill each voice independently, then force a refill. Use the UI hook
     // to consume a known number of frames only when all slots are occupied.
     const std::string full = "MBMLT120L64"+std::string(Player::Capacity,'A');
     B_StmtPLAY(full,full,full);
     assert(play_queue.starts[0].size()==Player::Capacity);
+    assert(B_FuncPLAY(123)==32);
     static unsigned calls = 0;
     B_VideoPump=[](bool) {
         if(play_queue.starts[0].size()!=Player::Capacity) return;
@@ -261,7 +276,7 @@ int main(int argc, char **argv)
 
 def test(qbc, work):
     env = dict(os.environ, TMPDIR=work, SDL_AUDIODRIVER="dummy", SDL_VIDEODRIVER="dummy")
-    (work / "probe.bas").write_text('PLAY "P64"\nNOISE 4,0,1\n')
+    (work / "probe.bas").write_text('PLAY "P64"\nPRINT PLAY(0)\nNOISE 4,0,1\n')
     src = subprocess.check_output([qbc, "-EE", "probe.bas"], cwd=work, env=env).decode("latin1")
     src = replace_once(src, "int main(", "int unused_main(")
     src = replace_once(src, "class Mixer\n    {", "class Mixer\n    {\n    public:")

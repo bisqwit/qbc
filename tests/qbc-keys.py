@@ -142,7 +142,7 @@ def build_sdl(src):
         flags = shlex.split(run(["sdl2-config","--cflags","--libs"]).decode())
     elif shutil.which("pkg-config") and subprocess.call(["pkg-config","--exists","sdl2"]) == 0:
         flags = shlex.split(run(["pkg-config","--cflags","--libs","sdl2"]).decode())
-    run(shlex.split(os.environ.get("CXX","c++")) + ["-std=gnu++20","keys.cc","-o","keys"] + flags)
+    run(shlex.split(os.environ.get("CXX","c++")) + ["-std=gnu++20","-pthread","keys.cc","-o","keys"] + flags)
 
 
 def joypad(qbc, sample):
@@ -288,6 +288,54 @@ int main(int argc, char** argv) {
     print("PASS scanline polling, immediate input, timed redraw and explicit _DISPLAY")
 
 
+def sdl_traps(qbc):
+    Path("keys.bas").write_text("""SCREEN 13
+KEY 15,CHR$(1)+CHR$(30)
+ON KEY(15) GOSUB shifted
+ON KEY(31) GOSUB lastkey
+KEY(0) ON
+DO WHILE hits%<2
+LOOP
+PRINT hits%;LEN(INKEY$)
+FOR i%=1 TO 4
+PRINT INP(&H60)
+NEXT
+END
+shifted:
+hits%=hits%+1
+RETURN
+lastkey:
+hits%=hits%+1
+RETURN
+""")
+    src = run([qbc, "-EE", "keys.bas"]).decode()
+    pos = src.index("\n", src.rindex("B_KeyControl("))
+    build_sdl(src[:pos] + r"""
+for (int key : {SDLK_a,SDLK_F12})
+{
+    SDL_Event e{};
+    e.type=SDL_KEYDOWN;
+    e.key.keysym.sym=key;
+    e.key.keysym.mod=key==SDLK_a ? KMOD_LSHIFT : 0;
+    if(SDL_PushEvent(&e)!=1) std::abort();
+    if(key==SDLK_a)
+    {
+        SDL_Event text{};
+        text.type=SDL_TEXTINPUT;
+        text.text.text[0]='A';
+        if(SDL_PushEvent(&text)!=1) std::abort();
+    }
+    e.type=SDL_KEYUP;
+    if(SDL_PushEvent(&e)!=1) std::abort();
+}
+""" + src[pos:])
+    out = subprocess.run(["./keys"], stdin=subprocess.DEVNULL, capture_output=True, timeout=5,
+                         env=dict(os.environ,SDL_VIDEODRIVER="dummy",SDL_AUDIODRIVER="dummy"))
+    if out.returncode or out.stdout.split()!=b"2 0 30 158 88 216".split():
+        raise RuntimeError(repr((out.stdout,out.stderr)))
+    print("PASS SDL2 KEY traps consume text and preserve raw port 60h input")
+
+
 def graphics(qbc, sample):
     # Test the original draw routine and all 900 pixels of each array.
     # Bypass the interactive intro and delays. Keep the actual palette calls.
@@ -356,6 +404,7 @@ if __name__ == "__main__":
             terminal(compiler)
             encoding(compiler)
             sdl(compiler)
+            sdl_traps(compiler)
             ui_tick(compiler)
             scanlines(compiler)
             graphics(compiler, sample)

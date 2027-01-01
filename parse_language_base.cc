@@ -1431,7 +1431,7 @@ void BuildStateMachines()
     })""\n";
                         break;
                     case category::L:
-                        out << "    if(!(tok == RUN ? runlabeltarget : anylabeltarget).parse(scan)) { goto NextAlternative; }\n"
+                        out << "    if(!(tok == RUN ? runlabeltarget : (tok == ON_KEY || tok == ON_TIMER || tok == ON_PLAY) ? eventlabeltarget : anylabeltarget).parse(scan)) { goto NextAlternative; }\n"
                                "    p.libitem.AddCurrentLblParam();\n";
                         break;
                     case category::RL:

@@ -21,6 +21,7 @@
         // ds_size and ss_size are ignored.
 
         GosubStack.clear(); // Defined to do so in QB manual
+        if(B_ClearTraps) B_ClearTraps();
 
         ResetPlayState();
 

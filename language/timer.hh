@@ -34,25 +34,25 @@
 
 //$TOKEN        TIMER
 //$STATEMENT    <OFF> +-1
-//$NAME         B_Unsupported($*)
-#include "macro/unsupported.hh"
+//$NAME         B_TimerControl($*)
+#include "macro/timer_trap.hh"
 
 //$TOKEN        TIMER
 //$STATEMENT    <ON> +1
-//$NAME         B_Unsupported($*)
-#include "macro/unsupported.hh"
+//$NAME         B_TimerControl($*)
+#include "macro/timer_trap.hh"
 
 //$TOKEN        TIMER
 //$STATEMENT    <STOP> +0
-//$NAME         B_Unsupported($*)
-#include "macro/unsupported.hh"
+//$NAME         B_TimerControl($*)
+#include "macro/timer_trap.hh"
 
 //$TOKEN        ON TIMER
 //$STATEMENT    (N) <GOSUB> 0
-//$NAME         B_Unsupported($*)
-#include "macro/unsupported.hh"
+//$NAME         B_OnTimer($1,0)
+#include "macro/timer_trap.hh"
 
 //$TOKEN        ON TIMER
 //$STATEMENT    (N) <GOSUB> L
-//$NAME         B_Unsupported($1,&&$2)
-#include "macro/unsupported.hh"
+//$NAME         B_OnTimer($1,$2)
+#include "macro/timer_trap.hh"

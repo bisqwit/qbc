@@ -30,7 +30,7 @@
         }
         struct TextSlot;
         void (*paint)(Screen&,int,int,TextSlot) = nullptr;
-        bool dirty=false;
+        bool dirty=false, key_row_reserved=false;
         bool terminal() const { return in_terminal && B_VT(); }
         std::pair<int,int> ReadScreen(int x,int y);
 

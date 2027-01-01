@@ -659,6 +659,13 @@ public:
 
     rule_t anylabeltarget = LambdaTokParser([this] (QBtoken tok, scanner_t& scan)
         { return ParseLabelRef(tok, scan, false); }, "anylabeltarget");
+    rule_t eventlabeltarget = LambdaTokParser([this] (QBtoken tok, scanner_t& scan)
+        {
+            if(tok == NUMBER) { DoNumericLabelRef(scan); return true; }
+            if(tok != IDENTIFIER || HasTypeSuffix(scan.GetInfo().str)) return false;
+            SetExpr(exprp(new expr_label("L_" + UCase(scan.GetInfo().str))));
+            return true;
+        }, "eventlabeltarget");
     rule_t runlabeltarget = LambdaTokParser([this] (QBtoken tok, scanner_t& scan)
         { return ParseLabelRef(tok, scan, true); }, "runlabeltarget");
 

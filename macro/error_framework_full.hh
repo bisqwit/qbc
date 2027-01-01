@@ -44,7 +44,7 @@
 
     #define B_ERR_FRAME_SUB_BEGIN() \
             void* EventReturn = nullptr; const B_ErrorPacket_Full *ErrorPacket = nullptr; \
-            if(false) { B_Event_Dispatch: goto *B_GetEvent(EventReturn);    /*EventReturn = &&B_Event_Dispatch;*/ \
+            if(false) { \
                         B_Error_Dispatch: goto *B_Error_Init(*ErrorPacket); /*EventReturn = &&B_Error_Dispatch;*/ \
                         B_Return_Dispatch: goto *EventReturn; /*EventReturn = &&B_Return_Dispatch;*/  }
 
@@ -52,14 +52,9 @@
 
     #define B_ERR_FRAME_MAIN_BEGIN() \
             void* EventReturn = nullptr; const B_ErrorPacket_Full *ErrorPacket = nullptr; \
-            if(false) { B_Event_Dispatch: goto *B_GetEvent(EventReturn);    /*EventReturn = &&B_Event_Dispatch;*/ \
+            if(false) { \
                         B_Error_Dispatch: goto *B_Error_Init(*ErrorPacket); /*EventReturn = &&B_Error_Dispatch;*/ \
                         B_Return_Dispatch: goto *EventReturn; /*EventReturn = &&B_Return_Dispatch;*/  }
-            /* The dummy unreachable assigns to EventReturn = &&B_Event_Dispatch; solve two issues:
-             *  in GCC, it makes sure that B_Event_Dispatch will not be an _unused_ label
-             *  in Clang++, it makes sure that the "goto *" will have at least one accompanying
-             *  &&label expression in the same function, because Clang++ requires at least one.
-             */
 
     #define B_ERR_FRAME_MAIN_END()   /*nothing to do */
 

@@ -93,16 +93,41 @@ On a UTF-8 terminal qbc normally converts CP437 display characters to UTF-8. Use
 | Drawing | `PSET`, `PRESET`, `POINT`, `LINE`, `CIRCLE`, `DRAW`, solid `PAINT`, `VIEW`, `WINDOW` and `PALETTE`. String patterns for `PAINT` are unavailable. |
 | Sprites | Graphics `GET` captures a rectangle into a numeric array. `PUT` supports `PSET`, `PRESET`, `AND`, `OR` and `XOR` (the default). This works in the classic graphics modes, but excludes 32-bit images. |
 | Sound | `PLAY` accepts up to three voices. The mixer also handles `SOUND`, three-argument `NOISE` and raw samples via `_SNDRAW`. `BEEP` uses the terminal bell. |
-| Playback status | `PLAY(n)` does not report the queued note count. `ON PLAY` does not trigger a subroutine as the queue drains. |
+| Playback status | `PLAY(n)` counts waiting notes. `ON PLAY` can refill the background queue. |
 | I/O ports | `INP(&H60)` reads keyboard scan codes in graphics modes. `OUT` handles VGA palette writes at `&H3C8` and `&H3C9`. Some other port operations request direct access through Linux `ioperm`. |
 | Emulation | Partial emulation includes text and mode 13 video memory (`DEF SEG`, `PEEK`, `POKE`) and AdLib ports `&H388` through `&H38B`. |
+
+### Event handling
+
+A handler is a module-level label or line number, even when registered from a `SUB` or `FUNCTION`. For example, this program prints two ticks and exits.
+
+``` basic
+ON TIMER(1) GOSUB tick
+TIMER ON
+DO WHILE ticks% < 2
+LOOP
+END
+tick:
+ticks% = ticks% + 1
+PRINT ticks%
+RETURN
+```
+
+- `ON TIMER(n) GOSUB label` sets a recurring interval of 1 to 86400 seconds. The clock is monotonic. Missed intervals coalesce into one pending event.
+- `ON KEY(n) GOSUB label` handles F1 to F10 (1–10), up, left, right and down (11–14), user-defined keys (15–25) and F11/F12 (30/31). For example, `KEY 15, CHR$(0) + CHR$(30)` defines an unmodified A. Terminals cannot report every modifier or distinguish all physical keys. SDL also exposes raw scan codes through `INP(&H60)`.
+- `KEY 1, "hello"` assigns a function-key string of up to 15 bytes. `KEY ON` and `KEY OFF` show and hide the bottom row. `KEY LIST` prints the assignments. A trapped key takes precedence over its string and is consumed before `INKEY$`.
+- `ON PLAY(n) GOSUB label` triggers when the number of waiting notes drops from n to n−1 (1–32). Each voice has 32 records. Explicit rests count as notes, while automatic articulation gaps use space only. `PLAY(n)` ignores its numeric argument, reports the first voice in background mode and returns zero in foreground mode. A note leaves the count when the mixer starts it.
+
+Use `TIMER ON`, `KEY(n) ON` or `PLAY ON` to enable a handler. `STOP` retains one pending event and `OFF` discards it. `KEY(0)` controls all keys together. A target of zero unregisters the handler. `RETURN` resumes the interrupted code. The same trap cannot re-enter itself. `RETURN label` transfers control to the main program and discards the interrupted call chain.
+
+A helper thread sets a flag every 5 ms while the main thread services SDL and dispatches handlers between statements and on loop back edges. This interval is a polling target. A blocking statement can delay dispatch. `SLEEP` wakes for enabled events, including when its duration is omitted or zero. Use `-fno-events` to disable handler dispatch.
 
 ### Unsupported operations
 
 Many unsupported operations produce a compile-time warning and raise BASIC error 73 (advanced feature unavailable) if executed. `ON ERROR` can trap this error. Examples include the operations below.
 
 - `SHELL`, `RUN` with a filename, `IOCTL`, `IOCTL$`, Microsoft Binary Format conversions and opening DOS devices such as `CON:` or `SCRN:`.
-- Event traps for `KEY`, `TIMER`, `COM`, `PEN` and `STRIG`. The `TIMER` function itself works.
+- Event traps for `COM`, `PEN` and `STRIG`.
 - `_KEYDOWN` and sound file operations such as `_SNDOPEN` and `_SNDPLAY`.
 
 Printer operations (`LPRINT`, `LPOS` and `WIDTH LPRINT`) raise error 68 (device unavailable). `FRE` returns a placeholder. `_DONTBLEND` and `_SNDBAL` have no effect.
@@ -116,9 +141,10 @@ From the source directory, run these Python 3 tests after building qbc.
 ``` sh
 python3 tests/qbc-regressions.py ./qbc
 python3 tests/qbc-syntax.py ./qbc
+python3 tests/qbc-events.py ./qbc
 ```
 
-The first command builds and runs small programs and checks diagnostics. The second generates syntax cases from the language definitions and translates them to C++. Add `--native` to compile that C++ too. The [tests/](https://github.com/bisqwit/qbc/tree/dev/tests) directory also has scripts for formatted output, keyboard input, graphics and audio.
+The first command builds and runs small programs and checks diagnostics. The second generates syntax cases from the language definitions and translates them to C++. Add `--native` to compile that C++ too. The third checks native event handling with a pseudo-terminal and dummy SDL devices. The [tests/](https://github.com/bisqwit/qbc/tree/dev/tests) directory also has scripts for formatted output, keyboard input, graphics and audio.
 
 ## Copying
 

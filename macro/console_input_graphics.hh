@@ -3,7 +3,7 @@
 
     // Feed the emulated keyboard controller from the existing SDL event pump.
     // INKEY$ receives logical keys separately, never key-up events.
-    static void B_ScanEvent(const SDL_KeyboardEvent& event)
+    static unsigned B_ScanEvent(const SDL_KeyboardEvent& event)
     {
         unsigned scancode = event.type == SDL_KEYUP ? 0x80 : 0;
         #define key(sdlk, code) \
@@ -43,10 +43,11 @@
             case SDLK_PAUSE:
                 if(event.type == SDL_KEYDOWN)
                     for(unsigned c: {0xe1,0x1d,0x45,0xe1,0x9d,0xc5}) B_PushScan(c);
-                return;
-            default: return;
+                return 0;
+            default: return 0;
         }
         #undef key
         if(scancode & 256) B_PushScan(0xe0);
         B_PushScan(scancode & 255);
+        return scancode;
     }

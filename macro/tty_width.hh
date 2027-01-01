@@ -13,6 +13,7 @@
         screen.pages[screen.active_page].TextBuffer.assign(w*h,Screen::TextSlot{screen.fgc,screen.bgc,' '});
         if(screen.terminal()) B_Write("\033[2J",4);
         screen.SetCursorPos({1,1});
+        if(B_RedrawKeys) B_RedrawKeys();
     }
     B_TRACE_END(w,h)
     void B_StmtWIDTH_widthonly(int w) { B_StmtWIDTH(w,CurScreen->TextDimensions.second); }

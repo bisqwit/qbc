@@ -1,7 +1,7 @@
 //$TOKEN EXIT
 
 #ifndef B_HAS_VIDEO_TICK
-#define B_UI_TICK() ((void)0)
+#define B_STATEMENT() ((void)0)
 #endif
 
     void B_LibInit(int argc, char** argv)

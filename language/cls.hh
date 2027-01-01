@@ -58,6 +58,7 @@
             }
             CurScreen->dirty=true;
         }
+        if(B_RedrawKeys) B_RedrawKeys();
         if(reset_cursor)
             CurScreen->SetCursorPos(std::pair<int,int> (1, CurScreen->GetViewPrint().first));
     }
