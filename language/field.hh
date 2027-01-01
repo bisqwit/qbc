@@ -19,7 +19,7 @@
     {
         auto& r = info.first;
         std::size_t record_offset = info.second;
-        if(record_offset + width > r.record_width) B_ERROR(50); // field overflow
+        if(record_offset + width > r.record_width) B_ERROR_ARGS(50,record_offset,width,r.record_width); // field overflow
 
         stringvar.assign(std::size_t(width), ' ');
         r.fields.emplace_back( FileDescriptor::Field{record_offset, width, &stringvar} );
@@ -39,6 +39,8 @@
 
     template<typename...T>
     static inline void B_StmtFIELD(BAS_INT filenumber, T&&... rest)
+    B_TRACE_BEGIN
     {
         B_FIELD_Cont(B_FIELD_Init(filenumber), std::forward<T>(rest)...);
     }
+    B_TRACE_END(filenumber)

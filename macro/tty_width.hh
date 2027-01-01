@@ -1,6 +1,7 @@
 #include "macro/screen.hh"
 
     void B_StmtWIDTH(int w,int h)
+    B_TRACE_BEGIN
     {
         auto& screen = *CurScreen;
         if(screen.TextDimensions==std::make_pair(w,h)) return;
@@ -13,5 +14,6 @@
         if(screen.terminal()) B_Write("\033[2J",4);
         screen.SetCursorPos({1,1});
     }
+    B_TRACE_END(w,h)
     void B_StmtWIDTH_widthonly(int w) { B_StmtWIDTH(w,CurScreen->TextDimensions.second); }
     void B_StmtWIDTH_heightonly(int h) { B_StmtWIDTH(CurScreen->TextDimensions.first,h); }

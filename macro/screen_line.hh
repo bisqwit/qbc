@@ -56,9 +56,11 @@
 
     void B_StmtLINE(bool step1, double x1,double y1, bool step2, double x2,double y2,
                     std::optional<int> color={}, int style=-1)
+    B_TRACE_BEGIN
     {
         auto a = CurScreen->TranslateCoord(step1,x1,y1);
         auto b = CurScreen->TranslateCoord(step2,x2,y2);
         B_DrawLine(a.first,a.second, b.first,b.second,
                    CurScreen->ColorOr(color,CurScreen->GetForegroundColor()), style);
     }
+    B_TRACE_END(step1,x1,y1,step2,x2,y2,color,style)

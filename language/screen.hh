@@ -4,12 +4,14 @@
 #include "macro/screen.hh"
 
     int B_FuncSCREEN(int y,int x, int colorflag=0)
+    B_TRACE_BEGIN
     {
         std::pair<int,int> chr = CurScreen->ReadScreen(x,y);
         if(colorflag)
             return chr.second;
         return chr.first;
     }
+    B_TRACE_END(y,x,colorflag)
 
 //$TOKEN        SCREEN
 //$STATEMENT    n?,n?,n?,n
@@ -18,6 +20,7 @@
 #include "macro/image_handles.hh"
 
     void B_StmtSCREEN(int mode,int color=-1,int apage=-1,int vpage=-1)
+    B_TRACE_BEGIN
     {
         (void)color;
         if(apage>0 || vpage>0) B_ERROR(5); // prototype: single page only
@@ -85,3 +88,4 @@
         B_VideoPump=[](bool force){ B_Video.pump(force); };
         B_ServiceUI(true);
     }
+    B_TRACE_END(mode,color,apage,vpage)

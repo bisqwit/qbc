@@ -41,6 +41,7 @@
 #include "macro/filedescriptor.hh"
 
     void B_StmtPUT(BAS_INT filenumber, BAS_LNG recnumber=-1)
+    B_TRACE_BEGIN
     {
         auto i = fdmap.find(filenumber);
         if(i == fdmap.end()) B_ERROR(52); // bad file number
@@ -60,8 +61,10 @@
         }
         r.Transfer<true>(recnumber, buffer.data(), buffer.size());
     }
+    B_TRACE_END(filenumber,recnumber)
 
     void B_StmtPUT(BAS_INT filenumber, BAS_LNG recnumber, const void* source, std::size_t bytes)
+    B_TRACE_BEGIN
     {
         auto i = fdmap.find(filenumber);
         if(i == fdmap.end()) B_ERROR(52); // bad file number
@@ -72,6 +75,7 @@
 
         r.Transfer<true>(recnumber, source, bytes);
     }
+    B_TRACE_END(filenumber,recnumber,bytes)
 
     static inline void B_StmtPUT(BAS_INT filenumber, BAS_LNG recnumber, const std::string& input)
         { B_StmtPUT(filenumber,recnumber, input.empty() ? nullptr : (const void*)&input[0], input.size()); }

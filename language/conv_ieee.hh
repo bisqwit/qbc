@@ -3,7 +3,7 @@
 
     BAS_SNG B_FuncCVS(const std::string& s)
     {
-        if(s.size() < sizeof(float)) B_ERROR(5);
+        if(s.size() < sizeof(float)) B_ERROR_ARGS(5,s);
         return BAS_SNG( *(const float*) &s[0] );
     }
 
@@ -12,7 +12,7 @@
 
     BAS_DBL B_FuncCVD(const std::string& s)
     {
-        if(s.size() < sizeof(double)) B_ERROR(5);
+        if(s.size() < sizeof(double)) B_ERROR_ARGS(5,s);
         return BAS_DBL( *(const double*) &s[0] );
     }
 

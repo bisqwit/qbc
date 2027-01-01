@@ -13,7 +13,16 @@
 
     template<typename T1,typename T2>
     void B_StmtPSET(bool step, T1 x, T2 y, std::optional<int> color={})
-        { B_PlotPixel(false, step, x,y, color); }
+    B_TRACE_BEGIN
+    {
+        B_PlotPixel(false, step, x,y, color);
+    }
+    B_TRACE_END(step,x,y,color)
+
     template<typename T1,typename T2>
     void B_StmtPRESET(bool step, T1 x, T2 y, std::optional<int> color={})
-        { B_PlotPixel(true, step, x,y, color); }
+    B_TRACE_BEGIN
+    {
+        B_PlotPixel(true, step, x,y, color);
+    }
+    B_TRACE_END(step,x,y,color)

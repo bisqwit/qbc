@@ -220,18 +220,8 @@
     void B_CIRCLE(bool step, T1 x, T2 y, float radius,
                   std::optional<int> color={}, std::optional<float> start={},
                   std::optional<float> end={}, std::optional<float> aspect={})
+    B_TRACE_BEGIN
     {
-        B_ErrorContext context([&](char* out, std::size_t n) {
-            char c[32], a[32], b[32], s[32];
-            if(color) std::snprintf(c,sizeof c,"%d",*color);
-            if(start) std::snprintf(a,sizeof a,"%.9g",*start);
-            if(end) std::snprintf(b,sizeof b,"%.9g",*end);
-            if(aspect) std::snprintf(s,sizeof s,"%.9g",*aspect);
-            std::snprintf(out,n,"CIRCLE%s (%.9g, %.9g), radius=%.9g, color=%s, start=%s, end=%s, aspect=%s",
-                          step ? " STEP" : "",double(x),double(y),radius,
-                          color ? c : "<omitted>", start ? a : "<omitted>",
-                          end ? b : "<omitted>", aspect ? s : "<omitted>");
-        });
         auto coord=CurScreen->TranslateCoord(step,x,y);
         if(!(radius >= 0 && radius <= 32767)) B_ERROR(5);
         int scaled_radius = std::lround(radius);
@@ -243,3 +233,4 @@
         if(attr==-1) attr=CurScreen->GetForegroundColor();
         r.Render(attr);
     }
+    B_TRACE_END(step,x,y,radius,color,start,end,aspect)

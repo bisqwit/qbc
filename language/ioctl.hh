@@ -5,7 +5,7 @@
     void B_StmtIOCTL(int filenumber, const std::string& command)
     {
         // FIXME: IOCTL is unimplemented
-        B_ERROR(73);
+        B_ERROR_ARGS(73,filenumber,command);
     }
 
 //$TOKEN        IOCTL$
@@ -15,5 +15,5 @@
     std::string B_FuncIOCTL_S(int filenumber)
     {
         // FIXME: IOCTL$ is unimplemented
-        B_ERROR(73);
+        B_ERROR_ARGS(73,filenumber);
     }

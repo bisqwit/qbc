@@ -11,6 +11,7 @@
 #include "macro/filedescriptor.hh"
 
     void B_StmtGET(BAS_INT filenumber, BAS_LNG recnumber=-1)
+    B_TRACE_BEGIN
     {
         auto i = fdmap.find(filenumber);
         if(i == fdmap.end()) B_ERROR(52); // bad file number
@@ -32,8 +33,10 @@
             field.target->assign( &buffer[field.offset], field.width );
         }
     }
+    B_TRACE_END(filenumber,recnumber)
 
     void B_StmtGET(BAS_INT filenumber, BAS_LNG recnumber, void* target, std::size_t bytes)
+    B_TRACE_BEGIN
     {
         auto i = fdmap.find(filenumber);
         if(i == fdmap.end()) B_ERROR(52); // bad file number
@@ -44,6 +47,7 @@
 
         r.Transfer<false>(recnumber, target, bytes);
     }
+    B_TRACE_END(filenumber,recnumber,bytes)
 
     static inline void B_StmtGET(BAS_INT filenumber, BAS_LNG recnumber, std::string& target)
         { B_StmtGET(filenumber,recnumber, target.empty() ? nullptr : (void*)&target[0], target.size()); }

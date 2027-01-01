@@ -4,6 +4,7 @@
 #include "macro/filedescriptor.hh"
 
     int B_FuncFILEATTR(int filenumber, int attribute)
+    B_TRACE_BEGIN
     {
         auto i = fdmap.find(filenumber);
         if(i == fdmap.end()) B_ERROR(52); // bad file number
@@ -14,3 +15,4 @@
         }
         B_ERROR(5); // illegal function call
     }
+    B_TRACE_END(filenumber,attribute)

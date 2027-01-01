@@ -1,6 +1,7 @@
 #include "macro/screen.hh"
 
     void B_StmtLOCATE(int row, int col=-1)
+    B_TRACE_BEGIN
     {
         if(row != -1 || col != -1)
         {
@@ -11,3 +12,4 @@
             CurScreen->SetCursorPos(pos);
         }
     }
+    B_TRACE_END(row,col)

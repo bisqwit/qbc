@@ -31,7 +31,7 @@
         {
             std::size_t start       = 0;
             unsigned    which_index = 0;
-            if(indexes.end() - indexes.begin() != numdims) [[unlikely]] B_ERROR(9); // subscript out of range
+            if(indexes.end() - indexes.begin() != numdims) [[unlikely]] B_ERROR_ARGS(9,numdims); // subscript out of range
             for(int index: indexes)
             {
                 std::size_t offs = index - data.begin[which_index]; // unsigned result
@@ -39,7 +39,7 @@
                 start += offs;
                 ++which_index;
             }
-            if(start >= data.container.size()) [[unlikely]] B_ERROR(9); // subscript out of range
+            if(start >= data.container.size()) [[unlikely]] B_ERROR_ARGS(9,start); // subscript out of range
             return data.container[start];
         }
 
@@ -47,7 +47,7 @@
         {
             std::size_t start       = 0;
             unsigned    which_index = 0;
-            if(indexes.end() - indexes.begin() != numdims) [[unlikely]] B_ERROR(9); // subscript out of range
+            if(indexes.end() - indexes.begin() != numdims) [[unlikely]] B_ERROR_ARGS(9,numdims); // subscript out of range
             for(int index: indexes)
             {
                 std::size_t offs = index - data.begin[which_index]; // unsigned result
@@ -55,7 +55,7 @@
                 start += offs;
                 ++which_index;
             }
-            if(start >= data.container.size()) [[unlikely]] B_ERROR(9); // subscript out of range
+            if(start >= data.container.size()) [[unlikely]] B_ERROR_ARGS(9,start); // subscript out of range
             return data.container[start];
         }
     private:

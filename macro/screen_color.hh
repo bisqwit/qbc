@@ -1,6 +1,7 @@
 #include "macro/screen.hh"
 
     void B_StmtCOLOR(std::optional<int> fg,std::optional<int> bg={})
+    B_TRACE_BEGIN
     {
         if(CurScreen->colormode == ColorMode::mono)
         {
@@ -26,3 +27,4 @@
         if(CurScreen->HasColor(fg)) CurScreen->SetForegroundColor(*fg);
         if(CurScreen->HasColor(bg)) CurScreen->SetBackgroundColor(*bg);
     }
+    B_TRACE_END(fg,bg)

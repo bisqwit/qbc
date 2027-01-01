@@ -3,6 +3,7 @@
 #include "macro/screen.hh"
 
     void B_StmtCLS(int type) // clear_level (0/1/2/-1)
+    B_TRACE_BEGIN
     {
         // CLS -1:
         //   IN TEXT MODES:     AS CLS 2
@@ -60,3 +61,4 @@
         if(reset_cursor)
             CurScreen->SetCursorPos(std::pair<int,int> (1, CurScreen->GetViewPrint().first));
     }
+    B_TRACE_END(type)

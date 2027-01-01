@@ -7,7 +7,6 @@
     void* B_ResumeRepeat = nullptr; // Where "RESUME" will take
     void* B_ResumeIgnore = nullptr; // Where "RESUME NEXT" will take
 
-    struct B_ErrorEv { };
     struct B_ErrorPacket_Full  { void *repeat, *ignore; const char* filename; unsigned line, column, basic_line; };
     const B_ErrorPacket_Full* B_ActiveErrorPacket = nullptr;
 
@@ -63,8 +62,6 @@
              */
 
     #define B_ERR_FRAME_MAIN_END()   /*nothing to do */
-
-    #define B_ERROR(code) do { B_RecordError((code),__FILE__,__LINE__,__func__); throw B_ErrorEv{}; } while(0)
 
     #define ON_ERROR_GOTO(label)    B_ErrorHandler = &&label
     #define ON_ERROR_GOTO_NOWHERE() do { \

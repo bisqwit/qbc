@@ -4,6 +4,7 @@
 #include "macro/filedescriptor.hh"
 
     BAS_LNG B_FuncLOC(BAS_INT number)
+    B_TRACE_BEGIN
     {
         auto& file = B_File(number);
         auto position = ftello(file.stream.get());
@@ -16,3 +17,4 @@
         }
         return position/128;
     }
+    B_TRACE_END(number)

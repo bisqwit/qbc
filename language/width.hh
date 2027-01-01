@@ -5,6 +5,7 @@
 #include "macro/filedescriptor.hh"
 
     void B_StmtWIDTH_file(int filenumber, int width)
+    B_TRACE_BEGIN
     {
         auto i = fdmap.find(filenumber);
         if(i == fdmap.end()) B_ERROR(52); // bad file number
@@ -13,6 +14,7 @@
         if(width < 1) B_ERROR(5);
         r.fpout.SetXsize(width);
     }
+    B_TRACE_END(filenumber,width)
 
 //$TOKEN        WIDTH
 //$STATEMENT    <LPRINT> N
@@ -22,10 +24,12 @@
 #include "macro/stream_printer.hh"
 
     void B_StmtWIDTH_LPRINT(int newwidth)
+    B_TRACE_BEGIN
     {
         if(newwidth < 1) B_ERROR(5);
         GET_PRINTER().SetXsize(newwidth);
     }
+    B_TRACE_END(newwidth)
 
 //$TOKEN        WIDTH
 //$STATEMENT    S,N

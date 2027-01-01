@@ -1,6 +1,7 @@
 #include "macro/open.hh"
 
     void B_OPEN_OLD(const std::string& filename, BAS_INT filenumber, const std::string& mode, BAS_LNG reclen=0)
+    B_TRACE_BEGIN
     {
         if(mode.size() == 1)
             switch(B_FuncUCASE_S(mode)[0])
@@ -13,3 +14,4 @@
             }
         B_ERROR(54); // bad file mode
     }
+    B_TRACE_END(filename,filenumber,mode,reclen)

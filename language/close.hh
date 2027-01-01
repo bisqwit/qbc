@@ -10,6 +10,7 @@
     }
     template<typename ...T>
     void B_StmtCLOSE(BAS_INT filenumber, T&&... rest)
+    B_TRACE_BEGIN
     {
         auto i = fdmap.find(filenumber); if(i == fdmap.end()) B_ERROR(52); // bad file number
         auto fp = i->second->stream.release();
@@ -18,3 +19,4 @@
         if(std::fclose(fp)) B_ERROR_Errno();
         if constexpr(sizeof...(T) != 0) B_StmtCLOSE(std::forward<T>(rest)...);
     }
+    B_TRACE_END(filenumber)

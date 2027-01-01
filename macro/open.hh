@@ -8,6 +8,7 @@
 #include "macro/ucases.hh"
 
     void B_OPEN_Do(const char* filename, BAS_INT filenumber,  unsigned mode_bitmask, BAS_LNG reclen=0)
+    B_TRACE_BEGIN
     {
         if(filenumber < 1 || filenumber > 255) B_ERROR(52);
         if(fdmap.find(filenumber) != fdmap.end()) B_ERROR(55); // file already open
@@ -74,6 +75,7 @@
         if(append && fseeko(file.get(), 0, SEEK_END) && errno != ESPIPE) B_ERROR_Errno();
         fdmap.emplace(filenumber, std::make_shared<FileDescriptor>(std::move(file), reclen, mode_bitmask));
     }
+    B_TRACE_END(filename,filenumber,mode_bitmask,reclen)
 
     template<typename...T>
     void B_OPEN(const std::string& filename, T&&... rest)

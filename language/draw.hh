@@ -48,6 +48,7 @@
     }
 
     void DoDraw(DrawInfo& info, std::string_view commands)
+    B_TRACE_BEGIN
     {
         if(++info.Recursion > 50)
         {
@@ -185,10 +186,11 @@
                 }
                 default:
                 errcase:
-                    B_ERROR(5);
+                    B_ERROR_ARGS(5,cmd,a,commands);
             }
         --info.Recursion;
     }
+    B_TRACE_END(commands)
 
     void B_StmtDRAW(std::string_view commands)
     {

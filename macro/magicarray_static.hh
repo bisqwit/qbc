@@ -24,13 +24,13 @@
         virtual int Lbound(int which_index) const
         {
             std::size_t i = which_index - 1; // unsigned result
-            if(i >= numdims) [[unlikely]] B_ERROR(9); // subscript out of range
+            if(i >= numdims) [[unlikely]] B_ERROR_ARGS(9,which_index,numdims); // subscript out of range
             return begin[i];
         }
         virtual int Ubound(int which_index) const
         {
             std::size_t i = which_index - 1; // unsigned result
-            if(i >= numdims) [[unlikely]] B_ERROR(9); // subscript out of range
+            if(i >= numdims) [[unlikely]] B_ERROR_ARGS(9,which_index,numdims); // subscript out of range
             //fprintf(stderr, "STATIC Begin[%u]=%X, length[%u]=%X, Ubound=%X\n", int(i),int(begin[i]),int(i),int(length[i]),int(begin[i]+length[i]-1));
             return begin[i] + length[i] - 1;
         }
@@ -46,7 +46,7 @@
                 start += offs;
                 ++which_index;
             }
-            if(which_index != numdims || start >= totalsize) [[unlikely]] B_ERROR(9); // subscript out of range
+            if(which_index != numdims || start >= totalsize) [[unlikely]] B_ERROR_ARGS(9,which_index,numdims,start,totalsize); // subscript out of range
             return data[start];
         }
 
@@ -61,7 +61,7 @@
                 start += offs;
                 ++which_index;
             }
-            if(which_index != numdims || start >= totalsize) [[unlikely]] B_ERROR(9); // subscript out of range
+            if(which_index != numdims || start >= totalsize) [[unlikely]] B_ERROR_ARGS(9,which_index,numdims,start,totalsize); // subscript out of range
             return data[start];
         }
 

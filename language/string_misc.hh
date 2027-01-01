@@ -27,14 +27,14 @@
 
     std::string B_FuncLEFT_S(const std::string& s, long count)
     {
-        if(count < 0) B_ERROR(5);
+        if(count < 0) B_ERROR_ARGS(5,s,count);
         if((std::size_t)count >= s.size()) return s;
         return s.substr(0, count);
     }
 
     std::string B_FuncLEFT_S(std::string&& s, long count)
     {
-        if(count < 0) B_ERROR(5);
+        if(count < 0) B_ERROR_ARGS(5,s,count);
         if((std::size_t)count < s.size())
             s.erase(count);
         return std::move(s);
@@ -45,14 +45,14 @@
 
     std::string B_FuncRIGHT_S(const std::string& s, long count)
     {
-        if(count < 0) B_ERROR(5);
+        if(count < 0) B_ERROR_ARGS(5,s,count);
         if((std::size_t)count >= s.size()) return s;
         return s.substr(s.size()-count, count);
     }
 
     std::string B_FuncRIGHT_S(std::string&& s, long count)
     {
-        if(count < 0) B_ERROR(5);
+        if(count < 0) B_ERROR_ARGS(5,s,count);
         if((std::size_t)count < s.size())
             s.erase(0, s.size()-count);
         return std::move(s);
@@ -65,7 +65,7 @@
 
     void B_StmtMID_S(std::string& target, int offset, int number, const std::string& input)
     {
-        if(offset < 1 || std::size_t(offset) > target.size() || number < 0) B_ERROR(5);
+        if(offset < 1 || std::size_t(offset) > target.size() || number < 0) B_ERROR_ARGS(5,target,offset,number,input);
         const std::size_t offs = offset-1;
         const auto count = std::min({std::size_t(number), target.size()-offs, input.size()});
         target.replace(offs, count, input, 0, count);
@@ -78,7 +78,7 @@
 
     void B_StmtMID_S(std::string& target, int offset, const std::string& input)
     {
-        if(offset < 1 || std::size_t(offset) > target.size()) B_ERROR(5);
+        if(offset < 1 || std::size_t(offset) > target.size()) B_ERROR_ARGS(5,target,offset,input);
         const std::size_t offs = offset-1;
         const auto count = std::min(target.size()-offs, input.size());
         target.replace(offs, count, input, 0, count);
@@ -89,7 +89,7 @@
 
     std::string B_FuncMID_S(const std::string& s, int pos, int count)
     {
-        if(pos <= 0 || count < 0) B_ERROR(5);
+        if(pos <= 0 || count < 0) B_ERROR_ARGS(5,s,pos,count);
         std::size_t p = pos-1;
         if(p >= s.size()) return {};
         return s.substr(p, count);
@@ -97,7 +97,7 @@
 
     std::string B_FuncMID_S(std::string&& s, int pos, int count)
     {
-        if(pos <= 0 || count < 0) B_ERROR(5);
+        if(pos <= 0 || count < 0) B_ERROR_ARGS(5,s,pos,count);
         std::size_t p = pos-1;
         if(p >= s.size()) return {};
         if(std::size_t(count) < s.size()-p) s.erase(p+count);
@@ -110,7 +110,7 @@
 
     std::string B_FuncMID_S(const std::string& s, int pos)
     {
-        if(pos <= 0) B_ERROR(5);
+        if(pos <= 0) B_ERROR_ARGS(5,s,pos);
         std::size_t p = pos-1;
         if(p >= s.size()) return {};
         return s.substr(p);
@@ -118,7 +118,7 @@
 
     std::string B_FuncMID_S(std::string&& s, int pos)
     {
-        if(pos <= 0) B_ERROR(5);
+        if(pos <= 0) B_ERROR_ARGS(5,s,pos);
         std::size_t p = pos-1;
         s.erase(0, p);
         return std::move(s);
@@ -167,7 +167,7 @@
     std::string B_FuncCHR_S(long n) __attribute__((regparm(2)));
     std::string B_FuncCHR_S(long n)
     {
-        if(n < 0 || n > 255) B_ERROR(5); // illegal function call"
+        if(n < 0 || n > 255) B_ERROR_ARGS(5,n); // illegal function call"
         return std::string( std::size_t(1), char(n) );
     }
 
@@ -177,8 +177,8 @@
     void B_StmtASC(std::string& s, int offset, int n) // MID$(s, offset, 1) = CHR$(value) (qb64 extension)
     {
         std::size_t p = offset-1; // produces unsigned
-        if(p >= s.size()) B_ERROR(5); // illegal function call
-        if(n < 0 || n > 255) B_ERROR(5); // illegal function call
+        if(p >= s.size()) B_ERROR_ARGS(5,s,offset,n); // illegal function call
+        if(n < 0 || n > 255) B_ERROR_ARGS(5,s,offset,n); // illegal function call
         s[p] = (char)n;
     }
 
@@ -187,7 +187,7 @@
 
     BAS_UBYTE B_FuncASC(const std::string& s)
     {
-        if(s.empty()) B_ERROR(5); // illegal function call
+        if(s.empty()) B_ERROR_ARGS(5,s); // illegal function call
         return (unsigned char) s[0];
     }
 

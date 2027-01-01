@@ -9,5 +9,5 @@
             VARPTR_TAG_List_Str(t)
             #undef t
         }
-        B_ERROR(5);
+        B_ERROR_ARGS(5,pos,token.tag);
     }

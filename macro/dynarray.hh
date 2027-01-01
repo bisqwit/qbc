@@ -59,13 +59,13 @@
         int Lbound(int which_index=1) const
         {
             std::size_t i = which_index - 1; // unsigned result
-            if(i >= numdims) [[unlikely]] B_ERROR(9); // subscript out of range
+            if(i >= numdims) [[unlikely]] B_ERROR_ARGS(9,which_index,numdims); // subscript out of range
             return begin[i];
         }
         int Ubound(int which_index=1) const
         {
             std::size_t i = which_index - 1; // unsigned result
-            if(i >= numdims) [[unlikely]] B_ERROR(9); // subscript out of range
+            if(i >= numdims) [[unlikely]] B_ERROR_ARGS(9,which_index,numdims); // subscript out of range
             return begin[i] + length[i] - 1;
         }
     private:
@@ -84,7 +84,7 @@
         inline T& Index(std::size_t start, unsigned which_index, int index, U&&... rest)
         {
             std::size_t offs = index - begin[which_index]; // unsigned result
-            if(offs >= length[which_index]) [[unlikely]] B_ERROR(9);
+            if(offs >= length[which_index]) [[unlikely]] B_ERROR_ARGS(9,index,which_index,begin[which_index],length[which_index]);
             if(which_index != 0) offs *= factor[which_index-1];
             return Index(start + offs, which_index+1, std::forward<U>(rest)...);
         }
@@ -93,7 +93,7 @@
         const inline T& Index(std::size_t start, unsigned which_index, int index, U&&... rest) const
         {
             std::size_t offs = index - begin[which_index]; // unsigned result
-            if(offs >= length[which_index]) [[unlikely]] B_ERROR(9);
+            if(offs >= length[which_index]) [[unlikely]] B_ERROR_ARGS(9,index,which_index,begin[which_index],length[which_index]);
             if(which_index != 0) offs *= factor[which_index-1];
             return Index(start + offs, which_index+1, std::forward<U>(rest)...);
         }

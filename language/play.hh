@@ -36,10 +36,12 @@
     void B_PLAY_Iter(unsigned voices) { IteratePlay(voices); }
     template<typename...T>
     void B_PLAY_Iter(unsigned chno, std::string_view pattern, T&&... rest)
+    B_TRACE_BEGIN
     {
         play_parsers[chno].Feed(pattern);
         B_PLAY_Iter(chno+1, std::forward<T>(rest)...);
     }
+    B_TRACE_END(chno,pattern)
     template<typename...T>
     void B_StmtPLAY(T&&... rest)
     {

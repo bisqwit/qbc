@@ -2,6 +2,7 @@
 #include "macro/screen_view_and_window.hh"
 
     void B_StmtVIEW(bool screen, int x1,int y1, int x2,int y2, std::optional<int> color={}, std::optional<int> border={})
+    B_TRACE_BEGIN
     {
         auto& s = *CurScreen;
         const auto& dims = s.GraphicsDimensions;
@@ -38,3 +39,4 @@
 
         CurScreen->UpdateViewAndWindow();
     }
+    B_TRACE_END(screen,x1,y1,x2,y2,color,border)

@@ -17,7 +17,7 @@
 
     std::string B_FuncENVIRON_S(int index) // Note: In QuickBASIC, the valid range for this parameter is 1-255.
     {
-        if(index <= 0) B_ERROR(5); // illegal function call
+        if(index <= 0) B_ERROR_ARGS(5,index); // illegal function call
         auto p = environ;
         for(; index > 1 && *p; --index) ++p;
         return *p ? *p : "";
@@ -30,6 +30,7 @@
 #include "macro/error_from_errno.hh"
 
     void B_StmtENVIRON(const std::string& s)
+    B_TRACE_BEGIN
     {
         // Input string format: varname=value
         // If value="" or ";", varname is deleted; otherwise new value assigned
@@ -42,3 +43,4 @@
                     : setenv(var.c_str(), value.c_str(), 1); // not std::
         if(err) B_ERROR_Errno();
     }
+    B_TRACE_END(s)

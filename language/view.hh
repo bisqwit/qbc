@@ -5,11 +5,13 @@
 #include "macro/screen.hh"
 
     void B_StmtVIEW_PRINT(int y1,int y2)
+    B_TRACE_BEGIN
     {
         if(y2 < y1 || y1 < 1 || y2 > CurScreen->TextDimensions.second) B_ERROR(5);
         CurScreen->view_print = {y1,y2};
         CurScreen->SetCursorPos({1, y1});
     }
+    B_TRACE_END(y1,y2)
 
 //$TOKEN        VIEW
 //$STATEMENT    <PRINT>

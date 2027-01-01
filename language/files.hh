@@ -8,6 +8,7 @@
     extern "C" { int FILES_err(const char* epath, int eerrno); }
     int FILES_err(const char*, int eerrno) { B_ERROR(B_ERROR_TranslateErrno(eerrno)); }
     void B_StmtFILES(const std::string& pattern)
+    B_TRACE_BEGIN
     {
         static const char spaces18[18]={' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' '};
         const char* request = (pattern.empty() || pattern == "*.*") ? "*" : pattern.c_str();
@@ -75,3 +76,4 @@
         /* TODO:  "01234567890 Bytes free\n" - report actual amount */
         globfree(&g);
     }
+    B_TRACE_END(pattern)

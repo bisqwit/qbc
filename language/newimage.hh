@@ -5,6 +5,7 @@
 #include <tuple>
 
     int B_Func_NEWIMAGE(int width, int height, int bpp=-1)
+    B_TRACE_BEGIN
     {
         if(width<1 || height<1) B_ERROR(5);
         auto p = std::make_shared<Screen>();
@@ -50,3 +51,4 @@
         catch(const std::bad_alloc&) { B_ERROR(7); }
         return -1-int(B_Images.size());
     }
+    B_TRACE_END(width,height,bpp)

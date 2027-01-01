@@ -35,13 +35,13 @@ enum {
 
         VarptrToken(std::string_view text, std::size_t pos)
         {
-            if(pos > text.size() || text.size()-pos < VARPTR_LENGTH) B_ERROR(5);
+            if(pos > text.size() || text.size()-pos < VARPTR_LENGTH) B_ERROR_ARGS(5,pos,text);
             tag = (unsigned char)text[pos];
             address = 0;
             for(std::size_t i=0; i<sizeof(address); ++i)
                 address |= std::uintptr_t((unsigned char)text[pos+1+i]) << (8*i);
             auto it = B_VarptrTypes.find(address);
-            if(!address || it == B_VarptrTypes.end() || it->second != tag) B_ERROR(5);
+            if(!address || it == B_VarptrTypes.end() || it->second != tag) B_ERROR_ARGS(5,pos,tag,address);
         }
 
         template<typename T>

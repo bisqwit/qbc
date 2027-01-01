@@ -178,6 +178,7 @@
             Parse();
         }
         void Parse()
+        B_TRACE_BEGIN
         {
 /*
   Commands:
@@ -374,6 +375,7 @@
                 }
             }
         }
+        B_TRACE_END(ParseBuffer,ParsePosition)
     private:
         // Validate before changing persistent state. RESUME NEXT must never
         // leave subsequent statements with a zero tempo or note length.

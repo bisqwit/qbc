@@ -4,17 +4,8 @@
 
     /* ONE OF THE THREE MANDATORY ERROR FRAMEWORKS: When RESUME is NOT supported */
 
-    // In this version, there is no error handler.
-
-    extern "C" { void B_Error_Init() __attribute__((noreturn)); }
-    #define B_ERROR(code) B_RaiseError((code),__FILE__,__LINE__,__func__)
-    void B_Error_Init()
-    {
-        std::fprintf(stderr, "%s\n", B_Error_Msg(B_ERR_VALUE));
-
-        //B_StmtSYSTEM(code);
-        B_Error_Terminate();
-    }
+    // In this version, no BASIC statement handler is installed.
+    // B_ErrorEv still unwinds native primitives to the main catch.
 
     #define B_ERR_FRAME_SUB_BEGIN() \
             void* EventReturn = nullptr; \
@@ -29,14 +20,6 @@
                         B_Return_Dispatch: goto *EventReturn; /*EventReturn = &&B_Return_Dispatch;*/  }
 
     #define B_ERR_FRAME_MAIN_END()  /*nothing to do */
-
-    [[noreturn]] static void B_RaiseError(int code,const char* file,unsigned line,const char* function)
-    {
-        B_RecordError(code,file,line,function);
-        B_Error_Init();
-        // should not reach here!
-        std::abort();
-    }
 
     #define ON_ERROR_GOTO(label)    B_ERROR(73) /* Advanced feature unavailable */
     #define ON_ERROR_GOTO_NOWHERE()

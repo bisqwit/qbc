@@ -140,6 +140,7 @@ private:
         return Do1param(out, v, 'E');
     }
     PrintStreamBase& Do1param(PrintStreamBase& out, const std::string& v)
+    B_TRACE_BEGIN
     {
         FlushLiterals(out, true);
 
@@ -167,6 +168,7 @@ private:
 
         return out;
     }
+    B_TRACE_END(v,pos)
 
     PrintStreamBase& Do1param(PrintStreamBase& out, BAS_LNG v)
     {
@@ -199,6 +201,7 @@ private:
     inline PrintStreamBase& Do1param(PrintStreamBase& out, const char v)  { return Do1param(out, std::string(1,v)); }
 
     PrintStreamBase& Do1param(PrintStreamBase& out, const BAS_FLT v, char ExpChar)
+    B_TRACE_BEGIN
     {
         FlushLiterals(out, true);
 
@@ -257,6 +260,7 @@ private:
 
         return out;
     }
+    B_TRACE_END(v,ExpChar,pos)
 
     const FormatItem& GetFormat()
     {

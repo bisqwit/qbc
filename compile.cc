@@ -2628,7 +2628,8 @@ void Compile(
 
   {
     std::ostringstream main_code;
-    main_code << "int main(int argc, char**argv) { B_LibInit(argc,argv); QBmain(); B_LibDone(); return 0; }\n";
+    main_code << "int main(int argc, char**argv) try { B_LibInit(argc,argv); QBmain(); B_LibDone(); return 0; }\n"
+                 "catch(const B_ErrorEv&) { std::fprintf(stderr, \"%s\\n\", B_Error_Msg(B_ERR_VALUE)); B_Error_Terminate(); }\n";
     main_code << "void QBmain()\n";
     main_code << "{\n";
     // Unwind SUB/FUNCTION calls first. All label jumps stay in QBmain,

@@ -6,6 +6,7 @@
 #include "macro/filedescriptor.hh"
 
     std::size_t B_FuncLOF(BAS_INT filenumber)
+    B_TRACE_BEGIN
     {
         auto i = fdmap.find(filenumber);
         if(i == fdmap.end()) B_ERROR(52); // bad file number
@@ -14,3 +15,4 @@
         if(fstat(i->second->fd, &tmp) < 0) B_ERROR_Errno();
         return tmp.st_size;
     }
+    B_TRACE_END(filenumber)

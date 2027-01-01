@@ -1,6 +1,7 @@
 #include "macro/screen.hh"
 
     void B_StmtPALETTE(int index, int value)
+    B_TRACE_BEGIN
     {
         auto& screen = *CurScreen;
         if(value == -1) return;
@@ -24,6 +25,7 @@
         }
         screen.SetPalette(index,value);
     }
+    B_TRACE_END(index,value)
 
     void B_StmtPALETTE()
     {

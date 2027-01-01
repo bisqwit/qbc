@@ -12,7 +12,7 @@
 
         void configure()
         {
-            if(!CurScreen->graphicsmode || capacity < 4) B_ERROR(5);
+            if(!CurScreen->graphicsmode || capacity < 4) B_ERROR_ARGS(5,capacity);
             switch(CurScreen->colormode)
             {
                 case ColorMode::mono: break;
@@ -20,16 +20,16 @@
                 case ColorMode::EGA: planes = 4; break;
                 case ColorMode::S10: planes = 2; break;
                 case ColorMode::S13: bits = 8; break;
-                default: B_ERROR(73);
+                default: B_ERROR_ARGS(73,capacity);
             }
         }
         void dimensions(unsigned wbits, unsigned h)
         {
-            if(!wbits || wbits>65535 || wbits%bits || !h || h>65535) B_ERROR(5);
+            if(!wbits || wbits>65535 || wbits%bits || !h || h>65535) B_ERROR_ARGS(5,wbits,h,capacity,bits,planes);
             width = wbits/bits;
             height = h;
             stride = (wbits+7)/8;
-            if(height > (capacity-4)/(stride*planes)) B_ERROR(5);
+            if(height > (capacity-4)/(stride*planes)) B_ERROR_ARGS(5,wbits,h,capacity,bits,planes);
         }
         unsigned char& cell(unsigned x, unsigned y, unsigned plane)
         {
@@ -60,6 +60,7 @@
 
     template<class Data>
     void B_GetImage(bool step1, double x1, double y1, bool step2, double x2, double y2, Data& data)
+    B_TRACE_BEGIN
     {
         auto image = B_ImageBuffer(data);
         image.configure();
@@ -86,10 +87,12 @@
                     image.cell(x,y,n) |= ((c>>n) & ((1u<<image.bits)-1)) << shift;
             }
     }
+    B_TRACE_END(step1,x1,y1,step2,x2,y2)
 
     enum class B_Blit { Xor, And, Or, Pset, Preset };
     template<class Data>
     void B_PutImage(bool step, double x0, double y0, Data& data, B_Blit op)
+    B_TRACE_BEGIN
     {
         auto image = B_ImageBuffer(data);
         image.configure();
@@ -121,3 +124,4 @@
             }
         }
     }
+    B_TRACE_END(step,x0,y0,op)

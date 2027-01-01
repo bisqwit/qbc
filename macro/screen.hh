@@ -115,7 +115,7 @@
             if(colormode == ColorMode::RGB32) return c;
             if(c < 0 || (in_terminal && c>31) || (!Palette.empty() && unsigned(c) >= Palette.size())) [[unlikely]]
             {
-                B_ERROR(5);
+                B_ERROR_ARGS(5, c);
             }
             return c;
         }

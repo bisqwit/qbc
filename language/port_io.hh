@@ -27,6 +27,7 @@
     }
 
     void B_StmtOUT(int port, int value)
+    B_TRACE_BEGIN
     {
         using namespace outp;
         switch(port)
@@ -78,6 +79,7 @@
         GetIOperm(port);
         outportb(port, value);
     }
+    B_TRACE_END(port,value)
 
 //$TOKEN        WAIT
 //$STATEMENT    N,N?,N
