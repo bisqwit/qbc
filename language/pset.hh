@@ -6,6 +6,6 @@
 
 //$TOKEN        PSET
 //$STATEMENT    [<STEP>] (N,N)
-//$NAME         B_StmtPSET($1,$2,$3, CurScreen->GetForegroundColor())
+//$NAME         B_StmtPSET($1,$2,$3)
 
 #include "macro/screen_pset.hh"

@@ -229,8 +229,6 @@
         if(start) r.SetBeginAngle(*start);
         if(end) r.SetEndAngle(*end);
         if(aspect) r.SetAspect(*aspect);
-        int attr=color.value_or(-1);
-        if(attr==-1) attr=CurScreen->GetForegroundColor();
-        r.Render(attr);
+        r.Render(CurScreen->ColorOr(color,CurScreen->GetForegroundColor()));
     }
     B_TRACE_END(step,x,y,radius,color,start,end,aspect)
