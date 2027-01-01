@@ -2241,7 +2241,7 @@ no_params:;
         {
             if(!ParseExpr(scan) || ctx.exp_result->is_num().is_false()) { yyerror("Expected: numeric expression"); goto condition_missing1; }
             if(negated_condition)
-                ctx.exp_result.reset( new expr_unary(NOT, std::move(ctx.exp_result)) );
+                ctx.exp_result.reset( new expr_binary(EQUALS, std::move(ctx.exp_result), exprp(new expr_number())) );
             doloop_stmt->precondition = std::move(ctx.exp_result);
           condition_missing1:;
         }
@@ -2288,6 +2288,7 @@ no_params:;
         {
             LexLocation lexloc = scan.GetLoc();
             bool has_ending_condition = false;
+            negated_condition = false;
             if(tk(WHILE).parse(scan))
                 { has_ending_condition = true; }
             else if(tk(UNTIL).parse(scan))
@@ -2299,7 +2300,7 @@ no_params:;
                     yywarning("DO ... LOOP can contain a WHILE/UNTIL condition in the beginning or in the end, not both", lexloc);
                 if(!ParseExpr(scan) || ctx.exp_result->is_num().is_false()) { yyerror("Expected: numeric expression", lexloc); }
                 if(negated_condition)
-                    ctx.exp_result.reset( new expr_unary(NOT, std::move(ctx.exp_result)) );
+                    ctx.exp_result.reset( new expr_binary(EQUALS, std::move(ctx.exp_result), exprp(new expr_number())) );
                 doloop_stmt->postcondition = std::move(ctx.exp_result);
             }
         }

@@ -56,25 +56,25 @@
             container.clear();
         }
 
-        int Lbound(int which_index=1) const __attribute__((regparm(2)))
+        int Lbound(int which_index=1) const
         {
             std::size_t i = which_index - 1; // unsigned result
             if(i >= numdims) [[unlikely]] B_ERROR(9); // subscript out of range
             return begin[i];
         }
-        int Ubound(int which_index=1) const __attribute__((regparm(2)))
+        int Ubound(int which_index=1) const
         {
             std::size_t i = which_index - 1; // unsigned result
             if(i >= numdims) [[unlikely]] B_ERROR(9); // subscript out of range
             return begin[i] + length[i] - 1;
         }
     private:
-        T& Index(std::size_t start,unsigned) __attribute__((regparm(6)))
+        T& Index(std::size_t start,unsigned)
         {
             //if(start >= container.size()) [[unlikely]] B_ERROR(9);
             return container[start];
         }
-        const T& Index(std::size_t start,unsigned) const __attribute__((regparm(6)))
+        const T& Index(std::size_t start,unsigned) const
         {
             //if(start >= container.size()) [[unlikely]] B_ERROR(9);
             return container[start];
