@@ -648,19 +648,14 @@ static std::string CompileExpr(const expr* e, ExprCompileDefs defs=exprdef_nothi
         TypeP type = e->GetType();
         if(type && !type->is_integer())
         {
-            if(const expr_number* num = dynamic_cast<const expr_number*>(&*e))
-            {
-                if(num->is_int()) goto NormalExprCompile;
-            }
-            //std::cout << "/* operand type is " << type->Dump() << " */";
-
+            // Even an integral-valued floating literal (e.g. 2!) is
+            // emitted as a floating-point C++ expression.
             defs = exprdef_nothingparticular;
 
             AddSystemInclude("cmath");
             return "std::llround(" + e->Compile(defs) + ")";
         }
     }
-NormalExprCompile:
     return e->Compile(defs);
 }
 
@@ -993,9 +988,16 @@ std::string stmt_let::Compile() const
         ExprCompileDefs subdefs = exprdef_nothingparticular;
         switch(bin->token)
         {
-            case XOR: op = "^="; break;
-            case OR:  op = "|="; break;
-            case AND: op = "&="; break;
+            case XOR: op = "^="; goto FinishBitwise;
+            case OR:  op = "|="; goto FinishBitwise;
+            case AND: op = "&=";
+            FinishBitwise:
+                // BASIC rounds floating-point operands before bitwise
+                // operations. A floating-point target needs the normal
+                // assignment path so its old value is converted too.
+                if(!target->GetType()->is_integer()) op.clear();
+                subdefs = exprdef_cast_to_int;
+                break;
             case PLUS: op = "+="; break;
             case MINUS: op = "-="; break;
             case ASTERISK: op = "*="; break;

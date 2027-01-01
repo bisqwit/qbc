@@ -41,6 +41,33 @@ retry = b"give number? moi\n\nRedo from start\ngive number?  5\n 5 \n"
 OUT = 'OPEN "out" FOR OUTPUT AS #2\n'
 IN = 'OPEN "in" FOR INPUT AS #1\n'
 CASES = {
+    "bitwise-float-operands": Case("""DIM n AS INTEGER, iobyte AS INTEGER, res AS INTEGER, rhs AS SINGLE, f AS SINGLE, d AS DOUBLE
+n = 3
+iobyte = 1
+iobyte = iobyte OR (2& ^ n)
+PRINT iobyte
+res = iobyte OR 2!
+PRINT res
+iobyte = iobyte OR 2#
+PRINT iobyte
+rhs = 3.2
+iobyte = iobyte AND rhs
+PRINT iobyte
+iobyte = iobyte XOR (2& ^ n)
+PRINT iobyte
+f = 2.6
+f = f OR 4
+PRINT f
+d = 7.2
+d = d AND 3
+PRINT d
+f = f XOR 2.2
+PRINT f
+n = -2
+iobyte = iobyte OR (2& ^ n)
+PRINT iobyte
+PRINT NOT 2!; iobyte AND 3#; iobyte MOD 4!
+""", numbers(9,11,11,3,11,7,3,5,11,-3,3,3), "stdout"),
     "until-nonzero": Case(
         'n%=0\n'
         'DO\n'
