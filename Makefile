@@ -143,6 +143,7 @@ clean:
 	rm -f $(OBJS)
 	rm -f $(LIBOBJS)
 distclean: clean
+	rm -f $(GENERATED)
 	rm -f *~ core
 realclean: distclean
 
