@@ -1,5 +1,5 @@
 <html><head><meta http-equiv="Content-type" content="text/html; charset=iso-8859-1">
- <title>QuickBasic compiler clone</title>
+ <title>QuickBASIC clone compiler</title>
  <style type="text/css"><!--
 TABLE.toc {border:0px}
 A:link,A:visited{text-decoration:none;color:#2A3B83}
@@ -20,245 +20,56 @@ SMALL    {font-size:70%}
 .ismail  { font-weight:normal }
 --></style></head>
  <body>
-  <h1>QuickBasic compiler clone</h1>
+  <h1>QuickBASIC clone compiler</h1>
   <h2 class=level2> 0. Contents </h2>
   
-  This is the documentation of qbc-0.7.0.
-<script type="text/javascript" src="http://sc5.github.com/copyright-campaign/copyright-campaign.js" charset="UTF-8"></script>
-<script type="text/javascript" charset="UTF-8">
-copyrightCampaign({ onCampaignDayOnly: true,
-                    showOnlyOnce: false,
-                    title: 'Järkeä<br>tekijänoikeuslakiin?',
-                    bigText: 'Allekirjoita <a href="https://www.kansalaisaloite.fi/fi/aloite/70">kansalaisaloite kohtuullisemman tekijänoikeuslain puolesta</a>.',
-                    smallText: 'Katso myös: <a href="#">Internetin musta päivä 23.4.</a>'});
-</script><div class=toc><table cellspacing=0 cellpadding=0 class=toc><tr><td width="50%" valign=middle align=left nowrap class=toc>&nbsp;&nbsp;&nbsp;1. <a href="#h0">Purpose</a><br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;1.1. <a href="#h1">Project status</a><br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;1.2. <a href="#h2">Features not omitted</a><br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;1.3. <a href="#h3">Features supported if possible</a><br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;1.4. <a href="#h4">Features not considered to be supported</a><br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;1.5. <a href="#h5">Features which are gained for free</a><br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;1.5.1. <a href="#h6">Memory allocation</a><br></td>
-<td width="50%" valign=middle align=left nowrap class=toc>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;1.5.2. <a href="#h7">Hardware services</a><br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;1.6. <a href="#h8">Extra features</a><br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;1.6.1. <a href="#h9">Multitasking</a><br>&nbsp;&nbsp;&nbsp;2. <a href="#h10">Copying</a><br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;2.1. <a href="#h11">Documentation</a><br>&nbsp;&nbsp;&nbsp;3. <a href="#h12">Requirements</a><br>&nbsp;&nbsp;&nbsp;4. <a href="#h13">&quot;I want to start programming&quot;</a><br>&nbsp;&nbsp;&nbsp;5. <a href="#download">Downloading</a><br></td>
-</tr></table></div><H2 id="h0" class="level2"><a name="h0"></a>1. Purpose</H2><div class="level2" id="divh0">
+  This is the documentation of qbc-0.8.0.
+<?
 
-<b>This is a DEVELOPMENT PROJECT. It is NOT A FINISHED PRODUCT.</b>
- <p>
-Purpose is to provide tools for running QuickBASIC programs in
-Linux and other non-MS-DOS -environments.
- <p>
-It currently seems like it will become a QuickBASIC to C++
-translator. In fact, it already translates a large subset
-of QuickBASIC to C++. However, the resulting code is not
-maintainable, and the library which it requires, is not
-finished. But it is being developed, in hopes it will
-one day enable running complicated DOS-specific QuickBASIC programs
-such as <a href="http://bisqwit.iki.fi/src/nesmpaku.bas">this</a>,
-under Linux.
- <p>
-UPDATE 2008-01-27: First significant milestone: It actually compiles
-the BAS file linked above and runs it successfully (with only a few
-visual glitches)! Microsoft Nibbles also runs, with similar constraints.
-
-<!--
-Several ideas are, what this should become.
-<ul>
- <li>Interpreter<blockquote>
-        Pros:
-        <ul>
-         <li>Portable</li>
-        </ul>
-        Cons:
-        <ul>
-         <li>No standalone programs</li>
-        </ul>
-  </blockquote></li>
- <li>Compiler / translator, for:
-     <ul>
-      <li>Assembler<blockquote>
-           Pros:
-            <ul>
-             <li>Should be fast</li>
-            </ul>
-           Cons:
-            <ul>
-             <li>Restricted to a certain architecture</li>
-            </ul>
-       </blockquote></li>
-      <li>To C++ (CURRENT CHOICE)<blockquote>
-           Pros:
-            <ul>
-             <li>Should become fast</li>
-             <li>Multi-architecture</li>
-            </ul>
-           Cons:
-            <ul>
-             <li>Most certainly unmaintainable</li>
-             <li>Requires a C++ compiler</li>
-            </ul>
-       </blockquote></li>
-      <li>To Ruby<blockquote>
-           Pros:
-            <ul>
-             <li>Should be elegant and maintainable</li>
-             <li>Multi-architecture</li>
-            </ul>
-           Cons:
-            <ul>
-             <li>Ruby isn't yet very well-spread</li>
-             <li>Certainly not so fast</li>
-            </ul>
-       </blockquote></li>
-     </ul>
-  </li>
-</ul>
--->
-
-</div><H3 id="h1" class="level3"><a name="h1"></a>1.1. Project status</H3><div class="level3" id="divh1">
-
-<ul>
- <li>Compiler is almost finished.</li>
- <li>Runtime library implementation is being developed; simple programs already run.</li>
-</ul>
-
-</div><H3 id="h2" class="level3"><a name="h2"></a>1.2. Features not omitted</H3><div class="level3" id="divh2">
-
-These features are often missing from other BASIC implementations,
-because they are difficult to implement or not seemed as important.
-
-<ul>
- <li><code>ON n GOTO</code>/<code>GOSUB</code></li>
- <li><code>READ</code>/<code>DATA</code>/<code>RESTORE</code></li>
- <li>Fully compatible <code>INKEY$</code></li>
- <li><code>TIMER</code> function</li>
- <li>Type compatibility (<code>INTEGER</code> must still be 16-bit signed integer etc)</li>
- <li><code>PLAY</code>/<code>ON PLAY</code></li>
- <li><code>DEF FN</code></li>
- <li>Number printing and stringifying (<code>PRINT</code>, <code>STR$</code>) compatibility (spaces!)</li>
- <li><code>OPEN</code>: Both syntaxes</li>
- <li><code>NEXT</code> with comma separated list of variables</li>
- <li><code>IF</code>: Both syntaxes plus implicit <code>GOTO</code> in <code>THEN</code> and <code>ELSE</code> support.</li>
- <li><code>PRINT</code> abbreviated as <code>?</code> support</li>
- <li>String constant shortcut syntax (from GW-BASIC): closing " is not required, newline terminates</li>
- <li><code>PRINT</code> syntax shortcut (from GW-BASIC): parameters do not need to be separated by ;</li>
-</ul>
-
-</div><H3 id="h3" class="level3"><a name="h3"></a>1.3. Features supported if possible</H3><div class="level3" id="divh3">
-
-Some of these features require emulation of
-PC-style hardware without direct hardware access.
-
-<ul>
- <li><code>DEF SEG &amp;HB800</code>/<code>PEEK</code>/<code>POKE</code> support for direct video access in text mode
-   (<b>SUPPORTED</b>)
-  </li>
- <li><code>IN</code>/<code>OUT</code> support to ports &amp;H388 - &amp;H389 for AdLib support
-   (<b>SUPPORTED</b>)
-  </li>
- <li><code>SCREEN</code> 12/13, <code>PSET</code> and other drawing stuff
-   (Will be there, through libSDL)
-  </li>
-</ul>
-
-</div><H3 id="h4" class="level3"><a name="h4"></a>1.4. Features not considered to be supported</H3><div class="level3" id="divh4">
-
-These QuickBASIC features are not seen as important, and
-will not be supported (unless somebody has too much time).
-
-<ul>
- <li>All the excessive <code>ERR</code> codes like "String formula too complex" etc</li>
- <li><code>KEY ON</code>/<code>KEY OFF</code>  (dunno about <code>ON KEY</code>)</li>
- <li><code>FIELD</code> and other obscure file features (some of which were new in QB 7.0)</li>
- <li><code>COMMON</code>, <code>CHAIN</code></li>
-</ul>
-
-</div><H3 id="h5" class="level3"><a name="h5"></a>1.5. Features which are gained for free</H3><div class="level3" id="divh5">
-
-</div><H4 id="h6" class="level4"><a name="h6"></a>1.5.1. Memory allocation</H4><div class="level4" id="divh6">
-
-In modern operating systems, the memory allocation is designed so
-that the user doesn't have to care about it. We don't have to meddle
-with EMS/XMS or any other kind of perverse system the hardware requires
-for memory allocation.<br>
-So if you want to say <code>DIM area(1048576) AS INTEGER</code>,
-it's fine!<br>
-Things like <code>VARPTR$</code> and <code>SADD()</code>
-will have to be adjusted a bit though.
-
-</div><H4 id="h7" class="level4"><a name="h7"></a>1.5.2. Hardware services</H4><div class="level4" id="divh7">
-
-In *nix systems, all the devices have been designed so that you
-can use them by just opening the appropriate file from <code>/dev</code>
-directory. For example, if you wanted to record and play with your soundcard,
-you could do <code>OPEN "/dev/dsp" FOR BINARY AS #1</code>,
-and that's fine. You read there (record), you write there (play).<br>
-Of course this won't work in Windows systems.<br>
-Other examples could be floppy disks, frame buffer consoles etc.<br>
-<small>This isn't the whole truth. Some devices require you to do
- ioctls before you can do anything useful. This will be considered.</small>
-
-</div><H3 id="h8" class="level3"><a name="h8"></a>1.6. Extra features</H3><div class="level3" id="divh8">
-
-There are no plans for extra features yet, but internationalizations
-like UTF-8 support would be nice.
-
-</div><H4 id="h9" class="level4"><a name="h9"></a>1.6.1. Multitasking</H4><div class="level4" id="divh9">
-
-QuickBasic programs are usually designed to take 100% of the CPU time
-all the time. This badly fits to multitasking environments we nowadays
-have in modern operating systems.<br>
-But history is history, and we have to support it.<br>
-But we don't have to limit ourselves to it. Even if we couldn't
-detect and convert <code>Ti#=TIMER:WHILE TIMER&lt;Ti#+1:WEND</code>
-style loops to <code>USLEEP 1000000</code>, we could support things
-like <code>USLEEP</code> and <code>FORK</code>. Just maybe.<br>
-See your favourite POSIX manual if you don't know what those functions
-mean.
- <p>
-The <code>ON&nbsp;PLAY(n)</code> mechanism
-(and <code>ON&nbsp;KEY(n)</code>,
-and <code>ON&nbsp;TIMER(n)</code>,
-and <code>ON&nbsp;STRIG(n)</code>,
-and <code>ON&nbsp;PEN</code>,
-and <code>ON&nbsp;COM(n)</code>) could also be
-implemented as threads.
-That way, we wouldn't need to prefix each statement with a
-call to a checking routine as is done by QuicBASIC. (We still
-need to do that for <code>ON&nbsp;ERROR</code>, though,
-because of <code>RESUME</code> which may require repeating
-the same statement.)
-
-</div><H2 id="h10" class="level2"><a name="h10"></a>2. Copying</H2><div class="level2" id="divh10">
-
-qbc has been written by Joel Yliluoma, a.k.a.
-<a href="http://iki.fi/bisqwit/">Bisqwit</a>,<br>
-and is distributed under the terms of the
-<a href="http://www.gnu.org/licenses/licenses.html#GPL">General Public License</a> (GPL).
- <p>
-If you utilize qbc or parts of it for any purpose, the author
-wishes to hear of it (and possibly participate), but it is not
-mandatory for using this software.
-
-</div><H3 id="h11" class="level3"><a name="h11"></a>2.1. Documentation</H3><div class="level3" id="divh11">
-
-Extensive documentation of the design of this compiler
-can be found in the source package in the doc/ directory.
-
-</div><H2 id="h12" class="level2"><a name="h12"></a>3. Requirements</H2><div class="level2" id="divh12">
-
-At least these GNU tools are required: flex, bison, gcc, make, libslang and libSDL.<br>
-Intel compiler ICC is also required, due to C++0X lambda expressions that are used..<br>
-boost::regex and boost::smart_ptr are also required.
-
-</div><H2 id="h13" class="level2"><a name="h13"></a>4. &quot;I want to start programming&quot;</H2><div class="level2" id="divh13">
-
-Then learn programming. It's a slow journey which
-requires patience and eagerness to learn new things.
- <p>
-If you want to start programming with BASIC,
-go and see <a href="http://www.darkbasic.com/">DarkBasic</a>.
-
-</div><H2 id="download" class="level2"><a name="download"></a>5. Downloading</H2><div class="level2" id="divdownload">
-   The official home page of qbc
-   is at <a href="http://iki.fi/bisqwit/source/qbc.html">http://iki.fi/bisqwit/source/qbc.html</a>.<br>
+$url = 'http://iki.fi/bisqwit/source/'.rawurlencode($progname).'.html';
+$k = '
+   The official home page of '.htmlspecialchars($progname).'
+   is at <a href="'.htmlspecialchars($url).'">'.htmlspecialchars($url).'</a>.<br>
    Check there for new versions.
-</div> <p align=right><small>Generated from
-       <tt>progdesc.php</tt> (last updated: Wed, 14 May 2014 22:51:41 +0300)<br>
-  with <tt>docmaker.php</tt> (last updated: Wed, 14 May 2014 22:51:41 +0300)<br>
-  at Tue, 27 May 2014 20:48:18 +0300</small>
+';
+if(isset($git))
+{
+  $k .=
+    '<p>'.
+    'Additionally, the most recent source code (bleeding edge) for '.htmlspecialchars($progname).
+    ' can also be downloaded by cloning the Git repository'.
+    ' by:<ul style="margin-left:3em;margin-top:0px">'.
+    '<li><code> git clone <a href="'.htmlspecialchars($git).'">'.htmlspecialchars($git).'</a></code></li>'.
+    '<li><code> git checkout origin/release -b release</code></li>'.
+    '<li><code> git checkout origin/master  -b master</code></li>'.
+    '</ul></p>';
+}
+$text['download:99999. Downloading'] = $k;
+
+include $docformatfn;
+
+$st1 = stat($docmodulefn);
+$st2 = stat('docmaker.php');
+?>
+ <p align=right><small>Generated from
+       <tt>progdesc.php</tt> (last updated: Fri, 01 Jan 2027 19:31:49 +0000)<br>
+  with <tt>docmaker.php</tt> (last updated: Fri, 01 Jan 2027 19:31:49 +0000)<br>
+  at Fri, 01 Jan 2027 19:31:49 +0000</small>
  </p>
 </body>
 </html>
+<?
+
+if($outset)
+{
+  $s = ob_get_contents();
+  ob_end_clean();
+  if(file_exists('/usr/local/bin/htmlrecode'))
+  {
+    /* Try to ensure browser interpretes japanese characters correctly */
+    passthru('echo '.shellfix($s).
+             '|/usr/local/bin/htmlrecode -Iiso-8859-1 -O'.$outset.' 2>/dev/null');
+  }
+  else
+    print $s;
+}

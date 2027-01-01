@@ -1,6 +1,6 @@
 //$TOKEN EXIT
 
-#ifndef B_HAS_VIDEO_TICK
+#ifndef B_STATEMENT
 #define B_STATEMENT() ((void)0)
 #endif
 

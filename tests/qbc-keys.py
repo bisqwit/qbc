@@ -230,7 +230,7 @@ GOTO spin
         ++calls;
         B_Video.pump(force);
     };
-    for(int i=0; i<100000; ++i) B_UI_TICK();
+    for(int i=0; i<100000; ++i) B_STATEMENT();
     if(calls>100) std::abort(); // guard against pumping on every iteration
     B_VideoPump = [](bool force) {
         if(SDL_ThreadID()!=main_thread) std::abort();
@@ -332,7 +332,9 @@ for (int key : {SDLK_a,SDLK_F12})
     out = subprocess.run(["./keys"], stdin=subprocess.DEVNULL, capture_output=True, timeout=5,
                          env=dict(os.environ,SDL_VIDEODRIVER="dummy",SDL_AUDIODRIVER="dummy"))
     if out.returncode or out.stdout.split()!=b"2 0 30 158 88 216".split():
-        raise RuntimeError(repr((out.stdout,out.stderr)))
+        #raise RuntimeError(repr((out.stdout,out.stderr)))
+        raise RuntimeError(repr((out.returncode,out.stdout,out.stderr)))
+
     print("PASS SDL2 KEY traps consume text and preserve raw port 60h input")
 
 

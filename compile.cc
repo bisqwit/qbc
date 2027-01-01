@@ -594,8 +594,9 @@ static std::string CompileCode(const stmt* codep)
     while(codep) { stack.push_back(codep); codep = &*codep->get_prev(); }
 
     std::string result;
-    // Loops, branch targets and procedure entries poll directly. Also
-    // service long straight-line blocks without touching every statement.
+    // A pending event (e.g. TIMER ON after STOP) must run before the
+    // next statement. Keep sparse UI checks for programs without handlers.
+    const bool check_events = HasTraps && DoEventChecks;
     unsigned straight = 0;
     for(const stmt* statement: std::views::reverse(stack))
     {
@@ -604,7 +605,7 @@ static std::string CompileCode(const stmt* codep)
         result += codep->GetLoc().make_cpp_line();
 
         ErrorHandlerCode errorframe;
-        if(++straight == 32)
+        if(check_events || ++straight == 32)
         {
             result += "B_STATEMENT();\n";
             straight = 0;
@@ -790,8 +791,7 @@ std::string stmt_doloop::Compile() const
         out << "\n";
     }
 
-    out << "B_STATEMENT();\n" << CompileCode(bodyp.get());
-    // LOOP/WEND, even with no body
+    out << CompileCode(bodyp.get()) << "B_STATEMENT();\n"; // LOOP/WEND, even with no body
 
     if(do_while)
     {
@@ -948,7 +948,7 @@ std::string stmt_for::Compile() const
     if(!var_may_err) out << CompileExpr(&*var) << " += " << (step_is_constant ? CompileExpr(&*step) : stepvar_name);
     out << ") {\n";
 
-    out << "B_STATEMENT();\n" << CompileCode(bodyp.get()); // NEXT
+    out << CompileCode(bodyp.get()) << "B_STATEMENT();\n"; // NEXT
 
     if(var_may_err)
     {

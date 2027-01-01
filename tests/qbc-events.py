@@ -120,16 +120,19 @@ RETURN
 PRINT "ok"
 END
 """, "stopped nested ok")
+        # SLEEP must dispatch before NEXT increments the loop counter.
         check("timer-sleep", """ON TIMER(1) GOSUB wake
 TIMER ON
+FOR i%=1 TO 1
 SLEEP 0
-PRINT "awake"
+NEXT
+PRINT "awake";i%
 END
 wake:
 TIMER OFF
-PRINT "timer"
+PRINT "timer";i%
 RETURN
-""", "timer awake")
+""", "timer 1 awake 2")
         check("timer-reenter", """ON TIMER(1) GOSUB again
 TIMER ON
 DO WHILE n%<2

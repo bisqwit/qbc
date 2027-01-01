@@ -116,9 +116,9 @@ HTML,
      <code>LONG</code> (<code>&amp;</code>) are 16- and 32-bit signed integers.
      <code>SINGLE</code> (<code>!</code>) and <code>DOUBLE</code> (<code>#</code>)
      map to C++ <code>float</code> and <code>double</code>.</td></tr>
- <tr><td>Extended types</td><td>qbc also provides <code>_BYTE</code>,
-     <code>_OFFSET</code>, <code>_FLOAT</code>, <code>_BIT * n</code>
-     and <code>_UNSIGNED</code> integer variants. Bit widths above 64 fall
+ <tr><td>Extended types</td><td>qbc also provides <code>_BYTE</code> (<code>%%</code>),
+     <code>_OFFSET</code> (<code>%&amp;</code>), <code>_FLOAT</code> (<code>##</code>), <code>_BIT * n</code>  (<code>`n</code>)
+     and <code>_UNSIGNED</code> (<code>~</code>) integer variants. Bit widths above 64 fall
      back to the corresponding <code>_OFFSET</code> type.</td></tr>
  <tr><td>Strings</td><td><code>STRING</code> (<code>$</code>) has variable length.
      Assigning to <code>STRING * n</code> truncates or pads with spaces.
@@ -192,9 +192,8 @@ HTML,
  <tr><td>Sound</td><td><code>PLAY</code> accepts up to three voices. The mixer
      also handles <code>SOUND</code>, three-argument <code>NOISE</code> and
      raw samples via <code>_SNDRAW</code>. <code>BEEP</code> uses the terminal bell.</td></tr>
- <tr><td>Playback status</td><td><code>PLAY(n)</code> does not report the queued
-     note count. <code>ON PLAY</code> does not trigger a subroutine as the
-     queue drains.</td></tr>
+ <tr><td>Playback status</td><td><code>PLAY(n)</code> counts waiting notes.
+     <code>ON PLAY</code> can refill the background queue.</td></tr>
  <tr><td>I/O ports</td><td><code>INP(&amp;H60)</code> reads keyboard scan
      codes in graphics modes. <code>OUT</code> handles VGA palette writes at
      <code>&amp;H3C8</code> and <code>&amp;H3C9</code>. Some other port operations
@@ -205,6 +204,57 @@ HTML,
 </table>
 HTML,
 
+    '1.1. Event handling' => <<<'HTML'
+<p>A handler is a module-level label or line number, even when registered from
+a <code>SUB</code> or <code>FUNCTION</code>. For example, this program prints
+two ticks and exits.</p>
+
+<pre><code class="language-basic">ON TIMER(1) GOSUB tick
+TIMER ON
+DO WHILE ticks% &lt; 2
+LOOP
+END
+tick:
+ticks% = ticks% + 1
+PRINT ticks%
+RETURN</code></pre>
+
+<ul>
+ <li><code>ON TIMER(n) GOSUB label</code> sets a recurring interval of 1 to
+     86400 seconds. The clock is monotonic. Missed intervals coalesce into
+     one pending event.</li>
+ <li><code>ON KEY(n) GOSUB label</code> handles F1 to F10 (1–10), up, left,
+     right and down (11–14), user-defined keys (15–25) and F11/F12 (30/31).
+     For example, <code>KEY 15, CHR$(0) + CHR$(30)</code> defines an unmodified A.
+     Terminals cannot report every modifier or distinguish all physical keys.
+     SDL also exposes raw scan codes through <code>INP(&amp;H60)</code>.</li>
+ <li><code>KEY 1, "hello"</code> assigns a function-key string of up to 15 bytes.
+     <code>KEY ON</code> and <code>KEY OFF</code> show and hide the bottom row.
+     <code>KEY LIST</code> prints the assignments. A trapped key takes precedence
+     over its string and is consumed before <code>INKEY$</code>.</li>
+ <li><code>ON PLAY(n) GOSUB label</code> triggers when the number of waiting
+     notes drops from n to n−1 (1–32). Each voice has 32 records. Explicit rests
+     count as notes, while automatic articulation gaps use space only.
+     <code>PLAY(n)</code> ignores its numeric argument, reports the first voice
+     in background mode and returns zero in foreground mode. A note leaves the
+     count when the mixer starts it.</li>
+</ul>
+
+<p>Use <code>TIMER ON</code>, <code>KEY(n) ON</code> or <code>PLAY ON</code>
+to enable a handler. <code>STOP</code> retains one pending event and
+<code>OFF</code> discards it. <code>KEY(0)</code> controls all keys together.
+A target of zero unregisters the handler. <code>RETURN</code> resumes the
+interrupted code. The same trap cannot re-enter itself.
+<code>RETURN label</code> transfers control to the main program and discards
+the interrupted call chain.</p>
+
+<p>A helper thread sets a flag every 5 ms while the main thread services SDL
+and dispatches handlers between statements and on loop back edges. This
+interval is a polling target. A blocking statement can delay dispatch.
+<code>SLEEP</code> wakes for enabled events, including when its duration is
+omitted or zero. Use <code>-fno-events</code> to disable handler dispatch.</p>
+HTML,
+
     '1.1. Unsupported operations' => <<<'HTML'
 <p>Many unsupported operations produce a compile-time warning and raise
 BASIC error 73 (advanced feature unavailable) if executed.
@@ -213,9 +263,7 @@ BASIC error 73 (advanced feature unavailable) if executed.
  <li><code>SHELL</code>, <code>RUN</code> with a filename, <code>IOCTL</code>,
      <code>IOCTL$</code>, Microsoft Binary Format conversions and opening
      DOS devices such as <code>CON:</code> or <code>SCRN:</code>.</li>
- <li>Event traps for <code>KEY</code>, <code>TIMER</code>, <code>COM</code>,
-     <code>PEN</code> and <code>STRIG</code>. The <code>TIMER</code> function
-     itself works.</li>
+ <li>Event traps for <code>COM</code>, <code>PEN</code> and <code>STRIG</code>.</li>
  <li><code>_KEYDOWN</code> and sound file operations such as
      <code>_SNDOPEN</code> and <code>_SNDPLAY</code>.</li>
 </ul>
@@ -235,12 +283,14 @@ descriptions of earlier implementations.</p>
 
 <p>From the source directory, run these Python 3 tests after building qbc.</p>
 <pre><code class="language-sh">python3 tests/qbc-regressions.py ./qbc
-python3 tests/qbc-syntax.py ./qbc</code></pre>
+python3 tests/qbc-syntax.py ./qbc
+python3 tests/qbc-events.py ./qbc</code></pre>
 
 <p>The first command builds and runs small programs and checks diagnostics.
 The second generates syntax cases from the language definitions and translates
 them to C++. Add <code>--native</code> to compile that C++ too.
-The <a href="https://github.com/bisqwit/qbc/tree/dev/tests">tests/</a>
+The third checks native event handling with a pseudo-terminal and dummy
+SDL devices. The <a href="https://github.com/bisqwit/qbc/tree/dev/tests">tests/</a>
 directory also has scripts for formatted output, keyboard input,
 graphics and audio.</p>
 HTML,

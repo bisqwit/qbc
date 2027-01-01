@@ -66,7 +66,7 @@ For larger examples, see [testcases/](https://github.com/bisqwit/qbc/tree/dev/te
 | Feature | Behavior |
 |----|----|
 | Numeric types | `INTEGER` (`%`) and `LONG` (`&`) are 16- and 32-bit signed integers. `SINGLE` (`!`) and `DOUBLE` (`#`) map to C++ `float` and `double`. |
-| Extended types | qbc also provides `_BYTE`, `_OFFSET`, `_FLOAT`, `_BIT * n` and `_UNSIGNED` integer variants. Bit widths above 64 fall back to the corresponding `_OFFSET` type. |
+| Extended types | qbc also provides `_BYTE` (`%%`), `_OFFSET` (`%&`), `_FLOAT` (`##`), `_BIT * n` (`` `n ``) and `_UNSIGNED` (`~`) integer variants. Bit widths above 64 fall back to the corresponding `_OFFSET` type. |
 | Strings | `STRING` (`$`) has variable length. Assigning to `STRING * n` truncates or pads with spaces. `LSET` and `RSET` preserve the destination width. `MID$` works as both a function and an assignment target. |
 | String operations | Use `LEFT$`, `RIGHT$`, `INSTR`, `LEN`, `LTRIM$`, `RTRIM$`, `LCASE$` and `UCASE$`. The extension `ASC(s$, i) = n` replaces a byte in a string. |
 | Declarations | Implicit variables, `CONST`, `DEFINT` and related defaults, `TYPE ... END TYPE`, `STATIC` and `SHARED` are supported. qbc warns about `COMMON` and treats it as `DIM`. |
@@ -101,7 +101,7 @@ On a UTF-8 terminal qbc normally converts CP437 display characters to UTF-8. Use
 
 A handler is a module-level label or line number, even when registered from a `SUB` or `FUNCTION`. For example, this program prints two ticks and exits.
 
-``` basic
+```
 ON TIMER(1) GOSUB tick
 TIMER ON
 DO WHILE ticks% < 2

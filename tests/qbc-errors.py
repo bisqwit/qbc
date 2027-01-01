@@ -30,7 +30,7 @@ rad!= -2.5
 CIRCLE STEP (x%, y%), rad!, 3, , , -1.57
 """
     details = (b"Illegal function call", b"Runtime error raised in B_CIRCLE",
-               b"macro/circle.hh:", b"CIRCLE STEP (12, 20), radius=-2.5, color=3",
+               b"macro/circle.hh:", b"B_CIRCLE(step=1, x=12, y=20, radius=-2.5, color=3",
                b"start=<omitted>, end=<omitted>, aspect=-1.57")
     for mode in (["-fno-resume"], ["-fresume", "-fno-erl"], ["-fresume", "-ferl"]):
         run(src, mode, details + ((b"case.bas:4:",) if "-ferl" in mode else ()))
@@ -46,7 +46,7 @@ END
 caught:
 PRINT ERR
 RESUME NEXT
-""", [], (b"Illegal function call",), (b"CIRCLE (12, 20)",), (b"5",))
+""", [], (b"Illegal function call",), (b"B_CIRCLE(",), (b"5",))
     print("PASS RESUME NEXT clears the error context")
     # A rethrow of the active error must keep the original argument values.
     for mode in (["-fresume", "-fno-erl"], ["-fresume", "-ferl"]):
@@ -56,6 +56,6 @@ CIRCLE (12,20),-2
 END
 caught:
 ON ERROR GOTO 0
-""", mode, (b"CIRCLE (12, 20), radius=-2", b"Runtime error raised in B_CIRCLE")
+""", mode, (b"B_CIRCLE(step=0, x=12, y=20, radius=-2", b"Runtime error raised in B_CIRCLE")
             + ((b"case.bas:3:",) if "-ferl" in mode else ()))
         print("PASS disabled error handler retains its original context", " ".join(mode))
