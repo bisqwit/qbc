@@ -512,6 +512,34 @@ RESUME NEXT
 """, numbers(15,15,-1), "stdout"),
     "clipped-style": Case('SCREEN 13\nLINE (0,0)-(4,0),4,,&HAAAA\n'
                           'PRINT POINT(0,0);POINT(1,0);POINT(2,0)',numbers(4,0,4),"stdout"),
+    "nested-user-types": Case(
+        'TYPE zinner\n'
+        ' c AS DOUBLE\n'
+        'END TYPE\n'
+        'TYPE ymiddle\n'
+        ' inner AS zinner\n'
+        'END TYPE\n'
+        'TYPE outer\n'
+        ' middle AS ymiddle\n'
+        ' other AS zinner\n'
+        ' b AS STRING\n'
+        'END TYPE\n'
+        'TYPE aouter\n'
+        ' subtest AS zinner\n'
+        'END TYPE\n'
+        'DIM x AS outer, y AS outer\n'
+        'DIM z AS aouter\n'
+        'DIM items(2) AS outer\n'
+        'y.middle.inner.c = 4.5\n'
+        'y.other.c = 2\n'
+        'y.b = "hello"\n'
+        'x = y\n'
+        'items(1) = x\n'
+        'z.subtest.c = 7\n'
+        'PRINT x.middle.inner.c; items(1).other.c; x.b; z.subtest.c\n',
+        b" 4.5  2 hello 7 \n", "stdout"),
+    "nested-types-fixture": Case(
+        (Path(__file__).resolve().parents[1] / "testcases/typenstest.bas").read_text()),
 }
 
 

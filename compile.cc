@@ -352,12 +352,22 @@ static std::string CompileVarDeclaration
 
 static void CompileTypeDefs(std::ostream& out, const Scope& scope)
 {
-    for(const auto& t: scope.types)
+    std::unordered_set<std::string> emitted;
+
+    // Emit each contained user type before the types that use it.
+    auto emit = [&](this auto&& self, const std::string& name) -> void
     {
-        UtypeP p = t.second;
+        auto it = scope.types.find(name);
+        if(it == scope.types.end() || !emitted.insert(name).second) return;
+
+        UtypeP p = it->second;
         assert(p);
 
-        out << "struct " << CPP_UTYPE_TYPENAME(t.first) << " {\n";
+        for(const auto& member: *p)
+            if(member.second->Type == TypeType::UserType)
+                self(member.second->utypename);
+
+        out << "struct " << CPP_UTYPE_TYPENAME(name) << " {\n";
 
         for(const auto& member: *p)
         {
@@ -367,7 +377,10 @@ static void CompileTypeDefs(std::ostream& out, const Scope& scope)
         }
 
         out << "};\n";
-    }
+    };
+
+    for(const auto& t: scope.types)
+        emit(t.first);
 }
 
 class ErrorHandlerCode
