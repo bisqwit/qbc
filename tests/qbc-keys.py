@@ -44,7 +44,7 @@ for (int key : {SDLK_UP, SDLK_DOWN, SDLK_RIGHT, SDLK_LEFT, SDLK_KP_8, SDLK_ESCAP
 def run(cmd, **kwargs):
     p = subprocess.run(cmd, capture_output=True, timeout=90, **kwargs)
     if p.returncode:
-        raise RuntimeError(p.stderr.decode(errors="replace")[:2500])
+        raise RuntimeError(f"{cmd[0]} returned {p.returncode}: {p.stderr.decode(errors='replace')[:2500]}")
     return p.stdout
 
 
@@ -204,7 +204,7 @@ def sdl(qbc):
         codes.extend([str(n).encode(), b"224", str(128+n).encode(), b"224"])
     codes[-1:] = [b"72",b"200",b"1",b"129"]
     if out.returncode or words != codes[:1] + b"up down right left up escape".split() + codes[1:]:
-        raise RuntimeError(repr((out.stdout,out.stderr)))
+        raise RuntimeError(repr((out.returncode,out.stdout,out.stderr)))
     print("PASS SDL2 arrows, keypad, Escape and INP(&H60) make/break codes")
 
 
@@ -309,6 +309,28 @@ hits%=hits%+1
 RETURN
 """)
     src = run([qbc, "-EE", "keys.bas"]).decode()
+    # sdl2-compat 2.32.76 cannot convert a pushed SDL_TEXTINPUT to SDL3.
+    # Queue the actual keystrokes, then supply the text at the poll boundary
+    # immediately after the matching keydown, as a real keyboard would.
+    poll = "while(SDL_PollEvent(&e))"
+    if src.count(poll) != 1:
+        raise RuntimeError("could not locate the SDL event loop")
+    src = src.replace(poll, r"""
+    bool pending_text=false;
+    auto poll_key = [&]() {
+        if(pending_text) {
+            pending_text=false;
+            e={};
+            e.type=SDL_TEXTINPUT;
+            e.text.text[0]='A';
+            return true;
+        }
+        if(!SDL_PollEvent(&e)) return false;
+        pending_text=(e.type==SDL_KEYDOWN && e.key.keysym.sym==SDLK_a);
+        return true;
+    };
+    while(poll_key())
+""")
     pos = src.index("\n", src.rindex("B_KeyControl("))
     build_sdl(src[:pos] + r"""
 for (int key : {SDLK_a,SDLK_F12})
@@ -318,13 +340,6 @@ for (int key : {SDLK_a,SDLK_F12})
     e.key.keysym.sym=key;
     e.key.keysym.mod=key==SDLK_a ? KMOD_LSHIFT : 0;
     if(SDL_PushEvent(&e)!=1) std::abort();
-    if(key==SDLK_a)
-    {
-        SDL_Event text{};
-        text.type=SDL_TEXTINPUT;
-        text.text.text[0]='A';
-        if(SDL_PushEvent(&text)!=1) std::abort();
-    }
     e.type=SDL_KEYUP;
     if(SDL_PushEvent(&e)!=1) std::abort();
 }
@@ -332,7 +347,6 @@ for (int key : {SDLK_a,SDLK_F12})
     out = subprocess.run(["./keys"], stdin=subprocess.DEVNULL, capture_output=True, timeout=5,
                          env=dict(os.environ,SDL_VIDEODRIVER="dummy",SDL_AUDIODRIVER="dummy"))
     if out.returncode or out.stdout.split()!=b"2 0 30 158 88 216".split():
-        #raise RuntimeError(repr((out.stdout,out.stderr)))
         raise RuntimeError(repr((out.returncode,out.stdout,out.stderr)))
 
     print("PASS SDL2 KEY traps consume text and preserve raw port 60h input")
@@ -389,7 +403,7 @@ int main(int argc, char **argv){
     out = subprocess.run(["./keys"], stdin=subprocess.DEVNULL, capture_output=True, timeout=10,
                          env=dict(os.environ,SDL_VIDEODRIVER="dummy",SDL_AUDIODRIVER="dummy"))
     if out.returncode or out.stdout.count(b"index_diff=")!=3:
-        raise RuntimeError(repr((out.stdout,out.stderr)))
+        raise RuntimeError(repr((out.returncode,out.stdout,out.stderr)))
     print("PASS SCREEN 9 sprite bounds, three distinct captures, indices and displayed RGB")
 
 

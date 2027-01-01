@@ -1,4 +1,6 @@
 DEFINT A-Z
+DECLARE FUNCTION clamp01! (v!)
+DECLARE FUNCTION min! (a!, b!)
 
 '*************************
 '** From video demonstration: "256 colors is enough for everyone"
@@ -130,7 +132,7 @@ rerandomize:
       blur(c&, 2) = B! * .83
       ' Leak (some of) possible excess brightness to other color channels
       ' (Note: This algorithm was fixed and improved after the Youtube video)
-      luma! = R! * 0.299 + G! * 0.298 + B! * 0.114
+      luma! = R! * 0.299 + G! * 0.587 + B! * 0.114
       IF luma! >= 1 THEN
         R! = 1: G! = 1: B! = 1
       ELSEIF luma! <= 0 THEN

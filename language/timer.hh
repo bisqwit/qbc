@@ -1,5 +1,5 @@
 //$TOKEN        TIMER
-//$NUM_FUNCTION 
+//$NUM_FUNCTION
 
 #include <sys/time.h>
 #include <cmath>      /* for std::floor */
@@ -23,11 +23,13 @@
         midnight = std::mktime(&tm);
 
         float result = (tv.tv_sec - midnight) + tv.tv_usec * 1e-6f;
-        //return result;
-
+      #if 1
+        return result;
+      #else
         /* Artificially restrict to 18.2 Hz precision for QB compatibility */
         const float precision = 65536.0f / 0x1234DD;
         return std::floor(result / precision) * precision;
+      #endif
     }
 
 

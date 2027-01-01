@@ -756,7 +756,7 @@ END FUNCTION
 SUB Peli (Talle)
 
 		Taso = 1: Henget = 5: Pisteet = 0: Energia = 16
-		STOP  'Joelin v„liaikainen ratkaisu tasoihin
+		'STOP  'Joelin v„liaikainen ratkaisu tasoihin
 PeliAlkaa:
 		FOR a = 1 TO 25: VihDead(a) = 0: KiviDead(a) = 0: NEXT
 		CLS : Teles = 0: Pommis = 0: Kivis = 0: Vihs = 0
