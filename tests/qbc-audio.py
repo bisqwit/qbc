@@ -273,7 +273,7 @@ def test(qbc, work):
     elif shutil.which("pkg-config") and subprocess.call(["pkg-config", "--exists", "sdl2"]) == 0:
         flags = shlex.split(subprocess.check_output(["pkg-config", "--cflags", "--libs", "sdl2"], text=True))
     cxx = shlex.split(os.environ.get("CXX", "c++"))
-    subprocess.run(cxx + ["-std=gnu++17", "probe.cc", "-o", "probe"] + flags,
+    subprocess.run(cxx + ["-std=c++26", "probe.cc", "-o", "probe"] + flags,
                    cwd=work, env=env, check=True, timeout=90)
     subprocess.run(["./probe"], cwd=work, env=env, check=True, timeout=10)
 
