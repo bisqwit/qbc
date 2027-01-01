@@ -10,14 +10,15 @@
 typedef std::shared_ptr<struct TypeInfo> TypeP;
 typedef std::shared_ptr<struct UserType> UtypeP;
 
-extern const TypeP TypeInt, TypeSng, TypeDbl, TypeLng, TypeStr;
-extern const TypeP TypeByte, TypeUbyte, TypeUint, TypeUlong, TypeBit, TypeUbit;
+extern const TypeP TypeInt, TypeSng, TypeDbl, TypeFlt, TypeLng, TypeStr, TypeBit;
+extern const TypeP TypeByte, TypeUbyte, TypeUint, TypeUlong, TypeUbit, TypeOffs, TypeUoffs;
 
 enum class TypeType
 {
     UserType,
     Single,
     Double,
+    Float,
     String,
     Integer,
     Long,
@@ -26,7 +27,9 @@ enum class TypeType
     UnsignedInteger,
     UnsignedLong,
     UnsignedBit,
-    UnsignedByte
+    UnsignedByte,
+    UnsignedOffset,
+    Offset
 };
 // Note: The last "Type" must be written in NumTypes.
 constexpr unsigned NumTypes = 1+(int)TypeType::UnsignedByte;
@@ -59,11 +62,13 @@ struct TypeInfo
     bool is_array() const  { return arraytype != NotArray; }
     bool is_integer() const { return is_num() && !is_array()
                                   && Type != TypeType::Single
-                                  && Type != TypeType::Double; }
+                                  && Type != TypeType::Double
+                                  && Type != TypeType::Float; }
     bool is_unsigned() const { return Type == TypeType::UnsignedByte
                                    || Type == TypeType::UnsignedLong
                                    || Type == TypeType::UnsignedBit
-                                   || Type == TypeType::UnsignedInteger; }
+                                   || Type == TypeType::UnsignedInteger
+                                   || Type == TypeType::UnsignedOffset; }
 
     bool operator==(const TypeInfo& b) const;
     bool operator!=(const TypeInfo& b) const { return !operator==(b); }

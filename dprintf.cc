@@ -1,11 +1,11 @@
 #include <stdio.h>
-#include <stdarg.h>
 #include <cmath>
 #include <unistd.h> // isatty
 
 #include "dprintf.hh"
 
 tristate AllowColors = maybe;
+unsigned DiagnosticErrorCount = 0;
 
 static const unsigned colors[] =
 {
@@ -67,8 +67,9 @@ static unsigned CreateXtermColor(unsigned rgb)
     return 16 + b6 + g6*6 + r6*6*6;
 }
 
-void dprintf(dprintf_type type,const char*fmt,...)
+void dprintf(dprintf_type type,const char* message)
 {
+    if(type == dp_errors) ++DiagnosticErrorCount;
     static const bool terminal = isatty(2);
 
     /*
@@ -95,10 +96,7 @@ void dprintf(dprintf_type type,const char*fmt,...)
             fprintf(stderr, "\33[38;5;%um", xc);
     }
 
-    va_list ap;
-    va_start(ap,fmt);
-    vfprintf(stderr, fmt, ap);
-    va_end(ap);
+    fprintf(stderr, "%s", message);
 
     if(AllowColors.is_maybe() ? terminal : (bool)AllowColors)
         fprintf(stderr, "\33[0m");

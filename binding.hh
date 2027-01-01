@@ -80,6 +80,9 @@ const SubRoutine* DefineSubFunc(bool is_declare,
                                );
 const SubRoutine* FindSubFunc(const std::string& name);
 
+const SubRoutine* ImplicitlyDefineSub(const std::string& name,
+                                      const std::vector<std::pair<bool/*potential lvalue*/,exprp>>& params);
+
 void EnterSubFuncScope(const std::string& name, bool everything_is_shared);
 void ExitSubFuncScope(const std::string& name, stmtp&& code);
 void SetCurrentScope(Scope* scope);
@@ -100,5 +103,7 @@ void AnalyzeSubParamUsage();
  * Array definition will always check the $DYNAMIC state, but never allow redefinition.
  *
  */
+
+void ClearParseResults();
 
 #endif

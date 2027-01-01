@@ -19,20 +19,27 @@ void SetDefVarType(const std::string& charlist, const std::string& type)
 const TypeP TypeInt = std::make_shared<TypeInfo>(TypeType::Integer);
 const TypeP TypeSng = std::make_shared<TypeInfo>(TypeType::Single);
 const TypeP TypeDbl = std::make_shared<TypeInfo>(TypeType::Double);
+const TypeP TypeFlt = std::make_shared<TypeInfo>(TypeType::Float);
 const TypeP TypeLng = std::make_shared<TypeInfo>(TypeType::Long);
 const TypeP TypeStr = std::make_shared<TypeInfo>(TypeType::String);
+const TypeP TypeOffs = std::make_shared<TypeInfo>(TypeType::Offset);
 
 const TypeP TypeByte  = std::make_shared<TypeInfo>(TypeType::Byte);
 const TypeP TypeUbyte = std::make_shared<TypeInfo>(TypeType::UnsignedByte);
 const TypeP TypeUint  = std::make_shared<TypeInfo>(TypeType::UnsignedInteger);
 const TypeP TypeUlong = std::make_shared<TypeInfo>(TypeType::UnsignedLong);
+const TypeP TypeUoffs = std::make_shared<TypeInfo>(TypeType::UnsignedOffset);
 
 bool TypeInfo::operator==(const TypeInfo& b) const
 {
+    if((arraytype != b.arraytype || dimensions != b.dimensions)
+    && (arraytype != ParamArray && b.arraytype != ParamArray))
+    {
+        return false;
+    }
+
     return Type==b.Type
-        && arraytype==b.arraytype
         && fixlength==b.fixlength
-        && dimensions==b.dimensions
         && !members==!b.members
         && (!members || *members == *b.members)
       ;
@@ -48,14 +55,17 @@ const std::string TypeInfo::Dump() const
         case TypeType::Long:    res += "LONG"; break;
         case TypeType::Single:  res += "SINGLE"; break;
         case TypeType::Double:  res += "DOUBLE"; break;
+        case TypeType::Float:   res += "_FLOAT"; break;
         case TypeType::String:  res += "STRING"; break;
 
         case TypeType::Bit:              res += "_BIT"; break;
         case TypeType::Byte:             res += "_BYTE"; break;
+        case TypeType::Offset:           res += "_OFFSET"; break;
         case TypeType::UnsignedBit:      res += "_UNSIGNED _BIT"; break;
         case TypeType::UnsignedByte:     res += "_UNSIGNED _BYTE"; break;
         case TypeType::UnsignedInteger:  res += "_UNSIGNED INTEGER"; break;
         case TypeType::UnsignedLong:     res += "_UNSIGNED LONG"; break;
+        case TypeType::UnsignedOffset:   res += "_UNSIGNED _OFFSET"; break;
 
         case TypeType::UserType:
         {
@@ -79,7 +89,7 @@ const std::string TypeInfo::Dump() const
     {
         case TypeInfo::DynamicArray: res = "$DYNAMIC " + res; goto DoArray;
         case TypeInfo::StaticArray: res = "$STATIC " + res; goto DoArray;
-        case TypeInfo::ParamArray: res = "$MAGICAL " + res; goto DoArray;
+        case TypeInfo::ParamArray: /*res = "$MAGICAL " + res;*/ goto DoArray;
         DoArray:
             res += "(";
             for(unsigned a=0; a<dimensions.size(); ++a)
@@ -112,7 +122,7 @@ bool UserType::DeclareMember(const std::string& name, TypeP p)
 {
     const std::string basename = UCase(StripTypeSuffix(name));
 
-    if(Names.find(basename) != Names.end()) return false;
+    if(Names.contains(basename)) return false;
     Names.insert(std::make_pair(basename, size()));
     (*this).push_back(std::make_pair(basename, p));
     return true;
@@ -160,17 +170,22 @@ std::string CalcTypeSuffix(const std::string& name, bool force)
         //   ! single
         //   $ string
         //   # double
+        //   ## _float
         //   % integer
         //   %% _byte
+        //   %& _offset
         //   & long
         //   ` _bit
         //   ~% _unsigned integer
         //   ~%% _unsigned _byte
         //   ~& _unsigned long
+        //   ~%& _unsigned _offset
         //   ~` _unsigned _bit
-        if(c == '!' || c == '#') { ++suffix_length; break; }
-        if(c == '$' || c == '~') { width_ok = true; ++suffix_length; break; }
+        if(c == '!') { ++suffix_length; break; }
+        if(c == '#') { ++suffix_length; continue; }
+        if(c == '$' || c == '`') { width_ok = true; ++suffix_length; break; }
         if(c == '%' || c == '&') { ++suffix_length; continue; }
+        if(c == '~') { ++suffix_length; break; }
         break;
     }
 
@@ -181,7 +196,7 @@ std::string CalcTypeSuffix(const std::string& name, bool force)
     {
         if(name[0] == '_')
         {
-            dprintf(dp_warnings, "Warning: Unrecognized QB64 extension identifier '%s', treating as INTEGER variable\n", name.c_str());
+            dprintf(dp_warnings, "Warning: Unrecognized QB64 extension identifier '{}', treating as INTEGER variable\n", name);
             return "%";
         }
         suffix += DefVarType[ toupper(name[0]) - 'A' ];
@@ -201,6 +216,7 @@ std::string TypeIntoTypeSuffix(const TypeInfo& type)
     {
         case TypeType::Single:          result = "!"; break;
         case TypeType::Double:          result = "#"; break;
+        case TypeType::Float:           result = "##"; break;
         case TypeType::String:          result = "$"; break;
         case TypeType::Integer:         result = "%"; break;
         case TypeType::Long:            result = "&"; break;
@@ -208,6 +224,8 @@ std::string TypeIntoTypeSuffix(const TypeInfo& type)
         case TypeType::UnsignedLong:    result = "~&"; break;
         case TypeType::Byte:            result = "%%"; break;
         case TypeType::UnsignedByte:    result = "~%%"; break;
+        case TypeType::Offset:          result = "%&"; break;
+        case TypeType::UnsignedOffset:  result = "~%&"; break;
         case TypeType::Bit:             result = "`"; break;
         case TypeType::UnsignedBit:     result = "~`"; break;
         case TypeType::UserType: break;
@@ -231,11 +249,14 @@ TypeInfo TypeSuffixIntoType(const std::string& type)
         case m(1,'%',0,0):   t.Type = TypeType::Integer; break;
         case m(1,'&',0,0):   t.Type = TypeType::Long; break;
         case m(1,'`',0,0):   t.Type = TypeType::Bit; width_ok = 1; break;
+        case m(2,'#','#',0): t.Type = TypeType::Float; break;
         case m(2,'~','%',0): t.Type = TypeType::UnsignedInteger; break;
         case m(2,'~','&',0): t.Type = TypeType::UnsignedLong; break;
         case m(2,'~','`',0): t.Type = TypeType::UnsignedBit; width_ok = 2; break;
         case m(2,'%','%',0): t.Type = TypeType::Byte; break;
+        case m(2,'%','&',0): t.Type = TypeType::Offset; break;
         case m(3,'~','%','%'): t.Type = TypeType::UnsignedByte; break;
+        case m(3,'~','%','&'): t.Type = TypeType::UnsignedOffset; break;
     }
     #undef m
     if(width_ok)

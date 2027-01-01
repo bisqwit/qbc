@@ -1,59 +1,58 @@
+#include <sstream>
 #include "compile.hh"
 #include "parser.hh"
+#include "binding.hh" // for ClearParseResults
 
 #include <cstdlib>
 #include <cstring> // strchr
 #include <vector>
+#include <deque>
 #include <string>
 
 #include <unistd.h> // execvp
-#include <sys/stat.h> // stat
+#include <sys/wait.h> // waitpid
 
 #include <iostream> // std::cout
 
 #include "dprintf.hh"
 
-static std::string argv0;
-
-static std::string FindQBC_RunningPath()
+namespace
 {
-    static char* path = nullptr;
-    if(!path)
+    std::string argv0;
+
+    bool verbose_exec = false;
+    bool compilation  = true;
+    bool keep_cpp = false;
+
+    void GuessCompilationOptions(
+        std::deque<std::string>& options,
+        const std::string& default_guess,
+        const std::string& cmdline1,
+        const std::string& cmdline2)
     {
-        path = realpath(argv0.c_str(), NULL);
-        char* end = std::strchr(path, '\0');
-        while(end > path && *end != '/') { --end; }
-        *end = '\0';
+        bool success = false;
+        auto Try = [&options,&success](const std::string& cmd)
+        {
+            if(verbose_exec) std::fprintf(stderr,"QBC: running %s\\n",cmd.c_str());
+            auto* fp = popen(cmd.c_str(), "r");
+            if(!fp) return;
+            std::string flags;
+            char buf[512];
+            size_t i;
+            while((i = std::fread(buf, 1, sizeof(buf), fp)) > 0) flags.append(buf, buf+i);
+            if(pclose(fp) != 0) return;
+            std::istringstream input(flags);
+            while(input >> flags)
+            {
+                options.push_back(flags);
+                success = true;
+            }
+        };
+
+        if(!success && !cmdline1.empty()) Try(cmdline1);
+        if(!success && !cmdline2.empty()) Try(cmdline2);
+        if(!success && !default_guess.empty()) options.push_back(default_guess);
     }
-    return path;
-}
-
-static void AddDirIfExists(std::vector<std::string>& output, const std::string& path)
-{
-    struct stat st;
-    if(stat(path.c_str(), &st)==0 && S_ISDIR(st.st_mode))
-        output.push_back(path);
-}
-
-static std::vector<std::string> FindIncludePaths()
-{
-    std::vector<std::string> result;
-
-    AddDirIfExists(result,  FindQBC_RunningPath() + "/qbc" );
-    AddDirIfExists(result, "/usr/local/" TARGET "/include/qbc");
-    AddDirIfExists(result, "/usr/" TARGET "/include/qbc");
-    AddDirIfExists(result, "/usr/include/qbc");
-    return result;
-}
-static std::vector<std::string> FindLibraryPaths()
-{
-    std::vector<std::string> result;
-
-    AddDirIfExists(result,  FindQBC_RunningPath() + "/qbc");
-    AddDirIfExists(result, "/usr/local/" TARGET "/lib/qbc");
-    AddDirIfExists(result, "/usr/" TARGET "/lib/qbc");
-    AddDirIfExists(result, "/usr/lib/qbc");
-    return result;
 }
 
 int main(int argc, char** argv)
@@ -86,19 +85,19 @@ int main(int argc, char** argv)
     if(!opt.empty()) { args.push_back(opt); opt.clear(); }
 
     bool expects_option = false;
-    std::vector<std::string> gcc_options;
+    std::deque<std::string> gcc_options;
     std::vector<std::string> filenames;
     if(!args.empty()) args.erase(args.begin()); // Remove argv[0]
 
-    bool shared_qblib = false;
-    bool verbose_exec = false;
-    bool compilation  = true;
+    gcc_options.push_back("-std=c++26");
 
-    gcc_options.push_back("-std=c++11");
-    for(const auto& s: FindIncludePaths()) gcc_options.push_back("-I" + s);
-    for(const auto& s: FindLibraryPaths()) gcc_options.push_back("-L" + s);
-    gcc_options.push_back("-Wno-missing-field-initializers");
-    gcc_options.push_back("-Wno-unused-function");
+    if(std::string(cxx).find("clang") == std::string::npos)
+        gcc_options.push_back("-Wno-missing-field-initializers"); // GCC
+
+    gcc_options.push_back("-Wno-unused-function");      // GCC and Clang++
+
+    if(std::string(cxx).find("clang") != std::string::npos)
+        gcc_options.push_back("-Wno-parentheses-equality"); // Clang++
 
     for(const auto& s: args)
     {
@@ -115,7 +114,7 @@ int main(int argc, char** argv)
         {
             std::cout <<
                //12345678901234567890123456789012345678901234567890123456789012345678901234567890
-                "qbc v" VERSION " - Copyright (C) 2000-2014 Joel Yliluoma (http://iki.fi/bisqwit/)\n"
+                "qbc v" VERSION " - Copyright (C) 2000-2021 Joel Yliluoma (http://iki.fi/bisqwit/)\n"
                 "\n"
                 "Usage: " << argv[0] << " [<options>] <source file(s)..>\n"
                 "\n"
@@ -131,24 +130,26 @@ int main(int argc, char** argv)
                 "  -fevents, -fno-events       Enables/disables support for event checking\n"
                 "                              Default: enabled only if ON KEY/ON TIMER/ON PLAY\n"
                 "                                       are used\n"
+                "  -ferror-messages/-fno-error-messages Enable/disable the table of built-in\n"
+                "                                       error messages\n"
                 "  -fdiagnostics-color=[never|always|auto] Colorize diagnostics\n"
                 "  -fcheck-subscripts          Check static array subscripts\n"
+                "  -fstatic-functions          Generate 'static' C++ functions (produces faster code)\n"
                 "  -flines, -fno-lines         Enable/disable #line lines in generated C++ code\n"
-                "  -fshared-qblib, -fno-static-qblib\n"
-                "                              Link qblib shared/dynamically rather than statically\n"
-                "  -fstatic-qblib, -fno-shared-qblib\n"
-                "                              Link qblib statically rather than dynamically\n"
+                "  -ftty-cp437, -fno-tty-cp437 Convert CP437 to UTF-8 on terminal output or pass raw bytes\n"
+                "                              Default is automatic for UTF-8 locales. Files stay raw.\n"
+                "  -fkeep-cpp, -fno-keep-cpp   Keep/delete the C++ file generated by QBC\n"
                 "\n"
                 " Any other options are passed directly to the compiler.\n"
                 " Note that a GCC-compatible compiler is required because of the following\n"
                 " two C++ language extensions that are used by QBLIB runtime:\n"
                 "   - Label address:         e.g. void* pointer = &&test2;   test2:;\n"
                 "   - Computed goto:         e.g. goto *pointer;\n"
-                " These extensiona are required to implement RESUME and GOSUB very efficiently.\n"
+                " These extensions are required to implement RESUME and GOSUB very efficiently.\n"
                 "\n"
                 " The CXX, CXXFLAGS and CPPFLAGS environment variables are honored.\n"
                 " This version of qbc assumes CXX=" << DEFAULT_CXX << " if not specified.\n"
-                " libsdl1.2-dev and libslang2-dev must be installed.\n";
+                " libsdl2-dev is needed for graphics or audio.\n";
             return 0;
         }
         if(s=="-V"||s=="--version")
@@ -164,6 +165,8 @@ int main(int argc, char** argv)
         if(s == "-v") { verbose_exec = true; } // Also pass this option to gcc
         if(s == "-EE") { compilation = false; continue; }
         if(s == "-fresume")    { DoResumeHandling = true; continue; }
+        if(s == "-ftty-cp437")    { TtyCP437 = true; continue; }
+        if(s == "-fno-tty-cp437") { TtyCP437 = false; continue; }
         if(s == "-fno-resume") { DoResumeHandling = false; continue; }
         if(s == "-ferl")       { DoERLhandling = true; continue;  }
         if(s == "-fno-erl")    { DoERLhandling = false; continue; }
@@ -171,13 +174,19 @@ int main(int argc, char** argv)
         if(s == "-fno-events") { DoEventChecks = false; continue; }
         if(s == "-flines")     { MakeLineLines = true; continue;  }
         if(s == "-fno-lines")  { MakeLineLines = false; continue; }
-        if(s == "-fshared-qblib" || s == "-fno-static-qblib") { shared_qblib = true;  continue; }
-        if(s == "-fstatic-qblib" || s == "-fno-shared-qblib") { shared_qblib = false; continue; }
         if(s == "-fcheck-subscripts")    { CheckStaticSubscripts = true; continue;  }
         if(s == "-fno-check-subscripts") { CheckStaticSubscripts = false; continue; }
+        if(s == "-ferror-messages")      { TinyErrorMessages = false; continue;  }
+        if(s == "-fno-error-messages")   { TinyErrorMessages = true; continue; }
+        if(s == "-fstatic-functions")    { MakeFunctionsStatic = true; continue;  }
+        if(s == "-fno-static-functions") { MakeFunctionsStatic = false; continue; }
         if(s == "-fno-diagnostics-color" || s == "-fdiagnostics-color=never") AllowColors=false;
         if(s == "-fdiagnostics-color"    || s == "-fdiagnostics-color=always") AllowColors=true;
         if(s == "-fdiagnostics-color=auto") AllowColors=maybe;
+        if(s == "-fkeep-cpp")      { keep_cpp = true; continue;  }
+        if(s == "-fno-keep-cpp")   { keep_cpp = false; continue; }
+        if(s == "-fdelete-cpp")    { keep_cpp = false; continue;  }
+        if(s == "-fno-delete-cpp") { keep_cpp = true; continue; }
 
         if(s=="-o" || s=="-I" || s=="-L" || s=="-x"
         || s=="-B" || s=="-F" || s=="-l"
@@ -186,8 +195,12 @@ int main(int argc, char** argv)
         {
             expects_option = true;
         }
-        gcc_options.push_back(s);
+        if(s.substr(0,2) == "-W")
+            gcc_options.push_front(s);
+        else
+            gcc_options.push_back(s);
     }
+
 
     if(filenames.size() != 1)
     {
@@ -220,9 +233,34 @@ int main(int argc, char** argv)
 
     std::string cpp_filename = bas_filename.substr(0, period_pos) + "-bas.cc";
 
+    // Temporary output must never overwrite a neighbouring source file.
+    // Keep the traditional name only for explicitly requested C++ output.
+    if(!keep_cpp)
+    {
+        cpp_filename = bas_filename.substr(0, slash_pos) + "qbc-XXXXXX.cc";
+        int fd = mkstemps(cpp_filename.data(), 3);
+        if(fd < 0)
+        {
+            std::perror("mkstemps");
+            return -1;
+        }
+        close(fd);
+    }
+
     if(!ParseAndCompile(bas_filename, cpp_filename))
     {
+        if(!keep_cpp) std::remove(cpp_filename.c_str());
         return -1;
+    }
+
+    ClearParseResults();
+    ClearCompileResults();
+
+    if(thread_was_used) gcc_options.push_back("-pthread");
+    if(sdl_was_used)
+    {
+        GuessCompilationOptions(gcc_options, "-lSDL2", "sdl2-config --libs --cflags",
+                                                       "pkg-config sdl2 --libs --cflags");
     }
 
     std::vector<const char*> gcc_args;
@@ -231,20 +269,6 @@ int main(int argc, char** argv)
 
     for(const auto& s: gcc_options)
         gcc_args.push_back(s.c_str());
-
-    gcc_args.push_back("-lSDL");
-    gcc_args.push_back("-lslang");
-
-    if(!shared_qblib)
-    {
-        gcc_args.push_back("-Wl,-Bstatic");
-        gcc_args.push_back("-lqblib");
-        gcc_args.push_back("-Wl,-Bdynamic");
-    }
-    else
-    {
-        gcc_args.push_back("-lqblib");
-    }
 
     if(verbose_exec)
     {
@@ -255,7 +279,28 @@ int main(int argc, char** argv)
 
     gcc_args.push_back(nullptr);
 
-    execvp(cxx, const_cast<char**> (&gcc_args[0]));
-    std::perror("execvp");
+    int p = 0;
+    if(!keep_cpp) p = vfork();
+    if(p < 0)
+    {
+        std::perror("fork");
+        std::remove(cpp_filename.c_str());
+    }
+    else if(!p)
+    {
+        execvp(cxx, const_cast<char**> (&gcc_args[0]));
+        std::perror("execvp");
+        _exit(-1);
+    }
+    else if(p > 0)
+    {
+        int status=0;
+        if(waitpid(p, &status, 0) < 0)
+            std::perror("waitpid");
+        if(std::remove(cpp_filename.c_str()) < 0)
+            std::perror("remove");
+        if(WIFEXITED(status))
+            return WEXITSTATUS(status);
+    }
     return -1;
 }

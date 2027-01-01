@@ -1,3 +1,49 @@
+Runtime diagnostics
+-------------------
+
+B_ERROR records the runtime source location and, on glibc, the native
+stack before throwing the BASIC error exception. The stack is printed
+only on an unhandled error. Compile the BASIC program with -g to keep
+debug information; use the executable-relative offsets from the trace
+with addr2line -e executable -C -f -i.
+
+For a primitive whose callees may raise BASIC errors, use a function-try-block:
+
+    void B_StmtSOUND(int freq, int duration)
+    B_TRACE_BEGIN
+    {
+        /* body */
+    }
+    B_TRACE_END(freq,duration)
+
+B_TRACE_BEGIN expands to try; B_TRACE_END catches only B_ErrorEv,
+stringizes the parameter names, formats the current parameter values,
+then rethrows. There is no runtime context registration, argument copy
+or formatting on a successful call. The compiler may still need to keep
+arguments live across potentially throwing calls, and EH tables take space.
+
+For local validation checks (especially hot string/array operations),
+prefer a direct cold-path error:
+
+    if(n < 0) B_ERROR_ARGS(5,n);
+
+The macro captures the origin and stack exactly as B_ERROR does, adds
+the supplied values, and throws. The list is split at commas at error time;
+use simple side-effect-free names or member/subscript expressions, not
+expressions containing commas. Omitted std::optional values are printed
+as <omitted>. Strings are borrowed, escaped and limited to 64 input bytes.
+Catch handlers see the values at failure time; they cannot restore values
+overwritten during the function, and must not refer to destroyed locals.
+
+All three frameworks now throw the same native BASIC exception. In
+-fno-resume mode no BASIC statement handler is installed; the generated
+main catches an otherwise unhandled BASIC error after the primitive
+handlers have annotated it. This requires C++ exception support even
+in -fno-resume mode. The error-time native stack is saved before unwind.
+
+Historical description of error handling
+----------------------------------------
+
 Error handling in QuickBASIC is a troublesome concept
 to handle, because of two reasons:
 - Execution may jump back and forth between a subroutine

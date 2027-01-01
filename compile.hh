@@ -20,10 +20,18 @@ extern tristate DoEventChecks;
 
 extern bool CheckStaticSubscripts;
 extern bool MakeLineLines;
+extern tristate TtyCP437;
+
+extern bool MakeFunctionsStatic;
+extern bool TinyErrorMessages;
 
 extern std::vector<std::string> global_data;
 
 extern void Compile(
     std::ostream& output,
-    const struct stmt* main_codep,
+    const class stmt* main_codep,
     const std::vector<std::string>& global_data);
+
+extern bool sdl_was_used, thread_was_used;
+
+void ClearCompileResults();

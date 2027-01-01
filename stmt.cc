@@ -1,5 +1,6 @@
 #include <ostream>
 #include <sstream>
+#include <unordered_set>
 
 #include "typenameof.hh"
 #include "stmt.hh"
@@ -29,7 +30,9 @@ void stmt::set_prev(stmtp&& p)
         {
             const expr* let = &*let1->get_target();
             auto eb = dynamic_cast<expr_binary*> (&*let1->get_value());
-            if(eb && eb->p0->IsSameAs(*let))
+            // A fixed-width store pads or truncates before the next addition.
+            if(eb && eb->token == PLUS && let->is_string() && !let->GetType()->fixlength
+               && eb->p0->IsSameAs(*let))
             {
                 // However, we cannot do this if eb->p1 contains references to eb->p0.
                 bool contains_ref = false;
@@ -87,7 +90,7 @@ static bool IsEntirelyIntegerCase(expr* exp)
     TypeP type = exp->GetType();
     return type && type->is_integer();
 }
-static bool IsEntirelyStringCase(expr* exp)
+static bool IsEntirelyStringCase(expr* exp, std::unordered_set<std::string>& seen)
 {
     if(!exp) return false;
 
@@ -97,20 +100,21 @@ static bool IsEntirelyStringCase(expr* exp)
     }
     if(auto e = dynamic_cast<expr_caseor*>(exp))
     {
-        return IsEntirelyStringCase(e->a.get()) && IsEntirelyStringCase(e->b.get());
+        return IsEntirelyStringCase(e->a.get(), seen) && IsEntirelyStringCase(e->b.get(), seen);
     }
     if(auto e = dynamic_cast<expr_caseis*>(exp))
     {
         if(e->token != EQUALS) return false;
-        return IsEntirelyStringCase(e->ref.get());
+        return IsEntirelyStringCase(e->ref.get(), seen);
     }
     if(/***/ dynamic_cast<expr_caserange*>(exp))
     {
         return false;
     }
 
-    if(/***/ dynamic_cast<expr_string*>(exp))
-        return true;
+    // Repeated keys require first-match semantics. Use ordered comparisons.
+    if(auto s = dynamic_cast<expr_string*>(exp))
+        return seen.insert(s->get()).second;
 
     return false;
 }
@@ -118,11 +122,8 @@ static bool IsEntirelyStringCase(expr* exp)
 bool stmt_select::IsEntirelyGotoCase() const
 {
     for(const auto& c: cases)
-    {
-        const stmtp& s = c.second;
-        const stmt_labelref* l = dynamic_cast<const stmt_labelref*> (&*s);
-        if(!l || l->token != GOTO) return false;
-    }
+        if(!dynamic_cast<const stmt_goto*> (&*c.second))
+            return false;
     return true;
 }
 
@@ -130,36 +131,10 @@ bool stmt_select::IsEntirelyGosubCase() const
 {
     for(const auto& c: cases)
     {
-        const stmtp& s = c.second;
-        const stmt_labelref* l = dynamic_cast<const stmt_labelref*> (&*s);
-        if(!l || l->token != GOSUB) return false;
+        auto l = dynamic_cast<const stmt_lib_stmt*> (&*c.second);
+        if(!l || l->GetToken() != GOSUB) return false;
     }
     return true;
-}
-
-void stmt_print::OptimizeTail()
-{
-    std::string buffered_string;
-    while(!params.empty())
-    {
-        std::pair<QBtoken,exprp>& last = params.back();
-        if(last.first != (QBtoken)0) break;
-
-        if(expr_string* str = dynamic_cast<expr_string*>(&*last.second))
-        {
-            buffered_string.insert(0, str->get());
-            params.erase(--params.end());
-        }
-        else if(expr_number* num = dynamic_cast<expr_number*>(&*last.second))
-        {
-            if(!num->is_int()) break;
-            buffered_string.insert(0, std::to_string(num->get_i()));
-            params.erase(--params.end());
-        }
-        else break;
-    }
-    if(!buffered_string.empty())
-        params.emplace_back( (QBtoken)0, std::unique_ptr<expr_string>(new expr_string(buffered_string)) );
 }
 
 bool stmt_select::IsEntirelyIntegerCase() const
@@ -173,14 +148,15 @@ bool stmt_select::IsEntirelyIntegerCase() const
 
 bool stmt_select::IsEntirelyStringCase() const
 {
+    std::unordered_set<std::string> seen;
     for(const auto& c: cases)
     {
-        if(!::IsEntirelyStringCase(c.first.get())) return false;
+        if(!::IsEntirelyStringCase(c.first.get(), seen)) return false;
     }
     return true;
 }
 
-void stmt_if::AddBody(stmtp&& thp, std::list<std::pair<exprp, stmtp>>&& elip, stmtp&& elsp)
+void stmt_if::AddBody(stmtp&& thp, std::deque<std::pair<exprp, stmtp>>&& elip, stmtp&& elsp)
 {
     if(elip.empty() && !thp && elsp)
     {
@@ -265,11 +241,11 @@ void stmt_for::ForEachSubExpr(const expr_visitor& func) const
 }
 
 
-void stmt_labelref::ForEachSubStmt(const std::function<void(const stmt*)>& func) const
+void stmt_goto::ForEachSubStmt(const std::function<void(const stmt*)>& func) const
 {
     stmt::ForEachSubStmt(func);
 }
-void stmt_labelref::ForEachSubExpr(const expr_visitor& func) const
+void stmt_goto::ForEachSubExpr(const expr_visitor& func) const
 {
     func(&*label);
     stmt::ForEachSubExpr(func);
@@ -283,45 +259,6 @@ void stmt_let::ForEachSubExpr(const expr_visitor& func) const
 {
     func(&*target, true);
     func(&*value);
-    stmt::ForEachSubExpr(func);
-}
-
-void stmt_print::ForEachSubStmt(const std::function<void(const stmt*)>& func) const
-{
-    stmt::ForEachSubStmt(func);
-}
-void stmt_print::ForEachSubExpr(const expr_visitor& func) const
-{
-    func(&*target);
-    func(&*using_string);
-    for(const auto& p: params)
-        func(&*p.second);
-    stmt::ForEachSubExpr(func);
-}
-
-void stmt_input::ForEachSubStmt(const std::function<void(const stmt*)>& func) const
-{
-    stmt::ForEachSubStmt(func);
-}
-void stmt_input::ForEachSubExpr(const expr_visitor& func) const
-{
-    func(&*source);
-    func(&*prompt);
-    for(const auto& p: params)
-        func(&*p, true);
-    stmt::ForEachSubExpr(func);
-}
-
-
-void stmt_fileopen::ForEachSubStmt(const std::function<void(const stmt*)>& func) const
-{
-    stmt::ForEachSubStmt(func);
-}
-void stmt_fileopen::ForEachSubExpr(const expr_visitor& func) const
-{
-    func(&*filename);
-    func(&*mode_str);
-    func(&*reclen);
     stmt::ForEachSubExpr(func);
 }
 
@@ -359,7 +296,7 @@ void stmt_subcall::ForEachSubExpr(const expr_visitor& func) const
 {
     for(std::size_t a=0; a<params.size(); ++a)
     {
-        func(&*params[a], maybe, name, a);
+        func(&*params[a].second, maybe, name, a);
     }
     stmt::ForEachSubExpr(func);
 }
@@ -381,10 +318,6 @@ void stmt_lib_stmt::ForEachSubStmt(const std::function<void(const stmt*)>& func)
 }
 void stmt_lib_stmt::ForEachSubExpr(const expr_visitor& func) const
 {
-    // lvaluemap defines which values may be assigned to.
-    for(std::size_t a=0; a<params.size(); ++a)
-    {
-        func(&*params[a], a < lvaluemap.size() && lvaluemap[a]);
-    }
+    expr_builtin_function::ForEachSubExpr(func);
     stmt::ForEachSubExpr(func);
 }

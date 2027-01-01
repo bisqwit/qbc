@@ -19,6 +19,8 @@ public:
 void yyStartFile(FILE *fp, const char *name);
 void yyerror(const std::string& msg, const LexLocation& loc);
 void yyerror(const std::string& msg);
+void yywarning(const std::string& msg, const LexLocation& loc);
+void yywarning(const std::string& msg);
 const LexLocation& yyGetLocation();
 
 extern struct LexerResult

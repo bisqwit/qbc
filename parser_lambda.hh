@@ -14,8 +14,8 @@ public:
     bool parse(ScannerT& scan) const
     {
         if(scan.eof()) return false;
-        typename ScannerT::iterator it = scan.pos();
-        typename ScannerT::value_type v = scan.get();
+        auto it = scan.pos();
+        auto v = scan.get();
         try
         {
             if(actor(v, scan)) return true;
@@ -60,7 +60,7 @@ public:
     template<typename ScannerT>
     bool parse(ScannerT& scan) const
     {
-        typename ScannerT::iterator it = scan.pos();
+        auto it = scan.pos();
         try
         {
             if(actor(scan)) return true;

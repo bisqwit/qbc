@@ -1,8 +1,16 @@
-VERSION=0.7.0
+VERSION=0.8.0
 
 include Makefile.sets
 
-all: qb qbc/libqblib.so qbc/libqblib.a
+all: qbc
+
+MACRO_FILES=\
+	$(wildcard macro/*.hh)
+
+
+LANGUAGE_FILES=\
+	$(wildcard language/*.hh)
+
 
 ARCHFILES=\
 	main.cc \
@@ -19,17 +27,11 @@ ARCHFILES=\
 	 parser_lambda.hh \
 	 parser_nonterminal.hh \
 	binding.cc binding.hh \
-	symtables.cc symtables.hh \
+	symtables.hh \
 	lexer.cc lexer.hh lexer.cc.re \
 	tokens.cc tokens.hh \
 	types.cc types.hh \
 	util.cc util.hh \
-	\
-	libdata-expr_numeric.inc \
-	libdata-expr_string.inc \
-	libdata-stmt-label.inc \
-	libdata-stmt-stmt.inc \
-	libdata-common.inc \
 	\
 	expr.cc expr.hh \
 	compile.cc compile.hh \
@@ -38,22 +40,25 @@ ARCHFILES=\
 	dprintf.cc dprintf.hh \
 	tristate blocksetting \
 	\
-	qbc/qblib.hh \
-	qbc/error.cc qbc/error.hh \
-	qbc/exec.cc qbc/exec.hh \
-	qbc/ioemu.cc qbc/ioemu.hh \
-	qbc/gosub.cc qbc/gosub.hh \
-	qbc/gfx.cc qbc/gfx.hh qbc/gfx.tcc \
-	qbc/play.cc qbc/play.hh \
-	qbc/events.cc qbc/events.hh \
-	qbc/types.hh \
-	qbc/gfx_api.hh \
-	qbc/gfx_term.cc qbc/gfx_term.hh \
-	qbc/gfx_gfx.cc qbc/gfx_gfx.hh \
-	qbc/dbopl.cpp qbc/dbopl.h \
-	qbc/likely.hh qbc/bittypes.hh \
-	qbc/Blip_Buffer.cpp qbc/Blip_Buffer.h \
-	qbc/depfun.mak \
+	data/stmt_parser.hh data/func_parser.hh \
+	data/lexlist.inc data/lexpairs.inc \
+	data/lexnames.inc data/lextokens.inc \
+	data/libpieces.cc data/libpieces.hh \
+	data/nonstatements.hh \
+	parse_language_base.cc \
+	$(MACRO_FILES) $(LANGUAGE_FILES) \
+	\
+	lib/zopfli/src/zopfli/blocksplitter.c lib/zopfli/src/zopfli/blocksplitter.h \
+	lib/zopfli/src/zopfli/cache.c lib/zopfli/src/zopfli/cache.h \
+	lib/zopfli/src/zopfli/deflate.c lib/zopfli/src/zopfli/deflate.h \
+	lib/zopfli/src/zopfli/hash.c lib/zopfli/src/zopfli/hash.h \
+	lib/zopfli/src/zopfli/katajainen.c lib/zopfli/src/zopfli/katajainen.h \
+	lib/zopfli/src/zopfli/lz77.c lib/zopfli/src/zopfli/lz77.h \
+	lib/zopfli/src/zopfli/squeeze.c lib/zopfli/src/zopfli/squeeze.h \
+	lib/zopfli/src/zopfli/tree.c lib/zopfli/src/zopfli/tree.h \
+	lib/zopfli/src/zopfli/util.c lib/zopfli/src/zopfli/util.h \
+	lib/zopfli/src/zopfli/zlib_container.c lib/zopfli/src/zopfli/zlib_container.h \
+	lib/zopfli/src/zopfli/zopfli.h \
 	\
 	doc/Statements.txt \
 	doc/ToFigureOut.txt \
@@ -66,6 +71,10 @@ ARCHFILES=\
 	doc/Error.txt \
 	doc/Parser.txt \
 	doc/VarNames.txt \
+	doc/Streams.txt \
+	doc/Consoles.txt \
+	doc/ViewAndWindow.txt \
+	doc/LanguagePattern.txt \
 	obsolete/parser-spirit.cc \
 	obsolete/parser-custom.cc \
 	obsolete/qb.y \
@@ -79,57 +88,56 @@ ARCHNAME=qbc-$(VERSION)
 
 CPPFLAGS += -fPIC
 
-CPPFLAGS += -Iqbc -I.
-
-CPPFLAGS += -DHAS_YM3812=1
-CPPFLAGS += -DHAS_Y8950=0
-CPPFLAGS += -DHAS_YM3526=0
-
-CPPFLAGS   += `sdl-config --cflags`
-LIB_LDLIBS += `sdl-config --libs` -lslang
-
 CXXFLAGS += -g
-CPPFLAGS += -std=c++11
+CPPFLAGS += -std=c++26
 CXXFLAGS += -ffunction-sections
+# Constant folding and literal emission must recognize NaNs and infinities
+# even with the default -Ofast build.
+compile.o expr.o: CXXFLAGS += -fno-finite-math-only
 
 AR = ar
 
 OBJS = \
 	lexer.o parser.o expr.o binding.o \
-	tokens.o stmt.o symtables.o compile.o \
-	dprintf.o types.o main.o util.o
+	tokens.o stmt.o compile.o \
+	dprintf.o types.o main.o util.o \
+	libpieces.o
 
-LIBOBJS = \
-	qbc/error.o \
-	qbc/exec.o \
-	qbc/ioemu.o \
-	qbc/gfx.o \
-	qbc/gfx_term.o \
-	qbc/gfx_gfx.o \
-	qbc/gosub.o \
-	qbc/play.o \
-	qbc/dbopl.o \
-	qbc/Blip_Buffer.o \
-	qbc/events.o
+ZOPFLI_OBJS=lib/zopfli/src/zopfli/cache.o lib/zopfli/src/zopfli/blocksplitter.o \
+            lib/zopfli/src/zopfli/deflate.o \
+            lib/zopfli/src/zopfli/hash.o lib/zopfli/src/zopfli/katajainen.o \
+            lib/zopfli/src/zopfli/lz77.o lib/zopfli/src/zopfli/squeeze.o \
+            lib/zopfli/src/zopfli/tree.o lib/zopfli/src/zopfli/util.o \
+            lib/zopfli/src/zopfli/zlib_container.o
 
-qb: $(OBJS)
+qbc: $(OBJS)
 	$(CXX) $(CPPDEBUG) -o $@ $^                   $(LDFLAGS) $(LDLIBS)
 
-qbc/libqblib.so: $(LIBOBJS)
-	$(CXX) -shared -o $@ $(LIBOBJS) $(LIB_LDLIBS) $(LDFLAGS)
-
-qbc/libqblib.a: $(LIBOBJS)
-	$(AR) -rc $@ $^
-
 lexer.cc: lexer.cc.re
-	re2c -b -c -d -o "$@".tmp "$<"
+	re2c -d -o "$@".tmp "$<"
 	sed -i 's/$@.tmp/$@/g' "$@".tmp
 	- rm -f "$@"
 	mv -f "$@".tmp "$@"
 	chmod -w "$@"
 
 lexer.dot: lexer.cc.re
-	re2c -D -c -o "$@" "$<"
+	re2c -D -o "$@" "$<"
+
+libpieces.o: data/libpieces.cc data/libpieces.hh gunzip.hh
+	$(CXX) -c -o $@ $< $(CXXFLAGS) $(CPPFLAGS) $(CPPDEBUG)
+
+parse_language_base: parse_language_base.cc $(ZOPFLI_OBJS)
+	$(CXX) $(CPPDEBUG) -o $@ $^ $(CXXFLAGS) $(CPPFLAGS)
+
+# One generator invocation writes the entire set (GNU make 4.3+).
+GENERATED = data/lextokens.inc data/lexpairs.inc data/lexlist.inc data/lexnames.inc \
+            data/libpieces.cc data/libpieces.hh data/nonstatements.hh \
+            data/func_parser.hh data/stmt_parser.hh
+$(GENERATED) &: parse_language_base $(MACRO_FILES) $(LANGUAGE_FILES)
+	mkdir -p data
+	./"$<" $(MACRO_FILES) $(LANGUAGE_FILES)
+
+remake_data: $(GENERATED)
 
 clean:
 	rm -f $(OBJS)
@@ -140,10 +148,6 @@ realclean: distclean
 
 include depfun.mak
 
-
-qbc/.depend: FORCE
-	@$(MAKE) -C qbc -fdepfun.mak dep CXXFLAGS="$(CXXFLAGS)" CPPFLAGS="$(CPPFLAGS)"
-include qbc/.depend
 
 FORCE: ;
 .PHONY:

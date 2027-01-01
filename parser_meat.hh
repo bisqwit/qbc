@@ -10,15 +10,15 @@ digit_p:   returns a digit_p
 struct TKn: public parser<TKn>
 {
     typedef parser<TKn> base_t;
-    int val;
+    QBtoken val;
 public:
-    TKn(int v) : base_t(), val(v) { }
+    TKn(QBtoken v) : base_t(), val(v) { }
     template<typename ScannerT>
     bool parse(ScannerT& scan) const
     {
 #ifdef PARSER_DEBUG
-        const std::string expname = GetTokenName((QBtoken)val);
-        dprintf(dp_rulematch, "Is it %s?\n", expname.c_str());
+        const std::string expname = GetTokenName(val);
+        dprintf(dp_rulematch, "Is it {}?\n", expname);
 #endif
 
         if(scan.eof())
@@ -28,20 +28,20 @@ public:
 #endif
             return false;
         }
-        typename ScannerT::iterator it = scan.pos();
-        typename ScannerT::value_type got = scan.get();
+        auto it = scan.pos();
+        auto got = scan.get();
         if(got == val)
         {
 #ifdef PARSER_DEBUG
-            dprintf(dp_rulematch, " - Yep, it was %s  (at %s)\n",
-                expname.c_str(), it.GetLoc().stringify().c_str());
+            dprintf(dp_rulematch, " - Yep, it was {}  (at {})\n",
+                expname, it.GetLoc().stringify());
 #endif
             return true;
         }
 #ifdef PARSER_DEBUG
-        dprintf(dp_rulematch, " - Nope, it was %s  (at %s)\n",
-            GetTokenName((QBtoken)got).c_str(),
-            it.GetLoc().stringify().c_str());
+        dprintf(dp_rulematch, " - Nope, it was {}  (at {})\n",
+            GetTokenName(got),
+            it.GetLoc().stringify());
 #endif
         scan.revert(it);
         return false;
@@ -49,13 +49,13 @@ public:
 
     const std::string what() const
     {
-        return GetTokenName((QBtoken)val);
+        return GetTokenName(val);
     }
 };
 
-template<typename A>
-inline const TKn ch_p(A val) { return TKn(val); }
+inline const TKn ch_p(QBtoken val) { return TKn(val); }
 
+#if 0 /* Unused */
 class AnyP: public parser<AnyP>
 {
     typedef AnyP self_t;
@@ -74,7 +74,6 @@ public:
     static const std::string what() { return "anything"; }
 };
 static const AnyP anychar_p = AnyP();
-
 
 /* Constant parser (always the same reply without consulting the input) */
 class CPy: public parser<CPy>
@@ -101,6 +100,7 @@ public:
 
     static const std::string what() { return "failure"; }
 };
+
 static CPy eps_p, epsilon_p;
 static CPn nothing_p;
 
@@ -114,8 +114,8 @@ public:
     static bool parse(ScannerT& scan)
     {
         if(scan.eof()) return false;
-        typename ScannerT::iterator it = scan.pos();
-        typename ScannerT::value_type v = scan.get();
+        auto it = scan.pos();
+        auto v = scan.get();
         if(v >= '0' && v <= '9') return true;
         scan.revert(it);
         return false;
@@ -123,3 +123,4 @@ public:
 
     static const std::string what() { return "digit"; }
 } digit_p;
+#endif
