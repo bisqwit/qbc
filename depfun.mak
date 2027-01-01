@@ -1,7 +1,7 @@
 # This is Bisqwit's generic depfun.mak, included from Makefile.
 # The same file is used in many different projects.
 #
-# depfun.mak version 1.6.6
+# depfun.mak version 1.6.7
 #
 # Required vars:
 #
@@ -62,12 +62,12 @@ git_release: ${ARCHFILES} ;
 	 #
 	 # Set the cache & index to exact copy of the original branch
 	 #
-	 git rm -fr --cached '*' &> /dev/null
+	 git rm -fr --cached '*' >/dev/null 2>/dev/null
 	 git checkout PUSHED_HEAD .
 	 #
 	 # Limit the index to those files we publish
 	 #
-	 git rm -fr --cached '*' &> /dev/null
+	 git rm -fr --cached '*' >/dev/null 2>/dev/null
 	 git add -f --ignore-errors ${ARCHFILES} ${EXTRA_ARCHFILES} depfun.mak Makefile
 	 @if [ -f docmaker.php ]; then php -q docmaker.php ${ARCHNAME} > README.html; git add docmaker.php README.html; fi
 	 @if [ -f makediff.php ]; then git add makediff.php; fi
@@ -99,12 +99,12 @@ git_test_release: ${ARCHFILES}
 	 #
 	 # Set the cache & index to exact copy of the original branch
 	 #
-	 git rm -fr --cached '*' &> /dev/null
+	 git rm -fr --cached '*' >/dev/null 2>/dev/null
 	 git checkout PUSHED_HEAD .
 	 #
 	 # Limit the index to those files we publish
 	 #
-	 git rm -fr --cached '*' &> /dev/null
+	 git rm -fr --cached '*' >/dev/null 2>/dev/null
 	 git add -f --ignore-errors ${ARCHFILES} ${EXTRA_ARCHFILES} depfun.mak Makefile
 	 @if [ -f docmaker.php ]; then php -q docmaker.php ${ARCHNAME} > README.html; git add docmaker.php README.html; fi
 	 @if [ -f makediff.php ]; then git add makediff.php; fi
