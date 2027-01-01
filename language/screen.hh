@@ -86,6 +86,6 @@
         CurScreen=std::move(next);
         B_Video.manual=false;
         B_VideoPump=[](bool force){ B_Video.pump(force); };
-        B_ServiceUI(true);
+        B_Video.pump(true, true);
     }
     B_TRACE_END(mode,color,apage,vpage)

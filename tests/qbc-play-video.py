@@ -25,7 +25,7 @@ def build(src, work):
     elif shutil.which("pkg-config") and subprocess.call(["pkg-config","--exists","sdl2"])==0:
         flags = shlex.split(run(["pkg-config","--cflags","--libs","sdl2"],work).decode())
     (work/"test.cc").write_bytes(src.encode("latin1"))
-    run(shlex.split(os.environ.get("CXX","c++"))+["-std=gnu++17","test.cc","-o","test"]+flags,work)
+    run(shlex.split(os.environ.get("CXX","c++"))+["-std=c++26","test.cc","-o","test"]+flags,work)
     return run(["./test"],work,15)
 
 
@@ -207,7 +207,7 @@ int main(int argc, char **argv)
     assert(SDL_GetWindowFlags(window)&SDL_WINDOW_RESIZABLE);
     for(int y=0;y<200;++y)
         CurScreen->Hline(y,0,319,15);
-    B_ServiceUI(true);
+    B_Video.pump(true, true);
     auto check=[&](int w,int h,int x0,int y0,int width,int height) {
         SDL_SetWindowSize(window,w,h);
         B_ServiceUI(true);

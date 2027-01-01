@@ -22,8 +22,9 @@
         next->dirty = true;
         B_Video.open(width,height);
         CurScreen = std::move(next);
+        B_Video.manual=false;
         B_VideoPump = [](bool force){ B_Video.pump(force); };
-        B_ServiceUI(true);
+        B_Video.pump(true, true);
     }
 
     void B_StmtOUT(int port, int value)

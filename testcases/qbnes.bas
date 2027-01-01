@@ -1020,18 +1020,21 @@ SUB JoyStrobe(how AS _UNSIGNED _BYTE)
 
   IF how=0 THEN EXIT SUB
 
-  SELECT CASE INP(&H60)
-    ' Player1 arrows
-    CASE &H48: player1=player1 OR &H10:  CASE &HC8:   player1=player1 AND NOT &H10
-    CASE &H50: player1=player1 OR &H20:  CASE &HD0:   player1=player1 AND NOT &H20
-    CASE &H4B: player1=player1 OR &H40:  CASE &HCB:   player1=player1 AND NOT &H40
-    CASE &H4D: player1=player1 OR &H80:  CASE &HCD:   player1=player1 AND NOT &H80
-    ' P,H,A,D:
-    CASE 25: player1=player1 OR &H08:    CASE 25+128: player1=player1 AND NOT &H08
-    CASE 35: player1=player1 OR &H04:    CASE 35+128: player1=player1 AND NOT &H04
-    CASE 30: player1=player1 OR &H02:    CASE 30+128: player1=player1 AND NOT &H02
-    CASE 32: player1=player1 OR &H01:    CASE 32+128: player1=player1 AND NOT &H01
-  END SELECT
+  ' Drain pending scan bytes before latching, including arrow prefixes and repeats.
+  DO
+    SELECT CASE INP(&H60)
+      ' Player1 arrows
+      CASE &H48: player1=player1 OR &H10:  CASE &HC8:   player1=player1 AND NOT &H10
+      CASE &H50: player1=player1 OR &H20:  CASE &HD0:   player1=player1 AND NOT &H20
+      CASE &H4B: player1=player1 OR &H40:  CASE &HCB:   player1=player1 AND NOT &H40
+      CASE &H4D: player1=player1 OR &H80:  CASE &HCD:   player1=player1 AND NOT &H80
+      ' P,H,A,D:
+      CASE 25: player1=player1 OR &H08:    CASE 25+128: player1=player1 AND NOT &H08
+      CASE 35: player1=player1 OR &H04:    CASE 35+128: player1=player1 AND NOT &H04
+      CASE 30: player1=player1 OR &H02:    CASE 30+128: player1=player1 AND NOT &H02
+      CASE 32: player1=player1 OR &H01:    CASE 32+128: player1=player1 AND NOT &H01
+    END SELECT
+  LOOP WHILE (INP(&H64) AND 1) <> 0
 
   joyNext(0) = player1
   joyNext(1) = player2

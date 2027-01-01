@@ -64,11 +64,13 @@
             // Fall back to the clock check if timers are unavailable.
             if(!timer) B_VideoDue.store(true, std::memory_order_relaxed);
         }
-        void pump(bool force, bool present=false)
+        void pump(bool pollNow, bool present=false)
         {
-            Uint32 now=SDL_GetTicks();
-            if(!force && now-last<interval) return;
-            last=now;
+            // INKEY$ and INP must see new events immediately, even when
+            // called after every scanline. Only throttle automatic redraws.
+            const Uint32 now=SDL_GetTicks();
+            const bool due=now-last>=interval;
+            if(!pollNow && !present && !due) return;
             Screen& s=*CurScreen;
             bool repaint=false;
             SDL_Event e;
@@ -114,6 +116,9 @@
                     case SDLK_BACKSPACE: B_Keys.emplace_back(1,8); break;
                 }
             }
+            // Early input polls must neither present nor postpone a dirty frame.
+            if(!due && !present && !repaint) return;
+            last=now;
             bool update = (s.dirty && !manual) || present;
             if((!repaint && !update) || (SDL_GetWindowFlags(window)&SDL_WINDOW_MINIMIZED)) return;
             SDL_Surface* dest=SDL_GetWindowSurface(window);

@@ -200,8 +200,8 @@ TYPE PPUtype
   BGaddr     AS INTEGER         '_BIT*13  $2000 BIT 4, multiplied by &H1000
   SPsize     AS INTEGER ' 8 or 16
   NMIenabled AS INTEGER '_BIT*1   $2000 BIT 7
-  
-  
+
+
   Grayscale  AS INTEGER ' &H3F normally, &H30 when grayscale
   ShowBG8    AS INTEGER '_BIT*1   $2001 BIT 1
   ShowSP8    AS INTEGER '_BIT*1   $2001 BIT 2
@@ -521,7 +521,7 @@ IF GraphicsSupport=5 THEN 'This part is just for QuickBASIC (16-bit DOS)
     NEXT
   NEXT
 ELSEIF GraphicsSupport>=2 THEN
-  SCREEN 13 : 
+  SCREEN 13 :
 ELSEIF GraphicsSupport>0 THEN
   SCREEN 13 :  : REM display
 END IF
@@ -549,7 +549,7 @@ SUB CPUexecute(mode AS INTEGER, op AS INTEGER)
   DIM s AS INTEGER, l AS INTEGER
   DIM ldc AS INTEGER, udc AS INTEGER, lbc AS INTEGER, ubc AS INTEGER
   DIM t AS INTEGER, f AS INTEGER
-  
+
   '10= mode 0 implied
   '11= mode 1 immediate
   '12= mode 2 (branch, JSR and BRK)
@@ -624,7 +624,7 @@ mSHX:  s=RB%: cpu.PC=cpu.PC+1: f=cpu.Y: d=cpu.X' GOTO AbsPCbuggy
      '     2. If the address wrapped, "correct" the address by anding the HIGH byte with the input register
      '     Whether or not it did wrap, the value stored is the corrected highbyte AND input register
      '
-     '     Example: X=$30, Y=$31    SHY $EAEA,X first reads from $EA1A, then writes $21 into $211A. 
+     '     Example: X=$30, Y=$31    SHY $EAEA,X first reads from $EA1A, then writes $21 into $211A.
      '              X=$30, Y=$31    SHY $EA1A,X first reads from $EA4A, then writes $21 into $EA4A.
 mBranch:s=RB%' GOTO mImm
 mImm:           cpu.PC=cpu.PC+1: GOTO DoneMode
@@ -632,7 +632,7 @@ mImpl:  s=RB%'                 GOTO DoneMode
 DoneMode:
 
   IF tracing>=3 THEN PRINT #2,USING "mode=## addr=\  \ t=\\ PC=\  \"; mode; HEXs$(CLNG(addr)AND &HFFFF&,4); HEXs$((s),2); HEXs$(CLNG(cpu.PC)AND &HFFFF&,4)
-  
+
   'FIXME: BIG PROBLEM:
   '  QB64 is a horribly unoptimizing compiler. In particular, it never generates switch-cases.
   '  Even if you try to use ON expr GOTO a,b,c .. It will still make a long sequence of if()s.
@@ -749,12 +749,12 @@ doCMP: i1=RB% XOR 255  :i2=cpu.A' GOTO CMPcommon
     aluop:
       IF tracing>=3 THEN PRINT #2, "aluop "; s; "i1=";i1;"i2=";i2;"d=";d
       ' This is the ALU core. Process the following instructions:
-      
+
       ' s=1 : CMP,CPX,CPY,DCP,SBC:  Sub=Yes, Carry=1       (+8 = SBX)
       ' s=2 : SBC,ISB  Decimal=yes, Sub=Yes, Carry=Flag
       ' s=0 : ADC,RRA  Decimal=yes, Sub=No,  Carry=Flag
       ' s=4 : ARR      Decimal=yes, Sub=No,  Carry=anything
-      
+
       t = (i1 AND &HF0) + (i2 AND &HF0)     ' Calculate the upper nibbles sum (00-1E0).
       l = (i1 AND &H0F) + (i2 AND &H0F) + d ' Calculate the lower nibbles sum (00-1F), with carry = either 1 or the C flag.
       ' Note: Separation of the nibbles is only useful for decimal mode support.
@@ -764,7 +764,7 @@ doCMP: i1=RB% XOR 255  :i2=cpu.A' GOTO CMPcommon
       '             for all possible inputs compared to the real 6502.
 
       IF tracing>=3 THEN PRINT #2, "aluop t=";t;"l=";l
-      
+
       cpu.NZ = (t+l)AND 255   ' Always calculate Z flag from the binary addition. Doesn't affect ARR.
 
       IF DecimalModeSupport AND cpu.D AND (s AND 3)=0 THEN
@@ -865,7 +865,7 @@ loadNextOp:
   END IF
   IF cpu.nmi AND 1 THEN
     cpu.nmi = cpu.nmi OR 2       ' Remember that we saw an edge
-  ELSEIF cpu.nmi AND 4 THEN 
+  ELSEIF cpu.nmi AND 4 THEN
     cpu.nmi = 0              ' Only when it has been processed and the NMI no longer active, clear the edge flag
   END IF
 END SUB
@@ -896,7 +896,7 @@ SUB dummyRB
   MemAccess 0
 END SUB
 
-' WBr is like WB, but it also returns the byte that was written. 
+' WBr is like WB, but it also returns the byte that was written.
 FUNCTION WBr(t AS INTEGER)
   WBr = t AND 255
   WB t
@@ -962,7 +962,7 @@ SUB MemAccess(w)
   ' we place it before reading and after writing, so that
   ' replacing iobyte will cause no harm.
   IF w=0 THEN CPUtick 0
-  
+
   IF tracing>=2 THEN IF w   THEN PRINT #2, USING "Writes \\ to \  \"; HEXs$((iobyte),2), HEXs$(CLNG(addr)AND &HFFFF&,4)
 
   IF addr AND &H8000 THEN
@@ -1018,18 +1018,21 @@ SUB JoyStrobe(how AS INTEGER)
 
   IF how=0 THEN EXIT SUB
 
-  SELECT CASE INP(&H60)
-    ' Player1 arrows
-    CASE &H48: player1=player1 OR &H10:  CASE &HC8:   player1=player1 AND NOT &H10
-    CASE &H50: player1=player1 OR &H20:  CASE &HD0:   player1=player1 AND NOT &H20
-    CASE &H4B: player1=player1 OR &H40:  CASE &HCB:   player1=player1 AND NOT &H40
-    CASE &H4D: player1=player1 OR &H80:  CASE &HCD:   player1=player1 AND NOT &H80
-    ' P,H,A,D:
-    CASE 25: player1=player1 OR &H08:    CASE 25+128: player1=player1 AND NOT &H08
-    CASE 35: player1=player1 OR &H04:    CASE 35+128: player1=player1 AND NOT &H04
-    CASE 30: player1=player1 OR &H02:    CASE 30+128: player1=player1 AND NOT &H02
-    CASE 32: player1=player1 OR &H01:    CASE 32+128: player1=player1 AND NOT &H01
-  END SELECT
+  ' Drain pending scan bytes before latching, including arrow prefixes and repeats.
+  DO
+    SELECT CASE INP(&H60)
+      ' Player1 arrows
+      CASE &H48: player1=player1 OR &H10:  CASE &HC8:   player1=player1 AND NOT &H10
+      CASE &H50: player1=player1 OR &H20:  CASE &HD0:   player1=player1 AND NOT &H20
+      CASE &H4B: player1=player1 OR &H40:  CASE &HCB:   player1=player1 AND NOT &H40
+      CASE &H4D: player1=player1 OR &H80:  CASE &HCD:   player1=player1 AND NOT &H80
+      ' P,H,A,D:
+      CASE 25: player1=player1 OR &H08:    CASE 25+128: player1=player1 AND NOT &H08
+      CASE 35: player1=player1 OR &H04:    CASE 35+128: player1=player1 AND NOT &H04
+      CASE 30: player1=player1 OR &H02:    CASE 30+128: player1=player1 AND NOT &H02
+      CASE 32: player1=player1 OR &H01:    CASE 32+128: player1=player1 AND NOT &H01
+    END SELECT
+  LOOP WHILE (INP(&H64) AND 1) <> 0
 
   joyNext(0) = player1
   joyNext(1) = player2
@@ -1189,7 +1192,7 @@ SUB APUframeTick
     CASE 3: apu.Frame=4: apu.FrameDelay=1:   IF apu.IRQdisable THEN EXIT SUB ELSE cpu.irq = cpu.irq OR &H40: EXIT SUB
     CASE 4: apu.Frame=5: apu.FrameDelay=1:   IF apu.IRQdisable THEN          ELSE cpu.irq = cpu.irq OR &H40 'enable frame IRQ
     CASE 5: apu.Frame=0: apu.FrameDelay=7457:IF apu.IRQdisable THEN EXIT SUB ELSE cpu.irq = cpu.irq OR &H40: EXIT SUB
-    
+
     ' mode 1
     CASE 6: apu.Frame=7: apu.FrameDelay=7458
     CASE 7: apu.Frame=8: apu.FrameDelay=7456: GOTO NoClockLength
@@ -1403,7 +1406,7 @@ SUB APUtick(w)
     ' Don't mix audio, unless we're seriously short on audio
     EXIT SUB
   END IF
-  
+
   'q0%, q1% = Tick square channels (0..15)
   'q2%      = Tick triangle channel (0..15)
   'q3%      = Tick noise channel (0..1)
@@ -1423,7 +1426,7 @@ SUB CartLoad(f$)
   DIM a AS LONG, b AS INTEGER, fd AS LONG
   DIM rom16count,vrom8count,ctrlbyte,vram1count
   PRINT "Loading ROM...";
-  
+
   IF SwapFileHandle >= 0 THEN CLOSE SwapFileHandle
 
   fd = FREEFILE
@@ -1434,7 +1437,7 @@ SUB CartLoad(f$)
   GET #1 ' Read header
 
   IF MID$(bs, 1, 4) <> "NES"+CHR$(26) THEN ERROR 13: EXIT SUB
-  
+
   b = ASC(MID$(bs,5,1)): rom16count = b
   b = ASC(MID$(bs,6,1)): vrom8count = b
   b = ASC(MID$(bs,7,1)): ctrlbyte   = b ' called "flags 6" on http://wiki.nesdev.com/w/index.php/INES
@@ -1760,7 +1763,7 @@ SUB CartAccess(w)
       IF config THEN
         MapReg(5) = 0
         MapReg(4) = 0
-        
+
         '00 -> 0000
         '01 -> 1111
         '10 -> 1100
@@ -1985,7 +1988,7 @@ SUB DisassemblyTrace(where AS INTEGER, op AS INTEGER)
     END IF
   NEXT
   l = l + e
-  
+
   IF nestest=0 THEN
     PRINT #2, USING "\  \ A=\\ X=\\ Y=\\ P=\\ S=\\ Row ### Col ### &";_
               HEXs$(CLNG(where)AND &HFFFF&,4); HEXs$((cpu.A),2); HEXs$((cpu.X),2); HEXs$((cpu.Y),2);_
@@ -2031,7 +2034,7 @@ END SUB
 
 FUNCTION PPUgetVaddr
   PPUgetVaddr      = ppu.Xcoarse OR ppu.Ycoarse32 OR ppu.BaseNTA OR ((ppu.FineY AND 3) * &H1000)
-END FUNCTION    
+END FUNCTION
 FUNCTION PPUgetVaddr12bit
   PPUgetVaddr12bit = ppu.Xcoarse OR ppu.Ycoarse32 OR ppu.BaseNTA
 END FUNCTION
@@ -2123,7 +2126,7 @@ SUB PPUspriteEvaluation
     ' 2:     READ OAM
     '        WRITE OAM2
     '        incr M, O
-    ' 3:     READ OAM    
+    ' 3:     READ OAM
     '        WRITE OAM2
     '        incr M, O
     '        IF O=0 THEN OAM2writable=false
@@ -2276,7 +2279,7 @@ END SUB
 
 SUB PPUtickDoIO
   DIM a AS INTEGER, b AS INTEGER
-  
+
   IF (ppu.AddressLine AND &H4000)=0 THEN EXIT SUB 'Nothing to do
 
   ' The PPU performs its memory I/O here.
@@ -2317,7 +2320,7 @@ SUB PPUtick
 
   ' On odd cycles, do possible I/O. This also deals with the buffered reads/writes of $2007!
   IF(ppu.Column AND 1)=0 THEN PPUtickDoIO
-  
+
   ' Image starts at column 1.
   '  Sprite-0-hit is registered at column 2.
   '  Shifters begin shifting at column 2.
@@ -2651,7 +2654,7 @@ DoneGenSignal:
         ppu.CycleCount = ppu.CycleCount MOD (12*8*5)
 
         IF tracing>=0 THEN
-          FOR a%=0 TO 3 
+          FOR a%=0 TO 3
             PRINT #2, "NTA ";a%
             FOR b%=0 TO 29
               FOR c%=0 TO 31: PRINT #2, CHR$(NRAM(a% * &H400& + b%*32 + c%)); : NEXT
@@ -2716,7 +2719,7 @@ SUB PPUrender(mode AS LONG)
   END SELECT
 END SUB
 
-' TelevisionDecode: 
+' TelevisionDecode:
 ' For authenticity, we do the rendering using pure composite NTSC signal,
 ' without using any variables from the PPU; not even the Row and Column coordinates.
 ' Basically we are simulating a television here!
@@ -2794,7 +2797,7 @@ SUB TelevisionDecode(level AS INTEGER)
         'framelimit=framelimit+1
         'if(framelimit >= 500) then end
         IF Recording AND 2 THEN
-          PRINT #15, RecordedFrame; 
+          PRINT #15, RecordedFrame;
           Recording = 1
           RecordingY = 0
           RecordingX = 0
@@ -2835,7 +2838,7 @@ SUB TelevisionDecode(level AS INTEGER)
           'p = DecodePhase MOD 12
           'ColorPhase=(Phase2+Phase3+Phase4) \ 3
           'Phase2=Phase3:Phase3=Phase4:Phase4=p
-          
+
           'Or, just take two samples and choose the former.
           ColorPhase=Phase2:Phase2=DecodePhase
         END IF
@@ -2851,7 +2854,7 @@ SUB TelevisionDecode(level AS INTEGER)
       '       Basically the DC component of "level" is ignored alltogether.
 
       DIM oldspot1 AS INTEGER, oldspot2 AS INTEGER, spot1 AS INTEGER, spot2 AS INTEGER
-      
+
       Recording = Recording OR 2
       IF 1 + RecordingX + RecordingY*3384 <= LEN(RecordedFrame) THEN
         ASC(RecordedFrame, 1 + RecordingX + RecordingY*3384) = level
@@ -2875,7 +2878,7 @@ SUB TelevisionDecode(level AS INTEGER)
         IF CurX < ScreenWidth AND CurY*ScanlineMultiple < ScreenHeight THEN
           IF GraphicsSupport=5 THEN
             ' MODE 13
-            
+
             ' 1 level:   0
             '     0
             ' 2 levels:  ((CurX XOR CurY) AND 1)
@@ -2927,7 +2930,7 @@ FUNCTION YUVtoRGB&(yin AS INTEGER, iin AS INTEGER, qin AS INTEGER)
   'r = yin*9.05797e-4 + iin* 6.23769e-5 + qin* 4.10775e-5
   'g = yin*9.05797e-4 + iin*-1.8102e-5  + qin*-4.18769e-5
   'b = yin*9.05797e-4 + iin*-7.30267e-5 + qin* 1.12583e-4
-  
+
   'y = yin / Ymultiplier
   'i = iin
   'q = qin

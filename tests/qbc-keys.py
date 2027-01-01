@@ -145,6 +145,50 @@ def build_sdl(src):
     run(shlex.split(os.environ.get("CXX","c++")) + ["-std=gnu++20","keys.cc","-o","keys"] + flags)
 
 
+def joypad(qbc, sample):
+    # Exercise QBnes's own latch routine without needing a cartridge.
+    basic = sample.read_text(encoding="latin1")
+    start = basic.index("\nSUB JoyStrobe(")
+    Path("keys.bas").write_text("""DECLARE SUB JoyStrobe(BYVAL how AS _UNSIGNED _BYTE)
+DIM SHARED joyNext(4) AS _UNSIGNED _BYTE
+SCREEN 13
+FOR i% = 1 TO 5
+  JoyStrobe 1
+  PRINT joyNext(0)
+NEXT
+""" + basic[start:basic.index("\nEND SUB", start)] + "\nEND SUB\n")
+    src = run([qbc, "-EE", "keys.bas"]).decode()
+    pos = src.index("JOYSTROBE_f(", src.index("void QBmain()\n{"))
+    build_sdl(src[:pos] + r"""
+    static int poll = 0;
+    auto key = [](int sym, Uint32 type, bool repeat=false) {
+        SDL_Event e{};
+        e.type=type;
+        e.key.keysym.sym=sym;
+        e.key.repeat=repeat;
+        if(SDL_PushEvent(&e)!=1) std::abort();
+    };
+    switch(++poll) {
+        case 1: key(SDLK_RIGHT, SDL_KEYDOWN); break;
+        case 3:
+            for(int i=0; i<100; ++i) key(SDLK_RIGHT, SDL_KEYDOWN, true);
+            key(SDLK_RIGHT, SDL_KEYUP);
+            key(SDLK_LEFT, SDL_KEYDOWN);
+            key(SDLK_d, SDL_KEYDOWN);
+            break;
+        case 5:
+            key(SDLK_LEFT, SDL_KEYUP);
+            key(SDLK_d, SDL_KEYUP);
+            break;
+    }
+""" + src[pos:])
+    out = run(["./keys"], stdin=subprocess.DEVNULL,
+              env=dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy"))
+    if out.split() != b"128 128 65 65 0".split():
+        raise RuntimeError(repr(out))
+    print("PASS QBnes held arrow, repeat burst, direction change and release")
+
+
 def sdl(qbc):
     Path("keys.bas").write_text('SCREEN 13\nPRINT INP(&H60)\n' + KEYS +
                                 'FOR i% = 1 TO 19\nPRINT INP(&H60)\nNEXT\n')
@@ -205,6 +249,45 @@ GOTO spin
     print("PASS throttled UI, automatic presentation in empty DO and GOTO loops")
 
 
+def scanlines(qbc):
+    # QBnes polls once per row. Control time so this also works on slow CI.
+    Path("keys.bas").write_text('SCREEN 13\nk$=INKEY$\nPRINT INP(&H60)\n_DISPLAY\n')
+    src = run([qbc, "-EE", "keys.bas"]).decode()
+    src = src.replace("int main(", "int unused_main(", 1)
+    src = "static unsigned ticks;\n" + src.replace("SDL_GetTicks()", "ticks")
+    build_sdl(src + r"""
+#include <cassert>
+int main(int argc, char** argv) {
+    B_LibInit(argc,argv);
+    B_StmtSCREEN(13);
+    const auto black = B_Video.frame.at(0);
+    for(int y=0; y<200; ++y) {
+        ticks = y * 12 / 200;
+        CurScreen->Hline(y,0,319,15);
+        if(y==100) {
+            SDL_Event e{};
+            e.type=SDL_KEYDOWN;
+            e.key.keysym.sym=SDLK_RIGHT;
+            assert(SDL_PushEvent(&e)==1);
+            assert(CurScreen->Inkeys(false)==std::string("\0M",2));
+            assert(B_FuncINP(0x60)==0xe0 && B_FuncINP(0x60)==0x4d);
+        } else CurScreen->Inkeys(false);
+        assert(CurScreen->dirty && B_Video.frame.at(0)==black);
+    }
+    ticks=12;
+    CurScreen->Inkeys(false);
+    assert(!CurScreen->dirty && B_Video.frame.at(0)==CurScreen->Palette[15]);
+    CurScreen->Hline(0,0,319,0);
+    B_Stmt_DISPLAY();
+    assert(!CurScreen->dirty && B_Video.frame.at(0)==black);
+    B_LibDone();
+}
+""")
+    run(["./keys"], stdin=subprocess.DEVNULL,
+        env=dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy"))
+    print("PASS scanline polling, immediate input, timed redraw and explicit _DISPLAY")
+
+
 def graphics(qbc, sample):
     # Test the original draw routine and all 900 pixels of each array.
     # Bypass the interactive intro and delays. Keep the actual palette calls.
@@ -233,7 +316,7 @@ int main(int argc, char **argv){
  for(int a=1; a<=3; ++a) {
   auto& arr = a==1?GORR_l_a:(a==2?GORL_l_a:GORD_l_a);
   B_PutImage(false,265,175,arr,B_Blit::Pset);
-  B_ServiceUI(true);
+  B_Video.pump(true, true);
   int diff=0, colors=0;
   for(int y=0;y<30;y++) for(int x=0;x<30;x++){
    diff+=pixels[a-1][y][x]!=CurScreen->GetPixel(265+x,175+y);
@@ -269,10 +352,12 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as work:
         os.chdir(work)
         try:
+            joypad(compiler, sample.with_name("qbnes.bas"))
             terminal(compiler)
             encoding(compiler)
             sdl(compiler)
             ui_tick(compiler)
+            scanlines(compiler)
             graphics(compiler, sample)
         finally:
             os.chdir(here)

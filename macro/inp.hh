@@ -15,6 +15,9 @@
 
             case 0x60: // KEYBOARD
                 return CurScreen->RawInput();
+            case 0x64: // Keyboard status, bit 0: a byte is ready on port 60h.
+                B_ServiceUI(true);
+                return !B_ScanBytes.empty();
         }
         GetIOperm(port);
         return inportb(port);
