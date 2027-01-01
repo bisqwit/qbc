@@ -4,9 +4,9 @@
 # The same program is used in many different projects to create
 # the README.html file from progdesc.php.
 #
-# docmaker.php version 1.2.0
+# docmaker.php version 1.2.1
 
-# Copyright (C) 2000,2004 Bisqwit (http://iki.fi/bisqwit/)
+# Copyright (C) 2000,2026 Bisqwit (https://iki.fi/bisqwit/)
 
 # Syntax:
 
@@ -72,11 +72,11 @@ SMALL    {font-size:70%}
  <body>
   <h1><?=htmlspecialchars($title)?></h1>
   <h2 class=level2> 0. Contents </h2>
-  
+
   This is the documentation of <?=htmlspecialchars($archivename)?>.
 <?
 
-$url = 'http://iki.fi/bisqwit/source/'.rawurlencode($progname).'.html';
+$url = 'https://iki.fi/bisqwit/source/'.rawurlencode($progname).'.html';
 $k = '
    The official home page of '.htmlspecialchars($progname).'
    is at <a href="'.htmlspecialchars($url).'">'.htmlspecialchars($url).'</a>.<br>

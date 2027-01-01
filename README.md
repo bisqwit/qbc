@@ -3,9 +3,9 @@
 
 ## Project status
 
-qbc compiles QuickBASIC source into native executables on Linux. It translates one BASIC program to C++, includes the parts of the runtime that the program uses, and invokes a C++ compiler. You can also ask for just the C++ source.
+qbc compiles QuickBASIC programs into C++. By default, it also runs GCC to compile the C++ into native executables. The generated C++ files include the parts of the runtime that the program requires. You can also ask for just the C++ source.
 
-The `dev` branch (0.8.0) implements much of QuickBASIC, including text and file I/O, graphics and sound, plus selected QB64 extensions. Compatibility is incomplete. In particular, qbc accepts some statements for which the runtime has no implementation. Check the compiler warnings when porting a program.
+Most of QuickBASIC is implemented, including text and file I/O, graphics and sound, plus selected QB64 extensions. Some features are missing though; they are listed below. For those, QBC accepts code, but translates them into code that produces a runtime error. Check the compiler warnings when porting a program.
 
 ## Building qbc
 
