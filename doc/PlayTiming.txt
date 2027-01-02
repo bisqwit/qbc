@@ -12,6 +12,15 @@ compiling a BASIC program. They can also be used together.
 Neither switch changes oscillator frequencies, NOISE, SOUND or TIMER.
 Recompile the BASIC program after changing flags or rebuilding qbc.
 
+language/play.hh selects the clock for each statement. macro/play.hh
+implements the parser, duration conversion and queue. CLEAR resets the
+PLAY settings and queue. PLAY(n) reports waiting notes in the first
+background voice, excluding automatic gaps and notes already started.
+Its argument does not select a voice. MB selects background playback,
+MF foreground. ON PLAY(n) signals a transition from n waiting notes
+to n-1. Explicit rests count. See tests/qbc-audio.py for queue tests
+and tests/qbc-events.py for the threshold handler.
+
 The integer modes use the calculation in GWPLAYS.ASM. Divide 96000 by
 tempo times length, discarding the remainder. For each dot, halve the
 previous increment with integer division and add it. For normal or
@@ -25,16 +34,18 @@ QBC_PLAY_PC_TIMING
     the speaker. This conversion is specific to the PC speaker runtime.
     At T120 L4 a legato note gets 300 interrupts and a normal note 299.
     Some QuickBASIC measurements still differ by about one interrupt
-    per note. The conversion emulates the supplied driver arithmetic.
+    per note. The conversion emulates that driver arithmetic.
 
 QBC_PLAY_TANDY_TIMING
     Experimental model based on Tandy GW-BASIC measurements. Take n >> 1
     steps per part, with 11 steps per BIOS tick. The step size is inferred
-    from measurements. The supplied PC speaker code does not establish
+    from measurements. The PC speaker code does not establish
     the Tandy interrupt rate. At T138 L8, 86 units give 43 steps in ML.
     In MS, 64 and 21 units give 32 and 10 steps. With 96 events the
-    predicted difference is about 479 ms. A TIMER reading has a resolution
-    of about 55 ms for the entire row.
+    predicted difference is about 479 ms. The original measurements used
+    a TIMER resolution of about 55 ms for the entire row. qbc's TIMER
+    function uses wall time since local midnight without BIOS tick
+    quantization. ON TIMER uses a separate monotonic clock.
 
 Run python3 tests/qbc-play-video.py ./qbc to check the frame counts.
 The tests measure samples in memory, since dummy audio drivers and host
