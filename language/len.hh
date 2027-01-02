@@ -1,10 +1,7 @@
 //$TOKEN        LEN
 //$NUM_FUNCTION (S)
 
-    inline std::size_t B_FuncLEN(const std::string& s)
-    {
-        return s.size();
-    }
+#include "macro/len.hh"
 
 //$TOKEN        LEN
 //$NUM_FUNCTION (V)

@@ -29,7 +29,7 @@
 #include <cstdlib>
 #include "macro/error_from_errno.hh"
 
-    void B_StmtENVIRON(const std::string& s)
+    void B_StmtENVIRON(std::string_view s)
     B_TRACE_BEGIN
     {
         // Input string format: varname=value
@@ -37,10 +37,12 @@
         // If = is not found, or varname is empty, error 5
         auto eqsignpos = s.find('=');
         if(eqsignpos == 0 || eqsignpos == s.npos) B_ERROR(5);
-        std::string var = s.substr(0, eqsignpos), value = s.substr(eqsignpos+1);
+        std::string_view var = s, value = s;
+        var.remove_suffix(var.size()-eqsignpos);
+        value.remove_prefix(eqsignpos+1);
         int err = (value.empty() || (value.size()==1 && value[0]==';'))
-                    ? unsetenv(var.c_str()) // not std::
-                    : setenv(var.c_str(), value.c_str(), 1); // not std::
+                    ? unsetenv(std::string(var).c_str())                               // not std::
+                    : setenv(std::string(var).c_str(), std::string(value).c_str(), 1); // not std::
         if(err) B_ERROR_Errno();
     }
     B_TRACE_END(s)

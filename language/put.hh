@@ -77,8 +77,8 @@
     }
     B_TRACE_END(filenumber,recnumber,bytes)
 
-    static inline void B_StmtPUT(BAS_INT filenumber, BAS_LNG recnumber, const std::string& input)
-        { B_StmtPUT(filenumber,recnumber, input.empty() ? nullptr : (const void*)&input[0], input.size()); }
+    static inline void B_StmtPUT(BAS_INT filenumber, BAS_LNG recnumber, std::string_view input)
+        { B_StmtPUT(filenumber,recnumber, input.empty() ? nullptr : input.data(), input.size()); }
 
     template<typename T>
     static inline void B_StmtPUT(BAS_INT filenumber, BAS_LNG recnumber, const T& source)

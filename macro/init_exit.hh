@@ -31,3 +31,13 @@
         }
 #endif
     }
+
+    /* A helper function to make sure at least one operand in string+string is an std::string. */
+    template<typename T>
+    inline auto MakeString(T&& s)
+    {
+        if constexpr(std::is_same_v<std::decay_t<T>, std::string>)
+            return std::forward<T>(s);
+        else
+            return std::string(s);
+    }

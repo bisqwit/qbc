@@ -142,7 +142,7 @@ def build_sdl(src):
         flags = shlex.split(run(["sdl2-config","--cflags","--libs"]).decode())
     elif shutil.which("pkg-config") and subprocess.call(["pkg-config","--exists","sdl2"]) == 0:
         flags = shlex.split(run(["pkg-config","--cflags","--libs","sdl2"]).decode())
-    run(shlex.split(os.environ.get("CXX","c++")) + ["-std=gnu++20","-pthread","keys.cc","-o","keys"] + flags)
+    run(shlex.split(os.environ.get("CXX","c++")) + ["-std=c++26","-pthread","keys.cc","-o","keys"] + flags)
 
 
 def joypad(qbc, sample):

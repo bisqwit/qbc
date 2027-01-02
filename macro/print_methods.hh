@@ -69,9 +69,8 @@
         out.WriteWithFitCheck( std::to_string(v) ); return out;
     }
 
-    inline PrintStreamBase& operator<< (PrintStreamBase& out, const std::string& v) { out.WriteWithFitCheck(v); return out; }
-    inline PrintStreamBase& operator<< (PrintStreamBase& out, const char* v)        { out.WriteWithFitCheck(v, std::strlen(v)); return out; }
-    inline PrintStreamBase& operator<< (PrintStreamBase& out, char v)               { out.WriteWithFitCheck(&v, 1); return out; }
+    inline PrintStreamBase& operator<< (PrintStreamBase& out, std::string_view v) { out.WriteWithFitCheck(v.data(), v.size()); return out; }
+    inline PrintStreamBase& operator<< (PrintStreamBase& out, char v)             { out.WriteWithFitCheck(&v, 1); return out; }
 
     inline PrintStreamBase& operator<< (PrintStreamBase& out, PrintCRLFtag)    { out.DoCRLF();       return out; }
     inline PrintStreamBase& operator<< (PrintStreamBase& out, PrintNextTABtag) { out.DoNextTAB();    return out; }

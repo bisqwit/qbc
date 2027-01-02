@@ -25,121 +25,51 @@
 //$TOKEN        LEFT$
 //$STR_FUNCTION (S,N)
 
-    inline std::string B_FuncLEFT_S(std::string_view s, long count)
-    {
-        if(count < 0) B_ERROR_ARGS(5,s,count);
-        if((std::size_t)count >= s.size()) return s;
-        return s.substr(0, count);
-    }
-
-    inline std::string B_FuncLEFT_S(std::string&& s, long count)
-    {
-        if(count < 0) B_ERROR_ARGS(5,s,count);
-        if((std::size_t)count < s.size())
-            s.erase(count);
-        return std::move(s);
-    }
+#include "macro/lefts.hh"
 
 //$TOKEN        RIGHT$
 //$STR_FUNCTION (S,N)
 
-    inline std::string B_FuncRIGHT_S(std::string_view s, long count)
-    {
-        if(count < 0) B_ERROR_ARGS(5,s,count);
-        if((std::size_t)count >= s.size()) return s;
-        return s.substr(s.size()-count, count);
-    }
-
-    inline std::string B_FuncRIGHT_S(std::string&& s, long count)
-    {
-        if(count < 0) B_ERROR_ARGS(5,s,count);
-        if((std::size_t)count < s.size())
-            s.erase(0, s.size()-count);
-        return std::move(s);
-    }
+#include "macro/rights.hh"
 
 //$TOKEN        MID$
 //$STATEMENT    (V,N,N)=S
 
-#include <algorithm>
-
-    void B_StmtMID_S(std::string& target, int offset, int number, std::string_view input)
-    {
-        if(offset < 1 || std::size_t(offset) > target.size() || number < 0) B_ERROR_ARGS(5,target,offset,number,input);
-        const std::size_t offs = offset-1;
-        const auto count = std::min({std::size_t(number), target.size()-offs, input.size()});
-        target.replace(offs, count, input, 0, count);
-    }
+#include "macro/mid_stmt.hh"
 
 //$TOKEN        MID$
 //$STATEMENT    (V,N)=S
 
-#include <algorithm>
+#include "macro/mid_stmt.hh"
 
-    void B_StmtMID_S(std::string& target, int offset, std::string_view input)
-    {
-        if(offset < 1 || std::size_t(offset) > target.size()) B_ERROR_ARGS(5,target,offset,input);
-        const std::size_t offs = offset-1;
-        const auto count = std::min(target.size()-offs, input.size());
-        target.replace(offs, count, input, 0, count);
-    }
+    inline void B_StmtMID_S(std::string& target, int offset, std::string_view input)
+        { B_StmtMID_S(target, offset, std::nullopt, input); }
 
 //$TOKEN        MID$
-//$STR_FUNCTION (S,N,N)
+//$STR_FUNCTION (S,N?,o)
 
-    inline std::string B_FuncMID_S(std::string_view s, int pos, int count)
-    {
-        if(pos <= 0 || count < 0) B_ERROR_ARGS(5,s,pos,count);
-        std::size_t p = pos-1;
-        if(p >= s.size()) return {};
-        return s.substr(p, count);
-    }
-
-    inline std::string B_FuncMID_S(std::string&& s, int pos, int count)
-    {
-        if(pos <= 0 || count < 0) B_ERROR_ARGS(5,s,pos,count);
-        std::size_t p = pos-1;
-        if(p >= s.size()) return {};
-        if(std::size_t(count) < s.size()-p) s.erase(p+count);
-        s.erase(0, p);
-        return std::move(s);
-    }
-
-//$TOKEN        MID$
-//$STR_FUNCTION (S,N)
-
-    inline std::string B_FuncMID_S(std::string_view s, int pos)
-    {
-        if(pos <= 0) B_ERROR_ARGS(5,s,pos);
-        std::size_t p = pos-1;
-        if(p >= s.size()) return {};
-        return s.substr(p);
-    }
-
-    inline std::string B_FuncMID_S(std::string&& s, int pos)
-    {
-        if(pos <= 0) B_ERROR_ARGS(5,s,pos);
-        std::size_t p = pos-1;
-        s.erase(0, p);
-        return std::move(s);
-    }
+#include "macro/mids.hh"
 
 //$TOKEN        LTRIM$
 //$STR_FUNCTION (S)
 
-    std::string B_FuncLTRIM_S(std::string s)
+#include "macro/rights.hh"
+
+    auto B_FuncLTRIM_S(std::string_view s)
     {
-        s.erase(0, s.find_first_not_of(" \t"));
-        return s;
+        auto p = s.find_first_not_of(" \t");
+        return B_FuncRIGHT_S(s, B_FuncLEN(s) - (p != s.npos ? p : 0));
     }
 
 //$TOKEN        RTRIM$
 //$STR_FUNCTION (S)
 
-    std::string B_FuncRTRIM_S(std::string s)
+#include "macro/lefts.hh"
+
+    std::string_view B_FuncRTRIM_S(std::string_view s)
     {
-        s.erase(s.find_last_not_of(" \t") + 1);
-        return s;
+        auto p = s.find_last_not_of(" \t");
+        return B_FuncLEFT_S(s, p != s.npos ? p : 0);
     }
 
 //$TOKEN        CHR$

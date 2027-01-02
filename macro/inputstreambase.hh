@@ -3,6 +3,8 @@
 #include <string>
 #include <type_traits>
 
+#include "macro/fixed_string.hh"
+
     // A standard INPUT parses one response. INPUT # may consume successive
     // records and must leave the next field for the next statement.
     class InputStreamBase
@@ -23,7 +25,8 @@
 
         template<std::size_t N>
         void InputTo(B_FixedString<N>& value) { value = Field(false); }
-        void InputTo(std::string& value) { value = Field(false); }
+
+        void InputTo(std::string& value)      { value = Field(false); }
 
         template<typename T, typename = std::enable_if_t<std::is_arithmetic_v<T>>>
         void InputTo(T& value)

@@ -10,7 +10,7 @@
 //$TOKEN        STRING$
 //$STR_FUNCTION (N,S)
 
-    std::string B_FuncSTRING_S(long n, const std::string& s)
+    std::string B_FuncSTRING_S(long n, std::string_view s)
     {
         if(n < 0 || s.empty()) B_ERROR_ARGS(5,n,s); // illegal function call
         return std::string(n, s[0]);

@@ -59,7 +59,7 @@
 #include "macro/stdin.hh"
 
     template<typename String>
-    void B_StmtLINEINPUT_keep(const std::string& prompt, String& target)
+    void B_StmtLINEINPUT_keep(std::string_view prompt, String& target)
     {
         GET_STDOUT() << prompt;
         B_ReadResponse(target, false);
@@ -72,7 +72,7 @@
 #include "macro/stdin.hh"
 
     template<typename String>
-    void B_StmtLINEINPUT(const std::string& prompt, String& target)
+    void B_StmtLINEINPUT(std::string_view prompt, String& target)
     {
         GET_STDOUT() << prompt;
         B_ReadResponse(target, true);

@@ -106,10 +106,15 @@ static std::pair<std::string, std::string>
         case TypeType::Float:           return std::make_pair("BAS_FLT", CPP_FLOAT_NAME(name));
 
         case TypeType::String:
+        {
             if(type.fixlength)
+            {
+                AddLibraryCode(Macro_MID_S); // Add macro/fixed_string.hh as dependency
                 return std::make_pair("B_FixedString<" + std::to_string(type.fixlength) + ">",
                                       CPP_STRING_NAME(name));
+            }
             return std::make_pair("std::string", CPP_STRING_NAME(name));
+        }
         case TypeType::UserType:
             return std::make_pair(CPP_UTYPE_TYPENAME(type.utypename), CPP_UTYPE_NAME(name));
 
@@ -1577,6 +1582,7 @@ static std::string CompileFunctionCall
             if(v && param.first && v->GetType()->Type == TypeType::String
                && v->GetType()->fixlength && !paramdefs.type->fixlength)
             {
+                AddLibraryCode(Macro_MID_S); // Add macro/fixed_string.hh as dependency
                 out << "B_FixedReference{" << CompileExpr(v) << "}.get()";
                 return;
             }
@@ -1929,7 +1935,7 @@ static void AcquireSubStringExpression(SubStringExpr& expr)
 
 std::string expr_binary::Compile(ExprCompileDefs defs) const
 {
-    std::string fucast, funame, cast0, op, cast1, finish;
+    std::string fucast, funame, cast0, cast0end, op, cast1, finish;
     ExprCompileDefs subdefs = exprdef_nothingparticular;
 
     std::ostringstream out;
@@ -1963,7 +1969,17 @@ std::string expr_binary::Compile(ExprCompileDefs defs) const
         case NOTEQUAL:        op = "!="; goto FinishCompare;
         case LESSOREQUAL:     op = "<="; goto FinishCompare;
         case GREATEROREQUAL:  op = ">="; goto FinishCompare;
-        case PLUS:            op = "+"; break;
+        case PLUS:
+            op = "+";
+            switch(p0->GetType()->Type)
+            {
+                case TypeType::String:
+                    cast0    = "MakeString(";
+                    cast0end = ")";
+                    break;
+                default: break;
+            }
+            break;
         case MINUS:           op = "-"; break;
         case BKSLASH:         op = "/"; subdefs = exprdef_cast_to_int; break;
         case ASTERISK:        op = "*"; break;
@@ -2082,11 +2098,11 @@ std::string expr_binary::Compile(ExprCompileDefs defs) const
             if(eq != 0 || gt == 0) op += '=';
 
             out << cast0;
-
             if(const expr_string* s = dynamic_cast<const expr_string*> (lhs.expression))
                 out << CompileStringConst(s->get(), StrCompileConstOnly, false);
             else
                 out << CompileExpr(lhs.expression, subdefs);
+            out << cast0end;
 
             if(rhs.limit == 0 && lhs.offset == 0 && lhs.limit == ~std::size_t(0) && gt == 0)
             {
@@ -2132,10 +2148,10 @@ std::string expr_binary::Compile(ExprCompileDefs defs) const
     }
 
     out << fucast << funame << "("
-        << cast0 << CompileExpr(&*p0, subdefs);
-    out << ' ' << op << ' '
-        << cast1 << CompileExpr(&*p1, subdefs);
-    out << finish
+        << cast0 << CompileExpr(&*p0, subdefs) << cast0end
+        << ' ' << op << ' '
+        << cast1 << CompileExpr(&*p1, subdefs)
+        << finish
         << ')';
 
     return out.str();

@@ -42,30 +42,3 @@
     template<> struct B_MinValue<BAS_INT>  : public std::integral_constant<unsigned long long, B_MaxValue<BAS_UINT> ::value/2ul+1ul> {};
     template<> struct B_MinValue<BAS_LNG>  : public std::integral_constant<unsigned long long, B_MaxValue<BAS_ULONG>::value/2ul+1ul> {};
     template<> struct B_MinValue<BAS_OFFS> : public std::integral_constant<unsigned long long, B_MaxValue<BAS_UOFFS>::value/2ull+1ull> {};
-
-    // Keep the storage compatible with the runtime's string reference APIs.
-    template<std::size_t N>
-    struct B_FixedString : std::string
-    {
-        B_FixedString() : std::string(N, ' ') {}
-        B_FixedString(const std::string& value) : std::string(value, 0, N) { resize(N, ' '); }
-        B_FixedString& operator=(const std::string& value)
-        {
-            assign(value, 0, N);
-            resize(N, ' ');
-            return *this;
-        }
-        void clear() { assign(N, ' '); }
-    };
-
-    // A SUB accepting a variable-length STRING can change its argument's
-    // length. Restore the actual argument's width on return, even on RESUME.
-    template<std::size_t N>
-    struct B_FixedReference
-    {
-        B_FixedString<N>& value;
-        std::string& get() const { return value; }
-        ~B_FixedReference() { value.resize(N, ' '); }
-    };
-    template<std::size_t N>
-    B_FixedReference(B_FixedString<N>&) -> B_FixedReference<N>;

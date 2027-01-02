@@ -100,7 +100,7 @@ int main(int argc, char** argv)
         {
             std::cout <<
                //12345678901234567890123456789012345678901234567890123456789012345678901234567890
-                "qbc v" VERSION " - Copyright (C) 2000-2021 Joel Yliluoma (http://iki.fi/bisqwit/)\n"
+                "qbc v" VERSION " - Copyright (C) 2000-2027 Joel Yliluoma (http://iki.fi/bisqwit/)\n"
                 "\n"
                 "Usage: " << argv[0] << " [<options>] <source file>\n"
                 "\n"

@@ -77,14 +77,14 @@
     }
     B_TRACE_END(filename,filenumber,mode_bitmask,reclen)
 
-    template<typename...T>
-    void B_OPEN(const std::string& filename, T&&... rest)
+    template<typename TS, typename...T>
+    void B_OPEN(TS&& filename, T&&... rest)
+        requires std::convertible_to<std::decay_t<TS>, std::string_view>
     {
-        B_OPEN_Do(filename.c_str(), std::forward<T>(rest)...);
-    }
-
-    template<typename...T>
-    void B_OPEN(const char* filename, T&&... rest)
-    {
-        B_OPEN_Do(filename, std::forward<T>(rest)...);
+        if constexpr(std::is_same_v<std::decay_t<TS>, std::string>)
+            B_OPEN_Do(filename.c_str(), std::forward<T>(rest)...);
+        else if constexpr(std::is_same_v<std::decay_t<TS>, std::string_view>)
+            B_OPEN_Do(std::string(filename).c_str(), std::forward<T>(rest)...);
+        else
+            B_OPEN_Do(filename, std::forward<T>(rest)...);
     }
