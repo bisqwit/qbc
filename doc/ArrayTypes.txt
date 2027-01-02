@@ -1,3 +1,83 @@
+Arrays in qbc
+=============
+
+TypeInfo in types.hh records an element type, an array kind and a list
+of (lower bound, element count) pairs. Bounds in BASIC are inclusive.
+OPTION BASE sets the default lower bound (initially 0). An implicit
+array has one dimension per subscript, each ending at 10. The current
+'$STATIC or '$DYNAMIC setting applies even to implicit arrays.
+
+StaticArray
+-----------
+
+    '$STATIC
+    DIM a(1 TO 50, -10 TO 10) AS INTEGER
+
+With constant bounds this creates a C++ array. The compiler subtracts
+each lower bound when indexing. ERASE resets the elements in place.
+REDIM is a compilation error. Static is the initial allocation mode.
+The STATIC keyword for procedure variables controls lifetime separately.
+
+A literal dimension number in LBOUND or UBOUND can be resolved during
+translation. A computed dimension can call B_StaticBoundFunction at
+runtime. Dimension numbers start at 1. Use -fcheck-subscripts to check
+direct static subscripts (error 9). These checks are off by default.
+
+DynamicArray
+------------
+
+    '$DYNAMIC
+    DIM a(1 TO 50, 2 TO 10) AS INTEGER
+    REDIM a(1 TO 10, 5 TO 50) AS INTEGER
+
+A first REDIM or a DIM with variable bounds also creates a dynamic array
+under '$STATIC. Constant initial bounds go into the constructor. For
+nonconstant initial bounds qbc emits a resize at the declaration.
+See QB_parser::Do_Dim and B_DYNARRAY<T,numdims> in macro/dynarray.hh.
+
+The number of dimensions and the element type stay fixed. Direct Index
+checks each subscript. REDIM clears all elements even when the size is
+unchanged. ERASE clears the vector and sets each lower bound and length
+to zero (LBOUND 0, UBOUND -1). Vector capacity may be retained. Use
+REDIM to allocate elements again. A second DIM is a duplicate declaration
+even after ERASE.
+
+ParamArray (called a magic array in the runtime)
+------------------------------------------------
+
+Save as arrays.bas and run ./qbc arrays.bas -o arrays followed by ./arrays.
+
+    DECLARE SUB bounds (a() AS INTEGER)
+    OPTION BASE 1
+    DIM fixed(4) AS INTEGER
+    REDIM resized(-2 TO 2) AS INTEGER
+    CALL bounds(fixed())
+    CALL bounds(resized())
+    SUB bounds (a() AS INTEGER)
+        PRINT LBOUND(a), UBOUND(a)
+    END SUB
+
+This prints 1 and 4, then -2 and 2. The parameter has a known element
+type and takes its bounds and rank from the caller. AS ANY is intended
+for array parameters in DECLARE. Give the definition a concrete type.
+
+B_MAGICARRAY<T> owns a MagicBase<T> wrapper, which refers to the caller's
+storage. B_StaticMagic supplies the first element and dimension pairs,
+B_DynamicMagic a reference to the dynamic array. See macro/magicarray.hh,
+macro/magicarray_static.hh and macro/magicarray_dynamic.hh. The interface
+provides Index, Storage, Lbound, Ubound and Erase. ERASE acts on the
+caller's array. DIM and REDIM on the parameter are rejected.
+
+Two implementation limits matter for multidimensional arrays. Direct
+static access uses C++ subscripts (last index varies fastest). The
+wrappers and direct dynamic access compute a flat offset with the first
+index varying fastest. Passing a multidimensional static array can thus
+change which element a subscript denotes. Wrapper checks on rank and
+flat offset also do not catch every out-of-range individual subscript.
+
+
+OLDER DOCUMENTATION:
+
 QuickBASIC has three types of arrays:
 
 	Static arrays

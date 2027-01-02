@@ -21,6 +21,15 @@ MF foreground. ON PLAY(n) signals a transition from n waiting notes
 to n-1. Explicit rests count. See tests/qbc-audio.py for queue tests
 and tests/qbc-events.py for the threshold handler.
 
+language/play.hh selects the clock for each statement. macro/play.hh
+implements the parser, duration conversion and queue. CLEAR resets the
+PLAY settings and queue. PLAY(n) reports waiting notes in the first
+background voice, excluding automatic gaps and notes already started.
+Its argument does not select a voice. MB selects background playback,
+MF foreground. ON PLAY(n) signals a transition from n waiting notes
+to n-1. Explicit rests count. See tests/qbc-audio.py for queue tests
+and tests/qbc-events.py for the threshold handler.
+
 The integer modes use the calculation in GWPLAYS.ASM. Divide 96000 by
 tempo times length, discarding the remainder. For each dot, halve the
 previous increment with integer division and add it. For normal or
