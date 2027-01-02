@@ -37,6 +37,7 @@
 #define CPP_UINT_NAME(x)   (std::string(x)+"_I")
 #define CPP_ULONG_NAME(x)  (std::string(x)+"_U")
 #define CPP_BIT_NAME(x)   (std::string(x)+"_b")
+#define CPP_UBIT_NAME(x)  (std::string(x)+"_B")
 
 tristate DoResumeHandling = maybe;  // Option -fresume/-fno-resume
 tristate DoERLhandling    = true;   // Option -ferl/-fno-erl
@@ -121,11 +122,11 @@ static std::pair<std::string, std::string>
         }
         case TypeType::UnsignedBit:
         {
-            if(type.fixlength == 1) return std::make_pair("bool", CPP_BIT_NAME(name));
-            if(type.fixlength <= 8) return std::make_pair("B_BIT<BAS_UBYTE," + std::to_string(type.fixlength)+">", CPP_BIT_NAME(name));
-            if(type.fixlength <=16) return std::make_pair("B_BIT<BAS_UINT," + std::to_string(type.fixlength)+">", CPP_BIT_NAME(name));
-            if(type.fixlength <=32) return std::make_pair("B_BIT<BAS_ULONG," + std::to_string(type.fixlength)+">", CPP_BIT_NAME(name));
-            if(type.fixlength <=64) return std::make_pair("B_BIT<BAS_UOFFS," + std::to_string(type.fixlength)+">", CPP_BIT_NAME(name));
+            if(type.fixlength == 1) return std::make_pair("bool", CPP_UBIT_NAME(name));
+            if(type.fixlength <= 8) return std::make_pair("B_BIT<BAS_UBYTE," + std::to_string(type.fixlength)+">", CPP_UBIT_NAME(name));
+            if(type.fixlength <=16) return std::make_pair("B_BIT<BAS_UINT," + std::to_string(type.fixlength)+">", CPP_UBIT_NAME(name));
+            if(type.fixlength <=32) return std::make_pair("B_BIT<BAS_ULONG," + std::to_string(type.fixlength)+">", CPP_UBIT_NAME(name));
+            if(type.fixlength <=64) return std::make_pair("B_BIT<BAS_UOFFS," + std::to_string(type.fixlength)+">", CPP_UBIT_NAME(name));
             return GetTypeBaseNames(*TypeUoffs, name);
         }
         default: __builtin_unreachable();
@@ -2613,8 +2614,8 @@ static void VerifyProgramOptions(const stmt* main_codep)
     if(found_erl && !DoERLhandling.is_true() && !DoResumeHandling.is_false())
     {
         dprintf(dp_warnings, "ERL found, {}\n",
-            DoResumeHandling.is_false() ? "but will not work because manually disabled"
-                                        : "line number information automatically enabled");
+            DoERLhandling.is_false() ? "but line number information was manually disabled"
+                                     : "line number information automatically enabled");
         if(!DoERLhandling.is_false())
             DoERLhandling = true;
     }
