@@ -1,20 +1,57 @@
-VIEW SCREEN ()-()
+Graphics coordinates
+====================
 
-	Restricts the drawing area within these bounds, relative to the entire screen.
-	If a WINDOW statement is active, the coordinates will be translated according
-	to the WINDOW statement into the entire screen.
-	Coordinate translation of successive graphics statements is NOT affected.
+VIEW (left,top)-(right,bottom) sets an inclusive viewport in physical
+pixels. Reversed corners are sorted. Zero spans, off-screen coordinates
+and a non-graphics screen raise error 5. Optional fill and border colors
+follow the rectangle. VIEW by itself restores the full viewport.
+VIEW PRINT is a separate text operation (see Consoles.txt).
 
-VIEW ()-()
-	
-	Restricts the drawing area within these bounds, relative to the entire screen.
-	If a WINDOW statement is active, the coordinates will be translated according
-	to the WINDOW statement into this VIEW region.
-	Additionally, coordinates within successive graphics statements will be
-	translated to the top left corner of this window.
+Without WINDOW, VIEW makes (0,0) relative to the viewport's top left.
+VIEW SCREEN keeps (0,0) at the screen's top left. Both set the same
+clipping rectangle. For example, PSET outside it draws nothing and
+LINE clips to its edges.
 
-WINDOW ()-()
-	
+WINDOW SCREEN (x1,y1)-(x2,y2) sets a logical coordinate system. Plain
+WINDOW (x1,y1)-(x2,y2) swaps the two y endpoints before setting the
+mapping, so increasing y normally goes up. Reversing either range
+reverses that axis. Equal endpoints on either axis raise error 5.
+WINDOW alone removes scaling and leaves VIEW in effect.
 
-WINDOW SCREEN ()-()
-	Exactly the same as WINDOW, but with y1 and y2 swapped.
+Screen::UpdateViewAndWindow in macro/screen_view_and_window.hh computes
+
+    pixel = origin + (logical - first) * span / (last - first)
+
+For x, span is right minus left. For y, it is bottom minus top. The
+origin is (left,top) for VIEW and (0,0) for VIEW SCREEN. Even with
+VIEW SCREEN, WINDOW uses the viewport spans, not the full display size.
+
+    SCREEN 13
+    VIEW (10,20)-(110,120)
+    WINDOW SCREEN (0,0)-(50,50)
+    PSET (5,10),2
+    PRINT PMAP(5,0), PMAP(10,1)
+    WINDOW (0,0)-(50,50)
+    PRINT PMAP(10,1)
+
+This prints 20 and 40, then 100. PMAP(value,axis) converts logical x
+and y to pixels for axes 0 and 1, and reverses the mapping for 2 and 3.
+STEP adds to the last logical position before transformation. POINT(x,y)
+reads a pixel without changing that position. POINT(0) and POINT(1)
+return its mapped coordinates. With WINDOW active, POINT(2) and POINT(3)
+return its logical coordinates. Without WINDOW they return the mapped
+coordinates too. See the point-map regression in tests/qbc-regressions.py.
+
+Graphics GET and PUT
+--------------------
+
+GET (x1,y1)-(x2,y2),array requires the whole rectangle inside VIEW.
+Use the bare name of a numeric array. The first four bytes hold two
+little-endian words, width in bits per plane and height in rows.
+Each row stores all its planes, each rounded up to whole bytes.
+For example, a 16 by 16 sprite in SCREEN 13 needs 4 + 16*16 bytes.
+
+PUT (x,y),array defaults to XOR. Other operations are PSET, PRESET, AND
+and OR. The runtime checks capacity and dimensions (error 5). RGB32
+images raise error 73. See macro/graphics_image.hh and the image-ops,
+image-planes and image-size regressions.
