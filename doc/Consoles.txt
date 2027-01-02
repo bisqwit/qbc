@@ -1,76 +1,72 @@
-CONSOLE AND GRAPHICS STUFF
+Terminal and SDL2 display
+=========================
 
-The absolute minimum that is required:
+CurScreen points to a Screen (macro/screen.hh). The initial screen has
+an 80 by 25 text buffer, a one-based cursor and a VIEW PRINT region.
+SCREEN(row,column) reads a character, SCREEN(row,column,1) its attribute.
 
-TEXT     = text & I/O
-GRAPHICS = graphics
-OPTIONAL = technically not required
+Terminal output
+---------------
 
-	SetForegroundColor()	TEXT	GRAPHICS			COLOR
-	SetBackgroundColor()	TEXT	GRAPHICS			COLOR
-	SetBorderColor()	TEXT	GRAPHICS	OPTIONAL	COLOR
-	GetCursorPos()		TEXT					CSRLIN,POS,I/O
-	SetCursorPos()		TEXT					LOCATE,I/O
-	SetCursorVisibility()	TEXT					LOCATE
-	SetCursorSize()      	TEXT			OPTIONAL	LOCATE
-	GetTextScreenSize()     TEXT
-	OutS()			TEXT					PRINT/WRITE/etc
-	ReadScreen()		TEXT					PEEK, SCREEN
-	ScreenPOKE()		TEXT	GRAPHICS			POKE		Function depends on mode!
-	Inkeys()		TEXT					INKEY$
-	RawInput()		TEXT					INP(&H60)
-	SetViewPrint()		TEXT					VIEW PRINT (limits cursor range, incurs no translation)
-	ClearTextLine()         TEXT                                    CLS 0,2
+StandardOutput checks isatty on stdout. Terminal output goes through
+Screen::OutS. macro/tty.hh uses VT controls when TERM is set, nonempty
+and different from "dumb". In automatic mode the first nonempty value
+of LC_ALL, LC_CTYPE and LANG determines whether to translate CP437
+display bytes to UTF-8. Use -ftty-cp437 to force conversion or
+-fno-tty-cp437 to keep the bytes. Redirected output and numbered files
+bypass this conversion. See Streams.txt.
 
-	SetGFXview()			GRAPHICS			VIEW, VIEW SCREEN
-	SetGFXwindow()			GRAPHICS			WINDOW, WINDOW SCREEN
+WIDTH changes the emulated terminal grid (40 or 80 columns, 25, 43 or
+50 rows). It leaves the host terminal size alone. An attempt to change
+the grid size after switching to SDL raises error 73.
 
-	GetGFXview()			GRAPHICS			
-	GetForegroundColor()		GRAPHICS
-	GetBackgroundColor()		GRAPHICS
-	Hline()				GRAPHICS	OPTIONAL	everything	(Makes some graphics operations faster)
-	Vline()				GRAPHICS	OPTIONAL	everything	(Makes some graphics operations faster)
-	SetPixel()			GRAPHICS			everything
-	GetPixel()			GRAPHICS			everything
-	TranslateCoord(step,x,y)	GRAPHICS			everything
+Switching screens
+-----------------
 
+SCREEN 0 at startup keeps the terminal. SCREEN modes 1-4 and 7-13
+open a resizable SDL2 window. SCREEN 0 after that uses an SDL text
+screen. The runtime keeps the window across mode changes, fitting the
+logical display into it and preserving the aspect ratio. Only page zero
+is implemented. The SCREEN color switch is ignored. See language/screen.hh,
+macro/screen_graphics.hh and macro/sdlvideo.hh.
 
-How CLS works:
-        CLS -1:
-          IN TEXT MODES:     AS CLS 2
-          IN GRAPHICS MODES: AS CLS 1
+_NEWIMAGE(width,height,mode) returns a negative handle for SCREEN.
+Mode 0 uses character cells. Graphics sizes are in pixels. For example,
+256 selects indexed color and 32 selects RGB. Omitting the mode takes
+settings from the current screen. _DISPLAY presents the window and
+switches to manual updates. Selecting a screen restores automatic updates.
 
-        CLS  0:
-          Clears the entire screen, and sets cursor in the top of VIEW PRINT.
+A 5 ms ticker sets a flag. The main thread services the UI at generated
+B_STATEMENT checks, including loop back edges and labels. Automatic
+redraws are throttled separately. Keyboard polling can pump SDL events
+immediately. -fno-events disables BASIC trap dispatch, so a program
+can still process window events with that option.
 
-        CLS  1:
-          IN TEXT MODES:
-            Does nothing (does not even change the cursor)
-          IN GRAPHICS MODES:
-            Clears the VIEW region (*NOT* VIEW PRINT).
-                Does NOT clear the VIEW PRINT region. Does not touch cursor location.
+Keyboard
+--------
 
-        CLS  2:
-          Clears the VIEW PRINT region, and sets cursor in the top of VIEW PRINT.
+macro/inkeys.hh handles terminal input. macro/ui_service.hh separates
+logical key strings from raw scan bytes. INKEY$ can return an empty
+string, a byte or an extended key (zero followed by a code). In SDL,
+INP(&H60) reads scan bytes and bit 0 of INP(&H64) signals availability.
+A trapped key can be consumed before INKEY$ sees it while its scan bytes
+remain available. See macro/key.hh, macro/traps.hh and Gosub.txt.
 
+Clearing the display
+---------------------
 
-Different types of screens:
+    CLS     Equivalent to CLS 2 in text mode or CLS 1 in graphics.
+    CLS 0   Clear all text rows and home the cursor in VIEW PRINT.
+    CLS 1   Clear the graphics VIEW to its background without moving
+            the text cursor. No effect on the text grid in text mode.
+    CLS 2   Clear the VIEW PRINT rows and home the cursor there.
 
-Graphics windows:
-	Uses libSDL. Screen_Graphics.
+VIEW PRINT top TO bottom sets an inclusive text region and moves the
+cursor to column 1 of its first row. VIEW PRINT resets the region,
+reserving the bottom row when the function-key display is active.
+For graphics coordinates see ViewAndWindow.txt.
 
-Terminal windows:
-	If Slang is available, the default window, when the program starts,
-	is a terminal window. If SCREEN 0 is issued, this does not change.
-	
-	Uses libSlang. Screen_Terminal.
-	
-Text windows:
-
-	However, if the program switches to a graphics mode and then back
-	to a text mode, or if the program uses WIDTH, or if Slang is not
-	available, the text mode is implemented in terms of a graphics window.
-	
-	Use libSDL. Screen_Graphics.
-
-If SHELL is used, the terminal window is used.
+Run python3 tests/qbc-keys.py ./qbc for terminal, SDL and sprite checks.
+tests/qbc-play-video.py checks resizing and tests/qbc-events.py checks
+handler dispatch. These use dummy SDL drivers and need SDL2 development
+files to compile the native programs.
