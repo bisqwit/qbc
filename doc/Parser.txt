@@ -1,69 +1,49 @@
-The parser of QBC is based on principles from boost::spirit. However,
-after thorough experimentation, it was determined that it is not the
-right way to go.
+Following a parse in parser.cc
+==============================
 
-If you need any convincing on that decision, have a look at
-  http://bisqwit.iki.fi/kala/gargantuan-gcc-error-message.bz2 .
-It is a bzip2'd text file that decompresses to 294 lines, totalling 36 megabytes.
+ParseAndCompile opens the file or reads stdin, starts the lexer with
+yyStartFile and constructs a Lex<QBtoken>, a scanner_t and a QB_parser.
+The lexer also processes include directives. It opens the quoted path
+relative to the compiler's working directory and resumes the including
+file at end of input. A C++ -I option has no effect on this lookup.
 
-However, boost::spirit was such an interesting concept, that I decided
-to reinvent the wheel, i.e. implement my own parser that works on the
-same principles as boost::spirit does.
+parser_lexiterator.hh keeps tokens needed by live iterators so the scanner
+can backtrack. It also expands NEXT j,i to NEXT j : NEXT i, preserving
+the names for the parser's loop-variable checks.
 
-For example, it is handy to specify:
-    separator = switch_p [ case_p<COLONCHAR> (eps_p),
-                           case_p<CRLF> (eps_p)
-                         ];
-Separator is a parser that accepts either a COLONCHAR or a CRLF.
+The parser uses a small framework inspired by Boost.Spirit. See
+parser_framework.hh, parser_lambda.hh and parser_operators.hh. A rule
+can combine token tests with ordinary C++ code. For example, the rule
+for a label reference in QB_parser is
 
-Specifying semantic actions to the parsing rules was somewhat
-cumbersome, because C++ naturally lacks lambda expressions.
+    rule_t anylabeltarget = LambdaTokParser([this] (QBtoken tok, scanner_t& scan)
+        { return ParseLabelRef(tok, scan, false); }, "anylabeltarget");
 
-I first entertained the notion of using boost::lambda, but boost::lambda
-is a little too cumbersome for my purposes. Hence I started seeking for
-a C++ extension that allowed to use real lambda expressions in the code,
-and ended up with clamp. Later I converted them into C++11 lambdas.
+The separate runlabeltarget rule allows the filename alternative of RUN
+to remain open. eventlabeltarget resolves handler names at module level
+even inside a procedure. See Gosub.txt.
 
-With lambda parsing, I can mix declarative and imperative concepts
-at ease, creating parsers such as this:
+ParseStatements handles separators, labels and statement sequences.
+Look in onestatement for the dispatch to handwritten syntax (including
+declarations, loops, IF and DATA) and generated alternatives. ParseExpr
+handles operators and precedence. expr_meat handles operands, including
+built-ins, variables, arrays and calls. An earlier DECLARE can distinguish
+a function call from an implicit array reference. var_target stops before
+an assignment's equals sign.
 
-    shortstatement =
-        simplestatement
-    |   LambdaTokParser(
-        const lambda bool(QBtoken tok, scanner_t& scan)
-        {
-            switch(tok)
-            {
-                case FOR:
-                   ....
-                case SELECT:
-                   ....
-                ....
-            }
-            return false;
-        }, statement");
+The generated headers data/stmt_parser.hh and data/func_parser.hh are
+included in several phases selected by PARSE_PHASE. Trace an alternative
+from its //$TOKEN block in language/ through parse_language_base.cc.
+The generated parser records the arguments and selected library item on
+a statement or expression node. See Statements.txt and LanguagePattern.txt.
+Compile can diagnose further errors such as an undefined label. Check
+qbc's exit status even when only requesting C++ with -EE.
 
-Without lambda, the above snippet would look like this:
-     
-    shortstatement =
-        simplestatement
-    |   switch_p[
-            case_p<FOR> (short_for_parser),
-            case_p<SELECT> (short_select_parser)
-        ];
-    
-    Where the behavior for short_for and short_select would
-    be defined somewhere far away.
-    
-    Not to mention that switch_p is extremely hard to define
-    efficiently, because C++ lacks templates that take an
-    undetermined number of parameters, and possibility of
-    constructing switch statements that consist of different
-    number of items depending on the number of template parameters.
+History
+-------
 
-You can still see the boost::spirit based parser
-in obsolete/parser-spirit.cc though.
-
-An even earlier version of the parser was implemented with Bison.
-However, as the size of the syntax grew, the .y file became hard
-to maintain. It can still be seen in obsolete/qb.y though.
+The original Bison grammar became hard to maintain as the syntax grew.
+The Boost.Spirit experiment produced spectacular compiler diagnostics
+(one was 294 lines and 36 megabytes). The custom parser once used Clamp
+for lambdas, then switched to native C++ lambdas. See obsolete/qb.y,
+obsolete/parser-spirit.cc and obsolete/parser-custom.cc.
