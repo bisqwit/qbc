@@ -1,65 +1,60 @@
-QBC parses the PRINT, PRINT USING, LPRINT, LPRINT USING and WRITE statements
-into a single statement object that contains a sequence of operations.
+PRINT, PRINT USING and WRITE
+============================
 
+    PRINT 1; "X"
+    PRINT USING "###"; 12; 34
+    WRITE 1, "X"
 
-stmt_print, defined in stmt.hh, is described as follows:
-	is_lprint:
-		bool, set to true if the statement is LPRINT [USING],
-		false otherwise.
-	target:
-		If non-null, it is an integer expression that describes
-		the open file # that will be written into.
-	using_string:
-		If non-null, it is a string expression that describes
-		the USING pattern to adhere to.
-	params:
-		Describes the operations performed by the print object.
-		If the using_string was in effect, all the operations are
-		fed to the USING formatter; otherwise they are printed
-		by the print object itself.
+The first line prints " 1 X" (including the initial space), the second
+prints " 12 34" and the third prints 1,"X" with literal quotes.
 
-Because the USING string may be a runtime string (it is not necessarily
-a compile-time constant), the pattern parsing is done at runtime.
-That code is found in qblib/printusing.cc, ReadFormat().
+PRINT
+-----
 
-Possible params:
+language/print.hh selects a stream and a generated item parser. WP
+starts an ordinary list, WF starts just after the file number and comma.
+The result is a library statement with expressions and control tags.
+In the //$NAME template GET_STREAM_OUTPUT($1)$@, $1 consumes the file
+number. $@ sends each remaining argument through B_PrintItem and <<.
 
-	SPC	num_expr:
-		Indicates the wish to output the given number of spaces.
-		It is equivalent to a call of SPACE$(num_expr), but
-		possibly more optimal.
-		This parameter ignores any USING formatter and produces
-		output directly.
+macro/print_methods.hh pads a number with a leading sign or space and
+a trailing space. Strings and tags pass through unchanged. Numeric
+text conversion is shared with other operations via macro/number_text.hh.
 
-	TAB	num_expr:
-		Indicates the wish to move the cursor to the given horizontal
-		position on this or the next line, whichever is possible
-		without backtracking.
-		This parameter ignores any USING formatter and produces
-		output directly.
-	
-	TAB	0:
-		Indicates the wish to output as many space characters as needed
-		to reach the next horizontal position that is evenly divisible
-		with 14, assuming that the left edge is numbered 0. It will
-		not start a new line, though.
-		This parameter ignores any USING formatter and produces
-		output directly.
-		This parameter is produced from the comma operator in the
-		PRINT statement syntax.
-	
-	CRLF	0:
-		Indicates the wish to output a CRLF.
-		This parameter ignores any USING formatter and produces
-		output directly.
-		This parameter is produced by the PRINT statement syntax
-		if the statement is not terminated with a semicolon.
-	
-	0	any_expr:
-		Passes the given expression to the USING formatter
-		(if using_string was given), or just outputs it normally.
-		Note that the normal number outputter will not produce
-		spaces around numeric values; the spaces are already
-		added by the parser as string literals. Similarly for
-		WRITE; it will automatically add the quotes and commas
-		as string literals.
+    SPC(n)      PrintSPCtag emits spaces, reducing the count modulo
+                a finite stream width. Negative counts become zero.
+    TAB(n)      PrintTABtag uses a one-based column. Moving backwards
+                starts a new line. Finite widths wrap the target.
+    Comma       PrintNextTABtag advances to the next 14-column zone.
+                If that entire zone would not fit, it starts a new line.
+    Semicolon   Separates items without adding spacing.
+
+A final comma or semicolon suppresses the usual PrintCRLFtag. A comma
+can still cause a zone wrap. PRINT alone ends the line.
+
+PRINT USING
+-----------
+
+WU parses the list following the format expression. Commas and semicolons
+separate values here. They do not request print zones. A trailing
+separator suppresses the newline. UsingFormatter in macro/print_using.hh
+interprets the format at runtime and DoParam processes the arguments.
+The format can repeat when more values follow.
+
+Use # for digit positions, . for the decimal point, ^^^^ for exponential
+notation, ! for one character, & for a whole string and backslashes
+around spaces for a fixed-width string field (width includes the two
+backslashes). An underscore quotes a formatting character. An incompatible
+field type raises error 13. A pattern with no usable field can raise
+error 5.
+
+WRITE
+-----
+
+language/write.hh calls B_WriteItems in macro/write_items.hh. It emits
+comma-separated fields, double quotes around strings, numeric text
+without PRINT padding and a final newline. An empty WRITE emits only
+the newline. See Streams.txt for destinations and printer limitations.
+
+tests/qbc-output.py checks PRINT and WRITE against the output fixtures
+and model. tests/qbc-write.py can generate and compare DOS captures.

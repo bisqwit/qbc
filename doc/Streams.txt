@@ -1,96 +1,59 @@
-INPUT AND OUTPUT (PRINT, INPUT AND SUCH)
+Standard streams and numbered files
+===================================
 
-InputStreamBase   (in inputstreambase.hh)
-	Defines methods: InputTo, GetRedoMsg
-	Abstract methods:  void ReadLine(string&)
-	                   std::string Input_N(size_t)
-	                   void BeginInput()
-	                   int InputChar()
-	                   void GotOverflow()
+The definitions in language/ select the following runtime fragments in
+macro/. The standard streams have their own implementations.
 
-	If INPUT/LINE INPUT is used, needs (in input_methods.hh, token IMP)
+Standard output (stdout.hh)
+---------------------------
 
-OutputStreamBase  (in printstreambase.hh)
-	Abstract methods:  void Write(const void*, size_t)
-	                   void DoCRLF()
-	                   unsigned GetXpos()
-	                   unsigned GetXsize()
+GET_STDOUT() returns a StandardOutput through PrintStreamBase. If stdout
+is a terminal, Write uses CurScreen->OutS. Redirecting stdout writes
+bytes directly, even with an SDL window open. The stream tracks the
+column and uses an 80-column default for comma zones when redirected.
+See Consoles.txt for character conversion and PrintAndUsing.txt for
+the output operators.
 
-	If PRINT/WRITE is used, needs (in print_methods.hh, token APPEND)
-	Defines operator <<
+Standard input (stdin.hh and input.hh)
+--------------------------------------
 
-UsingFormatter    (in printusing.hh, token USING)
-	requires printstreambase.hh
-	Will use << (const char*)
-	         << (char)
-	         << (const std::string &)
+GET_STDIN() returns a StandardInput. ReadLine reads a response, using
+the keyboard queue for interactive SDL input and certain terminal modes.
+B_ReadResponse echoes redirected responses once, before conversion or
+fixed-width truncation. LINE INPUT takes the line as a string. INPUT
+parses the response through QbInputRecord into temporary values. Only
+a complete valid response updates the targets. Invalid or extra fields
+cause "Redo from start" and a new prompt.
 
+INPUT$(n) takes single-byte keys on a terminal or reads bytes from
+redirected stdin. INPUT$(n, #f) reads exactly n bytes from a numbered
+file without line-ending conversion. A short file read raises error 62.
+The count must be between 0 and 32767.
 
-QbFIstream (in qbfistream.hh)
-	Specializes InputStreamBase for disk files
-	Provides ReadLine,BeginInput,Input_N,InputChar,GotOverflow
-	Construted using fd and reclen
-	reclen is only used for buffering
+Numbered files (filedescriptor.hh)
+-----------------------------------
 
-QbFPstream (in qbfpstream.hh)
-	Specializes PrintStreamBase for disk files
-	Provides Write,DoCRLF,dummy GetXpos,dummy GetXsize
-	Constructed using fd and reclen
-	reclen is only used for buffering
+fdmap maps BASIC file numbers to FileDescriptor objects. Each owns one
+FILE* shared by QbFIstream and QbFPstream, plus the system descriptor,
+mode and access flags, record width and FIELD bindings. B_File checks
+the number (error 52). GET_STREAM_INPUT and GET_STREAM_OUTPUT call
+Prepare to check access (error 54) and synchronize direction changes.
 
-ConsoleStream (in consolestream.hh)
-	Specializes both InputStreamBase and PrintStreamBase for console I/O
-	Provides ReadLine,BeginInput,Input_N,InputChar,GotOverflow
-	Provides Write,DoCRLF,dummy GetXpos,dummy GetXsize
-	Depends on
-		CurScreen->Inkeys(false)
-		CurScreen->OutS(const char*, std::size_t)
-		CurScreen->GetCursorPos()
-		CurScreen->SetCursorPos()
-		CurScreen->GetWinSize()
-		- see Consoles.txt
+QbFIstream (qbfistream.hh) implements Next and PutBack for InputStreamBase.
+CRLF and CR become LF for text input. INPUT # can span lines and leaves
+the next field for subsequent reads. It writes directly into its targets.
+See inputstreambase.hh and input_methods.hh for quoted fields, numeric
+conversion and overflow. LINE INPUT # also accepts an unterminated last
+line. QbFPstream (qbfpstream.hh) tracks width and column. WIDTH #f,n
+sets the width. DoCRLF writes a single LF on this host.
 
-GET_STDOUT (in stdout.hh, token PRINT)
-	Returns QbFPstream(1) or ConsoleStream depending on isatty(1)
-	Obviously depends on both
+SEEK #f,position uses one-based positions. In RANDOM mode a position is
+a record number, otherwise it is a byte offset. GET and PUT use Transfer
+in RANDOM and BINARY modes. In RANDOM mode a short transfer skips the
+rest of the record and an oversized one raises error 59. With FIELD
+bindings use GET or PUT without a variable. An explicit variable with
+active fields raises error 56.
 
-GET_STDIN  (in stdin.hh,  token INPUT$)
-	Returns QbFIstream(0) or ConsoleStream depending on isatty(0)
-	Obviously depends on both
-
-FileDescriptor (in filedescriptor.hh)
-	Depends on QbFIstream, QbFPstream
-	Hosts both objects, the fd, and knows whether readable/writable
-	Also hosts Fields for the FIELD command
-	Global: fdmap
-
-GET_STREAM_INPUT  (in stream_input.hh, token INPUT)
-	Depends on filedescriptor.hh
-	Returns a InputStreamBase&
-GET_STREAM_OUTPUT (in stream_output.hh, token OUTPUT)
-	Depends on filedescriptor.hh
-	Returns a PrintStreamBase&
-GET_PRINTER() (in stream_printer.hh, token LPRINT)
-	Currently unimplemented
-	Returns a PrintStreamBase&
-
-PRINT		stdout.hh	print_methods.hh
-WRITE		stdout.hh	print_methods.hh
-PRINT USING	stdout.hh	print_methods.hh	printusing.hh
-INPUT		stdin.hh	input_methods.hh
-LINE INPUT	stdin.hh	input_methods.hh
-INPUT$(..)	stdin.hh
-INKEY$		see Consoles.txt
-POS()		see Consoles.txt
-
-PRINT #		stream_output.hh	print_methods.hh
-WRITE #		stream_output.hh	print_methods.hh
-PRINT USING #	stream_output.hh	print_methods.hh	printusing.hh
-INPUT #		stream_input.hh		input_methods.hh
-LINE INPUT #	stream_input.hh		input_methods.hh
-INPUT$(#..)	stream_input.hh
-LPRINT		stream_printer.hh	print_methods.hh
-LPRINT USING	stream_printer.hh	print_methods.hh	printusing.hh
-LPOS()		stream_printer.hh
-
-OPEN,FIELD,GET,PUT... All of these depend on filedescriptor.hh.
+GET_PRINTER() in stream_printer.hh raises error 68. There is no printer
+backend. For native examples see tests/qbc-regressions.py, especially
+retry-atomic, mixed-input, fields, seek, short-get and file-final.
