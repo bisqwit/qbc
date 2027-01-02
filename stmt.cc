@@ -190,8 +190,8 @@ void stmt_if::AddBody(stmtp&& thp, std::deque<std::pair<exprp, stmtp>>&& elip, s
 
 void stmt_if::ForEachSubStmt(const std::function<void(const stmt*)>& func) const
 {
-    func(&*thenp);
-    func(&*elsep);
+    func(thenp.get());
+    func(elsep.get());
     stmt::ForEachSubStmt(func);
 }
 void stmt_if::ForEachSubExpr(const expr_visitor& func) const

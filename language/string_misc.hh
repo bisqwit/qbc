@@ -25,14 +25,14 @@
 //$TOKEN        LEFT$
 //$STR_FUNCTION (S,N)
 
-    std::string B_FuncLEFT_S(const std::string& s, long count)
+    inline std::string B_FuncLEFT_S(const std::string& s, long count)
     {
         if(count < 0) B_ERROR_ARGS(5,s,count);
         if((std::size_t)count >= s.size()) return s;
         return s.substr(0, count);
     }
 
-    std::string B_FuncLEFT_S(std::string&& s, long count)
+    inline std::string B_FuncLEFT_S(std::string&& s, long count)
     {
         if(count < 0) B_ERROR_ARGS(5,s,count);
         if((std::size_t)count < s.size())
@@ -43,14 +43,14 @@
 //$TOKEN        RIGHT$
 //$STR_FUNCTION (S,N)
 
-    std::string B_FuncRIGHT_S(const std::string& s, long count)
+    inline std::string B_FuncRIGHT_S(const std::string& s, long count)
     {
         if(count < 0) B_ERROR_ARGS(5,s,count);
         if((std::size_t)count >= s.size()) return s;
         return s.substr(s.size()-count, count);
     }
 
-    std::string B_FuncRIGHT_S(std::string&& s, long count)
+    inline std::string B_FuncRIGHT_S(std::string&& s, long count)
     {
         if(count < 0) B_ERROR_ARGS(5,s,count);
         if((std::size_t)count < s.size())
@@ -87,7 +87,7 @@
 //$TOKEN        MID$
 //$STR_FUNCTION (S,N,N)
 
-    std::string B_FuncMID_S(const std::string& s, int pos, int count)
+    inline std::string B_FuncMID_S(const std::string& s, int pos, int count)
     {
         if(pos <= 0 || count < 0) B_ERROR_ARGS(5,s,pos,count);
         std::size_t p = pos-1;
@@ -95,7 +95,7 @@
         return s.substr(p, count);
     }
 
-    std::string B_FuncMID_S(std::string&& s, int pos, int count)
+    inline std::string B_FuncMID_S(std::string&& s, int pos, int count)
     {
         if(pos <= 0 || count < 0) B_ERROR_ARGS(5,s,pos,count);
         std::size_t p = pos-1;
@@ -108,7 +108,7 @@
 //$TOKEN        MID$
 //$STR_FUNCTION (S,N)
 
-    std::string B_FuncMID_S(const std::string& s, int pos)
+    inline std::string B_FuncMID_S(const std::string& s, int pos)
     {
         if(pos <= 0) B_ERROR_ARGS(5,s,pos);
         std::size_t p = pos-1;
@@ -116,7 +116,7 @@
         return s.substr(p);
     }
 
-    std::string B_FuncMID_S(std::string&& s, int pos)
+    inline std::string B_FuncMID_S(std::string&& s, int pos)
     {
         if(pos <= 0) B_ERROR_ARGS(5,s,pos);
         std::size_t p = pos-1;
@@ -127,38 +127,19 @@
 //$TOKEN        LTRIM$
 //$STR_FUNCTION (S)
 
-    std::string B_FuncLTRIM_S(const std::string& s)
+    std::string B_FuncLTRIM_S(std::string s)
     {
-        std::size_t p = 0;
-        while(p < s.size() && (s[p] == ' ' || s[p] == '\t')) ++p;
-        return s.substr(p);
-    }
-
-    std::string B_FuncLTRIM_S(std::string&& s)
-    {
-        std::size_t p = 0;
-        while(p < s.size() && (s[p] == ' ' || s[p] == '\t')) ++p;
-
-        s.erase(0, p);
-        return std::move(s);
+        s.erase(0, s.find_first_not_of(" \t"));
+        return s;
     }
 
 //$TOKEN        RTRIM$
 //$STR_FUNCTION (S)
 
-    std::string B_FuncRTRIM_S(const std::string& s)
+    std::string B_FuncRTRIM_S(std::string s)
     {
-        std::size_t q = s.size();
-        while(q > 0 && (s[q-1]==' ' || s[q-1]=='\t')) --q;
-        return s.substr(0, q);
-    }
-
-    std::string B_FuncRTRIM_S(std::string&& s)
-    {
-        std::size_t q = s.size();
-        while(q > 0 && (s[q-1]==' ' || s[q-1]=='\t')) --q;
-        s.erase(q);
-        return std::move(s);
+        s.erase(s.find_last_not_of(" \t") + 1);
+        return s;
     }
 
 //$TOKEN        CHR$
@@ -185,7 +166,7 @@
 //$TOKEN        ASC
 //$NUM_FUNCTION (S)
 
-    BAS_UBYTE B_FuncASC(const std::string& s)
+    inline BAS_UBYTE B_FuncASC(const std::string& s)
     {
         if(s.empty()) B_ERROR_ARGS(5,s); // illegal function call
         return (unsigned char) s[0];
@@ -196,27 +177,13 @@
 
 #include <cctype>
 
-    std::string B_FuncLCASE_S(const std::string& s)
+    std::string B_FuncLCASE_S(std::string s)
     {
-        std::string result = s;
-        for(char& c: result) c = std::tolower(c);
-        return result;
-    }
-
-    std::string B_FuncLCASE_S(std::string&& s)
-    {
-        for(char& c: s) c = std::tolower(c);
-        return std::move(s);
+        for(char& c: s) c = char(std::tolower(static_cast<unsigned char>(c)));
+        return s;
     }
 
 //$TOKEN        UCASE$
 //$STR_FUNCTION (S)
 
-#include <cctype>
 #include "macro/ucases.hh"
-
-    std::string B_FuncUCASE_S(std::string&& s)
-    {
-        for(char& c: s) c = std::toupper(c);
-        return std::move(s);
-    }

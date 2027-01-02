@@ -2,6 +2,7 @@
 #include "macro/inkeys.hh"
 #include "macro/stdout.hh"
 #include <cmath>
+#include <algorithm>
 
     static std::string B_SoftKey[32];
     static std::pair<unsigned,unsigned> B_CustomKey[26];
@@ -48,8 +49,7 @@
     static void B_UpdateKeyMode()
     {
         B_KeyHook=B_HandleKey;
-        B_KeyActive=std::any_of(std::begin(B_KeyTraps),std::end(B_KeyTraps),
-                                [](auto& t){ return t.armed(); });
+        B_KeyActive = std::ranges::any_of(B_KeyTraps, &B_Trap::armed);
         if(B_KeyActive)
         {
             B_KeyMode.enable();
@@ -117,8 +117,7 @@
         {
             if(n>=11 && n<=14) B_ERROR(5);
             B_SoftKey[n]=value.substr(0,15);
-            B_HasMacros=std::any_of(std::begin(B_SoftKey),std::end(B_SoftKey),
-                                    [](const auto& text){ return !text.empty(); });
+            B_HasMacros = std::ranges::any_of(B_SoftKey, [](const auto& text){ return !text.empty(); });
             if(B_KeyLineVisible) B_DrawKeys();
         }
         B_KeyHook=B_HandleKey;

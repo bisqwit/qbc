@@ -1,61 +1,51 @@
 #include "util.hh"
 
-const std::string RTrim(const std::string& b, char with)
-{
-    std::size_t size = b.size();
-    while(size > 0 && b[size-1] == with)--size;
-    return b.substr(0, size);
-}
+#include <cctype>
 
-const std::string LTrim(const std::string& b, char with)
+namespace
 {
-    std::size_t strip=0;
-    for(char c: b)
+    constexpr std::string_view blanks = " \t";
+
+    std::string_view SkipLeading(std::string_view s, auto chars)
     {
-        if(c != with) break;
-        ++strip;
+        const auto first = s.find_first_not_of(chars);
+        return first == s.npos ? std::string_view{} : s.substr(first);
     }
-    return b.substr(strip);
 }
 
-const std::string RTrim(const std::string& s)
+std::string RTrim(std::string_view s, char with)
 {
-    std::size_t q = 0; /* Number of chars to eat */
-    while(q < s.size() && (s[s.size()-q-1] == ' '
-                        || s[s.size()-q-1] == '\t')) ++q;
-    return s.substr(0, s.size()-q);
+    return std::string(s.substr(0, s.find_last_not_of(with) + 1));
 }
 
-const std::string LTrim(const std::string& s)
+std::string LTrim(std::string_view s, char with)
 {
-    std::size_t p = 0;
-    while(p < s.size() && (s[p] == ' ' || s[p] == '\t')) ++p;
-    return s.substr(p);
+    return std::string(SkipLeading(s, with));
 }
 
-const std::string Trim(const std::string& s)
+std::string RTrim(std::string_view s)
 {
-    std::size_t p = 0;
-    while(p < s.size() && (s[p] == ' ' || s[p] == '\t')) ++p;
-
-    std::size_t q = 0;
-    while((p+q) < s.size() && (s[s.size()-q-1] == ' ' || s[s.size()-q-1] == '\t')) ++q;
-
-    return std::string(s.data()+p, s.size()-p-q);
+    return std::string(s.substr(0, s.find_last_not_of(blanks) + 1));
 }
 
-const std::string LCase(const std::string& s)
+std::string LTrim(std::string_view s)
 {
-    std::string result = s;
-    for(char& c: result)
-        c = std::tolower(c);
-    return result;
+    return std::string(SkipLeading(s, blanks));
 }
 
-const std::string UCase(const std::string& s)
+std::string Trim(std::string_view s)
 {
-    std::string result = s;
-    for(char& c: result)
-        c = std::toupper(c);
-    return result;
+    return RTrim(SkipLeading(s, blanks));
+}
+
+std::string LCase(std::string s)
+{
+    for(char& c: s) c = char(std::tolower(static_cast<unsigned char>(c)));
+    return s;
+}
+
+std::string UCase(std::string s)
+{
+    for(char& c: s) c = char(std::toupper(static_cast<unsigned char>(c)));
+    return s;
 }

@@ -4,7 +4,10 @@
 #include "binding.hh" // for ClearParseResults
 
 #include <cstdlib>
-#include <cstring> // strchr
+#include <print>
+#include <ranges>
+#include <span>
+#include <string_view>
 #include <vector>
 #include <deque>
 #include <string>
@@ -18,8 +21,6 @@
 
 namespace
 {
-    std::string argv0;
-
     bool verbose_exec = false;
     bool compilation  = true;
     bool keep_cpp = false;
@@ -33,7 +34,7 @@ namespace
         bool success = false;
         auto Try = [&options,&success](const std::string& cmd)
         {
-            if(verbose_exec) std::fprintf(stderr,"QBC: running %s\\n",cmd.c_str());
+            if(verbose_exec) std::println(stderr, "QBC: running {}", cmd);
             auto* fp = popen(cmd.c_str(), "r");
             if(!fp) return;
             std::string flags;
@@ -60,43 +61,28 @@ int main(int argc, char** argv)
     const char* cxx = std::getenv("CXX");
     if(!cxx) cxx = DEFAULT_CXX;
 
-    const char* cxxflags = std::getenv("CXXFLAGS");
-    if(!cxxflags) cxxflags = "";
+    std::vector<std::string> args;
+    for(auto arg: std::span(argv, argc) | std::views::drop(1))
+        args.emplace_back(arg);
 
-    const char* cppflags = std::getenv("CPPFLAGS");
-    if(!cppflags) cppflags = "";
-
-    argv0 = argv[0];
-
-    std::vector<std::string> args(argv+0, argv+argc);
-
-    std::string opt;
-    for(char c: std::string(cppflags))
-    {
-        if(c==' ') { if(!opt.empty()) { args.push_back(opt); opt.clear(); } continue; }
-        opt += c;
-    }
-    if(!opt.empty()) { args.push_back(opt); opt.clear(); }
-    for(char c: std::string(cxxflags))
-    {
-        if(c==' ') { if(!opt.empty()) { args.push_back(opt); opt.clear(); } continue; }
-        opt += c;
-    }
-    if(!opt.empty()) { args.push_back(opt); opt.clear(); }
+    // Keep the original space-separated flag syntax and option order.
+    for(auto name: {"CPPFLAGS", "CXXFLAGS"})
+        if(auto flags = std::getenv(name))
+            for(auto word: std::string_view(flags) | std::views::split(' '))
+                if(!word.empty()) args.emplace_back(word.begin(), word.end());
 
     bool expects_option = false;
     std::deque<std::string> gcc_options;
     std::vector<std::string> filenames;
-    if(!args.empty()) args.erase(args.begin()); // Remove argv[0]
 
     gcc_options.push_back("-std=c++26");
 
-    if(std::string(cxx).find("clang") == std::string::npos)
+    if(!std::string_view(cxx).contains("clang"))
         gcc_options.push_back("-Wno-missing-field-initializers"); // GCC
 
     gcc_options.push_back("-Wno-unused-function");      // GCC and Clang++
 
-    if(std::string(cxx).find("clang") != std::string::npos)
+    if(std::string_view(cxx).contains("clang"))
         gcc_options.push_back("-Wno-parentheses-equality"); // Clang++
 
     for(const auto& s: args)
@@ -196,7 +182,7 @@ int main(int argc, char** argv)
         {
             expects_option = true;
         }
-        if(s.substr(0,2) == "-W")
+        if(s.starts_with("-W"))
             gcc_options.push_front(s);
         else
             gcc_options.push_back(s);
@@ -205,14 +191,14 @@ int main(int argc, char** argv)
 
     if(filenames.size() != 1)
     {
-        std::fprintf(stderr, "Error: Expected exactly one filename. Got %u", (unsigned)filenames.size());
+        std::print(stderr, "Error: Expected exactly one filename. Got {}", filenames.size());
         if(!filenames.empty())
         {
             for(std::size_t a=0; a<filenames.size(); ++a)
-                std::fprintf(stderr, "%s%s", a ? ", " : " (", filenames[a].c_str());
-            std::fprintf(stderr, ")");
+                std::print(stderr, "{}{}", a ? ", " : " (", filenames[a]);
+            std::print(stderr, ")");
         }
-        std::fprintf(stderr, "\n");
+        std::println(stderr);
         return -1;
     }
 
@@ -273,9 +259,9 @@ int main(int argc, char** argv)
 
     if(verbose_exec)
     {
-        std::fprintf(stderr, "QBC: running");
-        for(auto s: gcc_args) std::fprintf(stderr, " %s", s);
-        std::fprintf(stderr, "\n");
+        std::print(stderr, "QBC: running");
+        for(auto s: gcc_args) std::print(stderr, " {}", s);
+        std::println(stderr);
     }
 
     gcc_args.push_back(nullptr);

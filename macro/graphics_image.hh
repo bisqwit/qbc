@@ -1,17 +1,18 @@
 #include "macro/screen_graphics.hh"
 #include <type_traits>
-#include <cstring>
+#include <span>
+#include <algorithm>
 
     // GET stores the width in bits per plane and the height in rows.
     // The two words are little endian, regardless of the array element type.
     struct B_Image
     {
-        unsigned char* bytes;
-        std::size_t capacity;
+        std::span<unsigned char> bytes;
         unsigned bits = 1, planes = 1, width = 0, height = 0, stride = 0;
 
         void configure()
         {
+            const auto capacity = bytes.size();
             if(!CurScreen->graphicsmode || capacity < 4) B_ERROR_ARGS(5,capacity);
             switch(CurScreen->colormode)
             {
@@ -25,6 +26,7 @@
         }
         void dimensions(unsigned wbits, unsigned h)
         {
+            const auto capacity = bytes.size();
             if(!wbits || wbits>65535 || wbits%bits || !h || h>65535) B_ERROR_ARGS(5,wbits,h,capacity,bits,planes);
             width = wbits/bits;
             height = h;
@@ -41,21 +43,21 @@
     B_Image B_ImageBuffer(T (&data)[N])
     {
         if constexpr(!std::is_arithmetic_v<std::remove_all_extents_t<T>>) B_ERROR(13);
-        return {reinterpret_cast<unsigned char*>(&data), sizeof(data)};
+        return {{reinterpret_cast<unsigned char*>(&data), sizeof(data)}};
     }
     template<class T>
     auto B_ImageBuffer(T& data) -> decltype(data.container.size(), B_Image{})
     {
         using Element = typename std::decay_t<decltype(data.container)>::value_type;
         if constexpr(!std::is_arithmetic_v<Element>) B_ERROR(13);
-        return {reinterpret_cast<unsigned char*>(data.container.data()), data.container.size()*sizeof(Element)};
+        return {{reinterpret_cast<unsigned char*>(data.container.data()), data.container.size()*sizeof(Element)}};
     }
     template<class T>
     auto B_ImageBuffer(const T& data) -> decltype(data.Storage(), B_Image{})
     {
         auto [ptr,count] = data.Storage();
         if constexpr(!std::is_arithmetic_v<std::remove_pointer_t<decltype(ptr)>>) B_ERROR(13);
-        return {reinterpret_cast<unsigned char*>(ptr), count*sizeof(*ptr)};
+        return {{reinterpret_cast<unsigned char*>(ptr), count*sizeof(*ptr)}};
     }
 
     template<class Data>
@@ -74,10 +76,10 @@
 
         unsigned wbits = (right-left+1)*image.bits;
         image.dimensions(wbits,bottom-top+1);
-        auto* p = image.bytes;
+        auto p = image.bytes;
         p[0] = wbits; p[1] = wbits>>8;
         p[2] = image.height; p[3] = image.height>>8;
-        std::memset(p+4,0,image.height*image.stride*image.planes);
+        std::ranges::fill(p.subspan(4, image.height*image.stride*image.planes), 0);
         for(unsigned y=0; y<image.height; ++y)
             for(unsigned x=0; x<image.width; ++x)
             {
@@ -96,7 +98,7 @@
     {
         auto image = B_ImageBuffer(data);
         image.configure();
-        const auto* p = image.bytes;
+        const auto p = image.bytes;
         image.dimensions(p[0]+256*p[1],p[2]+256*p[3]);
         auto [left,top] = CurScreen->TranslateCoord(step,x0,y0);
         auto [lo,hi] = CurScreen->GetGFXview();

@@ -20,7 +20,7 @@
 
 //$TOKEN        ON PEN
 //$STATEMENT    <GOSUB> L
-//$NAME         B_Unsupported(&&$1)
+//$NAME         B_Unsupported(B_LABEL_ADDRESS($1))
 #include "macro/unsupported.hh"
 
 

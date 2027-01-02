@@ -55,7 +55,7 @@
         if(fd < 0) B_ERROR_Errno();
 
         const char* how = access_read ? (access_write ? "r+" : "r") : "w";
-        FileDescriptor::Owner file(fdopen(fd, how), &std::fclose);
+        FileDescriptor::Owner file(fdopen(fd, how));
         if(!file)
         {
             int error = B_ERROR_TranslateErrno();

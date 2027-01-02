@@ -1,6 +1,7 @@
-    std::string B_FuncUCASE_S(const std::string& s)
+#include <cctype>
+
+    inline std::string B_FuncUCASE_S(std::string s)
     {
-        std::string result = s;
-        for(char& c: result) c = char(std::toupper(static_cast<unsigned char>(c)));
-        return result;
+        for(char& c: s) c = char(std::toupper(static_cast<unsigned char>(c)));
+        return s;
     }

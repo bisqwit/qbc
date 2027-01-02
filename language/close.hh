@@ -4,12 +4,12 @@
 #include <unistd.h>
 #include "macro/filedescriptor.hh"
 
-    void B_StmtCLOSE()
+    inline void B_StmtCLOSE()
     {
         if(int error = B_CloseAll()) B_ERROR(error);
     }
     template<typename ...T>
-    void B_StmtCLOSE(BAS_INT filenumber, T&&... rest)
+    inline void B_StmtCLOSE(BAS_INT filenumber, T&&... rest)
     B_TRACE_BEGIN
     {
         auto i = fdmap.find(filenumber); if(i == fdmap.end()) B_ERROR(52); // bad file number

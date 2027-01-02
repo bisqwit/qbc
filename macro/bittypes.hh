@@ -141,6 +141,8 @@
         RegBitSet<bitno,nbits,is_signed,totalbits>& operator-- () { return operator-=(1); }
     };
 
+} // _BIT can be a member of a user-defined type with external linkage.
+
     /* This implements standalone _BIT types, with wrap-around semantics */
     template<typename T, unsigned nbits>
     class B_BIT
@@ -197,3 +199,5 @@
         }
         operator bool() const { return operator T(); }
     };
+
+namespace {

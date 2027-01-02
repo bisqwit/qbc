@@ -3,6 +3,10 @@
 #include <locale>
 #include <type_traits>
 
+} // Match the external linkage of the definition in bittypes.hh.
+template<class T, unsigned N> class B_BIT;
+namespace {
+
     // Shared digits for PRINT, STR$ and WRITE. The caller supplies padding.
     template<class T> std::string B_NumberText(T value)
     {
@@ -23,7 +27,6 @@
 
     // _BIT has both integer and boolean conversions. Select its storage
     // type explicitly, before stream overload resolution or string quoting.
-    template<class T, unsigned N> class B_BIT;
     template<class T> constexpr bool B_OutputNumeric = std::is_arithmetic_v<T>;
     template<class T, unsigned N> constexpr bool B_OutputNumeric<B_BIT<T,N>> = true;
 

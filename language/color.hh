@@ -3,7 +3,7 @@
 #include "macro/screen_color.hh"
 #include "macro/screen_bordercolor.hh"
 
-    void B_StmtCOLOR(std::optional<int> fg,std::optional<int> bg,int border)
+    inline void B_StmtCOLOR(std::optional<int> fg,std::optional<int> bg,int border)
     B_TRACE_BEGIN
     {
         B_StmtCOLOR(fg,bg);

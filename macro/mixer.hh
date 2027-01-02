@@ -142,7 +142,7 @@
         }
     };
     static Mixer mixer;
-    void WaitSound()
+    [[maybe_unused]] void WaitSound()
     {
         while(mixer.busy())
         {

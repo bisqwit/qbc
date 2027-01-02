@@ -166,9 +166,9 @@
 
     std::shared_ptr<Screen> CurScreen = std::make_shared<Screen>();
 
-    std::pair<int,int> Screen::GetCursorPos() { return pages[active_page].cursor_position; }
+    inline std::pair<int,int> Screen::GetCursorPos() { return pages[active_page].cursor_position; }
 
-    std::pair<int,int> Screen::ReadScreen(int x,int y)
+    inline std::pair<int,int> Screen::ReadScreen(int x,int y)
     {
         auto [w,h]=TextDimensions;
         if(x<1 || y<1 || x>w || y>h) B_ERROR(5);
@@ -176,7 +176,7 @@
         return {cell.ch, int((cell.b<<4) | (cell.f&15))};
     }
 
-    void Screen::ScreenPOKE(int x,int y,bool colorflag,int value)
+    inline void Screen::ScreenPOKE(int x,int y,bool colorflag,int value)
     {
         auto [w,h] = TextDimensions;
         if(x<1 || x>w || y<1 || y>h) return;
@@ -199,7 +199,7 @@
             B_Write(buf,n);
         }
     }
-    void Screen::SetCursorVisibility(bool visible)
+    inline void Screen::SetCursorVisibility(bool visible)
     {
         cursor_visible=visible;
         if(terminal())
@@ -208,7 +208,7 @@
             B_Attrs.hidden=!visible;
         }
     }
-    void Screen::ClearTextLine(int y)
+    inline void Screen::ClearTextLine(int y)
     {
         auto [w,h]=TextDimensions;
         if(y<1 || y>h) B_ERROR(5);
@@ -226,7 +226,7 @@
         }
     }
 
-    void Screen::OutS(const char* bytes, std::size_t n,bool echo)
+    inline void Screen::OutS(const char* bytes, std::size_t n,bool echo)
     {
         auto& page=pages[active_page];
         auto& cells=page.TextBuffer;

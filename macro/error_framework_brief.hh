@@ -36,7 +36,7 @@
         } \
         catch(const B_ErrorEv&) \
         { \
-            static const B_ErrorPacket_Brief err { &&Repeat_Label,&&Ignore_Label }; \
+            static const B_ErrorPacket_Brief err { B_LABEL_ADDRESS(Repeat_Label), B_LABEL_ADDRESS(Ignore_Label) }; \
             ErrorPacket = &err; \
             goto B_Error_Dispatch; \
         } Ignore_Label:;
@@ -44,20 +44,15 @@
     #define B_ERR_FRAME_SUB_BEGIN() \
             void* EventReturn = nullptr; const B_ErrorPacket_Brief *ErrorPacket = nullptr; \
             if(false) { \
-                        B_Error_Dispatch: goto *B_Error_Init(*ErrorPacket); /*EventReturn = &&B_Error_Dispatch;*/ \
-                        B_Return_Dispatch: goto *EventReturn; /*EventReturn = &&B_Return_Dispatch;*/  }
+                [[maybe_unused]] B_Error_Dispatch: B_INDIRECT_GOTO(B_Error_Init(*ErrorPacket));/*EventReturn = &&B_Error_Dispatch;*/ \
+                [[maybe_unused]] B_Return_Dispatch: B_INDIRECT_GOTO(EventReturn); /*EventReturn = &&B_Return_Dispatch;*/ }
 
     #define B_ERR_FRAME_SUB_END()   /*nothing to do */
 
-    #define B_ERR_FRAME_MAIN_BEGIN() \
-            void* EventReturn = nullptr; const B_ErrorPacket_Brief *ErrorPacket = nullptr; \
-            if(false) { \
-                        B_Error_Dispatch: goto *B_Error_Init(*ErrorPacket); /*EventReturn = &&B_Error_Dispatch;*/ \
-                        B_Return_Dispatch: goto *EventReturn; /*EventReturn = &&B_Return_Dispatch;*/  }
-
+    #define B_ERR_FRAME_MAIN_BEGIN() B_ERR_FRAME_SUB_BEGIN()
     #define B_ERR_FRAME_MAIN_END()   /*nothing to do */
 
-    #define ON_ERROR_GOTO(label)    B_ErrorHandler = &&label
+    #define ON_ERROR_GOTO(label)    B_ErrorHandler = B_LABEL_ADDRESS(label)
     #define ON_ERROR_GOTO_NOWHERE() do { \
         B_ErrorHandler = nullptr; \
         if(B_ActiveErrorPacket) [[unlikely]] B_Error_Init(*B_ActiveErrorPacket); \

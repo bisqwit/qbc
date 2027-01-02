@@ -529,7 +529,7 @@
             std::free( buffer_ );
     }
 
-    Silent_Blip_Buffer::Silent_Blip_Buffer()
+    [[maybe_unused]] Silent_Blip_Buffer::Silent_Blip_Buffer()
     {
         factor_      = 0;
         buffer_      = buf;
@@ -626,14 +626,14 @@
         offset_ -= (blip_resampled_time_t) count << BLIP_BUFFER_ACCURACY;
     }
 
-    long Blip_Buffer::count_samples( blip_time_t t ) const
+    [[maybe_unused]] long Blip_Buffer::count_samples( blip_time_t t ) const
     {
         unsigned long last_sample  = resampled_time( t ) >> BLIP_BUFFER_ACCURACY;
         unsigned long first_sample = offset_ >> BLIP_BUFFER_ACCURACY;
         return (long) (last_sample - first_sample);
     }
 
-    blip_time_t Blip_Buffer::count_clocks( long count ) const
+    [[maybe_unused]] blip_time_t Blip_Buffer::count_clocks( long count ) const
     {
         if ( !factor_ )
         {
@@ -662,14 +662,14 @@
 
     // Blip_Synth_
 
-    Blip_Synth_Fast_::Blip_Synth_Fast_()
+    [[maybe_unused]] Blip_Synth_Fast_::Blip_Synth_Fast_()
     {
         buf = 0;
         last_amp = 0;
         delta_factor = 0;
     }
 
-    void Blip_Synth_Fast_::volume_unit( double new_unit )
+    [[maybe_unused]] void Blip_Synth_Fast_::volume_unit( double new_unit )
     {
         delta_factor = int (new_unit * (1L << blip_sample_bits) + 0.5);
     }
@@ -894,7 +894,7 @@
         return count;
     }
 
-    void Blip_Buffer::mix_samples( blip_sample_t const* in, long count )
+    [[maybe_unused]] void Blip_Buffer::mix_samples( blip_sample_t const* in, long count )
     {
         if ( buffer_size_ == silent_buf_size )
         {

@@ -3,13 +3,18 @@
 #include <unistd.h>
 #include <limits>
 #include <memory>
+#include <cstdio>
 #include "macro/qbfpstream.hh"
 #include "macro/qbfistream.hh"
 
     struct FileDescriptor
     {
         int fd; // system filedescriptor
-        using Owner = std::unique_ptr<FILE, decltype(&std::fclose)>;
+        struct CloseFile
+        {
+            void operator()(FILE* file) const noexcept { std::fclose(file); }
+        };
+        using Owner = std::unique_ptr<FILE, CloseFile>;
         Owner stream;
         QbFPstream fpout;
         QbFIstream fpin;
@@ -90,7 +95,7 @@
     //
     std::map<int/*qbasic filenum*/, std::shared_ptr<FileDescriptor>> fdmap;
 
-    FileDescriptor& B_File(int number)
+    inline FileDescriptor& B_File(int number)
     {
         auto i = fdmap.find(number);
         if(i == fdmap.end()) B_ERROR(52);

@@ -1390,7 +1390,8 @@ std::string stmt_goto::Compile() const
 }
 std::string stmt_label::Compile() const
 {
-    return GenerateLabelName(label) + ": B_STATEMENT();";
+    // Numbered lines and DATA anchors need not be jump targets.
+    return "[[maybe_unused]] " + GenerateLabelName(label) + ": B_STATEMENT();";
 }
 
 std::string stmt_subcall::Compile() const
@@ -1826,7 +1827,7 @@ std::string expr_string::Compile(ExprCompileDefs defs) const
            ? StrCompilePrinting
            : StrCompileMultipurpose);
 }
-std::string expr_number::Compile(ExprCompileDefs defs) const
+std::string expr_number::Compile(ExprCompileDefs) const
 {
     std::ostringstream out;
     std::string wrap;
@@ -1878,7 +1879,7 @@ std::string expr_number::Compile(ExprCompileDefs defs) const
     if(!wrap.empty()) return wrap + "(" + out.str() + ")";
     return out.str();
 }
-std::string expr_unary::Compile(ExprCompileDefs defs) const
+std::string expr_unary::Compile(ExprCompileDefs) const
 {
     ExprCompileDefs subdefs = exprdef_nothingparticular;
     std::string prefix = "";
@@ -2152,7 +2153,7 @@ std::string expr_userfun::Compile(ExprCompileDefs defs) const
     return Compile(defs, false);
 }
 
-std::string expr_userfun::Compile(ExprCompileDefs defs, bool is_statement) const
+std::string expr_userfun::Compile(ExprCompileDefs, bool) const
 {
     std::string basename = UCase(StripTypeSuffix(name));
     const SubRoutine* subp = FindSubFunc(basename);
@@ -2179,7 +2180,7 @@ std::string expr_userfun::Compile(ExprCompileDefs defs, bool is_statement) const
     );
 }
 
-std::string expr_builtin_function::Compile(ExprCompileDefs defs) const
+std::string expr_builtin_function::Compile(ExprCompileDefs) const
 {
     std::string result;
     if(lexloc.line && MakeLineLines && !dynamic_cast<const stmt_lib_stmt*> (this))
@@ -2284,7 +2285,7 @@ std::string expr_builtin_function::Compile(ExprCompileDefs defs) const
     return result;
 }
 
-std::string expr_lubound::Compile(ExprCompileDefs defs) const
+std::string expr_lubound::Compile(ExprCompileDefs) const
 {
     bool kind_u = token==UBOUND;
 
@@ -2488,7 +2489,7 @@ std::string expr_var::Compile(ExprCompileDefs defs) const
     return out.str();
 }
 
-std::string expr_returnvalueholder::Compile(ExprCompileDefs defs) const
+std::string expr_returnvalueholder::Compile(ExprCompileDefs) const
 {
     return FunctionReturnVarName;
 }
@@ -2680,7 +2681,7 @@ void Compile(
     main_code << "B_ERR_FRAME_MAIN_BEGIN();\n";
     if(HasTraps)
     {
-        main_code << "if(B_entry) B_GOSUB_Push(&&B_EventDone);\nswitch(B_jump) {\n";
+        main_code << "if(B_entry) B_GOSUB_Push(B_LABEL_ADDRESS(B_EventDone));\nswitch(B_jump) {\n";
         for(const auto& [label,id]: EventTargets)
             main_code << "case " << id << ": goto " << GenerateLabelName(label) << ";\n";
         main_code << "}\n";

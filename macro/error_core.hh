@@ -164,7 +164,7 @@ namespace {
         B_StoreErrorArgs(function,names,B_ErrorValue(values)...);
     }
 
-    [[noreturn,gnu::cold,gnu::noinline]]
+    [[maybe_unused,noreturn,gnu::cold,gnu::noinline]]
     static void B_RaiseError(int code,const char* file,unsigned line,const char* function)
     {
         B_RecordError(code,file,line,function);

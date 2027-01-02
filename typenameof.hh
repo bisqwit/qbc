@@ -1,20 +1,22 @@
+#pragma once
+
+#include <string>
 #include <typeinfo>
 
-#ifdef __GNUC__
+#if defined(__GNUC__) && 0
 # include <cxxabi.h>
 #endif
 
 template<typename T>
 const std::string typenameof(const T& t)
 {
-    if((const void*)&t == nullptr) return "(null)";
-    const std::type_info& p = typeid(t);
-    return "_Z" + std::string(p.name());
-#ifdef __GNUC__
+    std::string result = typeid(t).name();
+#if defined(__GNUC__) && 0
     char Buf[16384];
     std::size_t len = sizeof(Buf);
     int status=0;
     __cxxabiv1::__cxa_demangle(p.name(), Buf, &len, &status);
     return Buf;
 #endif
+    return "Z" + result;
 }

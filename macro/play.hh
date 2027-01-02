@@ -451,14 +451,14 @@
     };
     static PlayQueue play_queue;
 
-    void ResetPlayState()
+    [[maybe_unused]] void ResetPlayState()
     {
         play_queue.Clear();
         for(auto& player : play_parsers) player.ResetMusic();
         Background = false;
     }
 
-    void IteratePlay(unsigned voices)
+    [[maybe_unused]] void IteratePlay(unsigned voices)
     {
         std::vector<short> audio[3], mix;
         std::vector<NoisePlayer::Pitch> pitch;

@@ -16,5 +16,5 @@
         if(B_RedrawKeys) B_RedrawKeys();
     }
     B_TRACE_END(w,h)
-    void B_StmtWIDTH_widthonly(int w) { B_StmtWIDTH(w,CurScreen->TextDimensions.second); }
-    void B_StmtWIDTH_heightonly(int h) { B_StmtWIDTH(CurScreen->TextDimensions.first,h); }
+    inline void B_StmtWIDTH_widthonly(int w) { B_StmtWIDTH(w,CurScreen->TextDimensions.second); }
+    inline void B_StmtWIDTH_heightonly(int h) { B_StmtWIDTH(CurScreen->TextDimensions.first,h); }

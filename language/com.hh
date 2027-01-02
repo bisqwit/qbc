@@ -20,5 +20,5 @@
 
 //$TOKEN        ON COM
 //$STATEMENT    (N) <GOSUB> L
-//$NAME         B_Unsupported($1,&&$2)
+//$NAME         B_Unsupported($1,B_LABEL_ADDRESS($2))
 #include "macro/unsupported.hh"

@@ -12,4 +12,4 @@
      *       when -fresume is used: jump exits a try block. This is why we bounce
      *       the goto through the B_Return_Dispatch part in the beginning of the function.
      */
-    #define B_GOSUB(label, return_label) do { B_GOSUB_Push(&&return_label); goto label; } while(0)
+    #define B_GOSUB(label, return_label) do { B_GOSUB_Push(B_LABEL_ADDRESS(return_label)); goto label; } while(0)

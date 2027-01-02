@@ -34,14 +34,14 @@
                     ++a;
                     return (int)VARPTR_ReadNum(commands,a);
                 }
-                case '0' ... '9':
+                default:
                 {
+                    if(commands[a] < '0' || commands[a] > '9') B_ERROR(5);
                     int result = 0;
                     while(a < b && commands[a] >= '0' && commands[a] <= '9')
                         result = result*10 + (commands[a++] - '0');
                     return result;
                 }
-                default: B_ERROR(5);
             }
         B_ERROR(5);
         return 0;
@@ -62,7 +62,7 @@
 
         const auto b = commands.size();
         for(std::size_t a=0; a<b; )
-            switch(cmd = std::toupper(commands[a++]))
+            switch(cmd = std::toupper(static_cast<unsigned char>(commands[a++])))
             {
                 case ' ': case '\t': continue;
                 case 'B': info.DontDraw      = true; break;
@@ -134,7 +134,7 @@
                     break;
                 }
                 case 'T':
-                    if(a >= b || std::toupper(commands[a]) != 'A') goto errcase;
+                    if(a >= b || std::toupper(static_cast<unsigned char>(commands[a])) != 'A') goto errcase;
                     ++a; // fallthru
                 case 'A':
                 {

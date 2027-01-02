@@ -1,10 +1,10 @@
 //$TOKEN        RESUME
 //$STATEMENT    <NEXT>
-//$NAME         goto* B_RESUME_Execute(0)
+//$NAME         B_INDIRECT_GOTO(B_RESUME_Execute(0))
 
 //$TOKEN        RESUME
 //$STATEMENT    0
-//$NAME         goto* B_RESUME_Execute(1)
+//$NAME         B_INDIRECT_GOTO(B_RESUME_Execute(1))
 
 //$TOKEN        RESUME
 //$STATEMENT    L
@@ -12,4 +12,4 @@
 
 //$TOKEN        RESUME
 //$STATEMENT    
-//$NAME         goto* B_RESUME_Execute(1)
+//$NAME         B_INDIRECT_GOTO(B_RESUME_Execute(1))

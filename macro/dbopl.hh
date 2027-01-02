@@ -1098,6 +1098,9 @@
     template<SynthMode mode>
     Channel* Channel::BlockTemplate( Chip* chip, Bit32u samples, Bit32s* output ) {
         switch( mode ) {
+        case sm2Percussion:
+        case sm3Percussion:
+            break; // No silence shortcut for percussion
         case sm2AM:
         case sm3AM:
             if ( Op(0)->Silent() && Op(1)->Silent() ) {
@@ -1188,6 +1191,9 @@
                 sample += Op(3)->GetSample( 0 );
             }
             switch( mode ) {
+            case sm2Percussion:
+            case sm3Percussion:
+                break; // GeneratePercussion already wrote the samples above
             case sm2AM:
             case sm2FM:
                 output[ i ] += sample;

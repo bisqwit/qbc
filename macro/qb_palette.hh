@@ -1,6 +1,6 @@
 #include "macro/screen.hh"
 
-    void B_StmtPALETTE(int index, int value)
+    inline void B_StmtPALETTE(int index, int value)
     B_TRACE_BEGIN
     {
         auto& screen = *CurScreen;
@@ -27,7 +27,7 @@
     }
     B_TRACE_END(index,value)
 
-    void B_StmtPALETTE()
+    inline void B_StmtPALETTE()
     {
         CurScreen->Palette = CurScreen->DefaultPalette;
         CurScreen->dirty = true;

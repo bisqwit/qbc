@@ -1,19 +1,23 @@
+#include <algorithm>
+#include <span>
+
 void Screen::SetBorderColor(int c)
 {
     c = VerifyColor(c);
     if(graphicsmode)
     {
-        unsigned npix = stride * border;
-        unsigned begin1 = 0, begin2 = (GraphicsDimensions.second + border) * stride;
+        const auto [width, height] = GraphicsDimensions;
+        const auto band = stride * border;
         for(auto& page: pages)
         {
-            for(unsigned n=0; n<npix; ++n) page.GraphicsBuffer[begin1+n] = c;
-            for(unsigned n=0; n<npix; ++n) page.GraphicsBuffer[begin2+n] = c;
-            for(unsigned y=0; y<GraphicsDimensions.second; ++y)
+            std::span pixels(page.GraphicsBuffer);
+            std::ranges::fill(pixels.first(band), c);
+            std::ranges::fill(pixels.subspan((height + border) * stride, band), c);
+            for(int y=0; y<height; ++y)
             {
-                unsigned begin3 = (y+border) * stride, begin4 = begin3 + GraphicsDimensions.first+border;
-                for(unsigned x=0; x<border; ++x) page.GraphicsBuffer[begin3+x] = c;
-                for(unsigned x=0; x<border; ++x) page.GraphicsBuffer[begin4+x] = c;
+                auto row = pixels.subspan((y + border) * stride, stride);
+                std::ranges::fill(row.first(border), c);
+                std::ranges::fill(row.subspan(width + border, border), c);
             }
         }
     }

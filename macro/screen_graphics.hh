@@ -3,7 +3,7 @@
 #include "macro/font8x14.hh"
 #include "macro/font8x16.hh"
 
-    void Screen::ReconfigureTextOnly(unsigned width, unsigned height)
+    inline void Screen::ReconfigureTextOnly(unsigned width, unsigned height)
     {
         unsigned fontheight = 16;
         if(height >  25) fontheight = 14;
@@ -135,7 +135,7 @@
         AddModifiedRegion(x,y, FontDimensions.first,FontDimensions.second);
     }
 
-    void Screen::Hline(int y,int x1,int x2, int color)
+    inline void Screen::Hline(int y,int x1,int x2, int color)
     {
         if(!graphicsmode || x1<0 || x2>=GraphicsDimensions.first || y<0 || y>=GraphicsDimensions.second) return;
         auto& gp = pages[active_page].GraphicsBuffer;
@@ -146,7 +146,7 @@
         AddModifiedRegion(x1,y, x2-x1+1,1);
     }
 
-    void Screen::Vline(int x,int y1,int y2, int color)
+    inline void Screen::Vline(int x,int y1,int y2, int color)
     {
         if(!graphicsmode || x<0 || x>=GraphicsDimensions.first || y1<0 || y2>=GraphicsDimensions.second) return;
         auto& gp = pages[active_page].GraphicsBuffer;
@@ -164,7 +164,7 @@
         AddModifiedRegion(x,y, 1,1);
     }
 
-    int Screen::GetPixel(int x,int y)
+    inline int Screen::GetPixel(int x,int y)
     {
         if(!graphicsmode || x<0 || y<0 || x>=GraphicsDimensions.first || y>=GraphicsDimensions.second) return -1;
         auto& gp = pages[active_page].GraphicsBuffer;

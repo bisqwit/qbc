@@ -11,7 +11,7 @@
         static const bool tty = isatty(STDOUT_FILENO);
         return tty;
     }
-    bool B_Interactive()
+    inline bool B_Interactive()
     {
         return B_TtyOutput() && isatty(STDIN_FILENO);
     }

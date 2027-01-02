@@ -1,7 +1,7 @@
 //$TOKEN        LEN
 //$NUM_FUNCTION (S)
 
-    std::size_t B_FuncLEN(const std::string& s)
+    inline std::size_t B_FuncLEN(const std::string& s)
     {
         return s.size();
     }

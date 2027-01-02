@@ -1,9 +1,12 @@
-#include <string>
+#pragma once
 
-const std::string RTrim(const std::string& b, char with);
-const std::string LTrim(const std::string& b, char with);
-const std::string RTrim(const std::string& s);
-const std::string LTrim(const std::string& s);
-const std::string Trim(const std::string& s);
-const std::string LCase(const std::string& s);
-const std::string UCase(const std::string& s);
+#include <string>
+#include <string_view>
+
+std::string RTrim(std::string_view s, char with);
+std::string LTrim(std::string_view s, char with);
+std::string RTrim(std::string_view s);
+std::string LTrim(std::string_view s);
+std::string Trim(std::string_view s);
+std::string LCase(std::string s);
+std::string UCase(std::string s);

@@ -142,7 +142,7 @@ namespace
     {
         std::string id = scan.GetInfo().str;
         if(HasTypeSuffix(id)) yyerror("Not a valid label: Identifier may not have a type suffix");
-        SetExpr( exprp(new expr_label( DeclareAsLabelInCurrentScope(id, false) )) );
+        SetExpr( exprp(new expr_label( DeclareAsLabelInCurrentScope(id) )) );
     }
 
     bool Do_Dim(const LexLocation& lexloc,
