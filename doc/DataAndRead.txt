@@ -1,17 +1,37 @@
+DATA, READ and RESTORE
+======================
 
-The DATA control statements in QBC are really simple, actually.
+The DATA state in lexer.cc.re returns quoted and unquoted items as
+strings. Quote items containing commas, colons or significant outer
+spaces. parser.cc appends items to global_data in source order. A
+missing field contributes an empty string. DATA is unconditional even
+inside a branch, and is rejected inside SUB, FUNCTION and DEF.
 
-Most of the work done by DATA is done by the lexer (qb.l).
-It converts each item in DATA to strings, and the parser
-will just add each of them into a global DATA table.
-The compiler will produce the table if it is needed.
+compile.cc emits DATA_COUNT and DATA_TABLE when required by the runtime.
+It compares the estimated sizes of a rectangular character table and
+an array of string pointers. Unused DATA produces a warning.
 
-The READ statement is equivalent to DATA_TABLE[DataPointer++].
-It is responsible of doing a runtime type check, though.
+B_DataPtr in macro/data.hh is shared across calls. language/read.hh
+takes each item in turn. Strings use assignment (including fixed-width
+padding and truncation). Numbers use B_ReadGeneric<T,true> from
+macro/readfrom.hh. This accepts D exponents and base prefixes such as
+&H, &O and &B. Invalid numeric text raises error 2, overflow error 6
+and reading past the end error 4.
 
-The RESTORE statement needs to change DataPointer to whatever
-value it is at the point where the label resides.
+The pointer advances before numeric conversion. A retry therefore
+reads the next item. For example, this prints 2 and 150, then 42.
 
-For this reason, every label that is in the code, has an associated
-value of DataPointer with it. That value is simply the number of
-DATA parameters encountered so far.
+    100 ON ERROR GOTO caught
+    150 DATA bad,42
+    READ a%
+    PRINT a%
+    END
+    caught:
+    PRINT ERR, ERL
+    RESUME
+
+RESTORE and RESTORE 0 rewind to the beginning. RESTORE label assigns
+the number of items preceding that label, so the next READ starts at
+the first item at or after it. The R pattern in language/restore.hh
+requests this index instead of a C++ jump target. RUN rewinds DATA
+even when it restarts at a label. CLEAR preserves B_DataPtr.
