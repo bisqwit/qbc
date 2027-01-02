@@ -633,7 +633,7 @@ hexdigit+ integertypesuffix? {
     {
       if(!warned)
       {
-        yyerror(std::format("'{:c}' is an invalid digit in a base-{} number \"{}\"", *endp, num_base, s));
+        yyerror("'{:c}' is an invalid digit in a base-{} number \"{}\""_f(*endp, num_base, s));
         warned = true;
       }
       ++endp;

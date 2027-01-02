@@ -44,14 +44,13 @@ Scope* GetRootScope()
     return RootScope;
 }
 
-std::string DeclareAsLabelInCurrentScope(const std::string& varname, bool is_definition)
+std::string DeclareAsLabelInCurrentScope(const std::string& varname)
 {
     auto i = CurrentScope->labelnames.find(varname);
     if(i != CurrentScope->labelnames.end()) return i->second;
 
     i = RootScope->labelnames.find(varname);
     if(i != RootScope->labelnames.end()) return i->second;
-    //if(&scope == &*RootScope && is_definition) return "";
 
     std::string name = "L_" + UCase(varname);
     CurrentScope->labelnames[varname] = name;
@@ -79,7 +78,7 @@ bool AnchorLabelHere(const std::string& l)
     }
     if(i->second.defined)
     {
-        yyerror(std::format("Label {} already defined", i->first));
+        yyerror("Label {} already defined"_f(i->first));
         return false;
     }
     i->second.defined = true;
@@ -313,7 +312,7 @@ const VarContextDef* ExplicitlyDefine_C(const LexLocation& lexloc,
 #endif
     if(was_implicit && param_index==-1) // param_index check should be unnecessary here
     {
-        yywarning(std::format("In {}, implicitly declaring {}{} {}{}", (CurrentSubBaseName.empty() ? "global scope" : CurrentSubBaseName), (is_static ? "STATIC ":""), (type ? type->Dump().c_str() : "(null)"), name, (is_shared ? " (SHARED)":"")),
+        yywarning("In {}, implicitly declaring {}{} {}{}"_f((CurrentSubBaseName.empty() ? "global scope" : CurrentSubBaseName), (is_static ? "STATIC ":""), (type ? type->Dump().c_str() : "(null)"), name, (is_shared ? " (SHARED)":"")),
                   lexloc);
     }
 
@@ -427,23 +426,23 @@ const SubRoutine* DefineSubFunc(bool is_declare,
             && params[a].passconvention != SubRoutine::ParamSpec::ByRef)
             {
                 // If BYVAL was used in DECLARE but omitted in SUB, we allow that.
-                yyerror(std::format("In {}, param {} ({}): Passing convention does not match?", name, (a+1), sub.params[a].name));
+                yyerror("In {}, param {} ({}): Passing convention does not match?"_f(name, (a+1), sub.params[a].name));
                 return 0;
             }
             if(!params[a].type)
             {
-                yyerror(std::format("In {}, param {} ({}) has no type?", name, (a+1), sub.params[a].name));
+                yyerror("In {}, param {} ({}) has no type?"_f(name, (a+1), sub.params[a].name));
                 return 0;
             }
 
             if(!sub.params[a].type)
             {
-                yywarning(std::format("In {}, Param {} ({}, which was previously ANY) is now fixed as {}", name, (a+1), sub.params[a].name, params[a].type->Dump()));
+                yywarning("In {}, Param {} ({}, which was previously ANY) is now fixed as {}"_f(name, (a+1), sub.params[a].name, params[a].type->Dump()));
                 sub.params[a].type = params[a].type;
             }
             else if(*params[a].type != *sub.params[a].type)
             {
-                yywarning(std::format("In {}, Param {} ({}): Type {} does not match previously defined type {}", name, (a+1), sub.params[a].name, params[a].type->Dump(), sub.params[a].type->Dump()));
+                yywarning("In {}, Param {} ({}): Type {} does not match previously defined type {}"_f(name, (a+1), sub.params[a].name, params[a].type->Dump(), sub.params[a].type->Dump()));
                 return 0;
             }
         }
@@ -458,7 +457,7 @@ const SubRoutine* DefineSubFunc(bool is_declare,
 
         if(!first_def && oldname != sub.params[a].name && !oldname.empty())
         {
-            yywarning(std::format("In {}, param {} name changed from {} to {}", name, (a+1), oldname, sub.params[a].name));
+            yywarning("In {}, param {} name changed from {} to {}"_f(name, (a+1), oldname, sub.params[a].name));
         }
     }
 
@@ -532,7 +531,7 @@ void EnterSubFuncScope(const std::string& name, bool everything_is_shared)
                 {
                     if(param_names[is_array].contains(t.first))
                     {
-                        yywarning(std::format("In sub '{}', {} parameter '{}' shadows a shared variable by the same name", name, (is_array ? "array" : "scalar"), t.first));
+                        yywarning("In sub '{}', {} parameter '{}' shadows a shared variable by the same name"_f(name, (is_array ? "array" : "scalar"), t.first));
                         continue;
                     }
 
@@ -624,7 +623,7 @@ try_finding_again:
     {
         if(!implicitly_defined)
         {
-            yywarning(std::format("Could not find SHARED {} variable by name '{}', type '{}'... Defining!", (is_array ? "array" : "scalar"), name, type->Dump()));
+            yywarning("Could not find SHARED {} variable by name '{}', type '{}'... Defining!"_f((is_array ? "array" : "scalar"), name, type->Dump()));
 
             auto backup = CurrentScope; auto backups  = std::move(CurrentSubBaseName);
             CurrentScope = GetRootScope(); CurrentSubBaseName.clear();
@@ -642,7 +641,7 @@ try_finding_again:
             goto try_finding_again;
         }
 
-        yyerror(std::format("Could not find SHARED {} variable by name '{}', type '{}'!", (is_array ? "array" : "scalar"), name, type->Dump()));
+        yyerror("Could not find SHARED {} variable by name '{}', type '{}'!"_f((is_array ? "array" : "scalar"), name, type->Dump()));
     }
 }
 

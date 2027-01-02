@@ -1,4 +1,6 @@
 #include <ostream>
+#include <algorithm>
+#include <string_view>
 #include <cmath>
 #include <sstream>
 #include <vector>
@@ -190,7 +192,7 @@ static std::string CompileStringConst
 
 const std::string LexLocation::make_cpp_line() const
 {
-    if(!MakeLineLines) return "";
+    if(!MakeLineLines || line <= 0) return "";
     return "#line " + std::to_string(line) + " " + CompileStringConst(filename, StrCompileConstOnly) + "\n";
 }
 
@@ -209,7 +211,7 @@ static std::string CompileVarDeclaration
     if(!typep)
     {
         out << name;
-        yyerror(std::format("Type of '{}' is unknown\n", name));
+        yyerror("Type of '{}' is unknown\n"_f(name));
         return name;
     }
     out << std::flush;
@@ -509,7 +511,7 @@ static void EmitClearVars(std::ostream& out, const Scope& scope)
 
 static void CompileSubFunc(std::ostream& out, const std::string& name, const SubRoutine& sub, bool decl_only)
 {
-    LexLocation loc = decl_only ? sub.declared_at : sub.defined_at;
+    const auto& loc = decl_only && sub.declared_at.line ? sub.declared_at : sub.defined_at;
     out << loc.make_cpp_line();
 
     std::size_t num_untyped_params = 0;
@@ -555,9 +557,9 @@ static void CompileSubFunc(std::ostream& out, const std::string& name, const Sub
         {
             switch(decl_type)
             {
-                case Param_Copy:  out << std::format("T{:d} {}", a, param.name); break;
-                case Param_Ref:   out << std::format("T{:d}& {}", a, param.name); break;
-                case Param_Const: out << std::format("const T{:d}& {}", a, param.name); break;
+                case Param_Copy:  out << "T{:d} {}"_f(a, param.name); break;
+                case Param_Ref:   out << "T{:d}& {}"_f(a, param.name); break;
+                case Param_Const: out << "const T{:d}& {}"_f(a, param.name); break;
                 default: ;
             }
         }
@@ -624,7 +626,7 @@ static const std::string GenerateLabelName(const std::string& lab)
     const Scope& scope = *GetCurrentScope();
     if(!scope.labels.contains(lab))
     {
-        yyerror(std::format("Label {} not defined", lab));
+        yyerror("Label {} not defined"_f(lab));
         return "L??";
     }
 
@@ -1419,7 +1421,7 @@ std::string stmt_redim::Compile() const
 
     VarContext ctx = FindVariableFromScope(name, true);
     if(!ctx)
-        yyerror(std::format("Error: Cannot find definition of '{}' in stmt_redim", name), GetLoc());
+        yyerror("Error: Cannot find definition of '{}' in stmt_redim"_f(name), GetLoc());
     TypeP type = ctx.info->type;
 
     std::pair<std::string, std::string>
@@ -1460,7 +1462,7 @@ std::string stmt_erase::Compile() const
         base = GetTypeBaseNames(*v->GetType(), UCase(StripTypeSuffix(name)));
     VarContext ctx = FindVariableFromScope(name, true);
     if(!ctx)
-        yyerror(std::format("Cannot find definition of '{}' in stmt_erase", name), GetLoc());
+        yyerror("Cannot find definition of '{}' in stmt_erase"_f(name), GetLoc());
     TypeP type = ctx.info->type;
     switch(type->arraytype)
     {
@@ -1523,7 +1525,7 @@ static std::string CompileFunctionCall
         {
             if(!dynamic_cast<const expr_label*> (&*param.second))
             {
-                yyerror(std::format("Type of parameter {} of function {} is undefined", index, subname), lexloc);
+                yyerror("Type of parameter {} of function {} is undefined"_f(index, subname), lexloc);
             }
             out << CompileExpr(&*param.second, exprdef_nothingparticular);
             return;
@@ -1542,7 +1544,7 @@ static std::string CompileFunctionCall
 
                 case TypeInfo::StaticArray:
                     if(paramdefs.type->Type != vtype.Type)
-                        yyerror(std::format("Attempt to pass an array of incorrect type (expected {}, got {})", base.first, GetTypeBaseNames(vtype,"").first),
+                        yyerror("Attempt to pass an array of incorrect type (expected {}, got {})"_f(base.first, GetTypeBaseNames(vtype,"").first),
                                 lexloc);
 
                     AddLibraryCode(Macro_metaSTATIC); // static->magicarray code
@@ -2781,12 +2783,7 @@ namespace
 {
 )";
 
-    bool Data_Required = false;
-    for(const auto& s: SystemCode)
-        if(s.find("DATA_COUNT") != s.npos)
-            { Data_Required = true; break; }
-
-    if(Data_Required)
+    if(std::ranges::any_of(SystemCode, [](std::string_view code) { return code.contains("DATA_COUNT"); }))
     {
         out << "static constexpr std::size_t DATA_COUNT = " << global_data.size() << ";\n";
         std::size_t longest_data_item = 0, total_data_size = 0;

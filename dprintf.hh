@@ -2,7 +2,7 @@
 #define bqtDprintfHH
 
 #include "tristate"
-#include <format>
+#include "format.hh"
 
 extern tristate AllowColors;
 extern unsigned DiagnosticErrorCount;

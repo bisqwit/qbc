@@ -16,7 +16,7 @@ bool IsMetaDynamic();
 Scope* GetRootScope();
 Scope* GetCurrentScope();
 
-std::string DeclareAsLabelInCurrentScope(const std::string& varname, bool is_definition);
+std::string DeclareAsLabelInCurrentScope(const std::string& varname);
 bool AnchorLabelHere(const std::string& which);
 
 struct VarContext

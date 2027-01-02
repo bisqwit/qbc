@@ -8,6 +8,7 @@
 
 #include <cstring>
 #include <cstdio>
+#include <print>
 #include <functional>
 #include <cstdlib>
 #include <cerrno>
@@ -16,7 +17,7 @@
 
 #include <assert.h>
 
-#include <format>
+#include "format.hh"
 #include <ranges>
 #include "lib/zopfli/src/zopfli/zlib_container.h"
 
@@ -534,39 +535,37 @@ void MakeTokenLexingList(std::FILE *fp)
 {
     for(const auto& s: all_tokens)
         if(s != "#" && s[0] != '$')
-            std::fprintf(fp,
-                "    { %-15s %s },\n",
-                std::format("\"{}\",", s).c_str(), MakeTokenName(s).c_str());
+            std::println(fp, "    {{ {:15} {} }},", "\"{}\","_f(s), MakeTokenName(s));
 }
 void MakePairTokenLexingList(std::FILE* fp)
 {
-    std::fprintf(fp,
+    std::print(fp,
         "// List of pair-tokens that must be recognized separately.\n"
         "// This includes all tokens where the first component is DEF or ON;\n"
         "// because those must be handled separately in parser.cc, and cannot\n"
         "// go through the function parsing logic.\n");
 
-    for(const auto& s: pair_tokens)
-        std::fprintf(fp, "    { %-6s%-8s %s },\n",
-            (MakeTokenName(s.second.first) + ",").c_str(),
-            (MakeTokenName(s.second.second) + ",").c_str(),
-            MakeTokenName(s.first).c_str());
+    for(const auto& [token, pair]: pair_tokens)
+        std::println(fp, "    {{ {:6}{:8} {} }},", MakeTokenName(pair.first) + ",",
+                     MakeTokenName(pair.second) + ",", MakeTokenName(token));
 }
 void MakeTokenEnumList(std::FILE *fp)
 {
     for(const auto& s: all_tokens)
         if(s != "#")
-            std::fprintf(fp, "    %s, //%s\n", MakeTokenName(s).c_str(), s.c_str());
-    for(const auto& s: pair_tokens)
-        std::fprintf(fp, "    %s,\n", MakeTokenName(s.first).c_str());
+            std::println(fp, "    {}, //{}", MakeTokenName(s), s);
+    for(const auto& token: std::views::keys(pair_tokens))
+        std::println(fp, "    {},", MakeTokenName(token));
 }
 void MakeTokenNamesList(std::FILE* fp)
 {
+    auto emit = [fp](const auto& token)
+    {
+        std::println(fp, "case {:15} return \"{}\";", MakeTokenName(token)+":", token);
+    };
     for(const auto& s: all_tokens)
-        if(s != "#")
-            std::fprintf(fp, "case %-15s return \"%s\";\n", (MakeTokenName(s)+":").c_str(), s.c_str());
-    for(const auto& s: pair_tokens)
-        std::fprintf(fp, "case %-15s return \"%s\";\n", (MakeTokenName(s.first)+":").c_str(), s.first.c_str());
+        if(s != "#") emit(s);
+    for(const auto& token: std::views::keys(pair_tokens)) emit(token);
 }
 std::vector<PatternElement> TranslatePattern(const std::string& s)
 {
@@ -787,18 +786,14 @@ namespace /*content_macro*/
              if(p != contentname.npos) contentname.erase(p, contentname.npos); }
 
             if(names.contains(contentname))
-            {
-                char Buf[64];
-                std::sprintf(Buf, "_%u", unsigned(names.size()));
-                contentname += Buf;
-            }
+                contentname += "_{}"_f(names.size());
 
             contents[content] = contentname;
             names.insert(contentname);
             file.contentname = contentname;
 
             if(!content.empty())
-                content = std::format("#line {} \"{}\"\n{}", file.first_line, files_entry.first, content);
+                content = "#line {} \"{}\"\n{}"_f(file.first_line, files_entry.first, content);
 
             unsigned char* out     = nullptr;
             std::size_t    outsize = 0;
@@ -884,7 +879,7 @@ void BuildInclusions(T type, const std::string& lib_category)
                 {
                     if(contentname.empty()) return;
                     if(inclusions_included.insert(contentname).second)
-                        pieces_list.push_back(std::format("/*content_macro::*/{}", contentname));
+                        pieces_list.push_back("/*content_macro::*/{}"_f(contentname));
                 };
                 auto AddSysInclude = [&](const std::string& includename)
                 {
@@ -917,9 +912,9 @@ void BuildInclusions(T type, const std::string& lib_category)
                 auto library_item = std::make_pair(AddToList(system_includes_list, syshdr_list),
                                                    AddToList(library_pieces_list,  pieces_list));
 
-                std::string library_item_name = std::format("{}_{}", lib_category, MakeTokenName(file.tokens[0], "_"));
+                std::string library_item_name = "{}_{}"_f(lib_category, MakeTokenName(file.tokens[0], "_"));
                 if(library_item_names.contains(library_item_name))
-                    library_item_name += std::format("_{}", library_items.size());
+                    library_item_name += "_{}"_f(library_items.size());
                 auto i = library_items.insert( {library_item, library_item_name} );
                 library_item_name = i.first->second;
                 library_item_names.insert(library_item_name);
@@ -1265,11 +1260,11 @@ void BuildStateMachines()
                     std::string namepattern = file.namepattern;
                     if(namepattern.empty())
                     {
-                        namepattern = (file.type == File::statement ? std::format("B_Stmt{}($*)", MakeTokenName(file.tokens[0], "_")) : std::format("B_Func{}($*)", MakeTokenName(file.tokens[0], "_")));
+                        namepattern = (file.type == File::statement ? "B_Stmt{}($*)"_f(MakeTokenName(file.tokens[0], "_")) : "B_Func{}($*)"_f(MakeTokenName(file.tokens[0], "_")));
                     }
                     r->itemdescription = (file.type == File::function)
-                        ? std::format("&{}, {}, {}, {}", file.libraryitemname, MakeCString(namepattern), MakeTokenName(file.tokens[0]), (file.string_function ? "true" : "false"))
-                        : std::format("&{}, {}, {}", file.libraryitemname, MakeCString(namepattern), MakeTokenName(file.tokens[0]));
+                        ? "&{}, {}, {}, {}"_f(file.libraryitemname, MakeCString(namepattern), MakeTokenName(file.tokens[0]), (file.string_function ? "true" : "false"))
+                        : "&{}, {}, {}"_f(file.libraryitemname, MakeCString(namepattern), MakeTokenName(file.tokens[0]));
                     // Runtime bodies are shared between tokens. Diagnostics
                     // belong to the matched alternative, not the LibraryItem.
                     std::string message = file.warning;
@@ -1340,21 +1335,21 @@ void BuildStateMachines()
             if(important)
             {
                 auto r2 = realization_gosubs.insert({what, realization_gosubs.size()});
-                //auto r = realizations.insert({what, std::format("NextAlternativeWithRealization{}", realizations.size())});
+                //auto r = realizations.insert({what, "NextAlternativeWithRealization{}"_f(realizations.size())});
                 //return "goto " + r.first->second;
-                //return std::format("if(p.RealizationGosub({})) goto {}", r2.first->second, r.first->second);
-                return std::format("if(RealizationGosub({})) {{ realization = {}; return false; }}", r2.first->second, what);
+                //return "if(p.RealizationGosub({})) goto {}"_f(r2.first->second, r.first->second);
+                return "if(RealizationGosub({})) {{ realization = {}; return false; }}"_f(r2.first->second, what);
             }
             else
             {
                 auto r2 = realization_gosubs.insert({what, realization_gosubs.size()});
-                return std::format("if(RealizationGosub({})) return false", r2.first->second);
+                return "if(RealizationGosub({})) return false"_f(r2.first->second);
             }
         };
         auto AddLibModel = [&libmodels](const std::string& model) -> std::string
         {
             auto i = libmodels.insert({model, libmodels.size()});
-            return std::format("&libmodels[{}]; // {}", i.first->second, model);
+            return "&libmodels[{}]; // {}"_f(i.first->second, model);
         };
 
         std::function<void(std::ostream&, const std::shared_ptr<Base>&, bool)> PrintTree =
@@ -1363,14 +1358,14 @@ void BuildStateMachines()
             {
                 if(num_references[p->id] > 1 && !force)
                 {
-                    out << std::format("    goto L{};\n", p->id);
+                    out << "    goto L{};\n"_f(p->id);
                     return;
                 }
 
                 switch(p->type)
                 {
                     case category::Int:
-                        out << std::format("    if(!p.HandleThisInteger({})) goto NextAlternative;\n", p->extra);
+                        out << "    if(!p.HandleThisInteger({})) goto NextAlternative;\n"_f(p->extra);
                         if(handled_types.insert(p->type).second) phase0 << "#line " << (__LINE__+1) << " \"" __FILE__ R"("
     template<typename T>
     bool HandleThisInteger(T&& value)
@@ -1381,7 +1376,7 @@ void BuildStateMachines()
     })""\n";
                         break;
                     case category::Str:
-                        out << std::format("    if(!p.HandleThisString(*this, {})) goto NextAlternative;\n", MakeCString(p->extra));
+                        out << "    if(!p.HandleThisString(*this, {})) goto NextAlternative;\n"_f(MakeCString(p->extra));
                         if(handled_types.insert(p->type).second) phase0 << "#line " << (__LINE__+1) << " \"" __FILE__ R"("
     template<typename T>
     bool HandleThisString(T& parser, const char* str)
@@ -1421,7 +1416,7 @@ void BuildStateMachines()
     })""\n";
                         break;
                     case category::ThisID:
-                        out << std::format("    if(!p.HandleThisID({})) goto NextAlternative;\n", MakeCString(p->extra));
+                        out << "    if(!p.HandleThisID({})) goto NextAlternative;\n"_f(MakeCString(p->extra));
                         if(handled_types.insert(p->type).second) phase0 << "#line " << (__LINE__+1) << " \"" __FILE__ R"("
     bool HandleThisID(const char* str)
     {
@@ -1440,7 +1435,7 @@ void BuildStateMachines()
                                "    p.libitem.AddCurrentLblParam();\n";
                         break;
                     case category::TK:
-                        out << std::format("    if(!p.HandleToken({})) goto NextAlternative;\n", p->extra);
+                        out << "    if(!p.HandleToken({})) goto NextAlternative;\n"_f(p->extra);
                         if(handled_types.insert(p->type).second) phase0 << "#line " << (__LINE__+1) << " \"" __FILE__ R"("
     bool HandleToken(QBtoken token)
     {
@@ -1493,26 +1488,26 @@ void BuildStateMachines()
     })""\n";
                         break;
                     case category::GS:
-                        out << std::format("    p.libitem.AddStrParam({});\n", MakeCString(p->extra));
+                        out << "    p.libitem.AddStrParam({});\n"_f(MakeCString(p->extra));
                         break;
                     case category::CPC:
                         out << "    p.CompactStringConstants();\n";
                         break;
                     case category::PRN:
-                        out << std::format("    p.libitem.AddSpecialPrintFunction(scan.GetLoc(), {});\n", p->extra);
+                        out << "    p.libitem.AddSpecialPrintFunction(scan.GetLoc(), {});\n"_f(p->extra);
                         break;
                     case category::GN:
                         if(p->extra=="nullopt")
                             out << "    p.libitem.AddParam<expr_omitted_number>('N');\n";
                         else
-                            out << std::format("    p.libitem.AddIntParam({});\n", p->extra);
+                            out << "    p.libitem.AddIntParam({});\n"_f(p->extra);
                         break;
                     case category::Dummy:
                         break;
                 }
                 if(!p->itemdescription.empty())
                 {
-                    out << std::format("    p.libitem.model = {}\n", AddLibModel(p->itemdescription));
+                    out << "    p.libitem.model = {}\n"_f(AddLibModel(p->itemdescription));
                 }
                 if(p->next.empty())
                     out << "    goto Accepted;\n";
@@ -1530,7 +1525,7 @@ void BuildStateMachines()
                 {
                     if(n > 0)
                     {
-                        out << std::format("    PushAlternative({});\n", p->next[n]->id);
+                        out << "    PushAlternative({});\n"_f(p->next[n]->id);
                         num_references[p->next[n]->id] += 2;
                     }
                     else
@@ -1721,7 +1716,7 @@ p p(scan);
         phase2 << "$LINE$\n";
         for(const auto& p: r.second) // switch(token)
         {
-            phase2 << std::format("case {}:\n", MakeTokenName(p->extra));
+            phase2 << "case {}:\n"_f(MakeTokenName(p->extra));
 
             bool can_fail = false;
             for(const auto& r: p->next)
@@ -1735,7 +1730,7 @@ p p(scan);
             {
                 if(n > 0)
                 {
-                    phase2 << std::format("    PushAlternative({});\n", p->next[n]->id);
+                    phase2 << "    PushAlternative({});\n"_f(p->next[n]->id);
                     num_references[p->next[n]->id] += 2;
                 }
                 else
@@ -1766,7 +1761,7 @@ AltSwitch:
                 if(num_references[p.first] > 1 && !done_cases.contains(p.first))
                 {
                     done_cases.insert(p.first);
-                    phase3 << std::format("#if USE_COMPUTED_GOTO==0\ncase {}:\n#endif\nL{}:\n", p.first, p.first);
+                    phase3 << "#if USE_COMPUTED_GOTO==0\ncase {}:\n#endif\nL{}:\n"_f(p.first, p.first);
                     PrintTree(phase3, p.second, true);
                     phase3 << "// break; not necessary\n";
                     done_something = true;
@@ -1782,11 +1777,11 @@ NextAlternative:
         p.Realize();
         if(p.expectation.what)
         {
-            yyerror(std::format("Expected: {}; got {}", p.expectation.what, p.realization), p.expectation.lexloc);
+            yyerror("Expected: {}; got {}"_f(p.expectation.what, p.realization), p.expectation.lexloc);
         }
         else
         {
-            yyerror(std::format("Parse error in {}; before or at {}", GetTokenName(tok), p.realization), lexloc);
+            yyerror("Parse error in {}; before or at {}"_f(GetTokenName(tok), p.realization), lexloc);
         }
         p.realization.clear();
         return true;
@@ -1860,7 +1855,7 @@ Accepted:
 )";
         phase0 << "$LINE$\n";
         for(const auto& real: realization_gosubs)
-            phase0 << std::format("            case {}: realization = {}; break;\n", real.second, real.first);
+            phase0 << "            case {}: realization = {}; break;\n"_f(real.second, real.first);
         phase0 << "#line " << (__LINE__+1) << " \"" __FILE__ R"("
             default:
                 Realize(true);
@@ -1870,7 +1865,7 @@ Accepted:
                 // However, don't eat a ')' because those are rather important.
                 if(realization[0] == '\'' && realization != "')'") scan.get();
         }
-        yyerror(std::format("Expected: {}; got {}", expectation.what, realization), expectation.lexloc);
+        yyerror("Expected: {}; got {}"_f(expectation.what, realization), expectation.lexloc);
         return false;
     }
 };

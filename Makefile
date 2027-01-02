@@ -37,7 +37,7 @@ ARCHFILES=\
 	compile.cc compile.hh \
 	typenameof.hh \
 	stmt.cc stmt.hh \
-	dprintf.cc dprintf.hh \
+	dprintf.cc dprintf.hh format.hh \
 	tristate blocksetting \
 	\
 	data/stmt_parser.hh data/func_parser.hh \
@@ -126,8 +126,8 @@ lexer.dot: lexer.cc.re
 libpieces.o: data/libpieces.cc data/libpieces.hh gunzip.hh
 	$(CXX) -c -o $@ $< $(CXXFLAGS) $(CPPFLAGS) $(CPPDEBUG)
 
-parse_language_base: parse_language_base.cc $(ZOPFLI_OBJS)
-	$(CXX) $(CPPDEBUG) -o $@ $^ $(CXXFLAGS) $(CPPFLAGS)
+parse_language_base: parse_language_base.cc format.hh $(ZOPFLI_OBJS)
+	$(CXX) $(CPPDEBUG) -o $@ $< $(ZOPFLI_OBJS) $(CXXFLAGS) $(CPPFLAGS)
 
 # One generator invocation writes the entire set (GNU make 4.3+).
 GENERATED = data/lextokens.inc data/lexpairs.inc data/lexlist.inc data/lexnames.inc \
