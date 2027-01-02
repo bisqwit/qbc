@@ -4,7 +4,7 @@
 #include "macro/input_to.hh"
 
     template<typename... T>
-    void B_StmtINPUT(bool newline, const std::string& prompt, T&... targets)
+    void B_StmtINPUT(bool newline, std::string_view prompt, T&... targets)
     {
         auto& out = GET_STDOUT();
         for(;;)

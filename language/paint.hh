@@ -4,8 +4,8 @@
 
 #include "macro/paint.hh"
 
-    void B_StmtPAINT(bool step, double x,double y, const std::string& paint,
-                     std::optional<int> border={}, const std::string& background = "")
+    void B_StmtPAINT(bool step, double x,double y, std::string_view paint,
+                     std::optional<int> border={}, std::string_view background = "")
     {
         B_ERROR_ARGS(73,step,x,y,paint,border,background); // Pattern fills are not implemented.
     }

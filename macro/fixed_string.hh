@@ -1,41 +1,31 @@
-//$TOKEN MID$
+//$MACRO FixedString
 #include <string_view>
 #include <algorithm>
+#include <cstring>
 
-    // Keep the storage compatible with the runtime's string reference APIs.
+} // Match the external linkage of BASIC records containing fixed fields.
+
+    // Keep exactly N bytes, including trailing spaces and embedded NULs.
     template<std::size_t N>
     class B_FixedString
     {
-        char data[N];
+        char bytes[N];
     public:
-        B_FixedString() { std::fill_n(data, N, ' '); }
-        B_FixedString(std::string_view value)
+        B_FixedString() { clear(); }
+        B_FixedString(std::string_view value) { *this = value; }
+        B_FixedString& operator=(std::string_view value) noexcept
         {
-            std::size_t take = std::min(N, value.size());
-            std::copy_n(value.data(), take, data);
-            std::fill_n(data+take, N-take, ' ');
+            // The input can be a slice of this same variable.
+            const auto take = std::min(N, value.size());
+            if(take) std::memmove(bytes, value.data(), take);
+            std::fill_n(bytes+take, N-take, ' ');
+            return *this;
         }
-        B_FixedString& operator=(std::string_view value) { return *this = B_FixedString<N>(value); }
-        void clear()                                     { std::fill_n(data, N, ' '); }
 
-        operator std::string_view() const
-        {
-            return std::string_view(data, data+N);
-        }
-        operator std::string() const
-        {
-            return std::string(data, data+N);
-        }
+        void clear() noexcept { std::fill_n(bytes, N, ' '); }
+        static constexpr std::size_t size() noexcept { return N; }
+        auto data(this auto& self) noexcept { return self.bytes; }
+        operator std::string_view() const noexcept { return {bytes, N}; }
     };
 
-    // A SUB accepting a variable-length STRING can change its argument's
-    // length. Restore the actual argument's width on return, even on RESUME.
-    template<std::size_t N>
-    struct B_FixedReference
-    {
-        B_FixedString<N>& value;
-        std::string& get() const { return value; }
-        ~B_FixedReference() { value.resize(N, ' '); }
-    };
-    template<std::size_t N>
-    B_FixedReference(B_FixedString<N>&) -> B_FixedReference<N>;
+namespace {

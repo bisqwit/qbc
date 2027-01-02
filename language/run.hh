@@ -8,7 +8,7 @@
 //$WARNING      RUN with a filename is not implemented (runtime error 73)
 //$NAME		B_RunFile($1)
 
-    void B_RunFile(const std::string&)
+    void B_RunFile(std::string_view)
     {
         // Loading another BASIC program is not implemented.
         B_ERROR(73); // Advanced feature unavailable

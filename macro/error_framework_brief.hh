@@ -1,6 +1,6 @@
 //$TOKEN ERR
 #include "macro/error_core.hh"
-#include "macro/event.hh"
+#include "macro/labels.hh"
 
     /* ONE OF THE THREE MANDATORY ERROR FRAMEWORKS: When ERL is not filled with proper information */
     void* B_ErrorHandler = nullptr; // Where "ON ERROR" has been set
@@ -42,10 +42,9 @@
         } Ignore_Label:;
 
     #define B_ERR_FRAME_SUB_BEGIN() \
-            void* EventReturn = nullptr; const B_ErrorPacket_Brief *ErrorPacket = nullptr; \
+            B_RETURN_FRAME() const B_ErrorPacket_Brief *ErrorPacket = nullptr; \
             if(false) { \
-                [[maybe_unused]] B_Error_Dispatch: B_INDIRECT_GOTO(B_Error_Init(*ErrorPacket));/*EventReturn = &&B_Error_Dispatch;*/ \
-                [[maybe_unused]] B_Return_Dispatch: B_INDIRECT_GOTO(EventReturn); /*EventReturn = &&B_Return_Dispatch;*/ }
+                [[maybe_unused]] B_Error_Dispatch: B_INDIRECT_GOTO(B_Error_Init(*ErrorPacket)); }
 
     #define B_ERR_FRAME_SUB_END()   /*nothing to do */
 

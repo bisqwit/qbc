@@ -23,9 +23,9 @@ SMALL    {font-size:70%}
   <h1>QuickBASIC clone compiler</h1>
   <h2 class=level2> 0. Contents </h2>
 
-  This is the documentation of qbc-0.8.0.
-<div class=toc><table cellspacing=0 cellpadding=0 class=toc><tr><td width="50%" valign=middle align=left nowrap class=toc>&nbsp;&nbsp;&nbsp;1. <a href="#h0">Project status</a><br></td>
-<td width="50%" valign=middle align=left nowrap class=toc>&nbsp;&nbsp;&nbsp;2. <a href="#download">Downloading</a><br></td>
+  This is the documentation of qbc-0.8.1.
+<div class=toc><table cellspacing=0 cellpadding=0 class=toc><tr><td width="50%" valign=middle align=left nowrap class=toc>&nbsp;&nbsp;&nbsp;1. <a href="#h0">Project status</a><br>&nbsp;&nbsp;&nbsp;2. <a href="#h1">Building qbc</a><br>&nbsp;&nbsp;&nbsp;3. <a href="#h2">Compiling a program</a><br>&nbsp;&nbsp;&nbsp;4. <a href="#h3">QuickBASIC compatibility</a><br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;4.1. <a href="#h4">Language and control flow</a><br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;4.2. <a href="#h5">Values and arrays</a><br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;4.3. <a href="#h6">Terminal and file I/O</a><br></td>
+<td width="50%" valign=middle align=left nowrap class=toc>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;4.4. <a href="#h7">Host environment</a><br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;4.5. <a href="#h8">Graphics, sound and hardware</a><br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;4.6. <a href="#h9">Event handling</a><br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;4.7. <a href="#h10">Unsupported operations</a><br>&nbsp;&nbsp;&nbsp;5. <a href="#h11">Source and tests</a><br>&nbsp;&nbsp;&nbsp;6. <a href="#h12">Copying</a><br>&nbsp;&nbsp;&nbsp;7. <a href="#download">Downloading</a><br></td>
 </tr></table></div><H2 id="h0" class="level2"><a name="h0"></a>1. Project status</H2><div class="level2" id="divh0"><p>qbc compiles QuickBASIC programs into C++.
 By default, it also runs GCC to compile the C++ into native executables.
 The generated C++ files include the parts of the runtime that the program requires.
@@ -35,11 +35,7 @@ You can also ask for just the C++ source.</p>
 including text and file I/O, graphics and sound, plus selected QB64
 extensions. Some features are missing though; they are listed below.
 For those, QBC accepts code, but translates them into code that produces
-a runtime error. Check the compiler warnings when porting a program.</p>
-HTML,
-
-    '1. Building qbc' => <<<'HTML'
-<p>Use GNU make 4.3 or later, GCC and G++ with OpenMP support, and Perl
+a runtime error. Check the compiler warnings when porting a program.</p></div><H2 id="h1" class="level2"><a name="h1"></a>2. Building qbc</H2><div class="level2" id="divh1"><p>Use GNU make 4.3 or later, GCC and G++ with OpenMP support, and Perl
 for dependency generation. Both the build and the generated programs use
 <code>-std=c++26</code>. The compiler itself uses <code>std::format</code>.
 GCC 14.2 with the matching libstdc++ is one working combination.
@@ -63,11 +59,7 @@ with <code>sdl2-config</code>, then <code>pkg-config sdl2</code>, and falls
 back to <code>-lSDL2</code>. Dependencies follow the emitted runtime code.
 Even <code>SCREEN 0</code>, <code>CLEAR</code> and a program restart with
 <code>RUN</code> can pull in SDL2. You can build qbc and the text example
-below without SDL2.</p>
-HTML,
-
-    '1. Compiling a program' => <<<'HTML'
-<pre><code class="language-sh">echo 'PRINT "Hello from QuickBASIC!"' &gt; hello.bas
+below without SDL2.</p></div><H2 id="h2" class="level2"><a name="h2"></a>3. Compiling a program</H2><div class="level2" id="divh2"><pre><code class="language-sh">echo 'PRINT "Hello from QuickBASIC!"' &gt; hello.bas
 ./qbc hello.bas -o hello
 ./hello</code></pre>
 
@@ -117,19 +109,11 @@ echo 'PRINT COMMAND$' | ./qbc - -o args
      <code>CPPFLAGS</code> and <code>CXXFLAGS</code> from the environment.
      Set <code>CXX</code> to one executable. qbc appends the two flag lists
      in that order, splitting on spaces without shell quoting.</li>
-</ul>
-HTML,
-
-    '1. QuickBASIC compatibility' => <<<'HTML'
-<p>For larger examples, see <a href="https://github.com/bisqwit/qbc/tree/master/testcases">testcases/</a>.
+</ul></div><H2 id="h3" class="level2"><a name="h3"></a>4. QuickBASIC compatibility</H2><div class="level2" id="divh3"><p>For larger examples, see <a href="https://github.com/bisqwit/qbc/tree/master/testcases">testcases/</a>.
 You can compile <code>nesmpaku.bas</code>, <code>nibbles.bas</code> and
 <code>gorilla.bas</code> with the SDL2 development files installed.</p>
 
-<pre><code class="language-sh">./qbc testcases/nibbles.bas -o nibbles</code></pre>
-HTML,
-
-    '1.1. Language and control flow' => <<<'HTML'
-<ul>
+<pre><code class="language-sh">./qbc testcases/nibbles.bas -o nibbles</code></pre></div><H3 id="h4" class="level3"><a name="h4"></a>4.1. Language and control flow</H3><div class="level3" id="divh4"><ul>
  <li>Both numbered lines and symbolic labels work with <code>GOTO</code>,
      <code>GOSUB</code> and <code>RETURN</code>. You can also use
      <code>ON ... GOTO</code> and <code>ON ... GOSUB</code>.</li>
@@ -159,11 +143,7 @@ HTML,
      and rewinds <code>DATA</code>. <code>CLEAR</code> alone leaves the
      <code>DATA</code> position unchanged.
      Loading a different program with <code>RUN "file.bas"</code> is unavailable.</li>
-</ul>
-HTML,
-
-    '1.1. Values and arrays' => <<<'HTML'
-<table>
+</ul></div><H3 id="h5" class="level3"><a name="h5"></a>4.2. Values and arrays</H3><div class="level3" id="divh5"><table>
  <tr><th>Feature</th><th>Behavior</th></tr>
  <tr><td>Numeric types</td><td><code>INTEGER</code> (<code>%</code>) and
      <code>LONG</code> (<code>&amp;</code>) are 16- and 32-bit signed integers.
@@ -204,11 +184,7 @@ HTML,
      logical operators including <code>EQV</code> and <code>IMP</code>, math functions,
      <code>RND</code> and <code>RANDOMIZE</code>. Extensions include <code>_SHL</code>,
      <code>_SHR</code>, <code>_BIN$</code> and <code>_ATAN2</code>.</td></tr>
-</table>
-HTML,
-
-    '1.1. Terminal and file I/O' => <<<'HTML'
-<p><code>PRINT</code> (or <code>?</code>), <code>PRINT USING</code>, <code>WRITE</code>,
+</table></div><H3 id="h6" class="level3"><a name="h6"></a>4.3. Terminal and file I/O</H3><div class="level3" id="divh6"><p><code>PRINT</code> (or <code>?</code>), <code>PRINT USING</code>, <code>WRITE</code>,
 <code>INPUT</code> and <code>LINE INPUT</code> work with the console and numbered
 files. <code>INKEY$</code> reads keys in the terminal and in SDL2 windows,
 including extended keys such as the arrows. <code>INPUT$</code> reads a
@@ -237,11 +213,7 @@ locale check. File and redirected output retain the original bytes.</p>
  <li><code>FILES</code> uses host filename patterns. <code>KILL</code>,
      <code>CHDIR</code>, <code>MKDIR</code> and <code>RMDIR</code> operate
      on the host filesystem.</li>
-</ul>
-HTML,
-
-    '1.1. Host environment' => <<<'HTML'
-<p><code>COMMAND$</code> joins the program arguments with spaces.
+</ul></div><H3 id="h7" class="level3"><a name="h7"></a>4.4. Host environment</H3><div class="level3" id="divh7"><p><code>COMMAND$</code> joins the program arguments with spaces.
 <code>ENVIRON$(name$)</code> reads an environment variable and
 <code>ENVIRON$(n)</code> reads the nth entry, starting at 1.
 <code>ENVIRON "name=value"</code> changes the running program's environment.
@@ -251,11 +223,7 @@ exits normally, while a standalone <code>STOP</code> raises error 80.</p>
 <p><code>TIMER</code> reads elapsed wall time since local midnight.
 <code>DATE$</code> and <code>TIME$</code> read the host clock. Assigning
 to them attempts to set the system clock and can fail for lack of
-permission.</p>
-HTML,
-
-    '1.1. Graphics, sound and hardware' => <<<'HTML'
-<table>
+permission.</p></div><H3 id="h8" class="level3"><a name="h8"></a>4.5. Graphics, sound and hardware</H3><div class="level3" id="divh8"><table>
  <tr><th>Feature</th><th>Implementation and limits</th></tr>
  <tr><td>Display</td><td><code>SCREEN 0</code> for text and modes 1 through 4 and
      7 through 13 for graphics. Only page zero is available. You can also pass
@@ -297,11 +265,7 @@ HTML,
 and <code>PLAY</code>. Keep the referenced variable alive. These strings
 contain native addresses and are specific to the running process.
 Outside the emulated ranges <code>PEEK</code> and <code>POKE</code>
-can access native process memory. Invalid addresses can crash the program.</p>
-HTML,
-
-    '1.1. Event handling' => <<<'HTML'
-<p>A handler is a module-level label or line number, even when registered from
+can access native process memory. Invalid addresses can crash the program.</p></div><H3 id="h9" class="level3"><a name="h9"></a>4.6. Event handling</H3><div class="level3" id="divh9"><p>A handler is a module-level label or line number, even when registered from
 a <code>SUB</code> or <code>FUNCTION</code>. For example, this program prints
 two ticks and exits.</p>
 
@@ -350,11 +314,7 @@ interval is a polling target. A blocking statement can delay dispatch.
 <code>SLEEP</code> wakes for enabled events, including when its duration is
 omitted or zero. qbc normally enables event checks when it finds a handler.
 Use <code>-fevents</code> or <code>-fno-events</code> to override the default.
-Disabling BASIC handlers still allows SDL window updates.</p>
-HTML,
-
-    '1.1. Unsupported operations' => <<<'HTML'
-<p>Many unsupported operations produce a compile-time warning and raise
+Disabling BASIC handlers still allows SDL window updates.</p></div><H3 id="h10" class="level3"><a name="h10"></a>4.7. Unsupported operations</H3><div class="level3" id="divh10"><p>Many unsupported operations produce a compile-time warning and raise
 BASIC error 73 (advanced feature unavailable) if executed.
 <code>ON ERROR</code> can trap this error. Examples include the operations below.</p>
 <ul>
@@ -372,11 +332,7 @@ BASIC error 73 (advanced feature unavailable) if executed.
 <code>FRE</code> returns a placeholder. <code>ERDEV</code> and
 <code>ERDEV$</code> return zero and the empty string.
 <code>_DONTBLEND</code>, <code>_SNDBAL</code> and <code>_SNDRAWDONE</code>
-have no effect.</p>
-HTML,
-
-    '1. Source and tests' => <<<'HTML'
-<p><code>language/</code> defines statement and function syntax and supplies
+have no effect.</p></div><H2 id="h11" class="level2"><a name="h11"></a>5. Source and tests</H2><div class="level2" id="divh11"><p><code>language/</code> defines statement and function syntax and supplies
 runtime code. <code>macro/</code> contains shared runtime components.
 <code>parser.cc</code> handles the rest of the grammar and
 <code>compile.cc</code> emits C++. Start with
@@ -399,25 +355,21 @@ SDL devices. The fourth checks runtime error reports with and without
 recovery. Install SDL2 development files for the full native tests.
 The <a href="https://github.com/bisqwit/qbc/tree/master/tests">tests/</a>
 directory also has scripts for formatted output, keyboard input,
-graphics and audio.</p>
-HTML,
-
-    '1. Copying' => <<<'HTML'
-<p>qbc was written by Joel Yliluoma, a.k.a.
+graphics and audio.</p></div><H2 id="h12" class="level2"><a name="h12"></a>6. Copying</H2><div class="level2" id="divh12"><p>qbc was written by Joel Yliluoma, a.k.a.
 <a href="https://iki.fi/bisqwit/">Bisqwit</a>, and is distributed under the
 GNU General Public License. See
 <a href="https://github.com/bisqwit/qbc/blob/master/COPYING">COPYING</a>
 for the license text (version 2).</p>
 
 <p>If you use qbc or parts of it, the author would like to hear about it
-and might like to participate. This is entirely optional.</p></div><H2 id="download" class="level2"><a name="download"></a>2. Downloading</H2><div class="level2" id="divdownload">
+and might like to participate. This is entirely optional.</p></div><H2 id="download" class="level2"><a name="download"></a>7. Downloading</H2><div class="level2" id="divdownload">
    The official home page of qbc
    is at <a href="https://iki.fi/bisqwit/source/qbc.html">https://iki.fi/bisqwit/source/qbc.html</a>.<br>
    Check there for new versions.
 <p>Additionally, the most recent source code (bleeding edge) for qbc can also be downloaded by cloning the Git repository by:<ul style="margin-left:3em;margin-top:0px"><li><code> git clone <a href="https://github.com/bisqwit/qbc.git">https://github.com/bisqwit/qbc.git</a></code></li><li><code> git checkout origin/release -b release</code></li><li><code> git checkout origin/master  -b master</code></li></ul></p></div> <p align=right><small>Generated from
-       <tt>progdesc.php</tt> (last updated: Sat, 02 Jan 2027 15:27:41 +0200)<br>
-  with <tt>docmaker.php</tt> (last updated: Sat, 02 Jan 2027 15:27:41 +0200)<br>
-  at Sat, 02 Jan 2027 15:29:53 +0200</small>
+       <tt>progdesc.php</tt> (last updated: Sat, 02 Jan 2027 13:27:41 +0000)<br>
+  with <tt>docmaker.php</tt> (last updated: Sat, 02 Jan 2027 19:19:42 +0000)<br>
+  at Sat, 02 Jan 2027 19:19:45 +0000</small>
  </p>
 </body>
 </html>

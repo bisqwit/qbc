@@ -1,9 +1,8 @@
 #include <cmath>
 #include <limits>
 #include <string>
+#include <string_view>
 #include <type_traits>
-
-#include "macro/fixed_string.hh"
 
     // A standard INPUT parses one response. INPUT # may consume successive
     // records and must leave the next field for the next statement.
@@ -23,10 +22,9 @@
         bool EndInputOkp() const { return !failed && (numbered || at_end); }
         void BeginInput() { failed = at_end = false; }
 
-        template<std::size_t N>
-        void InputTo(B_FixedString<N>& value) { value = Field(false); }
-
-        void InputTo(std::string& value)      { value = Field(false); }
+        template<typename String> requires (std::is_convertible_v<const String&, std::string_view>
+                                        && !std::is_same_v<std::decay_t<String>, std::string_view>)
+        void InputTo(String& value) { value = Field(false); }
 
         template<typename T, typename = std::enable_if_t<std::is_arithmetic_v<T>>>
         void InputTo(T& value)

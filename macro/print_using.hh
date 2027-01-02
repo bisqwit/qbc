@@ -101,7 +101,7 @@ private:
     std::vector<FormatItem> format;
     std::size_t pos;
 public:
-    explicit UsingFormatter(const std::string& f) : format(), pos(0) { CreateFormat(f); }
+    explicit UsingFormatter(std::string_view f) : format(), pos(0) { CreateFormat(f); }
     ~UsingFormatter() {}
 
     UsingFormatter(const UsingFormatter&) = delete;
@@ -139,7 +139,7 @@ private:
     {
         return Do1param(out, v, 'E');
     }
-    PrintStreamBase& Do1param(PrintStreamBase& out, const std::string& v)
+    PrintStreamBase& Do1param(PrintStreamBase& out, std::string_view v)
     B_TRACE_BEGIN
     {
         FlushLiterals(out, true);
@@ -197,8 +197,8 @@ private:
     inline PrintStreamBase& Do1param(PrintStreamBase& out, BAS_UBYTE v) { return Do1param(out, BAS_LNG(v)); }
     inline PrintStreamBase& Do1param(PrintStreamBase& out, BAS_UINT v)  { return Do1param(out, BAS_LNG(v)); }
 
-    inline PrintStreamBase& Do1param(PrintStreamBase& out, const char* v) { return Do1param(out, std::string(v)); }
-    inline PrintStreamBase& Do1param(PrintStreamBase& out, const char v)  { return Do1param(out, std::string(1,v)); }
+    inline PrintStreamBase& Do1param(PrintStreamBase& out, const char* v) { return Do1param(out, std::string_view(v)); }
+    inline PrintStreamBase& Do1param(PrintStreamBase& out, const char v)  { return Do1param(out, std::string_view(&v, 1)); }
 
     PrintStreamBase& Do1param(PrintStreamBase& out, const BAS_FLT v, char ExpChar)
     B_TRACE_BEGIN
@@ -295,7 +295,7 @@ private:
         }
     }
 
-    void CreateFormat(const std::string& f)
+    void CreateFormat(std::string_view f)
     {
         if(false)
         {
@@ -305,7 +305,7 @@ private:
         }
 
         std::string literal;
-        const char* const s = f.c_str();
+        const auto& s = f;
         std::size_t spos = 0, slen = f.size();
 
         #define FlushLiteral() do { \

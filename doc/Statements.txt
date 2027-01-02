@@ -33,9 +33,25 @@ and //$WARNING diagnostics.
 parse_language_base.cc reads these files as input to a generator. It
 collects system headers (#include <...>) and follows quoted dependencies
 on other fragments. Keep shared helpers in macro/ and include them in
-each alternative that needs them. A //$TOKEN in macro/ can give the
-compiler a handle for selecting a helper directly, without defining
-a BASIC statement. For example, Macro_REDIM selects macro/dynarray.hh.
+each alternative that needs them. A //$TOKEN in macro/ lets the compiler
+select a helper by a BASIC token, as Macro_REDIM selects macro/dynarray.hh.
+
+For a helper with no corresponding BASIC token, use a single internal
+name. For example, macro/fixed_string.hh begins with
+
+    //$MACRO FixedString
+
+This creates Macro_FixedString without reserving FixedString in BASIC.
+Call AddLibraryCode(Macro_FixedString) when emitting the type. Quoted
+includes still bring in dependencies, once each. Keep an adapter such
+as macro/fixed_reference.hh separate so that declaring a fixed string
+alone does not pull in the adapter. When a built-in call is inlined,
+select only the helpers used by that expansion.
+
+CLEAR and RUN both include the CLEAR declaration. After compiling all
+procedures, compile.cc selects Macro_ClearRuntime if that declaration
+was included. At that point the runtime can test which subsystems are
+present and reset just those.
 
 PRINT uses special pattern operators (PrintAndUsing.txt). OPEN has
 declarative alternatives in language/open.hh. For constructs that need

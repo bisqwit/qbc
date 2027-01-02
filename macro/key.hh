@@ -103,7 +103,7 @@
             screen.SetCursorPos(cursor);
         }
     }
-    void B_DefineKey(double number,const std::string& value)
+    void B_DefineKey(double number, std::string_view value)
     {
         unsigned n=B_KeyNumber(number);
         if(n>=15 && n<=25)

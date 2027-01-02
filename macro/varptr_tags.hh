@@ -26,12 +26,18 @@ enum {
     // A native address in an arbitrary BASIC string is not sufficient proof
     // of its type. Only accept address/tag pairs issued by VARPTR$. As with
     // VARPTR itself, the program must keep the referenced variable alive.
-    static std::unordered_map<std::uintptr_t, unsigned char> B_VarptrTypes;
+    struct B_VarptrType
+    {
+        unsigned char tag;
+        std::size_t width; // Nonzero for inline, fixed-width string storage.
+    };
+    static std::unordered_map<std::uintptr_t, B_VarptrType> B_VarptrTypes;
 
     struct VarptrToken
     {
         unsigned char tag;
         std::uintptr_t address;
+        std::size_t width;
 
         VarptrToken(std::string_view text, std::size_t pos)
         {
@@ -41,7 +47,8 @@ enum {
             for(std::size_t i=0; i<sizeof(address); ++i)
                 address |= std::uintptr_t((unsigned char)text[pos+1+i]) << (8*i);
             auto it = B_VarptrTypes.find(address);
-            if(!address || it == B_VarptrTypes.end() || it->second != tag) B_ERROR_ARGS(5,pos,tag,address);
+            if(!address || it == B_VarptrTypes.end() || it->second.tag != tag) B_ERROR_ARGS(5,pos,tag,address);
+            width = it->second.width;
         }
 
         template<typename T>

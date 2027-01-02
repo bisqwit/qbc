@@ -1929,7 +1929,9 @@ int main(int argc, char** argv)
         unsigned linenumber = 1;
         for(; (std::fgets(Buf, sizeof(Buf), fp)); ++linenumber)
         {
-            if(std::strncmp(Buf, "//$TOKEN", 8) == 0)
+            // Internal snippets have a library name without reserving a BASIC keyword.
+            const bool internal = std::strncmp(Buf, "//$MACRO", 8) == 0;
+            if(internal || std::strncmp(Buf, "//$TOKEN", 8) == 0)
             {
                 if(!file_blank)
                 {
@@ -1947,7 +1949,7 @@ int main(int argc, char** argv)
                         if(p > begin)
                         {
                             current_file.tokens.push_back( std::string(begin,p) );
-                            all_tokens.insert( std::string(begin,p) );
+                            if(!internal) all_tokens.insert(current_file.tokens.back());
                         }
                         begin = p+1;
                     }
@@ -1956,7 +1958,7 @@ int main(int argc, char** argv)
                 if(p > begin)
                 {
                     current_file.tokens.push_back( std::string(begin,p) );
-                    all_tokens.insert( std::string(begin,p) );
+                    if(!internal) all_tokens.insert(current_file.tokens.back());
                 }
                 if(current_file.tokens.size() == 2)
                 {

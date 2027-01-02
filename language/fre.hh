@@ -2,7 +2,7 @@
 //$NUM_FUNCTION (S)
 //$WARNING      FRE returns a placeholder instead of measuring available memory
 
-    BAS_UOFFS B_FuncFRE(const std::string&)
+    BAS_UOFFS B_FuncFRE(std::string_view)
     {
         // Note: The string itself is ignored; it is evaluated though.
         // TODO: Compact all free string memory into a single block,

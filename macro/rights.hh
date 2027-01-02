@@ -1,7 +1,7 @@
-#include "macro/mids.hh"
-#include "macro/len.hh"
+#include <string_view>
 
-inline auto B_FuncRIGHT_S(std::string_view s, long count)
-    { auto len = B_FuncLEN(s);
-      if(count > len) count = len;
-      return B_FuncMID_S(s, 1+len-count, count); }
+    std::string_view B_FuncRIGHT_S(std::string_view s, long count)
+    {
+        if(count < 0) B_ERROR_ARGS(5,s,count);
+        return std::size_t(count) >= s.size() ? s : s.substr(s.size()-count);
+    }

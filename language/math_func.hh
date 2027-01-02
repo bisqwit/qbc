@@ -118,36 +118,24 @@
 #include <cmath>
 
     template<typename T>
-    inline typename std::enable_if<B_IsFloatType<T>::value,T>::type
-           B_FuncABS(T n)
+    inline auto B_FuncABS(T n)
     {
-        return std::fabs(n);
-    }
-    template<typename T>
-    inline typename std::enable_if<std::is_integral<T>::value
-                               && !B_IsUnsignedType<T>::value, T>::type
-           B_FuncABS(T n)
-    {
-        return std::labs(n);
-    }
-    template<typename T>
-    inline typename std::enable_if<B_IsUnsignedType<T>::value, T>::type
-           B_FuncABS(T n)
-    {
-        return n;
+        if constexpr(std::is_floating_point_v<T>) return std::fabs(n);
+        else if constexpr(std::is_unsigned_v<T>) return n;
+        else return std::labs(n);
     }
 
 //$TOKEN        SGN
 //$NUM_FUNCTION (N)
 
     template<typename T>
-    inline typename std::enable_if<!B_IsUnsignedType<T>::value,BAS_INT>::type
+    inline typename std::enable_if<!std::is_unsigned<T>::value,BAS_INT>::type
            B_FuncSGN(T n)
     {
         return n < 0 ? -1 : n > 0 ? 1 : 0;
     }
     template<typename T>
-    inline typename std::enable_if<B_IsUnsignedType<T>::value,BAS_INT>::type
+    inline typename std::enable_if<std::is_unsigned<T>::value,BAS_INT>::type
            B_FuncSGN(T n)
     {
         return n > 0;

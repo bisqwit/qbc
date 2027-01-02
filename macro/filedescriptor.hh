@@ -25,7 +25,10 @@
         {
             std::size_t offset;
             std::size_t width;
-            std::string* target;
+            // FIELD binds a variable, whose string buffer may move before PUT.
+            void* target;
+            std::string_view (*read)(const void*);
+            void (*write)(void*, std::string_view);
         };
 
         std::vector<Field> fields;

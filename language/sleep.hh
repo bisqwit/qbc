@@ -2,6 +2,7 @@
 //$STATEMENT    n
 
 #include "macro/inkeys.hh"
+#include "macro/wake_event.hh"
 
     void B_StmtSLEEP(double seconds = -1)
     {

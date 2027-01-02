@@ -1,16 +1,13 @@
 //$TOKEN REM
 #include "macro/error_core.hh"
-#include "macro/event.hh"
+#include "macro/labels.hh"
 
     /* ONE OF THE THREE MANDATORY ERROR FRAMEWORKS: When RESUME is NOT supported */
 
     // In this version, no BASIC statement handler is installed.
     // B_ErrorEv still unwinds native primitives to the main catch.
 
-    #define B_ERR_FRAME_SUB_BEGIN() \
-            void* EventReturn = nullptr; \
-            if(false) { \
-                [[maybe_unused]] B_Return_Dispatch: B_INDIRECT_GOTO(EventReturn); /*EventReturn = &&B_Return_Dispatch;*/ }
+    #define B_ERR_FRAME_SUB_BEGIN() B_RETURN_FRAME()
 
     #define B_ERR_FRAME_SUB_END()   /*nothing to do */
 

@@ -2,7 +2,7 @@
 //$STATEMENT    F,S
 //$WARNING      IOCTL is not implemented (runtime error 73)
 
-    void B_StmtIOCTL(int filenumber, const std::string& command)
+    void B_StmtIOCTL(int filenumber, std::string_view command)
     {
         // FIXME: IOCTL is unimplemented
         B_ERROR_ARGS(73,filenumber,command);

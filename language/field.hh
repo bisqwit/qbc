@@ -10,29 +10,35 @@
         auto i = fdmap.find(filenumber);
         if(i == fdmap.end()) B_ERROR(52); // bad file number
         auto& r = *i->second;
-        //r.fields.clear();
 
         return { r, 0 };
     }
 
-    B_FIELD_Temp B_FIELD(B_FIELD_Temp&& info, unsigned width, std::string& stringvar)
+    template<typename String>
+    B_FIELD_Temp B_FIELD(B_FIELD_Temp&& info, unsigned width, String& stringvar)
     {
         auto& r = info.first;
         std::size_t record_offset = info.second;
         if(record_offset + width > r.record_width) B_ERROR_ARGS(50,record_offset,width,r.record_width); // field overflow
 
-        stringvar.assign(std::size_t(width), ' ');
-        r.fields.emplace_back( FileDescriptor::Field{record_offset, width, &stringvar} );
-        /*fprintf(stderr, "Field: assigned (%p) %u(%s)\n",
-            &stringvar, (unsigned)stringvar.size(), stringvar.c_str());*/
+        if constexpr(std::is_same_v<String, std::string>)
+            stringvar.assign(width, ' ');
+        else
+        {
+            if(width > stringvar.size()) B_ERROR(50);
+            stringvar.clear();
+        }
+        r.fields.push_back({record_offset, width, &stringvar,
+            [](const void* p) -> std::string_view { return *static_cast<const String*>(p); },
+            [](void* p, std::string_view s) { *static_cast<String*>(p) = s; }});
 
         return { r, record_offset + width };
     }
 
     static inline void B_FIELD_Cont(const B_FIELD_Temp&) {}
-    template<typename...T>
+    template<typename String, typename...T>
     static inline void B_FIELD_Cont(B_FIELD_Temp&& info,
-                                    unsigned width, std::string& stringvar, T&&... rest)
+                                    unsigned width, String& stringvar, T&&... rest)
     {
         B_FIELD_Cont(B_FIELD(std::move(info), width, stringvar), std::forward<T>(rest)...);
     }

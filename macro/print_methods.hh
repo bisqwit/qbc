@@ -57,8 +57,8 @@
     struct PrintTABtag  { int count; };
     struct PrintNextTABtag { };
 
-    template<typename T, typename std::enable_if<B_IsFloatType<T>::value,void*>::type = nullptr>
-    PrintStreamBase& operator<< (PrintStreamBase& out, const T& v)
+    template<typename T>
+    PrintStreamBase& operator<< (PrintStreamBase& out, const T& v) requires std::is_floating_point_v<T>
     {
         std::ostringstream s; s << v; out.WriteWithFitCheck( s.str() ); return out;
     }
@@ -84,5 +84,7 @@
         {
             return B_SignedText(item) + ' ';
         }
+        else if constexpr(std::is_convertible_v<const T&, std::string_view>)
+            return std::string_view(item);
         else return item;
     }

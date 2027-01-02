@@ -1,4 +1,6 @@
 //$TOKEN    REDIM
+#include <vector>
+
     template<typename T, unsigned numdims>
     class B_DYNARRAY
     {

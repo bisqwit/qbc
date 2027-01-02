@@ -1,19 +1,27 @@
 //$TOKEN        CVS
 //$NUM_FUNCTION (S)
 
-    BAS_SNG B_FuncCVS(const std::string& s)
+#include <cstring>
+
+    BAS_SNG B_FuncCVS(std::string_view s)
     {
         if(s.size() < sizeof(float)) B_ERROR_ARGS(5,s);
-        return BAS_SNG( *(const float*) &s[0] );
+        float result;
+        std::memcpy(&result, s.data(), sizeof(result));
+        return result;
     }
 
 //$TOKEN        CVD
 //$NUM_FUNCTION (S)
 
-    BAS_DBL B_FuncCVD(const std::string& s)
+#include <cstring>
+
+    BAS_DBL B_FuncCVD(std::string_view s)
     {
         if(s.size() < sizeof(double)) B_ERROR_ARGS(5,s);
-        return BAS_DBL( *(const double*) &s[0] );
+        double result;
+        std::memcpy(&result, s.data(), sizeof(result));
+        return result;
     }
 
 //$TOKEN        MKS$

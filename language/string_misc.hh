@@ -1,25 +1,31 @@
 //$TOKEN        LSET
 //$STATEMENT    V=S
 
-    void B_StmtLSET(std::string& result, std::string_view input)
-    {
-        std::size_t copy_length = std::min( result.size(), input.size() );
-        std::size_t pad_length  = result.size();
+#include <algorithm>
+#include <cstring>
 
-        result.replace(0, copy_length, input, 0, copy_length);
-        result.replace(copy_length, pad_length-copy_length, pad_length-copy_length, ' ');
+    template<typename String>
+    void B_StmtLSET(String& result, std::string_view input)
+    {
+        const auto count = std::min(result.size(), input.size());
+        const auto pad = result.size() - count;
+        if(count) std::memmove(result.data(), input.data(), count);
+        std::fill_n(result.data() + count, pad, ' ');
     }
 
 //$TOKEN        RSET
 //$STATEMENT    V=S
 
-    void B_StmtRSET(std::string& result, std::string_view input)
-    {
-        std::size_t copy_length = std::min( result.size(), input.size() );
-        std::size_t pad_length  = result.size();
+#include <algorithm>
+#include <cstring>
 
-        result.replace(pad_length-copy_length, copy_length, input, 0, copy_length);
-        result.replace(0, pad_length-copy_length, pad_length-copy_length, ' ');
+    template<typename String>
+    void B_StmtRSET(String& result, std::string_view input)
+    {
+        const auto count = std::min(result.size(), input.size());
+        const auto pad = result.size() - count;
+        if(count) std::memmove(result.data() + pad, input.data(), count);
+        std::fill_n(result.data(), pad, ' ');
     }
 
 //$TOKEN        LEFT$
@@ -42,7 +48,8 @@
 
 #include "macro/mid_stmt.hh"
 
-    inline void B_StmtMID_S(std::string& target, int offset, std::string_view input)
+    template<typename String>
+    inline void B_StmtMID_S(String& target, int offset, std::string_view input)
         { B_StmtMID_S(target, offset, std::nullopt, input); }
 
 //$TOKEN        MID$
@@ -53,23 +60,18 @@
 //$TOKEN        LTRIM$
 //$STR_FUNCTION (S)
 
-#include "macro/rights.hh"
-
-    auto B_FuncLTRIM_S(std::string_view s)
+    std::string_view B_FuncLTRIM_S(std::string_view s)
     {
-        auto p = s.find_first_not_of(" \t");
-        return B_FuncRIGHT_S(s, B_FuncLEN(s) - (p != s.npos ? p : 0));
+        const auto p = s.find_first_not_of(" \t");
+        return p == s.npos ? std::string_view{} : s.substr(p);
     }
 
 //$TOKEN        RTRIM$
 //$STR_FUNCTION (S)
 
-#include "macro/lefts.hh"
-
     std::string_view B_FuncRTRIM_S(std::string_view s)
     {
-        auto p = s.find_last_not_of(" \t");
-        return B_FuncLEFT_S(s, p != s.npos ? p : 0);
+        return s.substr(0, s.find_last_not_of(" \t") + 1);
     }
 
 //$TOKEN        CHR$
@@ -84,12 +86,13 @@
 //$TOKEN        ASC
 //$STATEMENT    (V,N)=N
 
-    void B_StmtASC(std::string& s, int offset, int n) // MID$(s, offset, 1) = CHR$(value) (qb64 extension)
+    template<typename String>
+    void B_StmtASC(String& s, int offset, int n) // MID$(s, offset, 1) = CHR$(value) (qb64 extension)
     {
         std::size_t p = offset-1; // produces unsigned
         if(p >= s.size()) B_ERROR_ARGS(5,s,offset,n); // illegal function call
         if(n < 0 || n > 255) B_ERROR_ARGS(5,s,offset,n); // illegal function call
-        s[p] = (char)n;
+        s.data()[p] = char(n);
     }
 
 //$TOKEN        ASC

@@ -49,8 +49,11 @@ is a std::vector<void*> shared by the generated program. B_GOSUB_Pop
 raises error 3 (RETURN without GOSUB) if it is empty.
 
 Plain RETURN pops the address into EventReturn and jumps to
-B_Return_Dispatch in the current function. The error framework supplies
-the indirect goto there, outside any statement try block. RETURN label
+B_Return_Dispatch in the current function. For programs using plain
+RETURN, language/return.hh defines B_RETURN_FRAME() to put that dispatch
+outside any statement try block. Otherwise the macro is empty. The
+label operations shared with RESUME live in macro/labels.hh, so error
+handling alone does not pull in the GOSUB stack. RETURN label
 pops an address and jumps directly to the given label instead. Keep
 each GOSUB balanced within its procedure.
 

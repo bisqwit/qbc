@@ -5,7 +5,7 @@
 #include <cmath>
 
     template<typename T>
-    typename std::enable_if<!B_IsFloatType<T>::value, std::string>::type
+    typename std::enable_if<!std::is_floating_point<T>::value, std::string>::type
              B_FuncHEX_S(T n)
     {
         std::ostringstream s;
@@ -14,7 +14,7 @@
     }
 
     template<typename T>
-    typename std::enable_if<B_IsFloatType<T>::value, std::string>::type
+    typename std::enable_if<std::is_floating_point<T>::value, std::string>::type
              B_FuncHEX_S(T n)
     {
         return B_FuncHEX_S( BAS_OFFS(std::round(n)) );
@@ -27,7 +27,7 @@
 #include <cmath>
 
     template<typename T>
-    typename std::enable_if<!B_IsFloatType<T>::value, std::string>::type
+    typename std::enable_if<!std::is_floating_point<T>::value, std::string>::type
              B_FuncOCT_S(T n)
     {
         std::ostringstream s;
@@ -36,7 +36,7 @@
     }
 
     template<typename T>
-    typename std::enable_if<B_IsFloatType<T>::value, std::string>::type
+    typename std::enable_if<std::is_floating_point<T>::value, std::string>::type
              B_FuncOCT_S(T n)
     {
         return B_FuncOCT_S( BAS_OFFS(std::round(n)) );
@@ -49,7 +49,7 @@
 #include <cmath>
 
     template<typename T>
-    inline typename std::enable_if<!B_IsFloatType<T>::value,std::string>::type
+    inline typename std::enable_if<!std::is_floating_point<T>::value,std::string>::type
            B_Func_BIN_S(T n)
     {
         std::string result;
@@ -64,7 +64,7 @@
     }
 
     template<typename T>
-    typename std::enable_if<B_IsFloatType<T>::value, std::string>::type
+    typename std::enable_if<std::is_floating_point<T>::value, std::string>::type
              B_Func_BIN_S(T n)
     {
         return B_Func_BIN_S( BAS_OFFS(std::round(n)) );

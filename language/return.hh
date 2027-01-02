@@ -10,4 +10,7 @@
 
 #include "macro/gosubpop.hh"
 
+#define B_RETURN_FRAME() \
+    void* EventReturn = nullptr; \
+    if(false) { [[maybe_unused]] B_Return_Dispatch: B_INDIRECT_GOTO(EventReturn); }
 #define B_StmtRETURN() do { EventReturn = B_GOSUB_Pop(); goto B_Return_Dispatch; } while(0)

@@ -1,4 +1,7 @@
-#include "macro/mids.hh"
+#include <string_view>
 
-inline auto B_FuncLEFT_S(std::string_view s, long count)
-    { return B_FuncMID_S(s, 1, count); }
+    std::string_view B_FuncLEFT_S(std::string_view s, long count)
+    {
+        if(count < 0) B_ERROR_ARGS(5,s,count);
+        return s.substr(0, count);
+    }

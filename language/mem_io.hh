@@ -147,9 +147,9 @@
 #include "macro/varptr_tags.hh"
 
     // VARPTR$ carries a native address for DRAW/PLAY, unlike numeric VARPTR.
-    std::string B_EncodeVarptr(int typetag, std::uintptr_t offs)
+    std::string B_EncodeVarptr(int typetag, std::uintptr_t offs, std::size_t width = 0)
     {
-        B_VarptrTypes[offs] = (unsigned char)typetag;
+        B_VarptrTypes[offs] = {static_cast<unsigned char>(typetag), width};
         std::string result(VARPTR_LENGTH, (char)typetag);
         for(unsigned n=0; n<sizeof(offs); ++n)
         {
@@ -161,6 +161,12 @@
     VARPTR_TAG_List_Num(t)
     VARPTR_TAG_List_Str(t)
     #undef t
+
+    template<typename String> requires std::is_convertible_v<const String&, std::string_view>
+    std::string B_FuncVARPTR_S(const String& s)
+    {
+        return B_EncodeVarptr(VARPTR_TAG_STR, reinterpret_cast<std::uintptr_t>(s.data()), s.size());
+    }
 
 //$TOKEN        VARSEG
 //$NUM_FUNCTION (V)

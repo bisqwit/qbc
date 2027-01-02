@@ -1039,10 +1039,13 @@ bool expr_builtin_function::MayErr() const
             if(params[0]->GetType()->Type == TypeType::UnsignedByte) return false;
             return true;
 
+        case MID_S:
+            // Positions are one-based. MID$ assignment also rejects
+            // positions beyond the target, even for unsigned operands.
+            return true;
         case STRING_S:
         case LEFT_S:
         case RIGHT_S:
-        case MID_S:
         case INSTR:
         case SPACE_S:
             // These functions may error only if numeric parameters can be negative

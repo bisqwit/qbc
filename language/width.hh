@@ -36,7 +36,7 @@
 //$WARNING      WIDTH with a device name is not implemented (runtime error 73)
 //$NAME         B_StmtWIDTH_device($1,$2)
 
-    void B_StmtWIDTH_device(const std::string&, int)
+    void B_StmtWIDTH_device(std::string_view, int)
     {
         B_ERROR(73);
     }

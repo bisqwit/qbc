@@ -2,7 +2,7 @@
 //$NUM_FUNCTION (S)
 //$WARNING      CVSMBF is not implemented (runtime error 73)
 
-    BAS_SNG B_FuncCVSMBF(const std::string& s)
+    BAS_SNG B_FuncCVSMBF(std::string_view s)
     {
         if(s.size() < sizeof(float)) B_ERROR_ARGS(5,s);
         // FIXME: CVSMBF is not implemented
@@ -14,7 +14,7 @@
 //$NUM_FUNCTION (S)
 //$WARNING      CVDMBF is not implemented (runtime error 73)
 
-    BAS_DBL B_FuncCVDMBF(const std::string& s)
+    BAS_DBL B_FuncCVDMBF(std::string_view s)
     {
         if(s.size() < sizeof(double)) B_ERROR_ARGS(5,s);
         // FIXME: CVDMBF is not implemented

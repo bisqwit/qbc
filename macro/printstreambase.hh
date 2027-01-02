@@ -28,8 +28,8 @@
         void DoNextTAB();
     public:
         void WriteWithFitCheck(const void* buf, std::size_t n);
-        void WriteWithFitCheck(const std::string& s) { WriteWithFitCheck(s.data(), s.size()); }
-        void Write(const std::string& s) { Write(s.data(), s.size()); }
+        void WriteWithFitCheck(std::string_view s) { WriteWithFitCheck(s.data(), s.size()); }
+        void Write(std::string_view s) { Write(s.data(), s.size()); }
 
     private:
         bool CheckFit(int n_columns); // no const, it may print CRLF

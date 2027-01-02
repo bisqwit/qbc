@@ -109,7 +109,7 @@ static std::pair<std::string, std::string>
         {
             if(type.fixlength)
             {
-                AddLibraryCode(Macro_MID_S); // Add macro/fixed_string.hh as dependency
+                AddLibraryCode(Macro_FixedString);
                 return std::make_pair("B_FixedString<" + std::to_string(type.fixlength) + ">",
                                       CPP_STRING_NAME(name));
             }
@@ -145,12 +145,12 @@ enum StrCompileDefs
 {
     StrCompileMultipurpose,
     StrCompilePrinting,
+    StrCompileView,
     StrCompileConstOnly
 };
 static std::string CompileStringConst
    (const std::string&str,
-    StrCompileDefs defs = StrCompileMultipurpose,
-    bool CareAboutNuls = true)
+    StrCompileDefs defs = StrCompileMultipurpose)
 {
     char esc = '"';
     if(defs == StrCompilePrinting && str.size() == 1)
@@ -188,7 +188,9 @@ static std::string CompileStringConst
         result += str[a];
     }
     result += esc;
-    if(esc == '"' && defs != StrCompileConstOnly && contains_nul_char && CareAboutNuls)
+    if(defs == StrCompileView && contains_nul_char)
+        return "std::string_view(" + result + ", " + std::to_string(str.size()) + ")";
+    if(esc == '"' && defs != StrCompileConstOnly && contains_nul_char)
     {
         return "std::string(" + result + ", " + std::to_string(str.size()) + ")";
     }
@@ -670,6 +672,48 @@ static std::string CompileExpr(const expr* e, ExprCompileDefs defs=exprdef_nothi
     return e->Compile(defs);
 }
 
+// A slice borrows its input until the end of the C++ full-expression.
+// Materialize only at an owning boundary, or if another operand could
+// call BASIC code that changes the backing string before we consume it.
+static bool ReturnsStringView(const expr* e)
+{
+    auto f = dynamic_cast<const expr_builtin_string*>(e);
+    if(!f) return false;
+    switch(f->GetToken())
+    {
+        case LEFT_S: case MID_S: case RIGHT_S: case LTRIM_S: case RTRIM_S:
+            return true;
+        default: return false;
+    }
+}
+
+static bool CallsUserFunction(const expr* e)
+{
+    if(!e) return false;
+    if(dynamic_cast<const expr_userfun*>(e)) return true;
+    bool found = false;
+    e->ForEachSubExpr([&](const expr* sub, tristate, const std::string&, unsigned)
+    {
+        if(!found) found = CallsUserFunction(sub);
+    });
+    return found;
+}
+
+static std::string CompileValue(const expr* e, bool own)
+{
+    if(!own)
+        if(auto literal = dynamic_cast<const expr_string*>(e))
+            return CompileStringConst(literal->get(), StrCompileView);
+    auto code = CompileExpr(e);
+    if(own)
+    {
+        auto type = e->GetType();
+        if(ReturnsStringView(e) || (type && type->is_string() && type->fixlength))
+            return "std::string(" + code + ")";
+    }
+    return code;
+}
+
 std::string stmt_if::Compile() const
 {
     if(!thenp && !elsep)
@@ -1095,6 +1139,8 @@ static std::string CompileCaseExpr(
     if(auto s = dynamic_cast<const expr_string*>(expr))
         if(!string_keys.empty())
             return std::to_string(string_keys.find(s->get())->second);
+    if(!IsSwitchCase && expr->GetType()->is_string())
+        return "std::string_view(" + CompileValue(expr, false) + ")";
     return CompileExpr(expr, defs);
 }
 
@@ -1192,6 +1238,8 @@ std::string stmt_select::Compile() const
         else
             out << testvar_name << " = " << CompileExpr(&*ref) << "; ";
         out << select_errors.GetEnd();
+        if(ref->GetType()->is_string() && !string_case)
+            testvar_name = "std::string_view(" + testvar_name + ")";
     }
 
     std::unordered_map<std::string, unsigned> string_keys;
@@ -1210,7 +1258,7 @@ std::string stmt_select::Compile() const
             if(auto s = dynamic_cast<const expr_string*> (expr))
             {
                 if(!hashmap_contents.empty()) hashmap_contents += ", ";
-                hashmap_contents += "{ " + CompileStringConst(s->get()) + ", " + std::to_string(num_string_keys) + "}";
+                hashmap_contents += "{ " + CompileStringConst(s->get(), StrCompileView) + ", " + std::to_string(num_string_keys) + "}";
                 string_keys.insert( { s->get(), num_string_keys } );
                 ++num_string_keys;
             }
@@ -1221,7 +1269,7 @@ std::string stmt_select::Compile() const
 
         AddSystemInclude("unordered_map"); /* For select-cases with constant string options without ranges */
 
-        std::string hashmap = "static const std::unordered_map<std::string," + hashkeytype + "> " + hashmapname
+        std::string hashmap = "static const std::unordered_map<std::string_view," + hashkeytype + "> " + hashmapname
                             + " { " + hashmap_contents + " };";
         ScopeTemporaries.push_back(hashmap);
         //ScopeTemporaries.push_back("std::unordered_map<std::string," + hashkeytype + ">::const_iterator " + hashitname + ";");
@@ -1499,12 +1547,15 @@ std::string stmt_erase::Compile() const
     return "";
 }
 
+enum class StringArgument { View, Owned, BasicParameter };
+
 static std::string CompileFunctionCall
     (const LexLocation& lexloc,
      const std::string& subname,
      const std::string& namepattern,
      const std::vector<std::pair<bool/*potential lvalue*/,exprp>>& params,
-     const std::vector<SubRoutine::ParamSpec>& paramdefs
+     const std::vector<SubRoutine::ParamSpec>& paramdefs,
+     StringArgument strings
        /* Paramdefs components used:
            * type->arraytype == ParamArray
            * passconvention != ByVal
@@ -1515,7 +1566,7 @@ static std::string CompileFunctionCall
 {
     std::ostringstream out;
 
-    auto DoParam = [&out,&subname,&lexloc](
+    auto DoParam = [&](
         const std::pair<bool,exprp>& param,
         const SubRoutine::ParamSpec& paramdefs,
         unsigned index)
@@ -1582,7 +1633,7 @@ static std::string CompileFunctionCall
             if(v && param.first && v->GetType()->Type == TypeType::String
                && v->GetType()->fixlength && !paramdefs.type->fixlength)
             {
-                AddLibraryCode(Macro_MID_S); // Add macro/fixed_string.hh as dependency
+                AddLibraryCode(Macro_FixedReference);
                 out << "B_FixedReference{" << CompileExpr(v) << "}.get()";
                 return;
             }
@@ -1603,7 +1654,15 @@ static std::string CompileFunctionCall
             }
         }
 
-        out << CompileExpr(&*param.second, exprdef_nothingparticular);
+        bool own = !needed_cast && (strings == StringArgument::Owned
+            || (strings == StringArgument::BasicParameter && paramdefs.type->is_string()
+                && !paramdefs.type->fixlength));
+        if(!own && !needed_cast && ReturnsStringView(param.second.get()))
+            own = std::ranges::any_of(params, [&](const auto& other)
+            {
+                return &other != &param && CallsUserFunction(other.second.get());
+            });
+        out << CompileValue(param.second.get(), own);
 
         if(needed_cast)
             out << ")))";
@@ -1648,7 +1707,6 @@ static std::string CompileFunctionCall
     }
     else if(s == "B_StmtCLEAR")
     {
-        // special case
         bool in_sub = &*GetCurrentScope() != &*GetRootScope();
         s += in_sub ? "<true>($*)" : "<false>($*)";
     }
@@ -1898,44 +1956,9 @@ std::string expr_unary::Compile(ExprCompileDefs) const
     return "(" + prefix + CompileExpr(&*p, subdefs) + ")";
 }
 
-/* OptimizeStringComparison():
- *    Given a string expression, produce:
- *              a string expression
- *              character offset
- *              maximum number of characters
- */
-struct SubStringExpr
-{
-    const expr* expression;
-    std::size_t offset = 0;
-    std::size_t limit  = ~std::size_t(0);
-};
-static void AcquireSubStringExpression(SubStringExpr& expr)
-{
-    // At entry: offset=0, limit=~0
-    if(const expr_string* s = dynamic_cast<const expr_string*> (expr.expression))
-    {
-        expr.limit = s->get().size();
-        return;
-    }
-
-    const expr_builtin_string* e = dynamic_cast<const expr_builtin_string*>(expr.expression);
-    if(!e) return;
-
-    // MID$ beyond the end returns an empty string, whereas compare(pos,...)
-    // throws. Keep MID$ and dynamic or invalid lengths on the runtime path.
-    if(e->GetToken() != LEFT_S || e->GetNumParams() != 2) return;
-    auto n = dynamic_cast<const expr_number*>(e->GetParam(1).get());
-    if(!n || !n->is_int() || n->get_f() < 0 || n->get_f() > 2147483647) return;
-    if(e->GetParam(0)->is_const()) return;
-    expr.expression = e->GetParam(0).get();
-    AcquireSubStringExpression(expr);
-    expr.limit = std::min(expr.limit, std::size_t(n->get_i()));
-}
-
 std::string expr_binary::Compile(ExprCompileDefs defs) const
 {
-    std::string fucast, funame, cast0, cast0end, op, cast1, finish;
+    std::string fucast, funame, cast0, op, cast1, finish;
     ExprCompileDefs subdefs = exprdef_nothingparticular;
 
     std::ostringstream out;
@@ -1969,17 +1992,7 @@ std::string expr_binary::Compile(ExprCompileDefs defs) const
         case NOTEQUAL:        op = "!="; goto FinishCompare;
         case LESSOREQUAL:     op = "<="; goto FinishCompare;
         case GREATEROREQUAL:  op = ">="; goto FinishCompare;
-        case PLUS:
-            op = "+";
-            switch(p0->GetType()->Type)
-            {
-                case TypeType::String:
-                    cast0    = "MakeString(";
-                    cast0end = ")";
-                    break;
-                default: break;
-            }
-            break;
+        case PLUS:            op = "+"; break;
         case MINUS:           op = "-"; break;
         case BKSLASH:         op = "/"; subdefs = exprdef_cast_to_int; break;
         case ASTERISK:        op = "*"; break;
@@ -2043,115 +2056,33 @@ std::string expr_binary::Compile(ExprCompileDefs defs) const
             assert(!"unexpected expr_binary token");
     }
 
-    if(p0->GetType()->is_string()
-    && p1->GetType()->is_string())
+    if(p0->GetType()->is_string() && p1->GetType()->is_string())
     {
-        int gt=0, eq=-1;
-        switch(token)
+        // Ordinary std::string addition already handles C string literals.
+        // Keep literals containing NULs length-aware on either path.
+        if(token == PLUS && !p0->GetType()->fixlength && !p1->GetType()->fixlength
+           && !ReturnsStringView(p0.get()) && !ReturnsStringView(p1.get()))
+            return "(" + CompileExpr(p0.get()) + " + " + CompileExpr(p1.get()) + ")";
+
+        auto lhs = CompileValue(p0.get(), ReturnsStringView(p0.get()) && CallsUserFunction(p1.get()));
+        auto rhs = CompileValue(p1.get(), ReturnsStringView(p1.get()) && CallsUserFunction(p0.get()));
+        if(token == PLUS)
         {
-            case GREATERTHAN:    gt=1, eq=0; break;
-            case LESSTHAN:       gt=-1,eq=0; break;
-            case EQUALS:         gt=0, eq=1; break;
-            case NOTEQUAL:       gt=0, eq=0; break;
-            case LESSOREQUAL:    gt=-1,eq=1; break;
-            case GREATEROREQUAL: gt=1, eq=1; break;
-            default:  goto not_string_compare;
+            AddLibraryCode(Macro_Concat);
+            return "B_Concat(" + lhs + ", " + rhs + ")";
         }
-        if(eq != -1)
-        {
-            /* Compile into std::string::compare() */
 
-            out << fucast << funame << "(";
-
-            SubStringExpr lhs; lhs.expression = p0.get();
-            SubStringExpr rhs; rhs.expression = p1.get();
-
-            /*
-            Due to optimization, it shouldn't be possible for both
-            strings to be constants. If the lefthand side is a constant,
-            swap the operands so that the lefthand side is an actual
-            object.
-            */
-            if(p0->is_const())
-            {
-                std::swap(lhs, rhs);
-                gt = -gt;
-            }
-
-            AcquireSubStringExpression(lhs);
-            AcquireSubStringExpression(rhs);
-
-            if(lhs.offset == 0 && lhs.limit == ~std::size_t(0)
-            && (rhs.offset != 0 || rhs.limit != ~std::size_t(0)))
-            {
-                if(!rhs.expression->is_const())
-                {
-                    /* Swap them again to get less parameters */
-                    std::swap(lhs, rhs);
-                    gt = -gt;
-                }
-            }
-
-            op = "";
-            if(gt != 0)            op += (gt > 0  ? '>' : '<');
-            else                   op += (eq != 0 ? '=' : '!');
-            if(eq != 0 || gt == 0) op += '=';
-
-            out << cast0;
-            if(const expr_string* s = dynamic_cast<const expr_string*> (lhs.expression))
-                out << CompileStringConst(s->get(), StrCompileConstOnly, false);
-            else
-                out << CompileExpr(lhs.expression, subdefs);
-            out << cast0end;
-
-            if(rhs.limit == 0 && lhs.offset == 0 && lhs.limit == ~std::size_t(0) && gt == 0)
-            {
-                out << ".empty()";
-                if(!eq) out << "==false";
-                out << finish << ")";
-                return out.str();
-            }
-
-            out << ".compare(";
-                if(lhs.offset != 0
-                || lhs.limit   != ~std::size_t(0)
-                || rhs.offset != 0
-                || rhs.limit   != ~std::size_t(0)) out << lhs.offset << ", ";
-                if(lhs.limit  != ~std::size_t(0)) out << lhs.limit << ", ";
-                else if(rhs.offset != 0
-                     || rhs.limit   != ~std::size_t(0))
-                     {
-                         out << "std::string::npos, ";
-                     }
-
-                out << cast1;
-
-                bool rhs_const = false;
-                if(const expr_string* s = dynamic_cast<const expr_string*> (rhs.expression))
-                {
-                    out << CompileStringConst(s->get(), StrCompileConstOnly, false);
-                    rhs_const = true;
-                }
-                else
-                    out << CompileExpr(rhs.expression, subdefs);
-
-                if(rhs.offset != 0 || (!rhs_const && rhs.limit  != ~std::size_t(0)))
-                    out << ", " << rhs.offset;
-
-                if(rhs.limit  != ~std::size_t(0)) out << ", " << rhs.limit;
-            out << ")" << op << "0";
-
-            out << finish << ")";
-            return out.str();
-        }
-    not_string_compare:;
+        // All slice functions now return views. Comparing the complete
+        // views also handles embedded NULs and out-of-range MID$ positions.
+        return fucast + "(std::string_view(" + lhs + ") " + op
+             + " std::string_view(" + rhs + ")" + finish + ")";
     }
 
     out << fucast << funame << "("
-        << cast0 << CompileExpr(&*p0, subdefs) << cast0end
-        << ' ' << op << ' '
-        << cast1 << CompileExpr(&*p1, subdefs)
-        << finish
+        << cast0 << CompileExpr(&*p0, subdefs);
+    out << ' ' << op << ' '
+        << cast1 << CompileExpr(&*p1, subdefs);
+    out << finish
         << ')';
 
     return out.str();
@@ -2185,7 +2116,8 @@ std::string expr_userfun::Compile(ExprCompileDefs, bool) const
         basename,
         CPP_SUBFUNC_NAME(basename) + "($*)",
         params,
-        paramdefs
+        paramdefs,
+        StringArgument::BasicParameter
     );
 }
 
@@ -2201,11 +2133,6 @@ std::string expr_builtin_function::Compile(ExprCompileDefs) const
     const expr_number* p0n = params.size() >= 1 ? dynamic_cast<const expr_number*>(params[0].get()) : nullptr;
     const expr_number* p1n = params.size() >= 2 ? dynamic_cast<const expr_number*>(params[1].get()) : nullptr;
     const expr_string* p1s = params.size() >= 2 ? dynamic_cast<const expr_string*>(params[1].get()) : nullptr;
-
-    if(model)
-        AddLibraryCode(*model);
-    else if(token == extTANH || token == extATANH)
-        AddSystemInclude("cmath"); // Synthesized calls have no library model.
 
     switch(token)
     {
@@ -2270,7 +2197,8 @@ std::string expr_builtin_function::Compile(ExprCompileDefs) const
                             "B_ASC_MID",
                             "B_ASC_MID($*)",
                             plist,
-                            paramdefs
+                            paramdefs,
+                            StringArgument::View
                         );
                         plist[0].second.release();
                         plist[1].second.release();
@@ -2280,13 +2208,37 @@ std::string expr_builtin_function::Compile(ExprCompileDefs) const
         default: ;
     }
 
+    // Inlined calls above need no fallback implementation.
+    // The three-argument file forms transfer a variable directly.
+    // The shorter forms use FIELD bindings. Graphics forms take more arguments.
+    if(token == GET && params.size() == 3)
+        AddLibraryCode(Macro_GetVariable);
+    else if(token == PUT && params.size() == 3)
+        AddLibraryCode(Macro_PutVariable);
+    else if(model)
+        AddLibraryCode(*model);
+    else if(token == extTANH || token == extATANH)
+        AddSystemInclude("cmath"); // Synthesized calls have no library model.
+
     // Temporary sharing of unique_ptr
     std::vector<std::pair<bool,exprp>> plist;
     for(const auto& param: params) plist.emplace_back(true, exprp(param.get()));
 
     std::vector<SubRoutine::ParamSpec> paramdefs = CreateParamDefsFromPattern(pattern, plist);
 
-    result += CompileFunctionCall(lexloc, GetTokenName(token), namepattern, plist, paramdefs);
+    // These routines modify a copy, compose an owned string or pass a
+    // NUL-terminated buffer to a C API. A slice may end before a terminator.
+    auto strings = StringArgument::View;
+    switch(token)
+    {
+        case LCASE_S: case UCASE_S: case DATE_S: case TIME_S:
+        case CHDIR: case MKDIR: case RMDIR: case KILL: case FILES:
+        case ENVIRON_S:
+            strings = StringArgument::Owned;
+            break;
+        default: break;
+    }
+    result += CompileFunctionCall(lexloc, GetTokenName(token), namepattern, plist, paramdefs, strings);
 
     // Only release those arguments that we did have. (CreateParamDefsFromPattern may add more pointers into the array.)
     for(std::size_t a=0; a<params.size(); ++a) if(params[a]) plist[a].second.release();
@@ -2780,6 +2732,14 @@ void Compile(
 
     mout << "\n\n";
 
+    if(HasTraps) AddLibraryCode(Macro_ON);
+    // RUN also includes the CLEAR declaration. Resolve its optional
+    // dependencies after collecting snippets from every procedure.
+    const auto [first, last] = Stmt_CLEAR.library_pieces;
+    const bool needs_clear = std::all_of(first, last, [](LibraryPiece piece) {
+        return SystemCodeSet.contains(piece);
+    });
+    if(needs_clear) AddLibraryCode(Macro_ClearRuntime);
     AddLibraryCode(Macro_EXIT); // Lastly, add B_LibInit and B_LibExit, (macro/init_exit.hh)
     // because their actual content depends on #defines set up by other code.
 
@@ -2845,18 +2805,15 @@ namespace
     out << mout.str();
 
     /* Create a B_StmtCLEAR function, if needed */
-    for(const auto& s: SystemCode)
-        if(s.find("void B_CLEAR") != s.npos)
-        {
-            SetCurrentScope(GetRootScope());
-            out << "namespace {\ntemplate<bool insub>\n";
-            out << "static void B_StmtCLEAR(int ds, int x, int ss)\n{\n";
-            EmitClearVars(out, scope);
-            out << "B_CLEAR(ds,x,ss, insub);\n";
-            out << "}\n}\n";
-            break;
-        }
-
+    if(needs_clear)
+    {
+        SetCurrentScope(GetRootScope());
+        out << "namespace {\ntemplate<bool insub>\n";
+        out << "static void B_StmtCLEAR(int ds, int x, int ss)\n{\n";
+        EmitClearVars(out, scope);
+        out << "B_CLEAR(ds,x,ss, insub);\n";
+        out << "}\n}\n";
+    }
     for(const auto& s: SystemInclude)
     {
         if(s.find("thread") != s.npos) thread_was_used = true;

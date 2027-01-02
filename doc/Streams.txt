@@ -52,7 +52,10 @@ a record number, otherwise it is a byte offset. GET and PUT use Transfer
 in RANDOM and BINARY modes. In RANDOM mode a short transfer skips the
 rest of the record and an oversized one raises error 59. With FIELD
 bindings use GET or PUT without a variable. An explicit variable with
-active fields raises error 56.
+active fields raises error 56. A fixed string transfers its declared
+number of bytes, including spaces and embedded zeros. A FIELD binding
+can use a fixed string at least as wide as the field. PUT takes the
+leading bytes and GET space-pads any unused part of the variable.
 
 GET_PRINTER() in stream_printer.hh raises error 68. There is no printer
 backend. For native examples see tests/qbc-regressions.py, especially

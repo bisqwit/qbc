@@ -1,6 +1,6 @@
 #include "macro/mixer.hh"
 #include "macro/squarewave.hh"
-#include "macro/event.hh"
+#define QBC_HAS_PLAY
 #include "macro/varptr_readnum.hh"
 #include "macro/varptr_readstr.hh"
 

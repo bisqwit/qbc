@@ -25,15 +25,14 @@
 
         for(const auto& field: r.fields)
         {
-            /*fprintf(stderr, "Field offset %u, width %u, buffer is %u, target (%p) is %u(%s)\n",
-                (unsigned)field.offset, (unsigned)field.width,
-                (unsigned)buffer.size(), field.target, (unsigned)field.target->size(), field.target->c_str());*/
-
             assert(field.offset + field.width <= buffer.size());
-            field.target->assign( &buffer[field.offset], field.width );
+            field.write(field.target, {buffer.data() + field.offset, field.width});
         }
     }
     B_TRACE_END(filenumber,recnumber)
+
+//$MACRO GetVariable
+#include "macro/filedescriptor.hh"
 
     void B_StmtGET(BAS_INT filenumber, BAS_LNG recnumber, void* target, std::size_t bytes)
     B_TRACE_BEGIN
@@ -49,13 +48,10 @@
     }
     B_TRACE_END(filenumber,recnumber,bytes)
 
-    static inline void B_StmtGET(BAS_INT filenumber, BAS_LNG recnumber, std::string& target)
-        { B_StmtGET(filenumber,recnumber, target.empty() ? nullptr : (void*)&target[0], target.size()); }
-
     template<typename T>
     static inline void B_StmtGET(BAS_INT filenumber, BAS_LNG recnumber, T& target)
         {
-            if constexpr(std::is_base_of_v<std::string, T>)
+            if constexpr(std::is_convertible_v<const T&, std::string_view>)
                 B_StmtGET(filenumber,recnumber,target.data(),target.size());
             else B_StmtGET(filenumber,recnumber,&target,sizeof(target));
         }

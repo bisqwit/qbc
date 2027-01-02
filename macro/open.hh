@@ -83,8 +83,8 @@
     {
         if constexpr(std::is_same_v<std::decay_t<TS>, std::string>)
             B_OPEN_Do(filename.c_str(), std::forward<T>(rest)...);
-        else if constexpr(std::is_same_v<std::decay_t<TS>, std::string_view>)
-            B_OPEN_Do(std::string(filename).c_str(), std::forward<T>(rest)...);
-        else
+        else if constexpr(std::is_convertible_v<TS, const char*>)
             B_OPEN_Do(filename, std::forward<T>(rest)...);
+        else
+            B_OPEN_Do(std::string(filename).c_str(), std::forward<T>(rest)...);
     }

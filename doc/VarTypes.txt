@@ -20,9 +20,25 @@ VarContextDef and SubRoutine. For the generated names see VarNames.txt.
 
 Use _UNSIGNED before an integer type or prefix its suffix with ~
 (e.g. ~%%, ~%, ~&, ~%&). See macro/types.hh and macro/bittypes.hh.
-Fixed strings start filled with spaces. Assignment truncates or pads
-to the declared width. TYPE ... END TYPE defines a record. Its members
-may themselves be records.
+TYPE ... END TYPE defines a record. Its members may themselves be records.
+
+A fixed string stores exactly n bytes, initially spaces. Assignment
+keeps the first n bytes and pads on the right with spaces. LEN counts
+the full width, including trailing spaces and embedded zero bytes.
+There is no terminator. For example, after
+
+    DIM s AS STRING * 4
+    s = "abcde"
+    s = MID$(s, 2, 2)
+
+s contains "bc  ". The source can overlap the destination. MID$
+assignment, LSET and RSET also allow overlapping slices.
+
+B_FixedString<n> exposes its bytes as a std::string_view. LEFT$, RIGHT$,
+MID$, LTRIM$ and RTRIM$ return views into their inputs. Consume a view
+while its backing storage is alive and unchanged. Assignment to a BASIC
+variable copies the bytes. B_Concat owns its result and can reuse a
+temporary string when concatenating several pieces.
 
 Widths
 ------
@@ -56,8 +72,10 @@ A writable scalar parameter normally receives a reference. Use BYVAL
 for a copy. SEG follows the reference path without DOS segmentation.
 qbc warns about BYVAL or SEG on a definition outside DECLARE. Passing
 an expression to a writable reference creates a C++ temporary for the
-call. A writable variable-length string parameter can use B_FixedReference
-to restore the caller's fixed width after the call.
+call. When a fixed string is passed to a writable variable-length
+STRING parameter, B_FixedReference supplies a std::string buffer and
+copies it back at the end of the call expression. The usual padding
+and truncation rules apply.
 
 binding.cc tracks modifications, including through other calls. For
 unmodified typed scalars CompileSubFunc can pass numbers by value and

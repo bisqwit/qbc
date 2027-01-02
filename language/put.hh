@@ -54,14 +54,16 @@
         for(const auto& field: r.fields)
         {
             assert(field.offset + field.width <= buffer.size());
-            if(field.width > field.target->size()) B_ERROR(50);
-            std::copy( field.target->begin(),
-                       field.target->begin() + field.width,
-                       buffer.begin() + field.offset );
+            const auto value = field.read(field.target);
+            if(field.width > value.size()) B_ERROR(50);
+            value.copy(buffer.data() + field.offset, field.width);
         }
         r.Transfer<true>(recnumber, buffer.data(), buffer.size());
     }
     B_TRACE_END(filenumber,recnumber)
+
+//$MACRO PutVariable
+#include "macro/filedescriptor.hh"
 
     void B_StmtPUT(BAS_INT filenumber, BAS_LNG recnumber, const void* source, std::size_t bytes)
     B_TRACE_BEGIN
@@ -77,13 +79,10 @@
     }
     B_TRACE_END(filenumber,recnumber,bytes)
 
-    static inline void B_StmtPUT(BAS_INT filenumber, BAS_LNG recnumber, std::string_view input)
-        { B_StmtPUT(filenumber,recnumber, input.empty() ? nullptr : input.data(), input.size()); }
-
     template<typename T>
     static inline void B_StmtPUT(BAS_INT filenumber, BAS_LNG recnumber, const T& source)
         {
-            if constexpr(std::is_base_of_v<std::string, T>)
+            if constexpr(std::is_convertible_v<const T&, std::string_view>)
                 B_StmtPUT(filenumber,recnumber,source.data(),source.size());
             else B_StmtPUT(filenumber,recnumber,&source,sizeof(source));
         }

@@ -49,7 +49,7 @@ if($outset) ob_start();
 
 ?>
 <html><head><meta http-equiv="Content-type" content="text/html; charset=iso-8859-1">
- <title><?=htmlspecialchars($title)?></title>
+ <title><?php print htmlspecialchars($title); ?></title>
  <style type="text/css"><!--
 TABLE.toc {border:0px}
 A:link,A:visited{text-decoration:none;color:#2A3B83}
@@ -70,11 +70,11 @@ SMALL    {font-size:70%}
 .ismail  { font-weight:normal }
 --></style></head>
  <body>
-  <h1><?=htmlspecialchars($title)?></h1>
+  <h1><?php print htmlspecialchars($title); ?></h1>
   <h2 class=level2> 0. Contents </h2>
 
-  This is the documentation of <?=htmlspecialchars($archivename)?>.
-<?
+  This is the documentation of <?php print htmlspecialchars($archivename); ?>.
+<?php
 
 $url = 'https://iki.fi/bisqwit/source/'.rawurlencode($progname).'.html';
 $k = '
@@ -102,13 +102,13 @@ $st1 = stat($docmodulefn);
 $st2 = stat('docmaker.php');
 ?>
  <p align=right><small>Generated from
-       <tt><?=$docmodulefn?></tt> (last updated: <?=date('r', $st1[9])?>)<br>
-  with <tt>docmaker.php</tt> (last updated: <?=date('r', $st2[9])?>)<br>
-  at <?=date('r')?></small>
+       <tt><?php print $docmodulefn; ?></tt> (last updated: <?php print date('r', $st1[9]); ?>)<br>
+  with <tt>docmaker.php</tt> (last updated: <?php print date('r', $st2[9]); ?>)<br>
+  at <?php print date('r'); ?></small>
  </p>
 </body>
 </html>
-<?
+<?php
 
 if($outset)
 {
