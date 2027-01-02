@@ -698,6 +698,8 @@ public:
                 switch(QBtoken tok = scan.get())
                 {
                     case ELSE:
+                        if(prev || (!scan.eof() && *scan.pos() == COMMA))
+                            yyerror("CASE ELSE must stand alone", it.GetLoc());
                         SetExpr( exprp(new expr_caseelse) );
                         break;
                     case LESSTHAN:

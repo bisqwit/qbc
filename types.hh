@@ -31,8 +31,8 @@ enum class TypeType
     UnsignedOffset,
     Offset
 };
-// Note: The last "Type" must be written in NumTypes.
-constexpr unsigned NumTypes = 1+(int)TypeType::UnsignedByte;
+// Keep the scope tables large enough for the last type.
+constexpr unsigned NumTypes = 1 + static_cast<unsigned>(TypeType::Offset);
 
 struct TypeInfo
 {
@@ -96,7 +96,7 @@ TypeInfo TypeSuffixIntoType(const std::string& type);
 std::string TypeIntoTypeSuffix(const TypeInfo& type);
 
 // Creates a type template for the use by DIM and Implicit definitions.
-// Uses the type suffix to initialize the "Type" field. Leaves other fields at default.
+// The suffix supplies the base type and any explicit width.
 TypeP CreateTypeTemplate(const std::string& name);
 
 #endif

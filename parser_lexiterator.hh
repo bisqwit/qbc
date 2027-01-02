@@ -1,4 +1,5 @@
 #include <deque>
+#include <string_view>
 #include <set>
 #include <cstdio>
 
@@ -232,6 +233,22 @@ private:
             throw EOF;
         }
 
+        // Check an explicit width once, while we still have the token's
+        // location. The lexer only accepts decimal widths starting at 1.
+        if(tok == IDENTIFIER || tok == FNIDENTIFIER || tok == NUMBER)
+        {
+            auto& text = tok == NUMBER ? yylval.numtype : yylval.str;
+            auto marker = text.find_last_of("$`");
+            if(marker != text.npos)
+            {
+                auto width = std::string_view(text).substr(marker+1);
+                if(width.size() > 5 || (width.size() == 5 && width > "65535"))
+                {
+                    yyerror("STRING/_BIT length must be 1..65535", yyGetLocation());
+                    text.resize(marker+1);
+                }
+            }
+        }
         return LexResultRec(loc, tok, yylval);
     }
 

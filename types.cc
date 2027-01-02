@@ -1,5 +1,6 @@
 #include "types.hh"
 #include "util.hh"
+#include <string_view>
 
 #include "dprintf.hh"
 
@@ -183,7 +184,14 @@ std::string CalcTypeSuffix(const std::string& name, bool force)
         //   ~` _unsigned _bit
         if(c == '!') { ++suffix_length; break; }
         if(c == '#') { ++suffix_length; continue; }
-        if(c == '$' || c == '`') { width_ok = true; ++suffix_length; break; }
+        if(c == '$' || c == '`')
+        {
+            width_ok = true;
+            ++suffix_length;
+            if(c == '`' && name.size() > suffix_length && name[name.size()-suffix_length-1] == '~')
+                ++suffix_length;
+            break;
+        }
         if(c == '%' || c == '&') { ++suffix_length; continue; }
         if(c == '~') { ++suffix_length; break; }
         break;
@@ -234,35 +242,42 @@ std::string TypeIntoTypeSuffix(const TypeInfo& type)
     return result;
 }
 
-TypeInfo TypeSuffixIntoType(const std::string& type)
+TypeInfo TypeSuffixIntoType(const std::string& suffix)
 {
+    // Match the type marker separately from the optional decimal width.
+    std::string_view type(suffix);
+    type = type.substr(0, type.find_first_of("0123456789"));
     #define m(s,a,b,c) (a)+(b)*0x100+(c)*0x10000+(s)*0x1000000
     TypeInfo t(TypeType::UserType);
-    unsigned width_ok = 0;
     switch(m(type.size(), type.size() > 0 ? type[0] : 0,
                           type.size() > 1 ? type[1] : 0,
                           type.size() > 2 ? type[2] : 0))
     {
         case m(1,'!',0,0):   t.Type = TypeType::Single; break;
         case m(1,'#',0,0):   t.Type = TypeType::Double; break;
-        case m(1,'$',0,0):   t.Type = TypeType::String; width_ok = 1; break;
+        case m(1,'$',0,0):   t.Type = TypeType::String; break;
         case m(1,'%',0,0):   t.Type = TypeType::Integer; break;
         case m(1,'&',0,0):   t.Type = TypeType::Long; break;
-        case m(1,'`',0,0):   t.Type = TypeType::Bit; width_ok = 1; break;
+        case m(1,'`',0,0):   t.Type = TypeType::Bit; break;
         case m(2,'#','#',0): t.Type = TypeType::Float; break;
         case m(2,'~','%',0): t.Type = TypeType::UnsignedInteger; break;
         case m(2,'~','&',0): t.Type = TypeType::UnsignedLong; break;
-        case m(2,'~','`',0): t.Type = TypeType::UnsignedBit; width_ok = 2; break;
+        case m(2,'~','`',0): t.Type = TypeType::UnsignedBit; break;
         case m(2,'%','%',0): t.Type = TypeType::Byte; break;
         case m(2,'%','&',0): t.Type = TypeType::Offset; break;
         case m(3,'~','%','%'): t.Type = TypeType::UnsignedByte; break;
         case m(3,'~','%','&'): t.Type = TypeType::UnsignedOffset; break;
     }
     #undef m
-    if(width_ok)
-        for(; type.size() > width_ok && type[width_ok] >= '0' && type[width_ok] <= '9'; ++width_ok)
-            t.fixlength = t.fixlength * 10 + (type[width_ok] - '0');
-    //fprintf(stderr, "TypeSuffixIntoType(%s)=%d\n", type.c_str(), (int)t.Type);
+    if(t.Type == TypeType::Bit || t.Type == TypeType::UnsignedBit)
+        t.fixlength = 1;
+    if(type.size() < suffix.size() && (t.is_string() || t.fixlength))
+    {
+        // The token reader has already checked the width.
+        t.fixlength = 0;
+        for(char c: std::string_view(suffix).substr(type.size()))
+            t.fixlength = 10*t.fixlength + (c - '0');
+    }
     return t;
 }
 
