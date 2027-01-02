@@ -1,0 +1,27 @@
+#!/usr/bin/make -f
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+include /usr/share/dpkg/buildflags.mk
+export CFLAGS CXXFLAGS CPPFLAGS LDFLAGS
+
+# The generated programs need a C++ compiler at run time as well.
+QBC_CXX_FOUND = $(shell sh packaging/common.sh compiler)
+QBC_DEPENDS = $(if $(filter c++,$(QBC_CXX_FOUND)),g++ (>= 4:14),$(QBC_CXX_FOUND))
+
+%:
+	dh $@
+
+override_dh_auto_configure override_dh_auto_clean:
+
+override_dh_auto_build:
+	sh packaging/common.sh build
+
+override_dh_auto_test:
+ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
+	sh packaging/common.sh check
+endif
+
+override_dh_auto_install:
+	sh packaging/common.sh install debian/qbc
+
+override_dh_gencontrol:
+	dh_gencontrol -- "-Vqbc:Compiler=$(QBC_DEPENDS)"

@@ -1,0 +1,50 @@
+.TH QBC 1 "January 2027" "qbc 0.8.0" "User Commands"
+.SH NAME
+qbc \- QuickBASIC clone compiler
+.SH SYNOPSIS
+.B qbc
+.RI [ options ]
+.IR file.bas | \-
+.SH DESCRIPTION
+.B qbc
+translates a QuickBASIC program into C++ and, by default, runs the C++ compiler
+to produce an executable. Give exactly one source file, or \- for standard input.
+Options that qbc does not handle itself, such as
+.B \-o
+and
+.BR \-O2 ,
+are passed to the C++ compiler.
+.SH OPTIONS
+.TP
+.BR \-V ", " \-\-version
+Show the version number.
+.TP
+.B \-\-help
+Show all options.
+.TP
+.B \-EE
+Write C++ to standard output and do not compile it.
+.TP
+.B \-fkeep\-cpp
+Keep the intermediate C++ file.
+.TP
+.B \-fcheck\-subscripts
+Check the bounds of static arrays.
+.TP
+.B \-fno\-lines
+Omit #line directives.
+.TP
+.BR \-fresume ", " \-fno\-resume
+Force or disable error recovery.
+.TP
+.BR \-fevents ", " \-fno\-events
+Force or disable event checks.
+.SH ENVIRONMENT
+.TP
+.B CXX
+C++ compiler to run. The default is chosen when qbc is built.
+.TP
+.BR CPPFLAGS ", " CXXFLAGS
+Extra compiler options, split on spaces.
+.SH SEE ALSO
+.I /usr/share/doc/qbc/README.md

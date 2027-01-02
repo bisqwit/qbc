@@ -1,0 +1,17 @@
+Source: qbc
+Section: devel
+Priority: optional
+Maintainer: Joel Yliluoma <joel.yliluoma@iki.fi>
+Build-Depends: debhelper-compat (= 13), g++ (>= 4:14) | g++-14, make (>= 4.3), re2c, python3 <!nocheck>
+Standards-Version: 4.6.2
+Homepage: https://iki.fi/bisqwit/source/qbc.html
+Rules-Requires-Root: no
+
+Package: qbc
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}, ${qbc:Compiler}
+Recommends: libsdl2-dev
+Description: QuickBASIC clone compiler
+ qbc translates QuickBASIC programs into C++ and by default runs the C++
+ compiler to produce native executables. Programs using graphics or sound
+ also need the SDL2 development files.

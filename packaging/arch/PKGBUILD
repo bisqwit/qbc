@@ -1,0 +1,31 @@
+# Maintainer: Joel Yliluoma <joel.yliluoma@iki.fi>
+# Use through: packaging/build.sh arch
+pkgname=qbc
+pkgver=0.8.0
+pkgrel=1
+pkgdesc='QuickBASIC clone compiler'
+arch=('x86_64' 'aarch64')
+url='https://iki.fi/bisqwit/source/qbc.html'
+license=('GPL-2.0-only' 'GPL-2.0-or-later' 'LGPL-2.1-or-later' 'Zlib')
+depends=('gcc' 'gcc-libs' 'glibc')
+optdepends=('sdl2-compat: graphics and sound in compiled programs')
+makedepends=('make' 're2c')
+checkdepends=('python')
+source=("$pkgname-$pkgver.tar.gz")
+sha256sums=('SKIP')   # the tarball is made locally by build.sh
+
+build() {
+    cd "$pkgname-$pkgver"
+    sh packaging/common.sh build
+}
+
+check() {
+    cd "$pkgname-$pkgver"
+    sh packaging/common.sh check
+}
+
+package() {
+    cd "$pkgname-$pkgver"
+    sh packaging/common.sh install "$pkgdir"
+    install -Dm644 TinyDeflate/gunzip.hh "$pkgdir/usr/share/licenses/$pkgname/gunzip.hh"
+}
