@@ -186,7 +186,7 @@ TypeP expr_binary::GetType() const
         //    always_signed_result = true;
         //    always_integer       = true;
         //    break;
-        //case MOD:
+        case MOD:
         //    always_unsigned_result = true;
         //    always_integer         = true;
         //    break;

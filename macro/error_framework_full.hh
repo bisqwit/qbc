@@ -37,7 +37,7 @@
         } \
         catch(const B_ErrorEv&) \
         { \
-            static const B_ErrorPacket_Full err {B_LABEL_ADDRESS(Repeat_Label), B_LABEL_ADDRESS(Ignore_Label),
+            static const B_ErrorPacket_Full err {B_LABEL_ADDRESS(Repeat_Label), B_LABEL_ADDRESS(Ignore_Label), \
                                                  filename,line,col,basic_line }; \
             ErrorPacket = &err; \
             goto B_Error_Dispatch; \

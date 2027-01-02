@@ -1,7 +1,7 @@
 //$TOKEN        LSET
 //$STATEMENT    V=S
 
-    void B_StmtLSET(std::string& result, const std::string& input)
+    void B_StmtLSET(std::string& result, std::string_view input)
     {
         std::size_t copy_length = std::min( result.size(), input.size() );
         std::size_t pad_length  = result.size();
@@ -13,7 +13,7 @@
 //$TOKEN        RSET
 //$STATEMENT    V=S
 
-    void B_StmtRSET(std::string& result, const std::string& input)
+    void B_StmtRSET(std::string& result, std::string_view input)
     {
         std::size_t copy_length = std::min( result.size(), input.size() );
         std::size_t pad_length  = result.size();
@@ -25,7 +25,7 @@
 //$TOKEN        LEFT$
 //$STR_FUNCTION (S,N)
 
-    inline std::string B_FuncLEFT_S(const std::string& s, long count)
+    inline std::string B_FuncLEFT_S(std::string_view s, long count)
     {
         if(count < 0) B_ERROR_ARGS(5,s,count);
         if((std::size_t)count >= s.size()) return s;
@@ -43,7 +43,7 @@
 //$TOKEN        RIGHT$
 //$STR_FUNCTION (S,N)
 
-    inline std::string B_FuncRIGHT_S(const std::string& s, long count)
+    inline std::string B_FuncRIGHT_S(std::string_view s, long count)
     {
         if(count < 0) B_ERROR_ARGS(5,s,count);
         if((std::size_t)count >= s.size()) return s;
@@ -63,7 +63,7 @@
 
 #include <algorithm>
 
-    void B_StmtMID_S(std::string& target, int offset, int number, const std::string& input)
+    void B_StmtMID_S(std::string& target, int offset, int number, std::string_view input)
     {
         if(offset < 1 || std::size_t(offset) > target.size() || number < 0) B_ERROR_ARGS(5,target,offset,number,input);
         const std::size_t offs = offset-1;
@@ -76,7 +76,7 @@
 
 #include <algorithm>
 
-    void B_StmtMID_S(std::string& target, int offset, const std::string& input)
+    void B_StmtMID_S(std::string& target, int offset, std::string_view input)
     {
         if(offset < 1 || std::size_t(offset) > target.size()) B_ERROR_ARGS(5,target,offset,input);
         const std::size_t offs = offset-1;
@@ -87,7 +87,7 @@
 //$TOKEN        MID$
 //$STR_FUNCTION (S,N,N)
 
-    inline std::string B_FuncMID_S(const std::string& s, int pos, int count)
+    inline std::string B_FuncMID_S(std::string_view s, int pos, int count)
     {
         if(pos <= 0 || count < 0) B_ERROR_ARGS(5,s,pos,count);
         std::size_t p = pos-1;
@@ -108,7 +108,7 @@
 //$TOKEN        MID$
 //$STR_FUNCTION (S,N)
 
-    inline std::string B_FuncMID_S(const std::string& s, int pos)
+    inline std::string B_FuncMID_S(std::string_view s, int pos)
     {
         if(pos <= 0) B_ERROR_ARGS(5,s,pos);
         std::size_t p = pos-1;
@@ -145,7 +145,6 @@
 //$TOKEN        CHR$
 //$STR_FUNCTION (N)
 
-    std::string B_FuncCHR_S(long n) __attribute__((regparm(2)));
     std::string B_FuncCHR_S(long n)
     {
         if(n < 0 || n > 255) B_ERROR_ARGS(5,n); // illegal function call"
@@ -166,7 +165,7 @@
 //$TOKEN        ASC
 //$NUM_FUNCTION (S)
 
-    inline BAS_UBYTE B_FuncASC(const std::string& s)
+    inline BAS_UBYTE B_FuncASC(std::string_view s)
     {
         if(s.empty()) B_ERROR_ARGS(5,s); // illegal function call
         return (unsigned char) s[0];

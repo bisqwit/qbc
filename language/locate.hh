@@ -36,8 +36,10 @@
 #include "macro/locate.hh"
 
 //$TOKEN        LOCATE
-//$STATEMENT    
+//$STATEMENT
 //$NAME         ""
 // LOCATE without parameters is a valid statement, that does nothing.
 // We synthesize it as a string constant.
 // In GCC, this produces the following warning: "statement has no effect"
+// This warning is intentional and good to produce: The blank LOCATE statement indeed is redundant.
+

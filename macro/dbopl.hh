@@ -1436,9 +1436,9 @@
         while ( total > 0 ) {
             Bit32u samples = ForwardLFO( total );
             std::memset(output, 0, sizeof(Bit32s) * samples);
-            int count = 0;
+            //int count = 0;
             for( Channel* ch = chan; ch < chan + 9; ) {
-                count++;
+                //count++;
                 ch = (ch->*(ch->synthHandler))( this, samples, output );
             }
             total -= samples;
@@ -1450,9 +1450,9 @@
         while ( total > 0 ) {
             Bit32u samples = ForwardLFO( total );
             std::memset(output, 0, sizeof(Bit32s) * samples *2);
-            int count = 0;
+            //int count = 0;
             for( Channel* ch = chan; ch < chan + 18; ) {
-                count++;
+                //count++;
                 ch = (ch->*(ch->synthHandler))( this, samples, output );
             }
             total -= samples;

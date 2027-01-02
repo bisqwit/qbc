@@ -51,6 +51,11 @@ ELSEIF 1 THEN
  PRINT 7
 END IF
 """, numbers(42, 7), "stdout"),
+    # Both MOD results are integers, so / needs floating-point promotion.
+    "mod-division": Case("""DIM n AS INTEGER
+n = 7
+PRINT (n MOD 4) / (n MOD 5)
+""", numbers(1.5), "stdout"),
     "bitwise-float-operands": Case("""DIM n AS INTEGER, iobyte AS INTEGER, res AS INTEGER, rhs AS SINGLE, f AS SINGLE, d AS DOUBLE
 n = 3
 iobyte = 1
