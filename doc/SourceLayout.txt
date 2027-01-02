@@ -1,120 +1,66 @@
+How qbc builds a program
+========================
 
-The source code of QBC is structured as follows:
+Build with make after initializing both submodules (see progdesc.php).
+To follow a small program through the compiler, try
 
-LEXER
-	tokens.hh and tokens.cc
-		Defines the list of tokens produced by the lexer
-		and used by the parser.
+    echo 'PRINT ABS(-2)' | ./qbc -EE - > example.cc
 
-	qb.l
-		Lexer
-		Converts the standard input into a stream
-		of tokens.
-		Precompiled using GNU flex into qb.lex.cc
+The driver and front end
+------------------------
 
-	lexer.hh
-		Defines the external interface of the lexer.
+main.cc accepts one input (use - for stdin). It calls ParseAndCompile in
+parser.cc, which buffers the generated C++ until parsing and code generation
+have both succeeded. -EE sends it to stdout. Otherwise main.cc invokes the
+C++ compiler, adding thread and SDL2 flags according to the selected headers.
+Use -v to see the invocation or -fkeep-cpp to retain the translation.
 
-PARSER
+lexer.cc.re is the re2c source for the checked-in lexer.cc. lexer.hh
+declares the interface and source locations. tokens.hh and tokens.cc use
+the generated token lists. parser_lexiterator.hh buffers tokens for the
+parser. See Parser.txt for the division between handwritten and generated
+rules, and Statements.txt for adding a built-in.
 
-	parser.clamp
-		Parser and main program
-		Precompiled using Clamp into parser.cpp
-	
-	parser_*.hh
-		A boost::spirit like framework for declarative
-		parser construction.
-		
-		parser_meat.hh
-			Token matching
-		parser_operators.hh
-			Parsing language
-				*x: 	x repeated 0 or more times
-				+x:	x repeated 1 or more times
-				!x:	x must not occur
-				x|y:	x, or if not x, then y
-				x >> y: x followed by y; both must match
-				x & y:  x and y: both must parse for same input
-				x ^ y:  x or y, but not valid as both
-				x || y: x followed by y; either must match
-				x % y:  x, and if followed by y, then again x, repeat
-		parser_clike.hh
-			includes parser_clike_*.hh
-		parser_clike_case.hh
-			Defines switch_p, which is a parser
-			that accepts any number of case_p parsers
-			within it
-		parser_clike_doforwhile.hh
-			Defines do_p, while_p and for_p
-		parser_clike_if.hh
-			Defines if_p
-		parser_clike_repeat.hh
-			Defines repeat_p with a minimum and
-			maximum range of repetitions
-		parser_lambda.hh
-			Defines LambdaParser(), which is a parser
-			that uses a functor to do some subsequent
-			parsing.
-			Defines LambdaTokParser(), which is a parser
-			that uses a functor to match a single token,
-			followed by subsequent parsing.
-		parser_nonterminal.hh
-			Defines the base type of every parser.
-		parser_lexiterator.hh
-			Declares for the parser a scanner type that
-			uses the yylex() function from the lexer
-			to acquire tokens for parsing. Supports
-			backtracking.
+binding.cc and binding.hh manage scopes, declarations and lookup.
+symtables.hh describes scopes and procedures. types.hh and types.cc
+describe types, suffixes and defaults. expr.hh/.cc and stmt.hh/.cc hold
+the expression and statement trees, including their analysis and
+simplification. See VarTypes.txt, VarNames.txt and ArrayTypes.txt.
 
-STRUCTURE
+Generated files and runtime
+---------------------------
 
-	binding.clamp
-		Handles scope, provides functions for finding and defining
-		constants, types, variables and functions.
-		Precompiled using Clamp into binding.cpp
+Edit language/*.hh (syntax and implementations) and macro/*.hh (shared
+runtime code). The Makefile builds parse_language_base with Zopfli from
+lib/zopfli. One run generates all of the following under data/
 
-	symtables.hh and symtables.cc
-		Declares the types of functions and expressions
-		used by binding.clamp (and the parser and compiler).
+    lextokens.inc, lexlist.inc, lexnames.inc, lexpairs.inc
+        Token definitions, spellings and two-word tokens.
+    nonstatements.hh, stmt_parser.hh, func_parser.hh
+        Parser support and generated statement and function rules.
+    libpieces.hh, libpieces.cc
+        LibraryItem descriptors, dependencies and packed runtime code.
 
-	expr.hh and expr.cc
-		All the different types of expressions that can be used
-		in the BASIC code tree.
-	
-	stmt.hh and stmt.cc
-		All the different types of statements that can be used
-		in the BASIC code tree.
+make remake_data updates these files. make distclean removes them.
+Run make to rebuild qbc after changing a definition. Recompile BASIC
+programs to pick up runtime changes.
 
-COMPILER	
+compile.cc emits declarations, procedure bodies and QBmain. AddLibraryCode
+collects the required system includes and runtime fragments once each.
+GetLibPiece unpacks the code using gunzip.hh (a link into TinyDeflate).
+The generated translation unit includes the selected runtime, so there is
+no separate qblib to link. Error.txt and Gosub.txt cover control transfers.
+Streams.txt and Consoles.txt describe the I/O paths.
 
-	compile.cc
-		Translates a program tree into C++ source code. Writes
-		into std::cout. The code generated expects the
-		presence of the library declared in qblib/ .
-		All produced C++ code is produced by this module alone,
-		with the exception of the default error-message producing
-		Compile() methods included in expr.cc and stmt.cc.
-		If you need to create a variant of QBC that produces
-		some other language, just simply replace compile.cc
-		with your own module.
-	
-MISC
+Documentation and tests
+-----------------------
 
-	basfun.hh, basfun.cc, stringfun.hh, stringfun.cc,  hash.hh
-	and others possibly not mentioned:
-		Miscellaneous utility and support functions used by QBC.
-	
-	qblib/
-		The function and macro library used and required by
-		the C++ programs produced by QBC.
-	
-	makediff.php
-		Creates diffs for the webpage for comparing different releases.
-	docmaker.php
-		Converts progdesc.php into README.html
-	progdesc.php
-		The source of README.html; though for regenerating
-		the document it requires some additional PHP script
-		that is not provided.
-	depfun.mak
-		Dependency tracking and archival functions for Makefile.
+Edit progdesc.php for the project description. Defining QBC_PROGDESC_ONLY
+allows PHP tools to load the section array without the website. The
+make-readme.sh script uses php8.6 and Pandoc for Markdown. docmaker.php
+uses the site's /WWW/document.php for HTML. Both READMEs are generated.
+
+tests/ contains Python 3 checks. Start with tests/qbc-syntax.py for grammar
+coverage and tests/qbc-regressions.py for native behavior and diagnostics.
+testcases/ contains larger BASIC programs and fixtures. obsolete/ preserves
+earlier parsers and lexer sources. ToFigureOut.txt is a historical memo.
