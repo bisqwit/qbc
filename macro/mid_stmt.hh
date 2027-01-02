@@ -1,8 +1,9 @@
+#include "macro/writable_string.hh"
 #include <algorithm>
 #include <cstring>
 #include <optional>
 
-    template<typename String>
+    template<B_WritableString String>
     void B_StmtMID_S(String& target, int offset, std::optional<int> number, std::string_view input)
     {
         if(offset < 1 || std::size_t(offset) > target.size() || (number && *number < 0)) B_ERROR_ARGS(5,target,offset,number,input);

@@ -1,10 +1,11 @@
 //$TOKEN        LSET
 //$STATEMENT    V=S
 
+#include "macro/writable_string.hh"
 #include <algorithm>
 #include <cstring>
 
-    template<typename String>
+    template<B_WritableString String>
     void B_StmtLSET(String& result, std::string_view input)
     {
         const auto count = std::min(result.size(), input.size());
@@ -16,10 +17,11 @@
 //$TOKEN        RSET
 //$STATEMENT    V=S
 
+#include "macro/writable_string.hh"
 #include <algorithm>
 #include <cstring>
 
-    template<typename String>
+    template<B_WritableString String>
     void B_StmtRSET(String& result, std::string_view input)
     {
         const auto count = std::min(result.size(), input.size());
@@ -48,7 +50,7 @@
 
 #include "macro/mid_stmt.hh"
 
-    template<typename String>
+    template<B_WritableString String>
     inline void B_StmtMID_S(String& target, int offset, std::string_view input)
         { B_StmtMID_S(target, offset, std::nullopt, input); }
 
@@ -86,7 +88,9 @@
 //$TOKEN        ASC
 //$STATEMENT    (V,N)=N
 
-    template<typename String>
+#include "macro/writable_string.hh"
+
+    template<B_WritableString String>
     void B_StmtASC(String& s, int offset, int n) // MID$(s, offset, 1) = CHR$(value) (qb64 extension)
     {
         std::size_t p = offset-1; // produces unsigned

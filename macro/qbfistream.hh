@@ -25,7 +25,7 @@
     public:
         explicit QbFIstream(FILE* stream) : InputStreamBase(true), fp(stream) {}
 
-        template<typename String>
+        template<B_WritableString String>
         void ReadLine(String& target)
         {
             std::string line;

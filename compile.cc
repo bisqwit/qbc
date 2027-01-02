@@ -1026,6 +1026,57 @@ std::string stmt_for::Compile() const
 
     return out.str();
 }
+
+static const expr_binary* StringAddition(const expr* e)
+{
+    auto bin = dynamic_cast<const expr_binary*>(e);
+    // Called only inside a string sum. Numeric subexpressions are
+    // separated from it by a function call, e.g. STR$(i + j).
+    return bin && bin->token == PLUS ? bin : nullptr;
+}
+
+static std::string CompileConcat(const expr_binary& sum, const expr_var* target = nullptr)
+{
+    std::vector<const expr*> parts;
+    auto collect = [&](this auto&& self, const expr* e) -> void
+    {
+        if(auto bin = StringAddition(e))
+        {
+            self(bin->p0.get());
+            self(bin->p1.get());
+        }
+        else parts.push_back(e);
+    };
+    collect(&sum);
+
+    // A native binary + suffices unless a view or reusable destination
+    // is involved. A direct append has already been handled by stmt_let.
+    auto borrowed = [](const expr* e) { return e->GetType()->fixlength || ReturnsStringView(e); };
+    if(parts.size() == 2 && !std::ranges::any_of(parts, borrowed)
+       && !(target && target->IsSameAs(*parts[1])))
+        return "(" + CompileExpr(parts[0]) + " + " + CompileExpr(parts[1]) + ")";
+
+    AddLibraryCode(Macro_Concat);
+    const auto calls = std::ranges::count_if(parts, CallsUserFunction);
+    std::string result = "B_Concat(";
+    for(const expr* part: parts)
+    {
+        if(part != parts.front()) result += ", ";
+        // A sibling call could invalidate a borrowed view before the
+        // concatenation starts. A temporary backing string lives long enough.
+        bool snapshot = ReturnsStringView(part)
+                     && (calls > 1 || (calls == 1 && !CallsUserFunction(part)));
+        auto code = CompileValue(part, snapshot);
+        if(target && !calls && target->IsSameAs(*part))
+        {
+            code = "std::move(" + code + ")";
+            target = nullptr;
+        }
+        result += code;
+    }
+    return result + ")";
+}
+
 std::string stmt_let::Compile() const
 {
     std::string result = CompileExpr(&*target);
@@ -1046,7 +1097,11 @@ std::string stmt_let::Compile() const
                 if(!target->GetType()->is_integer()) op.clear();
                 subdefs = exprdef_cast_to_int;
                 break;
-            case PLUS: op = "+="; break;
+            case PLUS:
+                // Keep a single append, but flatten a + (b + c) as a whole.
+                if(!target->GetType()->is_string() || !StringAddition(bin->p1.get()))
+                    op = "+=";
+                break;
             case MINUS: op = "-="; break;
             case ASTERISK: op = "*="; break;
             case SLASH:
@@ -1076,9 +1131,9 @@ std::string stmt_let::Compile() const
                 break;
             default: break;
         }
-        // C++ compound assignment would truncate instead of rounding.
-        if(target->GetType()->Type == TypeType::String && target->GetType()->fixlength)
+        if(target->GetType()->is_string() && target->GetType()->fixlength)
             op.clear();
+        // C++ compound assignment would truncate instead of rounding.
         if(target->GetType()->is_integer() && !value->GetType()->is_integer())
             op.clear();
         if(!op.empty())
@@ -1099,6 +1154,13 @@ std::string stmt_let::Compile() const
                         return result;
                     }
         }
+
+        // Only offer a plain variable for reuse. Evaluating an array
+        // subscript twice need not designate the same storage.
+        if(bin->token == PLUS && target->GetType()->is_string() && !target->GetType()->fixlength)
+            if(auto var = dynamic_cast<const expr_var*>(target.get());
+               var && !var->isarray() && !var->hasmember())
+                return result + " = " + CompileConcat(*bin, var) + ";";
     }
 
     result += " = ";
@@ -1956,6 +2018,70 @@ std::string expr_unary::Compile(ExprCompileDefs) const
     return "(" + prefix + CompileExpr(&*p, subdefs) + ")";
 }
 
+struct StringOperand
+{
+    const expr* source;
+    std::size_t limit = std::string::npos;
+
+    explicit StringOperand(const expr* e) : source(e)
+    {
+        // LEFT$(LEFT$(s, n), m) only needs the smaller bound. Leave
+        // dynamic or invalid counts to BASIC's runtime checks. MID$ past
+        // the end must yield an empty view, not throw from compare(pos,...).
+        while(auto call = dynamic_cast<const expr_builtin_string*>(source))
+        {
+            if(call->GetToken() != LEFT_S || call->GetNumParams() != 2) break;
+            auto n = dynamic_cast<const expr_number*>(call->GetParam(1).get());
+            if(!n || !n->is_int() || n->get_f() < 0 || n->get_f() > 2147483647) break;
+            limit = std::min(limit, std::size_t(n->get_i()));
+            source = call->GetParam(0).get();
+        }
+    }
+
+    const expr_string* literal() const { return dynamic_cast<const expr_string*>(source); }
+    bool bounded() const { return limit != std::string::npos; }
+
+    std::string object(const StringOperand& other) const
+    {
+        auto code = CompileValue(source, ReturnsStringView(source) && CallsUserFunction(other.source));
+        if(source->GetType()->fixlength || literal()) return "std::string_view(" + code + ")";
+        return code;
+    }
+};
+
+static std::string CompileStringComparison(const expr* a, const expr* b, std::string op)
+{
+    StringOperand lhs(a), rhs(b);
+    // Put the object on the left and prefer the shorter compare overload.
+    if(lhs.literal() || (!lhs.bounded() && rhs.bounded() && !rhs.literal()))
+    {
+        std::swap(lhs, rhs);
+        if(op[0] == '<') op[0] = '>';
+        else if(op[0] == '>') op[0] = '<';
+    }
+
+    auto left = lhs.object(rhs);
+    auto literal = rhs.literal();
+    if(literal && literal->get().empty() && lhs.limit != 0 && (op == "==" || op == "!="))
+        return (op == "!=" ? "!" : "") + left + ".empty()";
+
+    std::string result = left + ".compare(";
+    if(lhs.bounded() || rhs.bounded() || literal)
+        result += "0, " + (lhs.bounded() ? std::to_string(lhs.limit) : "std::string::npos") + ", ";
+    if(literal)
+    {
+        // The pointer-and-length overload also compares bytes after a NUL.
+        result += CompileStringConst(literal->get(), StrCompileConstOnly);
+        result += ", " + std::to_string(std::min(rhs.limit, literal->get().size()));
+    }
+    else
+    {
+        result += rhs.object(lhs);
+        if(rhs.bounded()) result += ", 0, " + std::to_string(rhs.limit);
+    }
+    return result + ") " + op + " 0";
+}
+
 std::string expr_binary::Compile(ExprCompileDefs defs) const
 {
     std::string fucast, funame, cast0, op, cast1, finish;
@@ -2058,24 +2184,9 @@ std::string expr_binary::Compile(ExprCompileDefs defs) const
 
     if(p0->GetType()->is_string() && p1->GetType()->is_string())
     {
-        // Ordinary std::string addition already handles C string literals.
-        // Keep literals containing NULs length-aware on either path.
-        if(token == PLUS && !p0->GetType()->fixlength && !p1->GetType()->fixlength
-           && !ReturnsStringView(p0.get()) && !ReturnsStringView(p1.get()))
-            return "(" + CompileExpr(p0.get()) + " + " + CompileExpr(p1.get()) + ")";
-
-        auto lhs = CompileValue(p0.get(), ReturnsStringView(p0.get()) && CallsUserFunction(p1.get()));
-        auto rhs = CompileValue(p1.get(), ReturnsStringView(p1.get()) && CallsUserFunction(p0.get()));
-        if(token == PLUS)
-        {
-            AddLibraryCode(Macro_Concat);
-            return "B_Concat(" + lhs + ", " + rhs + ")";
-        }
-
-        // All slice functions now return views. Comparing the complete
-        // views also handles embedded NULs and out-of-range MID$ positions.
-        return fucast + "(std::string_view(" + lhs + ") " + op
-             + " std::string_view(" + rhs + ")" + finish + ")";
+        if(token == PLUS) return CompileConcat(*this);
+        auto test = CompileStringComparison(p0.get(), p1.get(), op);
+        return defs == exprdef_pure_condition ? test : "(" + test + " ? -1 : 0)";
     }
 
     out << fucast << funame << "("

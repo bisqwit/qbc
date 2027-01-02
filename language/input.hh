@@ -58,7 +58,7 @@
 //$NAME         B_StmtLINEINPUT_keep($*)
 #include "macro/stdin.hh"
 
-    template<typename String>
+    template<B_WritableString String>
     void B_StmtLINEINPUT_keep(std::string_view prompt, String& target)
     {
         GET_STDOUT() << prompt;
@@ -71,7 +71,7 @@
 // Do not keep cursor on same line; read entire line into string var
 #include "macro/stdin.hh"
 
-    template<typename String>
+    template<B_WritableString String>
     void B_StmtLINEINPUT(std::string_view prompt, String& target)
     {
         GET_STDOUT() << prompt;
@@ -84,7 +84,7 @@
 //$NAME         B_StmtLINEINPUT_keep($*)
 #include "macro/stdin.hh"
 
-    template<typename String>
+    template<B_WritableString String>
     void B_StmtLINEINPUT_keep(String& target)
     {
         B_ReadResponse(target, false);
@@ -96,7 +96,7 @@
 // Do not keep cursor on same line; read entire line into string var
 #include "macro/stdin.hh"
 
-    template<typename String>
+    template<B_WritableString String>
     void B_StmtLINEINPUT(String& target)
     {
         B_ReadResponse(target, true);
@@ -109,7 +109,7 @@
 
 #include "macro/stream_input.hh"
 
-    template<typename String>
+    template<B_WritableString String>
     void B_StmtLINEINPUT_f(int filenumber, String& target)
     {
         GET_STREAM_INPUT(filenumber).ReadLine(target);

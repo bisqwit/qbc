@@ -14,7 +14,7 @@
         return { r, 0 };
     }
 
-    template<typename String>
+    template<B_WritableString String>
     B_FIELD_Temp B_FIELD(B_FIELD_Temp&& info, unsigned width, String& stringvar)
     {
         auto& r = info.first;
@@ -36,7 +36,7 @@
     }
 
     static inline void B_FIELD_Cont(const B_FIELD_Temp&) {}
-    template<typename String, typename...T>
+    template<B_WritableString String, typename...T>
     static inline void B_FIELD_Cont(B_FIELD_Temp&& info,
                                     unsigned width, String& stringvar, T&&... rest)
     {

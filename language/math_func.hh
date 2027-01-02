@@ -129,16 +129,10 @@
 //$NUM_FUNCTION (N)
 
     template<typename T>
-    inline typename std::enable_if<!std::is_unsigned<T>::value,BAS_INT>::type
-           B_FuncSGN(T n)
+    inline BAS_INT B_FuncSGN(T n)
     {
-        return n < 0 ? -1 : n > 0 ? 1 : 0;
-    }
-    template<typename T>
-    inline typename std::enable_if<std::is_unsigned<T>::value,BAS_INT>::type
-           B_FuncSGN(T n)
-    {
-        return n > 0;
+        if constexpr(std::is_unsigned_v<T>) return n > 0;
+        else return n < 0 ? -1 : n > 0 ? 1 : 0;
     }
 
 //$TOKEN        FIX

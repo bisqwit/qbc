@@ -30,10 +30,18 @@ class Case:
     warnings: object = None      # optional list of (source line, message prefix)
     present: tuple = ()          # required and forbidden text in qbc -EE output
     absent: tuple = ()
+    counts: tuple = ()           # (snippet, exact occurrence count)
 
 
 def numbers(*values):
     return lambda b: tuple(map(float, b.split())) == values
+
+
+def concat_reuse_output(output):
+    first = b"[" + 80*b"x" + b"]"
+    second = first + b"yz[xx"
+    third = b"yz" + second + second
+    return output.splitlines() == [first, second, third, b"yz"+third+b"!", b"yz"]
 
 
 # Echo the rejected and accepted lines verbatim, including leading space.
@@ -543,6 +551,93 @@ aXb
     "keep": Case('LINE INPUT ; "L"; x$\nINPUT ; "I", y$\nPRINT x$; y$',
                  b"LabcIxyzabcxyz\n", "stdout", b"abc\r\nxyz\r\n"),
     "raw": Case('PRINT INPUT$(3)', b"abc\n", "stdout", b"abc"),
+    "compare-empty": Case("""DIM a AS STRING
+IF a = "" THEN PRINT 1
+IF "" = a THEN PRINT 2
+a = "a"
+IF a <> "" THEN PRINT 3
+IF "" <> a THEN PRINT 4
+PRINT a = ""; a <> ""
+""", numbers(1,2,3,4,0,-1), "stdout",
+        present=("if(A_s.empty())", "if(!A_s.empty())"),
+        absent=('std::string_view(A_s)', 'std::string_view("")')),
+    "compare-left": Case("""DIM a AS STRING, b AS STRING
+a = "abcd"
+b = "abc"
+PRINT LEFT$(LEFT$(a,3),2) = "ab"; "ab" <= LEFT$(a,2)
+PRINT LEFT$(a,3) = b; b >= LEFT$(a,2); LEFT$(a,3) < LEFT$(b,2)
+PRINT a > b; b < a; LEFT$(a,0) = ""; "" = LEFT$(b,0)
+""", numbers(-1,-1,-1,-1,0,-1,-1,-1,-1), "stdout",
+        present=('A_s.compare(0, 2, "ab", 2)', 'A_s.compare(0, 2, B_s) <= 0',
+                 'A_s.compare(0, 3, B_s, 0, 2)', 'A_s.compare(B_s)'),
+        absent=("B_FuncLEFT_S",)),
+    "compare-views": Case("""DIM a AS STRING, b AS STRING * 4, n AS INTEGER
+a = "a" + CHR$(0) + "bc"
+b = a
+n = 2
+PRINT a = "a"; "a" + CHR$(0) + "bc" = b; b = "a" + CHR$(0) + "bd"
+PRINT LEFT$(a,n) = LEFT$(b,2); MID$(b,8) = ""; RIGHT$(a,2) = MID$(b,3)
+PRINT LEFT$(MID$(a,2),1) = CHR$(0); b <> ""
+ON ERROR GOTO caught
+IF LEFT$(a,-1) = "" THEN PRINT 99
+END
+caught:
+PRINT ERR
+RESUME done
+done:
+END
+""", numbers(0,-1,0,-1,-1,-1,-1,-1,5), "stdout",
+        present=("B_FuncLEFT_S", "B_FuncMID_S")),
+    "concat-flat": Case("""DIM a AS STRING
+a = "abcd"
+a = LEFT$(a,1) + "koe" + RIGHT$(a,1)
+PRINT a
+""", b"akoed\n", "stdout", present=("A_s = B_Concat(",),
+        absent=("std::move(A_s)",), counts=(("B_Concat(", 2),)),  # definition and call
+    "concat-branches": Case("""DIM a AS STRING, b AS STRING, f AS STRING * 3
+a = "ab"
+b = "xy"
+f = "Q"
+PRINT (a + b) + (f + (a + CHR$(0) + RIGHT$(b,1))) + a
+PRINT a; b; f
+""", b"abxyQ  ab\0yab\nabxyQ  \n", "stdout",
+        absent=("std::move(A_s)", "std::move(B_s)"), counts=(("B_Concat(", 2),)),
+    "concat-prepend": Case('DIM a AS STRING\na = "yz"\na = "x" + a\nPRINT a\na = a + "!"\nPRINT a',
+                           b"xyz\nxyz!\n", "stdout",
+                           present=('B_Concat("x", std::move(A_s))', 'A_s += "!";')),
+    "concat-call": Case("""DECLARE FUNCTION suffix$ ()
+DIM SHARED a AS STRING
+a = STRING$(80, "x")
+PRINT suffix$ + LEFT$(a,1) + "!"
+FUNCTION suffix$
+  a = STRING$(200, "x")
+  suffix$ = "a"
+END FUNCTION
+""", b"ax!\n", "stdout", present=("B_Concat(SUFFIX_f(), std::string(",), counts=(("B_Concat(", 2),)),
+    "concat-reuse": Case("""DIM a AS STRING, b AS STRING
+a = STRING$(80, "x")
+b = "yz"
+a = "[" + a + "]"
+PRINT a
+a = a + b + LEFT$(a,3)
+PRINT a
+a = b + a + a
+PRINT a
+a = b + (a + "!")
+PRINT a
+PRINT b
+""", concat_reuse_output, "stdout",
+        present=('B_Concat("[", std::move(A_s), "]")',),
+        absent=("std::move(B_s)",)),
+    "numeric-constraints": Case("""DIM n AS INTEGER, u AS _UNSIGNED INTEGER, x AS DOUBLE
+n = -15
+u = 15
+x = 14.6
+PRINT SGN(n); SGN(u); SGN(x); SGN(n + 15)
+PRINT HEX$(u); " "; OCT$(u); " "; _BIN$(u)
+PRINT HEX$(x); " "; OCT$(x); " "; _BIN$(x)
+""", lambda b: b.split() == b"-1 1 1 0 F 17 1111 F 17 1111".split(), "stdout",
+        absent=("enable_if",)),
     "snippets-minimal": Case('END', absent=("B_FixedString", "B_FixedReference", "B_Concat",
                                            "GosubStack", "B_EventJump", "B_Return_Dispatch")),
     "snippets-strings": Case('DIM a AS STRING, b AS STRING\na = "a"\nb = "b"\nPRINT a+b',
@@ -826,7 +921,7 @@ def run(qbc, name):
         env.setdefault("SDL_VIDEODRIVER", "dummy")
         env.setdefault("SDL_AUDIODRIVER", "dummy")
         try:
-            if case.present or case.absent:
+            if case.present or case.absent or case.counts:
                 cpp = subprocess.run([qbc, "-EE", "case.bas"], cwd=root, env=env,
                                      capture_output=True, timeout=60, text=True)
                 if cpp.returncode:
@@ -837,6 +932,10 @@ def run(qbc, name):
                 for snippet in case.absent:
                     if snippet in cpp.stdout:
                         return "DIFF", f"unexpected {snippet} in generated C++"
+                for snippet, expected in case.counts:
+                    actual = cpp.stdout.count(snippet)
+                    if actual != expected:
+                        return "DIFF", f"expected {expected} occurrences of {snippet}, got {actual}"
             build = subprocess.run([qbc, "case.bas", "-o", "prog"], cwd=root, env=env,
                                    capture_output=True, timeout=60)
             if case.diagnostic:

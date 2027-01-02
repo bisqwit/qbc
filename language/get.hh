@@ -49,9 +49,10 @@
     B_TRACE_END(filenumber,recnumber,bytes)
 
     template<typename T>
+        requires (B_WritableString<T> || !std::convertible_to<const T&, std::string_view>)
     static inline void B_StmtGET(BAS_INT filenumber, BAS_LNG recnumber, T& target)
         {
-            if constexpr(std::is_convertible_v<const T&, std::string_view>)
+            if constexpr(B_WritableString<T>)
                 B_StmtGET(filenumber,recnumber,target.data(),target.size());
             else B_StmtGET(filenumber,recnumber,&target,sizeof(target));
         }

@@ -37,8 +37,21 @@ assignment, LSET and RSET also allow overlapping slices.
 B_FixedString<n> exposes its bytes as a std::string_view. LEFT$, RIGHT$,
 MID$, LTRIM$ and RTRIM$ return views into their inputs. Consume a view
 while its backing storage is alive and unchanged. Assignment to a BASIC
-variable copies the bytes. B_Concat owns its result and can reuse a
-temporary string when concatenating several pieces.
+variable copies the bytes. A routine that modifies a string in place
+should include macro/writable_string.hh and constrain its destination
+with B_WritableString. The concept requires writable char* storage and
+assignment from a view. A std::string_view itself cannot be a destination.
+
+compile.cc flattens string addition into a single B_Concat call when
+there are several pieces or an operand is a view. A simple append can
+still use +=. B_Concat can reuse a temporary string anywhere in the
+argument list. For a$ = "[" + a$ + "]", the compiler can also offer a$
+itself via std::move. Other variables stay intact. If a second argument
+refers to the same bytes, the helper builds a separate result.
+
+Equality against "" uses empty(). A comparison of constant-length LEFT$
+expressions uses the bounded compare overload. Unlike a prefix, MID$
+can start past the end, so the generated code calls MID$ before comparing.
 
 Widths
 ------

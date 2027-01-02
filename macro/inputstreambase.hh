@@ -1,3 +1,4 @@
+#include "macro/writable_string.hh"
 #include <cmath>
 #include <limits>
 #include <string>
@@ -22,11 +23,10 @@
         bool EndInputOkp() const { return !failed && (numbered || at_end); }
         void BeginInput() { failed = at_end = false; }
 
-        template<typename String> requires (std::is_convertible_v<const String&, std::string_view>
-                                        && !std::is_same_v<std::decay_t<String>, std::string_view>)
+        template<B_WritableString String>
         void InputTo(String& value) { value = Field(false); }
 
-        template<typename T, typename = std::enable_if_t<std::is_arithmetic_v<T>>>
+        template<typename T> requires std::is_arithmetic_v<T>
         void InputTo(T& value)
         {
             long double n = Number();

@@ -1,3 +1,4 @@
+#include <concepts>
 #include "macro/number_text.hh"
 #include "macro/printstreambase.hh"
 
@@ -57,13 +58,13 @@
     struct PrintTABtag  { int count; };
     struct PrintNextTABtag { };
 
-    template<typename T>
-    PrintStreamBase& operator<< (PrintStreamBase& out, const T& v) requires std::is_floating_point_v<T>
+    template<std::floating_point T>
+    PrintStreamBase& operator<< (PrintStreamBase& out, const T& v)
     {
         std::ostringstream s; s << v; out.WriteWithFitCheck( s.str() ); return out;
     }
 
-    template<typename T, typename std::enable_if<std::is_integral<T>::value,void*>::type = nullptr>
+    template<std::integral T>
     PrintStreamBase& operator<< (PrintStreamBase& out, T v)
     {
         out.WriteWithFitCheck( std::to_string(v) ); return out;

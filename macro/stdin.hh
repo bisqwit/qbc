@@ -81,7 +81,7 @@
     };
     StandardInput& GET_STDIN() { static StandardInput in; return in; }
 
-    template<typename String>
+    template<B_WritableString String>
     void B_ReadResponse(String& target, bool newline)
     {
         std::string line;
