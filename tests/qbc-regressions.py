@@ -218,6 +218,10 @@ PRINT NOT 2!; iobyte AND 3#; iobyte MOD 4!
         "50 SELECT CASE 4",
         "60 END SELECT",
         "PRINT 4"]), numbers(1,2,3,4), "stdout"),
+    "select-else-first": Case("SELECT CASE 1\nCASE ELSE, 5\nEND SELECT",
+                              diagnostic=b"CASE ELSE must stand alone"),
+    "select-else-last": Case("SELECT CASE 1\nCASE 5, ELSE\nEND SELECT",
+                             diagnostic=b"CASE ELSE must stand alone"),
     "select-number-after-colon": Case(
         "SELECT CASE 2: 20 CASE 2: PRINT 2\nEND SELECT",
         diagnostic=b"Expected:"),
@@ -234,6 +238,19 @@ PRINT NOT 2!; iobyte AND 3#; iobyte MOD 4!
                            'CASE "": PRINT "second"\nEND SELECT', b"first\n", "stdout"),
     "clear-main": Case('a%=13\nCLEAR\nPRINT a%', numbers(0), "stdout"),
     "key-flags": Case('DEF SEG = 0\nPOKE 1047, 32\nPRINT PEEK(1047)', numbers(32), "stdout"),
+    "offset-types": Case(
+        "DIM a AS _OFFSET, b AS _UNSIGNED _OFFSET\n"
+        "DIM c%&(2), d~%&(2)\n"
+        "a=-5000000000: b=5000000000: c%&(1)=a: d~%&(1)=b\n"
+        "WRITE a,b,c%&(1),d~%&(1)",
+        b"-5000000000,5000000000,-5000000000,5000000000\n", "stdout"),
+    "width-suffixes": Case(
+        'a`3=-3: a~`4=15: c`=1: d$5="ab"\n'
+        'DIM names$12(1)\nnames$12(1)="abcdefghijklmnop"\n'
+        'WRITE a`3,a~`4,c`,d$5,names$12(1)',
+        b'-3,15,1,"ab   ","abcdefghijkl"\n', "stdout"),
+    "width-overflow": Case("PRINT 1\nDIM t$99999999999999999999",
+                           diagnostic=b"STRING/_BIT length must be 1..65535"),
     "bit-output": Case('DIM a AS _UNSIGNED _BIT*4\nDIM b AS _BIT*4\na=21:b=-3\n'
                        'PRINT a;b\nWRITE a,b,STR$(a)', b' 5 -3 \n5,-3," 5"\n',"stdout"),
     "device-path": Case('ON ERROR GOTO caught\nOPEN "scrn:" FOR OUTPUT AS #1\nEND\n'

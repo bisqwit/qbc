@@ -1,3 +1,16 @@
+Historical notes on QuickBASIC and early qbc experiments
+==========================================================
+
+The Finnish memo below mixes observations about Microsoft BASIC, old
+parser results and proposed commands. It predates the current compiler.
+For current qbc behavior see VarTypes.txt, ArrayTypes.txt, Parser.txt
+and PrintAndUsing.txt. In particular, qbc accepts PRINT "a";;"b" and
+bare VIEW. It rejects PRINT ##5 and CASE ELSE,5. Implicit arrays honor
+the current '$DYNAMIC setting.
+
+The proposed EMULATE directives are not qbc commands. See Consoles.txt
+and progdesc.php for terminal, keyboard, video and AdLib support.
+
 This is a mostly-Finnish language memo consisting of things
 to be figured out and things figured out for the purpose of
 creating the compiler.
