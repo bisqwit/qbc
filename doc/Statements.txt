@@ -1,140 +1,57 @@
-Statements, and expressions are defined in libdata-*.inc .
+Adding a statement or built-in function
+=======================================
 
-libdata-stmt-stmt.inc:
-	Defines statements that are approximately equivalent
-	to void functions in C++. Statements such as
-		LOCATE,
-		SHELL and
-		MID$ (statement).
+Start in language/. For example, language/seek.hh contains
 
-libdata-stmt-label.inc:
-	Like libdata-stmt-stmt.inc, but only for expressions
-	that [can] take a label as a parameter. Examples:
-		RETURN
-		RESTORE
-		ON TIMER
+    //$TOKEN        SEEK
+    //$STATEMENT    F,N
 
-libdata-expr_numeric.inc:
-	For expressions that return a numeric value.
-	The parser does not distinguish INT/LONG/DOUBLE/SINGLE
-	type return values, only whether they return a numeric
-	or a string value. Examples:
-		ABS
-		CSRLIN
-		POINT
+    #include "macro/filedescriptor.hh"
 
-libdata-expr_string.inc:
-	For expressions that return a string value. Examples:
-		CHR$
-		LTRIM$
-		HEX$
+    void B_StmtSEEK(BAS_INT number, BAS_LNG position)
+    B_TRACE_BEGIN
+    {
+        B_File(number).Seek(position);
+    }
+    B_TRACE_END(number,position)
 
-These files are used by both the parser and the compiler. The parser
-uses them to figure out the right syntax for commands, the the
-compiler uses them to figure out how to compile each routine.
+For SEEK #2, 10 the F accepts the optional # and a numeric expression.
+The comma is syntax. N supplies the second argument. With no //$NAME
+override the compiler emits a call to B_StmtSEEK with those arguments.
+The quoted include pulls the file runtime into programs using SEEK.
+See Error.txt for the tracing macros.
 
+Each //$TOKEN starts a new block. Repeat it for each alternative. For
+example, language/screen.hh has both a statement and a numeric function.
+Two words on a token line form a pair such as ON TIMER. Put directives
+at the start of the line. An empty //$STATEMENT means no operands.
+Use //$NUM_FUNCTION or //$STR_FUNCTION for a numeric or string result.
+The default function call is B_Func followed by the normalized token
+name and ($*). See LanguagePattern.txt for arguments, //$NAME templates
+and //$WARNING diagnostics.
 
-Because expressions and statements in BASIC do not follow a
-regular syntax, the statement and expression definitions
-in those inc files also declare how their parameters should
-be parsed.
-Here is how the string is to be interpreted:
-	
-	(	Matches a left parenthesis. Fails if not matched.
-	)	Matches a right parenthesis. Fails if not matched.
-	=	Matches an equals sign. Fails if not matched.
-	,	Matches a comma. Fails if not matched.
-	-	Matches a dash. Fails if not matched.
-	
-	N	Matches a numeric parameter. Fails if not matched.
-	n	Same as N, but optional.
-		compile.cc will emit -1 if the parameter was omitted.
-	
-	S	Matches a string parameter. Fails if not matched.
-	s	Same as S, but optional.
-		compile.cc will emit "" if the parameter was omitted.
-	
-	X	Matches either a numeric or string parameter. Fails if not matched.
-	x	Same as X, but optional. See s and n for what is emitted.
-	
-	L	Matches a label. Fails if not matched.
-	l	Same as L, but optional.
-	
-	R	Same as L, but the label must be defined at that point.
-	r	Same as R, but the label can be omitted.
-	
-	C	Parses a coordinate. (Equivalent to "(N,N)"). Fails if not matched.
-		It will be emitted to the param list as two integer parameters.
-	c	Same as C, but optional.
-	
-	P	Parses a STEP coordinate. (Equivalent to token STEP followed by
-		the param sequence of C.). Fails if not matched.
-		It will be emitted to the param list as three integer parameters,
-		where the first number is the parsing result of the STEP token.
-	p	Same as P, but optional.
-	
-	V	Matches a lvalue. The parameter must be a variable name or
-		an array index. Fails if not matched.
-	v	Same as v, but optional.
-	
-	F	Matches a file number. It is an integer expression optionally
-		prefixed by a hash sign (#). It will be emitted as an integer
-		expression. Fails if not matched.
-	f	Same as F, but optional.
-	
-	ZP:	Matches a XOR, PSET, PRESET, AND, or an OR token.
-		Emits a numeric expression 0, 1, 2, 3, or 4, respectively.
-		If none matched, emits a numeric expression 0.
-	
-	ZT:	Matches a TO token. Fails if not matched.
-	zt:	Same as ZT, but optional.
-	
-	ZL:	Matches a B or BF token.
-		Emits a numeric expression 1 or 2 respectively.	Fails if not matched.
-	zl:	Same as ZL, but optional.
-	
-	ZS:	Matches a SCREEN token.
-		Emits a numeric expression 1 if matched, 0 otherwise.
-	
-	ZK:	Matches a STOP, OFF or ON token.
-		Emits a numeric expression 0, -1 or 1 respectively. Fails if not matched.
-	zk:	Same as ZK, but optional.
-	
-	ZH:	Matches a LIST,OFF or ON token.
-		Emits a numeric expression 0, -1 or 1 respectively. Fails if not matched.
-	zh:	Same as ZH, but optional.
-	
-	ZG:	Matches a GOSUB token. Fails if not matched.
-	zg:	Same as ZG, but optional.
-	
-	ZO:	Matches a GOTO token. Fails if not matched.
-	zo:	Same as ZO, but optional.
-	
-	|	Separates alternative syntaxes. If one syntax fails,
-		the next one will be tried.
-	
-	?%	Indicates that the following parameter may be indicated
-		any number of times starting from 0. Each instance of
-		the parameter is separated by a comma.
-	
-	%	Indicates that the following parameter may be indicated
-		any number of times starting from 1. Each instance of
-		the parameter is separated by a comma.
-	
-	?	Indicates that if the following token is not matched,
-		the parameter sequence may successfully end here,
-		skipping to the next ) if such one is required.
-		For example, "n?,n?,n?,n?,n" in LOCATE indicates that
-		it may take 1 to 5 optional numeric parameters.
-		"(N?,f)" in INPUT_S indicates that it will take a numeric
-		expression, followed optionally by a file number; the whole
-		thing must be wrapped in parenthesis.
+parse_language_base.cc reads these files as input to a generator. It
+collects system headers (#include <...>) and follows quoted dependencies
+on other fragments. Keep shared helpers in macro/ and include them in
+each alternative that needs them. A //$TOKEN in macro/ can give the
+compiler a handle for selecting a helper directly, without defining
+a BASIC statement. For example, Macro_REDIM selects macro/dynarray.hh.
 
-Note that some statements are too complex to be covered by this script.
-Therefore they are parsed manually in parser.clamp.
-Such statements include PRINT, OPEN, DIM and DATA.
+PRINT uses special pattern operators (PrintAndUsing.txt). OPEN has
+declarative alternatives in language/open.hh. For constructs that need
+a new scope, control flow or special binding, check parser.cc, the tree
+classes in stmt.hh and expr.hh, and their emission in compile.cc.
 
-Execution control statements such as IF, FOR and WHILE are also
-parsed manually in parser.clamp.
-The shortcut syntax for "NEXT a,b" is exceptionally converted
-into longer "NEXT:NEXT" syntax in parser_lexiterator.hh .
+Checking a change
+-----------------
+
+    make
+    python3 tests/qbc-syntax.py ./qbc --filter seek --list
+    python3 tests/qbc-syntax.py ./qbc --filter seek --native --separate
+    python3 tests/qbc-regressions.py ./qbc seek
+
+The syntax suite derives cases from the definitions themselves. Native
+mode also compiles and links them. --separate helps expose dependencies
+accidentally provided by another case in a batch. For runtime behavior
+add a regression with expected output or diagnostics. Use -EE to inspect
+the selected code. Leave generated files in data/ to make.

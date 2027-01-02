@@ -1,56 +1,70 @@
-Symbols that can be used in $STATEMENT, $NUM_FUNCTION
-and $STR_FUNCTION lines in language/*.hh :
+Syntax patterns in language/*.hh
+================================
 
-            0-9    = matches the given numeric literal
-            S      = matches a string expression  (expr with string typecheck)
-            P      = matches a string expression that also must be a constant (used in INPUT)
-            N      = matches a numeric expression (expr with numeric typecheck)
-            V      = matches a var_target
-            E      = matches either a string or a numeric expression
-            F      = numeric expression, optionally prefixed with '#' (autofilenum)
-            n      = numeric expression; if missing, a constant parameter with value -1 is inserted instead
-                                         a string/label expression is not accepted.
-            m      = numeric expression; if missing, a constant parameter with value 0 is inserted instead
-                                         a string/label expression is not accepted.
-            o      = numeric expression; if missing, emit std::nullopt instead of a numeric sentinel.
-                     The runtime function must accept std::optional<T> and include <optional>.
-            s      = string expression;  if missing, a constant parameter with value "" is inserted instead
-                                         a numeric/label expression is not accepted.
-            'bf'   = match identifier "bf"
-            "x"    = match string constant "x"
+Use these operators on //$STATEMENT, //$NUM_FUNCTION and //$STR_FUNCTION
+lines. See Statements.txt for the structure of a definition.
 
-           +"? "   = _generate_ string constant "? "; does not require matching
-           +0-9    = _generate_ the given numeric literal; does not require matching
+    N       Numeric expression
+    S       String expression
+    P       Constant string expression, e.g. an INPUT prompt
+    E       Numeric or string expression
+    V       Assignment target (var_target)
+    F       Numeric expression with an optional leading #
+    A       Bare name of an existing array, passed as a whole
+    L       Numeric or symbolic label. Give a literal 0 its own alternative
+            when it has special meaning (see RESUME). RUN and the event
+            registrations ON KEY, ON TIMER and ON PLAY use special rules
+            for resolving labels. See Parser.txt.
+    R       Label translated to a DATA item index for RESTORE
 
-            ?      = if whatever follows immediately hereafter is not matched,
-                     parsing skips successfully to the next closing parenthesis,
-                     or end of pattern and the matching is accepted.
+Optional arguments
+------------------
 
-            <AS>   = matches the token "AS"
-            [<AS>] = matches the token "AS", but does not require it.
-                     If matched, a constant parameter with value "1" is inserted;
-                       otherwise a constant parameter with value "0" is inserted.
+    n       Numeric expression, default -1
+    m       Numeric expression, default 0
+    o       Numeric expression, default std::nullopt. Include <optional>
+            and accept std::optional<T> in the runtime.
+    s       String expression, default ""
 
-            #=(,;)- = corresponding symbolic token, such as '#' or '='
+These defaults fill an empty argument slot. A value of the wrong type
+is still an error. For instance, the two optional colors in the VIEW
+pattern (N,N)-(N,N)?,o?,o can be omitted entirely. Supplying only the
+border color after two commas passes std::nullopt for the fill color.
 
-            A      = array variable (where e.g. "a" is interpreted as referring to "a()" even without the parenthesis)
+Matching and generating arguments
+---------------------------------
 
-            L      = label (0 is not accepted)
-            R      = label, but translated into DATA line counter.
+    ( ) = , ; - #    Match the corresponding punctuation.
+    <AS>             Match a required token.
+    [<STEP>]         Match an optional token and supply 1 if present,
+                     0 otherwise.
+    'BF'             Match an identifier (write it in upper case).
+    "X"              Match a particular string constant.
+    0                Match a particular integer literal (one or more digits).
+    +"? "            Generate a string argument without consuming input.
+    +1               Generate an integer argument. +-1 and +0x10 also work.
+    <<               Combine adjacent string constants, e.g. the prompt
+                     and generated question mark in language/input.hh.
 
-            <<     = compact all preceding string constants. Used in PRINT and INPUT.
+Alternatives, lists and printing
+--------------------------------
 
-            !      = accept current parsing result (no error fallback);
-                     used for creating more relevant error messages.
-                     Note: "!" is always implicitly inserted after a token
+    ?       Allow the pattern to end here or skip to the next closing
+            parenthesis. In (N?,N) omitting the comma omits the second
+            argument entirely. The closing parenthesis is still required.
+    !       Discard saved alternatives to improve error reporting.
+            Matching a fixed token also clears saved alternatives.
+    %       Repeat the rest of the pattern after each comma. For example,
+            %V in READ requires at least one target. In FIELD, %N <AS> V
+            repeats the entire width and variable pair.
+    WP      Ordinary PRINT or LPRINT items
+    WF      PRINT items after the file number and comma
+    WU      PRINT USING items after the format expression
 
-            %      = loop: when the end of the next list is reached,
-                     if a comma is encountered, parsing repeats from
-                     right after '%'
+See language/print.hh and PrintAndUsing.txt for the three printing rules.
 
-            WP     = generate hardcoded PRINT syntax handler.       See language/print.hh
-            WF     = generate hardcoded PRINT syntax handler.       See language/print.hh
-            WU     = generate hardcoded PRINT USING syntax handler. See language/print.hh
+C++ emission
+------------
 
 Symbols in $NAME lines control how compile.cc emits C++ for a matched
 pattern. Expansion proceeds from left to right. The remaining arguments
@@ -85,6 +99,6 @@ For example,
     //$NAME       B_RunFile($1)
 
 The diagnostic uses the BASIC source location. Other RUN patterns are
-unaffected. A //$NAME that calls B_Unsupported(...) gets a default warning
-naming its token unless the alternative supplies its own //$WARNING.
+unaffected. If the //$NAME template starts with "B_Unsupported(", qbc
+warns about the token by default. A //$WARNING overrides that message.
 Compilation continues so ON ERROR can handle the actual runtime error.
