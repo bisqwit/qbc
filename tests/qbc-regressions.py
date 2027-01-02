@@ -41,6 +41,16 @@ retry = b"give number? moi\n\nRedo from start\ngive number?  5\n 5 \n"
 OUT = 'OPEN "out" FOR OUTPUT AS #2\n'
 IN = 'OPEN "in" FOR INPUT AS #1\n'
 CASES = {
+    "empty-then": Case("""DIM flag AS _UNSIGNED _BYTE
+flag = 1
+IF flag THEN ELSE PRINT 99
+flag = 0
+IF flag THEN ELSE PRINT 42
+IF flag THEN
+ELSEIF 1 THEN
+ PRINT 7
+END IF
+""", numbers(42, 7), "stdout"),
     "bitwise-float-operands": Case("""DIM n AS INTEGER, iobyte AS INTEGER, res AS INTEGER, rhs AS SINGLE, f AS SINGLE, d AS DOUBLE
 n = 3
 iobyte = 1

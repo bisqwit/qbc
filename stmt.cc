@@ -161,12 +161,13 @@ void stmt_if::AddBody(stmtp&& thp, std::deque<std::pair<exprp, stmtp>>&& elip, s
     if(elip.empty() && !thp && elsp)
     {
         // Convert if(x) {} else {stmt}
-        //    into if(!x) {stmt}
+        //    into if((x) == 0) {stmt}
         std::swap(thp, elsp);
-        condition.reset( new expr_unary(NOT, std::move(condition)) );
+        condition.reset( new expr_binary(EQUALS, std::move(condition), exprp(new expr_number())) );
         OptimizeExprp(condition);
     }
-
+    // An empty THEN is legal. BASIC NOT is a bitwise complement, so
+    // swapping the branches and applying NOT would mishandle values like 1.
     thenp = std::move(thp);
     if(elip.empty())
     {

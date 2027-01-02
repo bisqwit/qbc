@@ -667,23 +667,16 @@ static std::string CompileExpr(const expr* e, ExprCompileDefs defs=exprdef_nothi
 
 std::string stmt_if::Compile() const
 {
-    /* We always have a condition, maybe a thenp and maybe an elsep.
-     * We never have an elsep without thenp, but we don't necessarily have a thenp.
-     */
-    if(!thenp)
+    if(!thenp && !elsep)
     {
-        /* If we don't have a thenp, we just evaluate a condition. */
-        assert(!elsep);
-
+        // Even an empty IF must evaluate side effects and raise errors.
         ErrorHandlerCode error_handler;
         std::string result = error_handler.GetBegin(GetLoc(), condition->MayErr());
-        result += CompileExpr(&*condition, exprdef_pure_condition);
-        result += "; /* Just evaluate the condition */";
+        result += "(void)(" + CompileExpr(condition.get(), exprdef_pure_condition) + ")"
+                  "; /* Just evaluate the condition */";
         result += error_handler.GetEnd();
         return result;
     }
-
-    /* So, we have a thenp. And maybe an elsep. */
 
     /* If our condition does not generate errors, things are simple.
      *

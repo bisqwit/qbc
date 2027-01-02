@@ -167,11 +167,11 @@ TypeP expr_binary::GetType() const
     //   OR, XOR, AND, comparisons, plus, minus, MOD, '\\', mul, div, '^'
 
     // Is the output an integer?
-    bool always_signed_result   = false;
     bool never_promote          = false;
-    bool always_unsigned_result = false;
     bool always_integer         = false;
     bool maybe_integer          = false;
+    //bool always_signed_result   = false;
+    //bool always_unsigned_result = false;
 
     switch(token)
     {
@@ -183,15 +183,13 @@ TypeP expr_binary::GetType() const
 
         case GREATERTHAN: case LESSTHAN: case EQUALS:
         case NOTEQUAL: case LESSOREQUAL: case GREATEROREQUAL:
-            always_signed_result = true;
-            always_integer       = true;
-            break;
-
-        case MOD:
-            always_unsigned_result = true;
-            always_integer         = true;
-            break;
-
+        //    always_signed_result = true;
+        //    always_integer       = true;
+        //    break;
+        //case MOD:
+        //    always_unsigned_result = true;
+        //    always_integer         = true;
+        //    break;
         case BKSLASH:
         case extSHL:
             always_integer = true;

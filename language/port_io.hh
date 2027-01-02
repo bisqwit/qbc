@@ -10,6 +10,7 @@
 #include "macro/screen.hh"
 #include "macro/ioperm.hh"
 #include "macro/tweakmode.hh"
+#include <print>
 #include "macro/sdlvideo.hh"
 
     // OUT programs a visible VGA mode, not a QB64 offscreen image.
@@ -54,16 +55,16 @@
                 // Permit them.
                 return;
             case 0x3D4: index_3D4=value; return;
-            case 0x3D5: std::fprintf(stderr, "3D5 write %02X, %02X\n", index_3D4,value);
+            case 0x3D5: std::println(stderr, "3D5 write {:02X}, {:02X}", index_3D4, unsigned(value));
                         if(index_3D4 == 0x13)
                         {
-                            std::fprintf(stderr, "Changing to %dx%d mode\n", value*8, tweak_height); fflush(stderr);
+                            std::println(stderr, "Changing to {}x{} mode", value*8, tweak_height); fflush(stderr);
                             B_TweakVGA(tweak_width=(value&255)*8, tweak_height);
                             return;
                         }
                         if(index_3D4 == 0x12)
                         {
-                            std::fprintf(stderr, "Changing to %dx%d mode\n", tweak_width, ((value+256)+1)/2); fflush(stderr);
+                            std::println(stderr, "Changing to {}x{} mode", tweak_width, ((value+256)+1)/2); fflush(stderr);
                             B_TweakVGA(tweak_width, tweak_height=((value&255)+257)/2);
                             return;
                         }
