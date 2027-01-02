@@ -28,6 +28,8 @@ class Case:
     diagnostic: bytes = b""
     initial: bytes = b""        # preexisting output file, when nonempty
     warnings: object = None      # optional list of (source line, message prefix)
+    present: tuple = ()          # required and forbidden text in qbc -EE output
+    absent: tuple = ()
 
 
 def numbers(*values):
@@ -541,6 +543,150 @@ aXb
     "keep": Case('LINE INPUT ; "L"; x$\nINPUT ; "I", y$\nPRINT x$; y$',
                  b"LabcIxyzabcxyz\n", "stdout", b"abc\r\nxyz\r\n"),
     "raw": Case('PRINT INPUT$(3)', b"abc\n", "stdout", b"abc"),
+    "snippets-minimal": Case('END', absent=("B_FixedString", "B_FixedReference", "B_Concat",
+                                           "GosubStack", "B_EventJump", "B_Return_Dispatch")),
+    "snippets-strings": Case('DIM a AS STRING, b AS STRING\na = "a"\nb = "b"\nPRINT a+b',
+                             b"ab\n", "stdout", absent=("B_Concat", "B_FixedString")),
+    "snippets-io": Case('DIM s AS STRING\nINPUT s\nOPEN "out" FOR OUTPUT AS #1\n'
+                        'PRINT #1, MID$(s,2)\nCLOSE',
+                        present=("B_FuncMID_S",),
+                        absent=("B_FixedString", "B_FixedReference", "B_Concat", "B_FuncLEFT_S",
+                                "B_FuncRIGHT_S", "GosubStack", "B_EventJump")),
+    "snippets-inline": Case('DIM s AS STRING * 4\ns="abcd"\nPRINT LEN(s); ASC(MID$(s,2,1))',
+                            numbers(4,98), "stdout", present=("B_FixedString", "B_ASC_MID"),
+                            absent=("B_FuncMID_S", "B_FuncASC", "B_FuncLEN", "B_FixedReference", "B_Concat")),
+    "fixed-random": Case("""DIM a AS STRING * 4, b AS STRING
+OPEN "dat" FOR RANDOM AS #1 LEN = 6
+FIELD #1, 4 AS a, 2 AS b
+LSET a = "cat"
+RSET b = "X"
+PUT #1, 1
+a = ""
+b = ""
+GET #1, 1
+PRINT "["; a; b; "]"
+CLOSE
+""", b"[cat  X]\n", "stdout", absent=("void* target, std::size_t bytes",
+                                  "const void* source, std::size_t bytes")),
+    "fixed-varptr": Case("""DIM s AS STRING * 2, ptr AS STRING
+SCREEN 13
+s = "R1"
+ptr = VARPTR$(s)
+s = "D2"
+DRAW "BM10,10C15X" + ptr
+PRINT POINT(10,12)
+""", numbers(15), "stdout"),
+    "fixed-range": Case("""DIM a AS STRING * 3, lo AS STRING * 2, hi AS STRING * 4
+a = "cat"
+lo = "ab"
+hi = "dog"
+SELECT CASE a
+CASE lo TO hi: PRINT 1
+CASE ELSE: PRINT 0
+END SELECT
+SELECT CASE MID$(a,2)
+CASE RIGHT$(a,2): PRINT 2
+END SELECT
+""", numbers(1,2), "stdout"),
+    "fixed-redim": Case('REDIM s(1) AS STRING * 3\ns(0)="xyz"\n'
+                        'ERASE s\nREDIM s(2) AS STRING * 3\ns(2)="A"\n'
+                        'PRINT "[";s(0);s(2);"]"', b"[   A  ]\n", "stdout"),
+    "fixed-embedded": Case('DIM s AS STRING * 5\ns="a"+CHR$(0)+"b"\n'
+                           'OPEN "out" FOR BINARY AS #1\nPUT #1, 1, s\nCLOSE',
+                           b"a\0b  "),
+    "fixed-overlap": Case("""DIM s AS STRING * 6
+s = "abcdef"
+MID$(s, 2, 4) = LEFT$(s, 4)
+PRINT s
+MID$(s, 1) = MID$(s, 3)
+PRINT s
+s = MID$(s, 2, 3)
+PRINT "["; s; "]"
+RSET s = LEFT$(s, 3)
+PRINT "["; s; "]"
+LSET s = RIGHT$(s, 3)
+ASC(s, 2) = 90
+PRINT "["; s; "]"
+""", b"aabcdf\nbcdfdf\n[cdf   ]\n[   cdf]\n[cZf   ]\n", "stdout"),
+    "fixed-views": Case("""DIM a AS STRING * 4, b AS STRING * 3
+a = "ab"
+b = "XYZ!"
+PRINT MID$(a,1,1) + MID$(b,2,1)
+PRINT "[" + a + b + "]"
+PRINT b + LEFT$(a,2); RIGHT$(b,2) + a
+PRINT UCASE$(a); LCASE$(RIGHT$(b,2))
+PRINT MID$(a + b, 4, 3)
+WRITE a, RTRIM$(a)
+PRINT USING "&"; b
+""", b'aY\n[ab  XYZ]\nXYZabYZab  \nAB  yz\n XY\n"ab  ","ab"\nXYZ\n', "stdout"),
+    "fixed-compare": Case("""DIM a AS STRING * 3, b AS STRING * 4
+a = "ab"
+b = a
+PRINT a = "ab "; a = "ab"; a < b; a = LEFT$(b,3)
+PRINT LEN(b); LEN(RTRIM$(b)); LEN(LTRIM$(RIGHT$(b,2)))
+SELECT CASE a
+CASE "ab ": PRINT 1
+CASE ELSE: PRINT 2
+END SELECT
+""", numbers(-1,0,-1,-1,4,2,0,1), "stdout"),
+    "fixed-bin": Case("""DIM s AS STRING * 5, t AS STRING * 5
+s = "A" + CHR$(0) + "BCD"
+OPEN "out" FOR BINARY AS #1
+PUT #1, 1, s
+GET #1, 1, t
+CLOSE
+PRINT LEN(t); ASC(MID$(t,2,1)); t = s; t = "A"; t = "A" + CHR$(0) + "BCD"
+""", numbers(5,0,-1,0,-1), "stdout", absent=("field.write(", "field.read(")),
+    "fixed-file-input": Case(IN + 'DIM a AS STRING * 4, b AS STRING * 3\n'
+                             'INPUT #1, a, b\nPRINT "[";a;"][";b;"]"\n'
+                             'LINE INPUT #1, a\nPRINT "[";a;"]"\nCLOSE',
+                             b"[a,b ][xyz]\n[hi  ]\n","stdout",b'"a,b",xyzabc\nhi\n'),
+    "fixed-fields": Case("""TYPE item
+  txt AS STRING * 3
+  tail AS STRING * 2
+END TYPE
+DIM v(1) AS item
+v(0).txt = "abcde"
+v(0).tail = RIGHT$(v(0).txt,1)
+v(1) = v(0)
+v(0).txt = "Z"
+PRINT "["; v(1).txt; v(1).tail; v(0).txt; "]"
+""", b"[abcc Z  ]\n", "stdout"),
+    "fixed-typed-ref": Case("""DECLARE SUB change(x AS STRING * 4)
+DIM s AS STRING * 4
+s = "ab"
+CALL change(s)
+PRINT "[";s;"]"
+SUB change(x AS STRING * 4)
+  x = RIGHT$(x,3)
+END SUB
+""", b"[b   ]\n", "stdout", present=("B_FixedString",), absent=("B_FixedReference",)),
+    "fixed-ref-pad": Case("""DECLARE SUB change (x AS STRING)
+DECLARE SUB show (x AS STRING)
+DIM s(1) AS STRING * 4
+s(1) = "abcd"
+CALL show(s(1))
+CALL change(s(1))
+CALL show(s(1))
+CALL change(LEFT$(s(1),2))
+CALL show(s(1))
+SUB change(x AS STRING)
+  x = RIGHT$(x,2)
+END SUB
+SUB show(x AS STRING)
+  PRINT "[";x;"]"
+END SUB
+""", b"[abcd]\n[cd  ]\n[cd  ]\n", "stdout"),
+    "fixed-clear": Case('DIM a AS STRING * 3, b AS STRING * 3\na="ab"\nb="c"\n'
+                        'SWAP a,b\nPRINT "[";a;b;"]"\nCLEAR\nPRINT "[";a;b;"]"',
+                        b"[c  ab ]\n[      ]\n", "stdout",
+                        absent=("struct FileDescriptor", "class Player", "std::vector<void*> GosubStack",
+                                "#include <SDL", "B_EventJump", "B_FixedReference")),
+    "fixed-slice-bounds": Case('DIM s AS STRING * 3\ns="abc"\n'
+                               'PRINT LEN(MID$(s,4)); LEN(LEFT$(s,0)); LEN(RIGHT$(s,10))\n'
+                               'ON ERROR GOTO caught\nMID$(s,4,1)="X"\nEND\n'
+                               'caught:\nPRINT ERR\nRESUME done\ndone:\nEND',
+                               numbers(0,0,3,5),"stdout"),
     "fixed-ref": Case('DECLARE SUB change (x AS STRING)\nDIM s AS STRING * 4\n'
                       'CALL change(s)\nPRINT "[";s;"]"\nSUB change (x AS STRING)\n'
                       'x = "abcdef"\nEND SUB', b"[abcd]\n", "stdout"),
@@ -680,6 +826,17 @@ def run(qbc, name):
         env.setdefault("SDL_VIDEODRIVER", "dummy")
         env.setdefault("SDL_AUDIODRIVER", "dummy")
         try:
+            if case.present or case.absent:
+                cpp = subprocess.run([qbc, "-EE", "case.bas"], cwd=root, env=env,
+                                     capture_output=True, timeout=60, text=True)
+                if cpp.returncode:
+                    return "BUILD", cpp.stderr[:190]
+                for snippet in case.present:
+                    if snippet not in cpp.stdout:
+                        return "DIFF", f"missing {snippet} in generated C++"
+                for snippet in case.absent:
+                    if snippet in cpp.stdout:
+                        return "DIFF", f"unexpected {snippet} in generated C++"
             build = subprocess.run([qbc, "case.bas", "-o", "prog"], cwd=root, env=env,
                                    capture_output=True, timeout=60)
             if case.diagnostic:
