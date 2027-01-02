@@ -1,137 +1,69 @@
-================================================================
-Variable type is (these types are defined in TypeInfo in symtables.hh):
+Types and declarations
+======================
 
-VarType = [  ArrayType ] BaseType.
+TypeType, TypeInfo and UserType live in types.hh. TypeInfo contains the
+base type, optional width (fixlength), user type name and members, and
+array information (see ArrayTypes.txt). symtables.hh defines Scope,
+VarContextDef and SubRoutine. For the generated names see VarNames.txt.
 
-ArrayType =
-	{ Dimension }
-	( STATIC_ARRAY
-	| DYNAMIC_ARRAY
-	| MAGIC_ARRAY
-	) .
+    BASIC type         Suffix   C++ representation on Linux
+    _BYTE              %%       BAS_BYTE    (at least 8 bits)
+    INTEGER            %        BAS_INT     (at least 16 bits)
+    LONG               &        BAS_LNG     (at least 32 bits)
+    _OFFSET            %&       BAS_OFFS    (at least 64 bits)
+    SINGLE             !        float
+    DOUBLE             #        double
+    _FLOAT             ##       long double
+    STRING             $        std::string
+    STRING * n         $n       B_FixedString<n>
+    _BIT * n           `n       see below
 
-Dimension = 
-	LowerBound Size.
+Use _UNSIGNED before an integer type or prefix its suffix with ~
+(e.g. ~%%, ~%, ~&, ~%&). See macro/types.hh and macro/bittypes.hh.
+Fixed strings start filled with spaces. Assignment truncates or pads
+to the declared width. TYPE ... END TYPE defines a record. Its members
+may themselves be records.
 
-BaseType =
-	  INTEGER
-	| SINGLE
-	| DOUBLE
-	| STRING [ FixedLength ]
-	| LONG
-	| _BYTE
-	| _UNSIGNED _BYTE
-	| _UNSIGNED INTEGER
-	| _UNSIGNED LONG
-	| UserType.
+Widths
+------
 
-UserType =
-	USER_TYPE_NAME
-	{ Member }.
+For example, tag$5 holds five bytes and flags~`4 is an unsigned
+four-bit value. An explicit width ranges from 1 to 65535. A bare
+_BIT defaults to one bit (C++ bool). In an AS clause, bit widths
+8, 16, 32 and 64 select the corresponding integer type. Other widths
+from 2 to 64 use B_BIT<T,n>. Widths above 64 fall back to the
+corresponding offset representation in GetTypeBaseNames.
 
-Member =
-	MemberName VarType.
+Name lookup
+-----------
 
+Names are case insensitive. Implicit variables normally produce a
+warning. An explicit suffix selects a type, so a! and a# can coexist.
+Without a suffix the initial default for A-Z is SINGLE. DEFINT, DEFLNG,
+DEFSNG, DEFDBL and DEFSTR change defaults by initial letter. _DEFINE
+also accepts a type after AS. DIM with AS declares a type explicitly.
+Combining a suffix and AS on the same declaration is an error.
 
+binding.cc tracks scalars and arrays separately. DIM SHARED at module
+level makes a name available in procedures. SHARED inside a procedure
+imports a module variable. STATIC variables retain values across calls.
+COMMON produces a warning and is treated as DIM.
 
-================================================================
-Semantic context of a symbol is:
+Procedure parameters
+--------------------
 
-SemanticContext =
-	[ TYPE_NAME ]
-	[ SUB_NAME | FUNCTION_NAME ]
-	[ ( GLOBAL | PARAM | FUNCTION_STATIC | FUNCTION_LOCAL ) SCALAR_NAME ]
-	[ ( GLOBAL | PARAM | FUNCTION_STATIC | FUNCTION_LOCAL ) ARRAY_NAME ]
-	[ CONST_NAME ]
-	[ LABEL ]
-	.
+A writable scalar parameter normally receives a reference. Use BYVAL
+for a copy. SEG follows the reference path without DOS segmentation.
+qbc warns about BYVAL or SEG on a definition outside DECLARE. Passing
+an expression to a writable reference creates a C++ temporary for the
+call. A writable variable-length string parameter can use B_FixedReference
+to restore the caller's fixed width after the call.
 
-================================================================
-Function parameters have:
+binding.cc tracks modifications, including through other calls. For
+unmodified typed scalars CompileSubFunc can pass numbers by value and
+strings or records by const reference. For arrays use a() in the
+parameter list. See ArrayTypes.txt for the wrapper and restrictions.
 
-	NAME
-	TYPE
-		Only a simple type is permitted.
-	IS_ARRAY
-		If set, it's a MagicArray.
-		Dimensions cannot be specified.
-	PASS CONVENTION
-		BYREF
-			Indicates that the parameter is to be passed by a
-			(non-const) reference. It is the norm in QuickBASIC.
-			Note that QuickBASIC allows passing temporaries via
-			the BYREF convention. In such cases, QBC creates a
-			temporary named variable, passes it to the function,
-			and destructs the variable (via scope ending) after
-			the call.
-		SEG
-			Indicates that a BYREF parameter is to be passed as
-			a far pointer instead of a near pointer.
-			Has no effect in QBC, because we compile for POSIX
-			systems. Interpreted as BYREF.
-		BYVAL
-			Indicates that the parameter is to be passed as
-			a copy instead of a reference. Changes to the parameter
-			won't affect the original value.
-
-Note that the BYREF and BYVAL calling conventions are rarely the most
-efficient ones for all situations.
-Therefore QBC attempts to go through the extra trouble of figuring
-out which parameters are never written to during the function. If
-the parameter is not written to, it changes the pass convention as follows:
-	For INTEGER, SINGLE, DOUBLE and LONG parameters, the
-	convention is changed to BYVAL.
-	For STRING and usertype parameters, the convention is
-	changed to a const reference.
-
-
-================================================================
-A function has:
-	FUNCTION PARAMETERS
-		See above.
-	CALL CONVENTION
-		Default
-			Indicates the default parameter passing convention.
-		CDECL
-			Indicates that the parameters are passed as in C.
-			Has no effect in QBC, because we make no assumptions
-			on parameter passing.
-	ALIAS
-		If the function is an external definition, this defines the
-		actual function name referred.
-	STATIC
-		If this flag is set, all variables declared (implicitly or
-		otherwise) within the function are automatically specified
-		as STATIC, unless they're explicitly declared as SHARED.
-	RETURN TYPE
-		Applies for DEF FN and FUNCTION type functions, but not for SUBs.
-	CODE
-		The body of the function. In case of external functions, does
-		not exist.
-	SCOPE
-		List of symbols referred in this function.
-
-================================================================
-Automatic deduction of variable type is:
-	If suffix is set, suffix determines the type:
-		% = INTEGER
-		! = SINGLE
-		# = DOUBLE
-		$ = STRING (never fixed length)
-		& = LONG
-		%% = _BYTE
-		~%% = _UNSIGNED _BYTE
-		~% = _UNSIGNED INTEGER
-		~& = _UNSIGNED LONG
-
-	If AS type is set, the type defines the type.
-	
-	Otherwise, DEF{INT/SGN/DBL/STR/LNG} defines the type
-	according to the first letter of the variable name.
-
-	Note: Different types have different namespaces.
-		a! = 3
-		a# = 6
-		PRINT a!; a#
-	This is valid code, and will print 3 followed by 6,
-	both padded with 1 space on both sides.
+DECLARE accepts CDECL and ALIAS. CompileSubFunc still emits a qbc
+procedure name and a C++ parameter list. These attributes do not
+provide a general external C or DOS calling interface.

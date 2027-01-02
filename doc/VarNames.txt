@@ -1,64 +1,36 @@
-QBC encodes BASIC symbols into C++ names the following way:
+Reading the generated C++
+=========================
 
-	SINGLEs:
-		{name}_z
-	DOUBLEs:
-		{name}_d
-	_FLOATs:
-		{name}_F
-	STRINGs:
-		{name}_s
-	_BYTEs:
-		{name}_y
-	INTEGERs:
-		{name}_i
-	LONGs:
-		{name}_l
-	_OFFSETs:
-		{name}_o
-	_UNSIGNED _BYTEs:
-		{name}_Y
-	_UNSIGNED INTEGERs:
-		{name}_I
-	_UNSIGNED LONGs:
-		{name}_L
-	_UNSIGNED _OFFSETs:
-		{name}_O
+Use ./qbc -EE -fno-lines program.bas to inspect the translation.
+The CPP_*_NAME macros and GetTypeBaseNames in compile.cc supply the
+following suffixes. The base name is normally uppercased. Underscores
+are valid in identifiers (for example, my_name% becomes MY_NAME_i).
 
-	ARRAYs:
-		{name}{typesuffix}_a
-		i.e. an array of integers is {name}_i_a
-	
-	SUBs and FUNCTIONs:
-		{name}_f
+    SINGLE            _z          DOUBLE             _d
+    _FLOAT            _F          STRING             _s
+    _BYTE             _y          _UNSIGNED _BYTE    _Y
+    INTEGER           _i          _UNSIGNED INTEGER  _I
+    LONG              _l          _UNSIGNED LONG     _U
+    _OFFSET           _o          _UNSIGNED _OFFSET  _O
+    _BIT              _b          _UNSIGNED _BIT     _B
+    TYPE name         _ut         record variable    _u
+    SUB or FUNCTION   _f          array              _a
 
-	TYPE members:
-		{name}
-	TYPE names:
-		{name}_ut
-	CONSTs:
-		Emitted as literals
+Arrays append _a after the element type suffix (e.g. A_i_a). Record
+members also have type suffixes (e.g. MY_u.BAR_i). Constants can appear
+directly as literals. See VarTypes.txt for limits on extended types.
 
-This kind of behavior is needed, because in BASIC, names of
-different types are in different namespaces, i.e. a% and a$
-are different variables.
+GenerateLabelName emits L100 for line 100. Symbolic labels use a
+scope-dependent number and the internal label name, e.g. L1_L_DONE.
+Common compiler-generated names include
 
-The underscore is chosen as a delimiter, because it cannot
-occur in names in QuickBASIC (it is a newline continuation mark).
+    fstpN, fendN       FOR step and limit temporaries (plus type suffix)
+    selvN, selmN       SELECT CASE value and string lookup table
+    gosub_returnN      ordinary GOSUB continuation
+    erpN, eriN         retry and skip labels for BASIC errors
+    B_Return_Dispatch  indirect RETURN in the current procedure
+    B_Error_Dispatch   enter the active error handler
+    B_EventDone        return from an event invocation of QBmain
+    B_RunStart         restart the main program
 
-Special symbols created by compiler:
-
-	F_{number}: Temps for non-const FOR steps
-	S_{number}: SWITCH expressions
-	O_{number}: Output streams
-	U_{number}: USING formatters
-	I_{number}: Input streams
-	A_{number}: ParamArrays
-	R_{number}: Temps for non-const reference parameters
-	E_{number}: Temps for clearing static arrays
-	for_exit:     Scoped label for nearest EXIT FOR target
-	do_exit:      Scoped label for nearest EXIT DO target
-	subfunc_exit: Label for EXIT SUB / EXIT FUNCTION target
-	Repeat_Main:  Label for global RESUME target (from qblib)
-	Repeat_Label: Scoped label for local RESUME target (from qblib)
-	gosub_return: Scoped label for RETURN target (from qblib and ON..GOSUB)
+N denotes a compiler counter. These spellings are implementation details.
